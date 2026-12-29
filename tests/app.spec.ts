@@ -234,6 +234,21 @@ test("a small print is split when asked, and its tiles click together", async ({
   expect(errors).toEqual([]);
 });
 
+test("a lithophane 2 m wide is split into plates by itself", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "colours");
+  await page.getByRole("button", { name: "Lithophane" }).click();
+  await go(page, "object");
+  const width = page.getByRole("textbox", { name: "Width" });
+  await width.fill("2000");
+  await width.press("Enter");
+  await go(page, "print");
+  await expect(page.locator("#facts")).toContainText("Parts: 63. Plates: 63.", { timeout: 60_000 });
+  await expect(page.locator("#notes")).toBeHidden();
+  await expect(page.getByLabel("Split into tiles")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("the printer is chosen in the menu and holds for everything", async ({ page }) => {
   const errors = await open(page);
   await go(page, "print");

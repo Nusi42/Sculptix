@@ -68,6 +68,21 @@ for (const joint of ["keys", "click", "pins", "none"] as const)
     );
   });
 
+for (const part of [{ style: "lithophane", base: 0.8, depth: 2.4 }, { upright: true }] as const)
+  test(`what is too large is split as well: ${Object.keys(part)[0]}`, async () => {
+    const whole = sound((await made({ ...part, split: "none" })).built);
+    const { built } = await made({ ...part, bedWidth: 62, bedDepth: 62 });
+    const v = sound(built);
+    assert.ok(built.pieces.length >= 2);
+    for (const p of built.pieces)
+      assert.ok(
+        p.size.every((x) => x <= 62),
+        p.name,
+      );
+    assert.ok(Math.abs(v / whole - 1) < 0.08, `${v} of ${whole}`);
+    assert.deepEqual(built.notes, []);
+  });
+
 test("a print is split into as many tiles as asked for, each on its own plate if wanted", async () => {
   const { built, s } = await made({ width: 160, split: "own", across: 3, down: 2, apart: true });
   sound(built);

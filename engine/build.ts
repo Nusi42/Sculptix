@@ -615,10 +615,15 @@ class Maker {
     return top || this.high;
   }
 
+  /** What holds the tiles together. A lithophane is too thin, and light would show it. */
+  private get joint(): Design["joint"] {
+    return this.s.style === "lithophane" ? "none" : this.s.joint;
+  }
+
   /** The lines the object is cut along so that every tile fits the bed. */
   cuts(size: Window): { x: number[]; y: number[] } {
-    const { s } = this;
-    const long = s.joint === "keys" ? KEY.long : s.joint === "click" ? TAB.long : -1;
+    const { s, joint } = this;
+    const long = joint === "keys" ? KEY.long : joint === "click" ? TAB.long : -1;
     const most = (bed: number) => bed - 2 * MARGIN - (long + 1);
     const [w, h] = [size.x1 - size.x0, size.y1 - size.y0];
     if (s.split === "none" || (s.split === "fit" && this.fits(w, h))) return { x: [], y: [] };
@@ -690,7 +695,7 @@ class Maker {
     const xs = [size.x0 - 5, ...cuts.x, size.x1 + 5];
     const ys = [size.y0 - 5, ...cuts.y, size.y1 + 5];
     const deep = s.base - KEY.cover;
-    let joint = s.joint;
+    let { joint } = this;
     if (joint === "keys" && deep < 0.8) {
       joint = "none";
       this.notes.push(
@@ -812,7 +817,7 @@ class Maker {
     ];
     // Rows are counted from the top, as one reads.
     const name = cols * rows > 1 ? `${rows - row}-${col + 1}` : "";
-    if (name !== "" && s.base >= 1.2) {
+    if (name !== "" && s.base >= 1.2 && s.style !== "lithophane") {
       const marks = [
         ...figures(name, 7, 1).map((l) => l.map(([x, y]): Vec2 => [x, y - 6])),
         ...figures("^", 7, 1).map((l) => l.map(([x, y]): Vec2 => [x, y + 6])),
@@ -996,8 +1001,7 @@ export async function build(
   let plan = planned(k, work, notes);
   const { size, top } = plan;
   const { s } = plan.m;
-  const flat = s.bend === 0 && s.style !== "lithophane";
-  const cuts = flat && !s.upright ? plan.m.cuts(size) : { x: [], y: [] };
+  const cuts = s.bend === 0 ? plan.m.cuts(size) : { x: [], y: [] };
   const count = (cuts.x.length + 1) * (cuts.y.length + 1);
   const slots: Slot[] = [];
   const volumes: number[] = [];

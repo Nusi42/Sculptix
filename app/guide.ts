@@ -69,6 +69,7 @@ export function instructions(name: string, s: Design, print: Print, picture: str
     ]);
   const mixing = built.slots.some((x) => x.shares);
   const body = s.filaments[s.bodyFilament];
+  const joint = s.style === "lithophane" ? "none" : s.joint;
   const tiles = built.pieces.filter((p) => /^Relief \d+-\d+$/.test(p.name));
   const grid = tiles.map((p) => (/(\d+)-(\d+)/.exec(p.name) ?? []).slice(1).map(Number));
   const rows = Math.max(0, ...grid.map(([r]) => r));
@@ -183,9 +184,14 @@ export function instructions(name: string, s: Design, print: Print, picture: str
           h(
             "p",
             {},
-            t(
-              "This is how the tiles lie, seen from the front. The number is on the back of each; the arrow points up.",
-            ),
+            // As in the engine, which leaves the numbers off what is thin or lit from behind.
+            s.base >= 1.2 && s.style !== "lithophane"
+              ? t(
+                  "This is how the tiles lie, seen from the front. The number is on the back of each; the arrow points up.",
+                )
+              : t(
+                  "This is how the tiles lie, seen from the front. They have no numbers: mark each one when it comes off its plate.",
+                ),
           ),
           table(
             ["", ...Array.from({ length: cols }, (_, c) => String(c + 1))],
@@ -195,15 +201,15 @@ export function instructions(name: string, s: Design, print: Print, picture: str
             ]),
           ),
           list(
-            s.joint === "keys"
+            joint === "keys"
               ? t(
                   "Lay the tiles face down on something flat and press the keys of each into the gaps of the next, from above.",
                 )
-              : s.joint === "click"
+              : joint === "click"
                 ? t(
                     "Lay the tiles face down on something flat. Push the tiles of each row together until the tabs click, then the rows.",
                   )
-                : s.joint === "pins"
+                : joint === "pins"
                   ? t(
                       "Cut 1.75 mm filament into bits of 15 mm and put them into the holes in the edges.",
                     )

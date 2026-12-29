@@ -945,7 +945,9 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
       which.setAttribute("aria-label", `${t("Printer")}: ${which.textContent}`);
     }),
   );
-  const flat = () => d().bend === 0 && d().style !== "lithophane";
+  const flat = () => d().bend === 0;
+  // A lithophane is too thin for joints, and light would show them.
+  const thick = () => flat() && d().style !== "lithophane";
   return h(
     "div",
     {},
@@ -978,7 +980,59 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
       "plates",
       t("Plates"),
       true,
-      setting("copies", t("How many"), 1, { far: 12 }),
+      rows.shownWhen(
+        h("p", { class: "help" }, t("Bent objects are not split and have no pieces of their own.")),
+        () => !flat(),
+      ),
+      rows.list(
+        t("Split into tiles"),
+        () => [
+          ["fit", t("Only if too large")],
+          ["own", t("As many as I say")],
+          ["none", t("Never")],
+        ],
+        () => d().split,
+        (split) => {
+          set({ split });
+        },
+        { when: () => flat() },
+      ),
+      setting("across", t("Tiles side by side"), 1, {
+        far: 8,
+        when: () => flat() && d().split === "own",
+      }),
+      setting("down", t("Tiles below each other"), 1, {
+        far: 8,
+        when: () => flat() && d().split === "own",
+      }),
+      iconRow(
+        t("Joints"),
+        [
+          ["keys", "joint-keys", t("Keys, hidden in the back")],
+          ["click", "joint-click", t("Tabs that click in")],
+          ["pins", "joint-pins", t("Holes for bits of filament")],
+          ["none", "joint-none", t("None, just glue")],
+        ],
+        () => d().joint,
+        (joint) => {
+          set({ joint });
+        },
+        { when: () => thick() && d().split !== "none" },
+      ),
+      setting("play", t("Play in the joints"), 0.01, {
+        when: thick,
+        unit: "mm",
+        help: t("Also around layers that are pieces of their own."),
+      }),
+      rows.onOff(
+        t("Seams keep off my layers"),
+        () => d().hideSeams,
+        (hideSeams) => {
+          set({ hideSeams });
+        },
+        { when: () => flat() && d().split !== "none" },
+      ),
+      setting("copies", t("Copies"), 1, { far: 12 }),
       rows.onOff(
         t("Every part on a plate of its own"),
         () => d().apart,
@@ -996,54 +1050,6 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
           when: () => d().bend === 0,
           help: t("Slower, but slopes get smoother. Best for lithophanes."),
         },
-      ),
-      rows.list(
-        t("Split into tiles"),
-        () => [
-          ["fit", t("Only if too large")],
-          ["own", t("As many as I say")],
-          ["none", t("Never")],
-        ],
-        () => d().split,
-        (split) => {
-          set({ split });
-        },
-        { when: () => flat() && !d().upright },
-      ),
-      setting("across", t("Tiles side by side"), 1, {
-        far: 8,
-        when: () => flat() && d().split === "own" && !d().upright,
-      }),
-      setting("down", t("Tiles below each other"), 1, {
-        far: 8,
-        when: () => flat() && d().split === "own" && !d().upright,
-      }),
-      iconRow(
-        t("Joints"),
-        [
-          ["keys", "joint-keys", t("Keys, hidden in the back")],
-          ["click", "joint-click", t("Tabs that click in")],
-          ["pins", "joint-pins", t("Holes for bits of filament")],
-          ["none", "joint-none", t("None, just glue")],
-        ],
-        () => d().joint,
-        (joint) => {
-          set({ joint });
-        },
-        { when: () => flat() && d().split !== "none" && !d().upright },
-      ),
-      setting("play", t("Play in the joints"), 0.01, {
-        when: () => flat(),
-        unit: "mm",
-        help: t("Also around layers that are pieces of their own."),
-      }),
-      rows.onOff(
-        t("Seams keep off my layers"),
-        () => d().hideSeams,
-        (hideSeams) => {
-          set({ hideSeams });
-        },
-        { when: () => flat() && d().split !== "none" && !d().upright },
       ),
     ),
     // They come and go with what is computed, so nothing lies below them.

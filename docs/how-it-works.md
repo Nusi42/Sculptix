@@ -88,7 +88,9 @@ places are thinned out by at most 0.015 mm.
 
 **Tiles** are as many as the bed needs, or as many as you set. Joints need tiles of some size,
 33 mm for keys and 43 mm for tabs when a print is cut both ways; smaller tiles get none, and that
-is told.
+is told. Upright prints are split, too, with tiles no higher than the bed is wide or deep.
+Lithophanes get tiles without joints or numbers, as light would show them. Only bent objects stay
+whole.
 
 **Seams** go where they are seen least: not through your layers, and rather through busy
 parts of the picture than through a clear sky. Every tile has its row and column on its back.
