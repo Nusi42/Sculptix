@@ -232,3 +232,51 @@ test("the settings of a print stay in place while its facts are computed", async
   await expect(page.locator("#facts b")).toBeVisible({ timeout: 40_000 });
   expect(await top()).toBe(before);
 });
+
+for (const [width, height] of [
+  [1280, 420],
+  [390, 700],
+])
+  test(`a control at the end of the panel stays put when rows below it go: ${width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(PAGE);
+    await expect(page.locator("#name")).toHaveValue(/./);
+    const panel = page.locator("#settings");
+    /** As far as the control stays in sight; typing would scroll to it otherwise. */
+    const toEnd = async (control: ReturnType<typeof page.locator>) => {
+      await panel.evaluate((e) => {
+        e.scrollTo(0, e.scrollHeight);
+      });
+      await control.scrollIntoViewIfNeeded();
+    };
+    const y = async (what: ReturnType<typeof page.locator>) => (await what.boundingBox())?.y ?? -1;
+
+    await page.locator("[data-step=object]").click();
+    await page.getByRole("radio", { name: "Magnets" }).check();
+    const bend = page.getByRole("textbox", { name: "Bend around" });
+    await bend.focus();
+    await toEnd(bend);
+    const before = await y(bend);
+    await bend.fill("90");
+    await bend.press("Enter");
+    await expect(page.getByLabel("Print a stand")).toBeHidden();
+    expect(Math.abs((await y(bend)) - before)).toBeLessThanOrEqual(1);
+
+    // The colours shown change later, once the preview is computed.
+    await page.locator("[data-step=colours]").click();
+    await page.getByRole("button", { name: "Coloured areas" }).click();
+    const legend = page.locator("#legend");
+    await expect(legend.locator("span")).toHaveCount(6);
+    const base = page.getByLabel("Filament of the base");
+    const colours = page.getByRole("textbox", { name: "Colours", exact: true });
+    await expect(base).toBeVisible();
+    await colours.focus();
+    await toEnd(colours);
+    const at = await y(colours);
+    await colours.fill("2");
+    await colours.press("Enter");
+    await expect(legend.locator("span")).toHaveCount(2);
+    expect(Math.abs((await y(colours)) - at)).toBeLessThanOrEqual(1);
+  });

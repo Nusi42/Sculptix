@@ -280,7 +280,7 @@ async function showPreview(): Promise<void> {
     view.setHeights(p.heights);
     showPaint();
     showMarks();
-    showLegend();
+    still(showLegend);
     if (print && printed === w) showScene();
   } finally {
     done();
@@ -320,7 +320,7 @@ async function makePrint(): Promise<void> {
     print = await printOf(sourceOf(w));
     printed = w;
     showScene();
-    showFacts();
+    still(showFacts);
   } finally {
     clearInterval(clock);
     done();
@@ -800,7 +800,9 @@ const actions: Actions = {
   },
   selectLayer: (index) => {
     tools.flash(work().labels.map((l) => (l === index ? 1 : 0)));
-    rows.sync(settings);
+    still(() => {
+      rows.sync(settings);
+    });
   },
   clearEdits: () => {
     if (!work().edit.some((v) => v !== 0)) return;
@@ -828,7 +830,7 @@ const actions: Actions = {
         print = card;
         printed = work();
         showScene();
-        showFacts();
+        still(showFacts);
         saveFile(
           await slow.ask({
             do: "save",
@@ -980,6 +982,8 @@ const panels: Record<Step, HTMLElement> = {
 };
 settings.setAttribute("aria-label", t("Settings"));
 settings.append(...Object.values(panels));
+/** Everything that shows the settings anew goes through this: the control in use stays put. */
+const still = page.steady(settings);
 
 const stepButtons = STEPS.map(([value, name], i) => {
   const b = button(
@@ -1309,7 +1313,9 @@ onChange((what) => {
   }
   lastPicture = w.picture;
   showBrief();
-  rows.sync(settings);
+  still(() => {
+    rows.sync(settings);
+  });
   rows.sync(printing);
   nameField.value = w.name;
   undoButton.disabled = !canUndo();

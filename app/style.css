@@ -133,6 +133,12 @@ main {
   border-inline-end: 1px solid var(--line);
   padding: 12px 6px 40px 14px;
 }
+/* Room at the end that `steady` asks for, so the control in use stays put. */
+#settings::after {
+  content: "";
+  display: block;
+  height: var(--spare, 0);
+}
 .row {
   grid-template-columns: minmax(0, 1fr) 176px;
 }

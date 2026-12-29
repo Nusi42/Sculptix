@@ -7,8 +7,8 @@ import { extname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { PRINTERS } from "../kit/print/printers.ts";
 import { readProject } from "../engine/project.ts";
-import { decodePng } from "../kit/readme/gif.ts";
 import { unzip } from "../kit/print/zip.ts";
+import { alike } from "../kit/testing/pictures.ts";
 
 /** The program for the disk, with the AI inside. */
 const WHOLE = pathToFileURL("dist/index.html").href;
@@ -484,13 +484,6 @@ test("plus zooms once, whether the view or the page has the keyboard", async ({ 
   expect(await nearness()).toBeLessThan(130);
 });
 
-/** How far two pictures of the same size are apart at most, of 255. */
-function apart(a: Buffer, b: Buffer): number {
-  const [x, y] = [decodePng(a).data, decodePng(b).data];
-  expect(x.length).toBe(y.length);
-  return x.reduce((most, v, i) => Math.max(most, Math.abs(v - y[i])), 0);
-}
-
 test("the view comes back when the graphics card was taken away", async ({ page }) => {
   const errors = await open(page);
   await page.locator("[data-step=relief]").click();
@@ -513,10 +506,9 @@ test("the view comes back when the graphics card was taken away", async ({ page 
         kept.card?.[way]();
       });
     }, way);
-    if (way === "loseContext") expect(apart(await look(), before)).toBeGreaterThan(20);
+    if (way === "loseContext") expect(alike(await look(), before, 20)).toBe(false);
   }
-  // The card may round the last of 255 steps differently.
-  expect(apart(await look(), before)).toBeLessThanOrEqual(2);
+  expect(alike(await look(), before)).toBe(true);
   expect(errors).toEqual([]);
 });
 

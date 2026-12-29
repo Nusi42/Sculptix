@@ -160,3 +160,41 @@ export function keepOffline(): void {
   if ("serviceWorker" in navigator && isSecureContext && location.protocol.startsWith("http"))
     navigator.serviceWorker.register("./sw.js").catch(() => undefined);
 }
+
+/**
+ * Keeps the control in use where it is on the screen while `change` shows the settings in
+ * `panel` anew: when rows below it go, a panel scrolled to its end gets shorter and would
+ * drop it from under the pointer. The panel keeps as much room at its end as that takes,
+ * until it is scrolled away. No cure for rows that come and go above a control: what
+ * decides belongs above what it decides.
+ */
+export function steady(panel: HTMLElement): (change: () => void) => void {
+  let used: Element | undefined;
+  let spare = 0;
+  const keep = (px: number) => {
+    spare = Math.max(0, Math.ceil(px));
+    panel.style.setProperty("--spare", `${spare}px`);
+  };
+  const below = () => panel.scrollHeight - panel.clientHeight - panel.scrollTop;
+  // The browser's own way to do this would correct a second time.
+  panel.style.overflowAnchor = "none";
+  for (const event of ["pointerdown", "focusin", "keydown"])
+    panel.addEventListener(event, (e) => (used = e.target as Element), true);
+  panel.addEventListener("scroll", () => {
+    if (spare === 0) return;
+    if (panel.scrollTop <= 0) keep(0);
+    else if (below() > 1) keep(spare - below());
+  });
+  return (change) => {
+    const top = () => (used?.isConnected && used.checkVisibility() ? used : undefined);
+    const one = top();
+    const before = one?.getBoundingClientRect().top;
+    change();
+    if (before === undefined || top() !== one || !one) return;
+    const moved = one.getBoundingClientRect().top - before;
+    if (Math.abs(moved) < 1) return;
+    // Twice: the first may only fill a panel that is longer than what is in it.
+    for (let i = 0; i < 2 && moved > below(); i++) keep(spare + moved - below());
+    panel.scrollTop += moved;
+  };
+}

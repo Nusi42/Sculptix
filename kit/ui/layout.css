@@ -17,6 +17,12 @@ main {
   border-inline-end: 1px solid var(--line);
   padding: 10px 6px 30px 14px;
 }
+/* Room at the end that `steady` in page.ts asks for. */
+#settings::after {
+  content: "";
+  display: block;
+  height: var(--spare, 0);
+}
 #stage {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
