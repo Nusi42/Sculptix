@@ -31,7 +31,8 @@ export const CHOICES = {
   style: ["one", "areas", "bands", "layers", "nozzle", "lithophane"],
   follow: ["picture", "relief"],
   change: ["printer", "hand"],
-  joint: ["keys", "pins", "none"],
+  split: ["fit", "own", "none"],
+  joint: ["keys", "click", "pins", "none"],
 } as const;
 
 export type Choice<K extends keyof typeof CHOICES> = (typeof CHOICES)[K][number];
@@ -93,7 +94,11 @@ export interface Design {
   printer: string;
   bedWidth: number;
   bedDepth: number;
-  split: boolean;
+  /** What does not fit the bed, into as many tiles as set, or never. */
+  split: Choice<"split">;
+  /** How many tiles, when set. */
+  across: number;
+  down: number;
   joint: Choice<"joint">;
   play: number;
   hideSeams: boolean;
@@ -101,6 +106,8 @@ export interface Design {
   /** Room at the back of the bed for the tower that a slicer adds for colour changes. */
   tower: boolean;
   copies: number;
+  /** No two parts share a plate. */
+  apart: boolean;
 }
 
 export const DEFAULTS: Design = {
@@ -144,16 +151,19 @@ export const DEFAULTS: Design = {
   layer: 0.12,
   first: 0.2,
   fineness: 0.4,
-  printer: "Bambu Lab A1",
-  bedWidth: 256,
-  bedDepth: 256,
-  split: true,
+  printer: "",
+  bedWidth: 250,
+  bedDepth: 250,
+  split: "fit",
+  across: 2,
+  down: 2,
   joint: "keys",
   play: 0.12,
   hideSeams: true,
   upright: false,
   tower: true,
   copies: 1,
+  apart: false,
 };
 
 /** What a number may be. */
@@ -167,7 +177,7 @@ export const LIMITS = {
   detail: [0, 1.5],
   smooth: [0, 1],
   curve: [-2, 2],
-  width: [20, 2000],
+  width: [20, 3000],
   base: [0.4, 20],
   corner: [0, 200],
   frameWidth: [1, 60],
@@ -185,8 +195,10 @@ export const LIMITS = {
   layer: [0.04, 0.6],
   first: [0.08, 0.8],
   fineness: [0.1, 2],
-  bedWidth: [60, 1000],
-  bedDepth: [60, 1000],
+  bedWidth: [60, 3000],
+  bedDepth: [60, 3000],
+  across: [1, 20],
+  down: [1, 20],
   play: [0, 0.6],
   copies: [1, 50],
 } as const satisfies Partial<Record<keyof Design, readonly [number, number]>>;
@@ -219,7 +231,16 @@ export function readDesign(from: unknown): Design {
     } else if (typeof usual === "boolean") out[key] = typeof v === "boolean" ? v : usual;
   }
   out.printer = typeof given.printer === "string" ? given.printer.slice(0, 80) : DEFAULTS.printer;
-  const whole = ["frameFilament", "bodyFilament", "colours", "speck", "stack", "copies"];
+  const whole = [
+    "frameFilament",
+    "bodyFilament",
+    "colours",
+    "speck",
+    "stack",
+    "copies",
+    "across",
+    "down",
+  ];
   for (const key of whole) out[key] = Math.round(out[key] as number);
 
   const filaments = list(given.filaments)

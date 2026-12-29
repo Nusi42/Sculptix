@@ -69,6 +69,8 @@ export function layOut(
   pieces: readonly Pick<Piece, "size" | "count">[],
   bed: { width: number; depth: number },
   copies = 1,
+  /** Every piece on a plate of its own. */
+  apart = false,
 ): Layout {
   const all = pieces.flatMap((p, i) =>
     Array.from({ length: p.count * copies }, () => ({ piece: i, w: p.size[0], h: p.size[1] })),
@@ -91,7 +93,7 @@ export function layOut(
             best = { plate, s, turned, left };
         }
     };
-    plates.forEach(look);
+    if (!apart) plates.forEach(look);
     if (!best) {
       plates.push(fresh());
       look(plates[plates.length - 1], plates.length - 1);

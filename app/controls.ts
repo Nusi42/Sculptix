@@ -133,9 +133,10 @@ export const setting = (
   );
 };
 
+/** A list to choose from. A third text is the heading that an entry is listed under. */
 export function selectRow<T extends string>(
   label: string,
-  options: () => readonly (readonly [T, string])[],
+  options: () => readonly (readonly [value: T, text: string, group?: string])[],
   get: () => T,
   put: (v: T) => void,
   o: RowOptions = {},
@@ -148,8 +149,16 @@ export function selectRow<T extends string>(
   const sync = () => {
     const all = options();
     const key = JSON.stringify(all);
-    if (key !== made)
-      select.replaceChildren(...all.map(([value, text]) => h("option", { value }, text)));
+    if (key !== made) {
+      select.replaceChildren();
+      let into: HTMLElement = select;
+      for (const [value, text, group] of all) {
+        if (group === undefined) into = select;
+        else if (into.getAttribute("label") !== group)
+          select.append((into = h("optgroup", { label: group })));
+        into.append(h("option", { value }, text));
+      }
+    }
     made = key;
     select.value = get();
   };

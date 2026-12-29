@@ -73,9 +73,10 @@ says how much to cut off first.
 
 ### Larger than your printer
 
-Sculptix splits what does not fit, away from the things that matter in the picture. The tiles click
-together with keys hidden in the back, and each has its place written there. Everything is laid
-out on as few plates as possible.
+Up to 3 m wide: Sculptix splits what does not fit, or into as many tiles as you like, away from the
+things that matter in the picture. The tiles hold together with keys or with tabs that click in, both
+hidden in the back, and each has its place written there. Everything is laid out on as few plates as
+possible, or every part on its own; every plate is a file.
 
 <img src="docs/media/plates.gif" alt="The relief is made 480 mm wide, is split into tiles, and the tiles are shown on their print plates." width="100%">
 
@@ -91,7 +92,7 @@ out on as few plates as possible.
   - a printable **test card** to measure how well your filaments cover
 - **Shapes**: rectangle, rounded, circle, oval, hexagon, heart, arch, or around the thing itself
 - **Frames**, keyholes, magnets, a loop, a stand, or bent up to almost a whole cylinder
-- **Plates** for many printers from a list, or your own bed size, with keys or pins between tiles, copies,
+- **Plates** for many printers from a list, or your own bed size, with keys, tabs that click in or pins between tiles, copies,
   and room for the prime tower
 - **Files**: 3MF with a filament for each body, STL, OBJ, a 16-bit depth map, and **instructions** with
   the filament changes, the slicer settings and how it all goes together

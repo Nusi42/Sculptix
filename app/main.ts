@@ -214,7 +214,8 @@ const stopPrint = (): void => {
 async function printOf(from: Source): Promise<Print> {
   const { design: s, picture } = from;
   const high = (s.width * picture.height) / picture.width;
-  const tiled = s.split && (s.width > s.bedWidth || high > s.bedDepth);
+  const tiled =
+    s.split === "own" || (s.split === "fit" && (s.width > s.bedWidth || high > s.bedDepth));
   stopHelpers();
   const desks = tiled ? [slow, ...helpers] : [slow];
   try {
@@ -225,7 +226,8 @@ async function printOf(from: Source): Promise<Print> {
     // They would keep their memory.
     stopHelpers();
     const built = gathered(shares.map((p) => p.built));
-    return { built, layout: layOut(built.pieces, bedFor(s), s.copies), bands: shares[0].bands };
+    const layout = layOut(built.pieces, bedFor(s), s.copies, s.apart);
+    return { built, layout, bands: shares[0].bands };
   } catch (e) {
     // Without one share the others are of no use.
     if (!(e instanceof Superseded)) stopPrint();

@@ -69,6 +69,27 @@ const EXACT = 0.015;
 const LAP = 0.8;
 const KEYHOLE = { base: 3.6, wide: 4.4, head: 9, lip: 1.2, room: 1.8, long: 8 };
 const KEY = { neck: 7, head: 11, long: 6, every: 45, cover: 0.8 };
+/** Two springy prongs, `thick` wide, whose `barb`s catch in the next tile. */
+const TAB = { neck: 8, head: 9.2, long: 14, every: 60, thick: 1.6, barb: 0.6, play: 0.25 };
+/** The shape of a joint that reaches along x into the next tile, and of its pocket. */
+export function tabShape(): { tab: Vec2[]; pocket: Vec2[] } {
+  const { neck, head, long, thick } = TAB;
+  const side: Vec2[] = [
+    [-0.5, neck / 2],
+    [long - 3.6, neck / 2],
+    // Steeper on the way out than on the way in.
+    [long - 3, head / 2],
+    [long - 2.4, head / 2],
+    [long, neck / 2 - 0.6],
+  ];
+  const inner = neck / 2 - thick;
+  const half: Vec2[] = [...side, [long, inner], [0.5, inner]];
+  const both = (line: Vec2[]): Vec2[] => [
+    ...line.map(([x, y]): Vec2 => [x, -y]),
+    ...[...line].reverse(),
+  ];
+  return { tab: both(half), pocket: both(side) };
+}
 /** Outlines that nowhere bend inwards. */
 const CONVEX = new Set(["rectangle", "rounded", "circle", "oval", "hexagon", "arch"]);
 const PIN = { width: 2, deep: 8, base: 3.4, every: 50 };
@@ -597,12 +618,12 @@ class Maker {
   /** The lines the object is cut along so that every tile fits the bed. */
   cuts(size: Window): { x: number[]; y: number[] } {
     const { s } = this;
-    const room = s.joint === "keys" ? KEY.long + 1 : 0;
-    const most = (bed: number) => bed - 2 * MARGIN - room;
+    const long = s.joint === "keys" ? KEY.long : s.joint === "click" ? TAB.long : -1;
+    const most = (bed: number) => bed - 2 * MARGIN - (long + 1);
     const [w, h] = [size.x1 - size.x0, size.y1 - size.y0];
-    if (!s.split || this.fits(w, h)) return { x: [], y: [] };
-    const along = (low: number, long: number, bed: number, upright: boolean): number[] => {
-      const n = Math.ceil(long / most(bed) - 1e-6);
+    if (s.split === "none" || (s.split === "fit" && this.fits(w, h))) return { x: [], y: [] };
+    const needed = (long: number, bed: number) => Math.ceil(long / most(bed) - 1e-6);
+    const along = (low: number, long: number, bed: number, n: number, upright: boolean) => {
       const each = long / n;
       const slack = Math.min((most(bed) - each) / 2, each * 0.18);
       return Array.from({ length: n - 1 }, (_, i) => {
@@ -622,10 +643,15 @@ class Maker {
     ].map(([bw, bd]) => ({
       bw,
       bd,
-      n: Math.ceil(w / most(bw) - 1e-6) * Math.ceil(h / most(bd) - 1e-6),
+      cols: s.split === "own" ? s.across : needed(w, bw),
+      rows: s.split === "own" ? s.down : needed(h, bd),
     }));
-    const { bw, bd } = beds[1].n < beds[0].n ? beds[1] : beds[0];
-    return { x: along(size.x0, w, bw, true), y: along(size.y0, h, bd, false) };
+    const count = (b: (typeof beds)[0]) => b.cols * b.rows;
+    // Tiles of a set number may fit only when they are turned.
+    const fit = beds.filter((b) => w / b.cols <= most(b.bw) && h / b.rows <= most(b.bd));
+    const [first, other] = fit.length === 1 ? [fit[0], fit[0]] : beds;
+    const { bw, bd, cols, rows } = count(other) < count(first) ? other : first;
+    return { x: along(size.x0, w, bw, cols, true), y: along(size.y0, h, bd, rows, false) };
   }
 
   whole(): Window {
@@ -671,6 +697,28 @@ class Maker {
         note("The base is too thin for keys between the tiles: make it 1.6 mm or more."),
       );
     }
+    if (joint === "click" && deep < 0.8) {
+      joint = "none";
+      this.notes.push(
+        note("The base is too thin for tabs between the tiles: make it 1.6 mm or more."),
+      );
+    }
+    const form = joint === "click" ? TAB : KEY;
+    // Joints from two sides would meet in the corner of a small tile.
+    const least =
+      cuts.x.length > 0 && cuts.y.length > 0 ? form.long * 2 + form.head + 5 : form.long + 5;
+    const smallest = Math.min(
+      ...[
+        [size.x0, ...cuts.x, size.x1],
+        [size.y0, ...cuts.y, size.y1],
+      ].flatMap((at) => at.slice(1).map((v, i) => (at.length > 2 ? v - at[i] : Infinity))),
+    );
+    if (joint !== "none" && smallest < least) {
+      joint = "none";
+      this.notes.push(
+        note("The tiles are too small for these joints, which need {0} mm.", Math.ceil(least)),
+      );
+    }
     if (joint === "pins" && s.base < PIN.base) {
       joint = "none";
       this.notes.push(
@@ -682,22 +730,23 @@ class Maker {
     const places = (at: number, from: number, to: number, upright: boolean, every: number) => {
       const [a, b] = [Math.max(from, 0), Math.min(to, upright ? this.high : this.wide)];
       const n = Math.max(1, Math.round((b - a) / every));
-      const reach = KEY.long + 2;
+      const reach = form.long + 2;
       return Array.from({ length: n }, (_, i) => a + ((i + 0.5) / n) * (b - a)).filter((v) =>
         [-reach, 0, reach].every((d) =>
-          [-KEY.head / 2, KEY.head / 2].every((e) =>
+          [-form.head / 2, form.head / 2].every((e) =>
             upright ? inside(solid, at + d, v + e) : inside(solid, v + e, at + d),
           ),
         ),
       );
     };
-    const key = (at: number, v: number, upright: boolean): Vec2[] => {
-      const shape: Vec2[] = [
-        [-0.5, -KEY.neck / 2],
-        [KEY.long, -KEY.head / 2],
-        [KEY.long, KEY.head / 2],
-        [-0.5, KEY.neck / 2],
-      ];
+    const dovetail: Vec2[] = [
+      [-0.5, -KEY.neck / 2],
+      [KEY.long, -KEY.head / 2],
+      [KEY.long, KEY.head / 2],
+      [-0.5, KEY.neck / 2],
+    ];
+    const { tab, pocket } = joint === "click" ? tabShape() : { tab: dovetail, pocket: dovetail };
+    const there = (shape: Vec2[], at: number, v: number, upright: boolean): Vec2[] => {
       return upright
         ? shape.map(([x, y]) => [at + x, v + y])
         : shape.map(([x, y]) => [v - y, at + x]);
@@ -710,17 +759,22 @@ class Maker {
     let space: Manifold;
     const right = col < cols - 1;
     const up = row < rows - 1;
-    if (joint === "keys") {
+    if (joint === "keys" || joint === "click") {
+      const { every } = form;
       const out = [
-        ...(right ? places(x1, y0, y1, true, KEY.every).map((v) => key(x1, v, true)) : []),
-        ...(up ? places(y1, x0, x1, false, KEY.every).map((v) => key(y1, v, false)) : []),
+        ...(right ? places(x1, y0, y1, true, every).map((v) => there(tab, x1, v, true)) : []),
+        ...(up ? places(y1, x0, x1, false, every).map((v) => there(tab, y1, v, false)) : []),
       ];
       const into = [
-        ...(col > 0 ? places(x0, y0, y1, true, KEY.every).map((v) => key(x0, v, true)) : []),
-        ...(row > 0 ? places(y0, x0, x1, false, KEY.every).map((v) => key(y0, v, false)) : []),
+        ...(col > 0 ? places(x0, y0, y1, true, every).map((v) => there(pocket, x0, v, true)) : []),
+        ...(row > 0
+          ? places(y0, x0, x1, false, every).map((v) => there(pocket, y0, v, false))
+          : []),
       ];
+      // With more play than this, the barbs would no longer catch.
+      const play = joint === "click" ? Math.min(s.play, TAB.play) : s.play;
       const pockets =
-        into.length > 0 ? k.CrossSection.nonZero(into).offset(s.play, "Miter") : undefined;
+        into.length > 0 ? k.CrossSection.nonZero(into).offset(play, "Miter") : undefined;
       const upper = pockets ? own.subtract(pockets) : own;
       const lower = out.length > 0 ? upper.add(k.CrossSection.nonZero(out)) : upper;
       space = k.Manifold.union([
@@ -766,7 +820,7 @@ class Maker {
       const flat = k.CrossSection.nonZero(marks.map((l) => (turnsLeft(l) ? l : l.reverse())));
       space = space.subtract(this.block(flat, -2, 0.4));
     }
-    const R = KEY.long + 2;
+    const R = TAB.long + 2;
     const window = { x0: x0 - R, y0: y0 - R, x1: x1 + R, y1: y1 + R };
     return { name, space, window };
   }

@@ -6,6 +6,7 @@ import { SETS } from "./filaments.ts";
 import { bedFor, layOut } from "./plates.ts";
 import { plainLayer } from "./relief.ts";
 import { design, made, volumeOf, wasm } from "./testing.ts";
+import { loadKernel } from "./kernel.ts";
 import { gathered, settled, type Built } from "./build.ts";
 
 /** Every part is closed and stands on the plate, and the volumes are what is told. */
@@ -52,10 +53,10 @@ for (const [name, part] of Object.entries(styles))
     else assert.equal(built.pieces[0].parts.length, 1);
   });
 
-for (const joint of ["keys", "pins", "none"] as const)
+for (const joint of ["keys", "click", "pins", "none"] as const)
   test(`what is too large is split, and every tile fits: ${joint}`, async () => {
-    const whole = sound((await made({ split: false })).built);
-    const { built, s } = await made({ bedWidth: 62, bedDepth: 62, joint, split: true });
+    const whole = sound((await made({ split: "none" })).built);
+    const { built, s } = await made({ bedWidth: 62, bedDepth: 62, joint });
     const v = sound(built);
     assert.ok(built.pieces.filter((p) => p.name.startsWith("Relief")).length >= 2);
     for (const p of built.pieces) assert.ok(p.size[0] <= 62 && p.size[1] <= 62, p.name);
@@ -66,6 +67,36 @@ for (const joint of ["keys", "pins", "none"] as const)
       built.pieces.reduce((n, p) => n + p.count, 0),
     );
   });
+
+test("a print is split into as many tiles as asked for, each on its own plate if wanted", async () => {
+  const { built, s } = await made({ width: 160, split: "own", across: 3, down: 2, apart: true });
+  sound(built);
+  assert.equal(built.pieces.length, 6);
+  assert.deepEqual(built.notes, []);
+  assert.equal(layOut(built.pieces, bedFor(s), 2, s.apart).plates, 12);
+  assert.equal(layOut(built.pieces, bedFor(s)).plates, 1);
+});
+
+test("tabs lie free in the next tile, and catch when it is pulled away", async () => {
+  const { built } = await made({ width: 160, split: "own", across: 2, down: 1, joint: "click" });
+  const k = await loadKernel(wasm);
+  const [left, right] = built.pieces.map((p) => {
+    const { positions, triangles } = p.parts[0];
+    const mesh = new k.Mesh({ numProp: 3, vertProperties: positions, triVerts: triangles });
+    mesh.merge();
+    return new k.Manifold(mesh).translate(p.at ?? [0, 0, 0]);
+  });
+  const shared = (x: number, z = 0) => left.intersect(right.translate(x, 0, z)).volume();
+  assert.ok(shared(0) < 0.01, String(shared(0)));
+  assert.ok(shared(1) > 0.3, String(shared(1)));
+  assert.ok(shared(16) < 0.01, String(shared(16)));
+});
+
+test("tiles too small for their joints get none, and that is told", async () => {
+  const { built } = await made({ split: "own", across: 4, down: 4, joint: "click" });
+  sound(built);
+  assert.ok(built.notes.some((n) => n.text.includes("too small")));
+});
 
 test("frame, hanging, stand, shapes and bending give closed solids", async () => {
   const parts: Partial<Design>[] = [

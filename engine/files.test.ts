@@ -112,7 +112,7 @@ test("a design from elsewhere is made possible", () => {
     layers: [{ lift: 99, piece: true }],
     bands: [{ filament: 5, from: 3.4 }, null],
   });
-  assert.equal(odd.width, 2000);
+  assert.equal(odd.width, 3000);
   assert.equal(odd.depth, DEFAULTS.depth);
   assert.equal(odd.style, "one");
   assert.equal(odd.filaments.length, 1);

@@ -199,11 +199,15 @@ export function instructions(name: string, s: Design, print: Print, picture: str
               ? t(
                   "Lay the tiles face down on something flat and press the keys of each into the gaps of the next, from above.",
                 )
-              : s.joint === "pins"
+              : s.joint === "click"
                 ? t(
-                    "Cut 1.75 mm filament into bits of 15 mm and put them into the holes in the edges.",
+                    "Lay the tiles face down on something flat. Push the tiles of each row together until the tabs click, then the rows.",
                   )
-                : t("Lay the tiles face down on something flat."),
+                : s.joint === "pins"
+                  ? t(
+                      "Cut 1.75 mm filament into bits of 15 mm and put them into the holes in the edges.",
+                    )
+                  : t("Lay the tiles face down on something flat."),
             t("A little glue in the seams holds it for good."),
           ),
         )

@@ -207,6 +207,35 @@ test("large prints are split, one file for each plate", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("a small print is split when asked, and its tiles click together", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "print");
+  await page.getByLabel("Split into tiles").selectOption("own");
+  await page.getByLabel("Joints", { exact: true }).selectOption("click");
+  await expect(page.locator("#facts")).toContainText("Parts: 4. Plates: 1.");
+  await page.getByText("Every part on a plate of its own").click();
+  await expect(page.locator("#facts")).toContainText("Parts: 4. Plates: 4.");
+  const file = await saved(page, () => page.locator("#save-3mf").click());
+  expect((await unzip(file.bytes)).size).toBe(4);
+  expect(errors).toEqual([]);
+});
+
+test("the printer sets the bed, and another bed is another printer", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "print");
+  const list = page.getByLabel("Printer", { exact: true });
+  await expect(list.locator("option:checked")).toHaveText("Not in the list");
+  await expect(list.locator("optgroup")).toHaveCount(Object.keys(PRINTERS).length);
+  await list.selectOption("Prusa XL");
+  const width = page.getByRole("spinbutton", { name: "Print bed width" });
+  await expect(width).toHaveValue("360");
+  await width.fill("340");
+  await width.press("Enter");
+  await expect(list).toHaveValue("");
+  await expect(width).toHaveValue("340");
+  expect(errors).toEqual([]);
+});
+
 test("the test card, the depth map and the STL are saved", async ({ page }) => {
   const errors = await open(page);
   await go(page, "colours");
@@ -288,6 +317,7 @@ test("every text goes through the translation", async ({ page }) => {
       if (parentElement?.closest("script,style,pre,#language,#about summary,#about h2,h1"))
         continue;
       // What the user has named, and what is called the same everywhere.
+      if (parentElement?.closest("optgroup")?.label) continue;
       if (names.some((n) => text.startsWith(n))) continue;
       if (/⟦.*⟧/s.test(text)) continue;
       out.push(text);

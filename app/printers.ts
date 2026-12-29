@@ -97,3 +97,9 @@ export function bedOf(id: string): Pick<Design, "bedWidth" | "bedDepth"> | undef
   const p = ALL.find((one) => one.id === id);
   return p && { bedWidth: p.width, bedDepth: p.depth };
 }
+
+/** The printer the list shows: the chosen one, unless its bed was changed since. */
+export function printerOf(s: Pick<Design, "printer" | "bedWidth" | "bedDepth">): string {
+  const its = bedOf(s.printer);
+  return its?.bedWidth === s.bedWidth && its.bedDepth === s.bedDepth ? s.printer : "";
+}

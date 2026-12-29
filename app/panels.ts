@@ -1,5 +1,6 @@
 // The settings, in the order the work goes: picture, relief, colours, object, print.
 import {
+  LIMITS,
   DEFAULTS,
   MOST_FILAMENTS,
   MOST_LAYERS,
@@ -25,7 +26,7 @@ import {
 } from "./controls.ts";
 import { icon } from "./icons.ts";
 import { t } from "./lang.ts";
-import { bedOf, PRINTERS } from "./printers.ts";
+import { bedOf, printerOf, PRINTERS } from "./printers.ts";
 import { change, design, isOpen, set, setLayer, work } from "./state.ts";
 
 export interface Actions {
@@ -748,9 +749,9 @@ export function objectPanel(): HTMLElement {
         () => (isOpen() ? (d().width * work().picture.height) / work().picture.width : 100),
         (v) => {
           const w = (v * work().picture.width) / work().picture.height;
-          set({ width: Math.min(2000, Math.max(20, w)) }, "height");
+          set({ width: Math.min(LIMITS.width[1], Math.max(20, w)) }, "height");
         },
-        { min: 20, max: 2000, far: 600, step: 1, unit: "mm" },
+        { min: 20, max: LIMITS.width[1], far: 600, step: 1, unit: "mm" },
       ),
       setting("base", t("Thickness of the base"), 0.1, { far: 8, unit: "mm" }),
       setting("depth", t("Depth of the relief"), 0.1, { far: 20, unit: "mm" }),
@@ -895,26 +896,18 @@ export function printPanel(a: Actions, facts: HTMLElement): HTMLElement {
       selectRow(
         t("Printer"),
         () => [
-          ["", t("another one")],
+          ["", t("Not in the list")],
           ...Object.entries(PRINTERS).flatMap(([maker, all]) =>
-            all.map((p) => [`${maker} ${p.name}`, `${maker} ${p.name}`] as const),
+            all.map((p) => [`${maker} ${p.name}`, p.name, maker] as const),
           ),
         ],
-        () => (bedOf(d().printer) ? d().printer : ""),
+        () => printerOf(d()),
         (printer) => {
           set({ printer, ...bedOf(printer) });
         },
       ),
-      setting("bedWidth", t("Bed, width"), 1, {
-        when: () => !bedOf(d().printer),
-        far: 500,
-        unit: "mm",
-      }),
-      setting("bedDepth", t("Bed, depth"), 1, {
-        when: () => !bedOf(d().printer),
-        far: 500,
-        unit: "mm",
-      }),
+      setting("bedWidth", t("Print bed width"), 1, { far: 500, unit: "mm" }),
+      setting("bedDepth", t("Print bed depth"), 1, { far: 500, unit: "mm" }),
       setting("layer", t("Layer height"), 0.01, { far: 0.32, unit: "mm" }),
       setting("first", t("First layer"), 0.01, { far: 0.4, unit: "mm" }),
       setting("fineness", t("Finest detail"), 0.05, {
@@ -939,17 +932,38 @@ export function printPanel(a: Actions, facts: HTMLElement): HTMLElement {
       true,
       setting("copies", t("How many"), 1, { far: 12 }),
       switchRow(
-        t("Split what is too large"),
+        t("Every part on a plate of its own"),
+        () => d().apart,
+        (apart) => {
+          set({ apart });
+        },
+      ),
+      selectRow(
+        t("Split into tiles"),
+        () => [
+          ["fit", t("Only if too large")],
+          ["own", t("As many as I say")],
+          ["none", t("Never")],
+        ],
         () => d().split,
         (split) => {
           set({ split });
         },
         { when: () => flat() && !d().upright },
       ),
+      setting("across", t("Tiles side by side"), 1, {
+        far: 8,
+        when: () => flat() && d().split === "own" && !d().upright,
+      }),
+      setting("down", t("Tiles below each other"), 1, {
+        far: 8,
+        when: () => flat() && d().split === "own" && !d().upright,
+      }),
       selectRow(
         t("Joints"),
         () => [
           ["keys", t("Keys, hidden in the back")],
+          ["click", t("Tabs that click in")],
           ["pins", t("Holes for bits of filament")],
           ["none", t("None, just glue")],
         ],
@@ -957,7 +971,7 @@ export function printPanel(a: Actions, facts: HTMLElement): HTMLElement {
         (joint) => {
           set({ joint });
         },
-        { when: () => flat() && d().split && !d().upright },
+        { when: () => flat() && d().split !== "none" && !d().upright },
       ),
       setting("play", t("Play in the joints"), 0.01, {
         when: () => flat(),
@@ -970,7 +984,7 @@ export function printPanel(a: Actions, facts: HTMLElement): HTMLElement {
         (hideSeams) => {
           set({ hideSeams });
         },
-        { when: () => flat() && d().split && !d().upright },
+        { when: () => flat() && d().split !== "none" && !d().upright },
       ),
       switchRow(
         t("Print it upright"),

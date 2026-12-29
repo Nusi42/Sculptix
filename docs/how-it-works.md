@@ -66,16 +66,21 @@ does the rest with [Manifold](https://github.com/elalish/manifold), whose result
 always closed. A surface is built from at most 420,000 points; larger ones get coarser. Flat
 places are thinned out by at most 0.015 mm.
 
-| What           | Dimensions                                                                        |
-| -------------- | --------------------------------------------------------------------------------- |
-| Keyhole        | 9 mm for the screw's head, 4.4 mm slot, 8 mm long; needs a base of 3.6 mm         |
-| Magnets        | 0.2 mm wider than the magnet, 0.8 mm of base over it                              |
-| Loop           | Hole of 4.8 mm                                                                    |
-| Keys           | Dovetails 7 to 11 mm wide, 6 mm long, about every 45 mm, 0.8 mm under the surface |
-| Pins           | Holes of 2.1 mm, 8 mm deep in each tile, about every 50 mm; base of 3.4 mm        |
-| Play           | 0.12 mm around keys and around layers that are pieces of their own                |
-| Between pieces | 5 mm, and 4 mm to the edge of the bed                                             |
-| Prime tower    | 45 mm at the back of the bed stay free when the printer changes colours           |
+| What           | Dimensions                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------ |
+| Keyhole        | 9 mm for the screw's head, 4.4 mm slot, 8 mm long; needs a base of 3.6 mm                  |
+| Magnets        | 0.2 mm wider than the magnet, 0.8 mm of base over it                                       |
+| Loop           | Hole of 4.8 mm                                                                             |
+| Keys           | Dovetails 7 to 11 mm wide, 6 mm long, about every 45 mm, 0.8 mm under the surface          |
+| Tabs           | Two springy prongs, 14 mm long, with barbs of 0.6 mm, about every 60 mm                    |
+| Pins           | Holes of 2.1 mm, 8 mm deep in each tile, about every 50 mm; base of 3.4 mm                 |
+| Play           | 0.12 mm around keys, tabs (at most 0.25 mm) and around layers that are pieces of their own |
+| Between pieces | 5 mm, and 4 mm to the edge of the bed                                                      |
+| Prime tower    | 45 mm at the back of the bed stay free when the printer changes colours                    |
+
+**Tiles** are as many as the bed needs, or as many as you set. Joints need tiles of some size,
+33 mm for keys and 43 mm for tabs when a print is cut both ways; smaller tiles get none, and that
+is told.
 
 **Seams** go where they are seen least: not through your layers, and rather through busy
 parts of the picture than through a clear sky. Every tile has its row and column on its back.

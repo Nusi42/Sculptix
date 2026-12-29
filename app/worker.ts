@@ -121,7 +121,8 @@ function preview(from: Source): Preview {
   return { shape, heights, seen, bands, tones, counts, error, along };
 }
 
-const placed = (built: Built, s: Design): Layout => layOut(built.pieces, bedFor(s), s.copies);
+const placed = (built: Built, s: Design): Layout =>
+  layOut(built.pieces, bedFor(s), s.copies, s.apart);
 
 async function print(from: Source, share: Share): Promise<Print> {
   const { design, notes, paint, heights, light } = prepared(from);
