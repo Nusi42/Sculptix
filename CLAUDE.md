@@ -2,7 +2,9 @@
 
 Turns pictures into reliefs to 3D print, in one HTML file. `engine/` turns a
 picture and a design into heights, colours, solids and files and knows nothing
-of the page; `app/` is the page.
+of the page; `app/` is the page. `kit/` is a copy of Schichtarbeit, the parts
+shared with sister programs: never change it here, change it there and copy it
+again (`node kit/check.mjs` finds changes).
 
 - **Before you call something done**: `npm run check`. A change comes with its
   test, and with its doc: `docs/how-it-works.md` for

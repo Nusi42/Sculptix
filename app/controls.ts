@@ -1,7 +1,8 @@
 // The rows of the settings. Each knows how to show the state again (`sync`).
 import { LIMITS } from "../engine/design.ts";
 import { parseColour } from "../engine/colour.ts";
-import { button, h } from "./dom.ts";
+import * as kit from "../kit/ui/controls.ts";
+import { h } from "../kit/ui/dom.ts";
 import { icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { design, set } from "./state.ts";
@@ -31,40 +32,27 @@ export interface RowOptions {
 }
 
 /** A mark that opens an explanation below its row. */
-export function explained(name: string, text: string): { mark: HTMLElement; more: HTMLElement } {
-  const id = `help${count++}`;
-  const more = h("p", { class: "help", id, hidden: true }, text);
-  const mark = button(
-    icon("help"),
-    () => {
-      more.hidden = !more.hidden;
-      mark.setAttribute("aria-expanded", String(!more.hidden));
-    },
-    {
-      class: "info",
-      "aria-label": t("Help: {0}", name),
-      title: text,
-      "aria-expanded": "false",
-      "aria-controls": id,
-    },
-  );
-  return { mark, more };
-}
+export const explained = (name: string, text: string) =>
+  kit.explained(text, `help${count++}`, t("Help: {0}", name));
 
 /** A label and what it is for. */
 export function row(label: string, control: HTMLElement, o: RowOptions = {}): HTMLElement {
   const id = `c${count++}`;
-  const field = control.matches("input,select,button")
+  const field = control.matches("input,select,button,.choices")
     ? control
-    : (control.querySelector<HTMLElement>("input[type=number]") ??
-      control.querySelector<HTMLElement>("input,select") ??
-      control);
+    : (control.querySelector<HTMLElement>("input:not([type=range]),select") ?? control);
   field.id = id;
   const help = o.help === undefined ? undefined : explained(label, o.help);
   const e = h(
     "div",
     { class: "row" },
-    h("div", { class: "name" }, h("label", { for: id }, label), ...(help ? [help.mark] : [])),
+    h(
+      "div",
+      { class: "name" },
+      // Several buttons say themselves what they are for.
+      control.matches(".choices") ? h("span", {}, label) : h("label", { for: id }, label),
+      ...(help ? [help.mark] : []),
+    ),
     control,
     ...(help ? [help.more] : []),
   );
@@ -93,47 +81,20 @@ export function numberRow(
 ): HTMLElement {
   const times = o.times ?? 1;
   const digits = (String(o.step).split(".")[1] ?? "").length;
-  const shown = (v: number) => String(Number((v * times).toFixed(digits)));
-  const far = o.far ?? o.max;
-  const slider = h("input", {
-    type: "range",
-    min: o.min * times,
-    max: far * times,
-    step: o.step,
-    "aria-label": label,
-    tabindex: -1,
+  const { element, show } = kit.number({
+    id: "",
+    label,
+    get,
+    put,
+    min: o.min,
+    max: o.max,
+    far: o.far ?? o.max,
+    step: o.step / times,
+    times,
+    text: (v) => String(Number((v * times).toFixed(digits))),
+    unit: () => o.unit ?? "",
   });
-  const field = h("input", {
-    type: "number",
-    min: o.min * times,
-    max: o.max * times,
-    step: o.step,
-  });
-  slider.addEventListener("input", () => {
-    field.value = slider.value;
-    put(Number(slider.value) / times);
-  });
-  field.addEventListener("change", () => {
-    const v = Number(field.value);
-    if (field.value.trim() !== "" && Number.isFinite(v))
-      put(Math.min(o.max, Math.max(o.min, v / times)));
-    sync();
-  });
-  const sync = () => {
-    const v = shown(get());
-    if (document.activeElement !== field || Number(field.value) !== Number(v)) field.value = v;
-    slider.value = v;
-    const share = (Number(v) - o.min * times) / ((far - o.min) * times || 1);
-    slider.style.setProperty("--share", `${Math.min(100, Math.max(0, share * 100))}%`);
-  };
-  const control = h(
-    "span",
-    { class: "number" },
-    slider,
-    field,
-    h("span", { class: "unit" }, o.unit ?? ""),
-  );
-  return row(label, follows(control, sync), o);
+  return row(label, follows(element, show), o);
 }
 
 type Numbers = keyof typeof LIMITS;
@@ -188,7 +149,7 @@ export function selectRow<T extends string>(
   return row(label, follows(select, sync), o);
 }
 
-/** Buttons side by side, one of which is on. */
+/** A choice of few in words. */
 export function choiceRow<T extends string>(
   label: string,
   options: readonly (readonly [T, string])[],
@@ -196,16 +157,18 @@ export function choiceRow<T extends string>(
   put: (v: T) => void,
   o: RowOptions = {},
 ): HTMLElement {
-  const box = h("span", { class: "choice", role: "group", "aria-label": label });
-  const all = options.map(([value, text]) => {
-    const b = button(text, () => {
-      put(value);
-    });
-    box.append(b);
-    return { value, b };
-  });
+  const all = kit.radios(
+    `choice${count++}`,
+    options.map(([value, text]) => ({ value, label: text, inside: h("span", {}, text) })),
+    put,
+  );
+  const box = h(
+    "div",
+    { class: "segments choices", role: "radiogroup", "aria-label": label },
+    ...all.map((a) => a.element),
+  );
   const sync = () => {
-    for (const { value, b } of all) b.setAttribute("aria-pressed", String(value === get()));
+    for (const { value, input } of all) input.checked = value === get();
   };
   const e = row(label, follows(box, sync), o);
   e.classList.add("wide");
@@ -220,31 +183,19 @@ export function iconRow<T extends string>(
   put: (v: T) => void,
   o: RowOptions = {},
 ): HTMLElement {
-  const all = options.map(([value, glyph, name]) => {
-    const b = button(
-      icon(glyph),
-      () => {
-        put(value);
-      },
-      { "aria-label": name, title: name },
-    );
-    return { value, name, b };
-  });
-  const word = h("span", { class: "word", "aria-hidden": "true" });
-  const box = h(
-    "div",
-    { role: "group", "aria-label": label },
-    h("div", { class: "choice icons" }, ...all.map((a) => a.b)),
-    word,
+  const { element, show } = kit.segments(
+    { id: `choice${count++}`, label },
+    options.map(([value, glyph, name]) => ({ value, label: name, inside: icon(glyph) })),
+    put,
   );
-  const sync = () => {
-    for (const { value, name, b } of all) {
-      const on = value === get();
-      b.setAttribute("aria-pressed", String(on));
-      if (on) word.textContent = name;
-    }
-  };
-  const e = row(label, follows(box, sync), o);
+  element.classList.add("choices");
+  const e = row(
+    label,
+    follows(element, () => {
+      show(get());
+    }),
+    o,
+  );
   if (options.length > 5) e.classList.add("wide");
   return e;
 }
@@ -288,15 +239,20 @@ export function colourField(label: string, value: string, put: (v: string) => vo
   return h("span", { class: "colour" }, picker, text);
 }
 
-/** A part of the settings with a title that opens and closes. */
-export function group(title: string, open: boolean, ...rows: HTMLElement[]): HTMLElement {
+/** A part of the settings that opens and closes; `key` remembers which, in every language. */
+export function group(
+  key: string,
+  title: string,
+  open: boolean,
+  ...rows: HTMLElement[]
+): HTMLElement {
   const e = h(
     "details",
     { class: "group" },
     h("summary", {}, title),
     h("div", { class: "rows" }, ...rows),
   );
-  const KEY = `Sculptix.open.${title}`;
+  const KEY = `Sculptix.open.${key}`;
   const was = (() => {
     try {
       return localStorage.getItem(KEY);

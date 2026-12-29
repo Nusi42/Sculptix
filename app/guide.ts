@@ -2,7 +2,7 @@
 import { DENSITY, isChanging, PER_METRE } from "../engine/filaments.ts";
 import type { Design } from "../engine/design.ts";
 import { layersIn, topOf } from "../engine/paint.ts";
-import { h } from "./dom.ts";
+import { h } from "../kit/ui/dom.ts";
 import { language, t } from "./lang.ts";
 import type { Print } from "./worker.ts";
 

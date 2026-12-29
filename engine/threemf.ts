@@ -1,7 +1,7 @@
 // 3MF files: millimetres, one object for each piece, each body with its filament.
 import type { Piece, Slot } from "./build.ts";
 import type { Placed } from "./plates.ts";
-import { zip, type ZipEntry } from "./zip.ts";
+import { zip, type ZipEntry } from "../kit/print/zip.ts";
 
 const HEAD = `<?xml version="1.0" encoding="UTF-8"?>\n`;
 const CORE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02";
@@ -10,11 +10,12 @@ const MODEL = "application/vnd.ms-package.3dmanufacturing-3dmodel+xml";
 /** The materials' id; objects count on from it. */
 const MATERIALS = 1;
 
+/** Names may come from a file: what XML cannot hold becomes a space. */
 const escape = (text: string) =>
-  text.replace(
-    /[&<>"]/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c,
-  );
+  text
+    .toWellFormed()
+    .replace(/[\p{Cc}\uFFFE\uFFFF]/gu, " ")
+    .replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 const encoded = (s: string) => new TextEncoder().encode(s);
 const short = (v: number) => String(Math.round(v * 1000) / 1000);
 

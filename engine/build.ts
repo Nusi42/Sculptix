@@ -2,7 +2,7 @@
 import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
 import { usualColour } from "./filaments.ts";
 import type { Design } from "./design.ts";
-import { loadKernel } from "./kernel.ts";
+import { loadKernel } from "../kit/print/kernel.ts";
 import { note, type Note } from "./note.ts";
 import { box, circle, figures, outlineOf } from "./outline.ts";
 import { layersIn, topOf, type Paint } from "./paint.ts";

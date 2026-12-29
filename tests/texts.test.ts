@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { LANGUAGES } from "../kit/ui/lang.ts";
 import { allTexts } from "./texts.ts";
 
 const texts = allTexts();
@@ -9,11 +10,9 @@ const folder = new URL("../app/lang/", import.meta.url);
 const files = readdirSync(folder);
 
 test("there is a file for every language of the list", () => {
-  const list = readFileSync(new URL("../app/lang.ts", import.meta.url), "utf8");
-  const codes = [...list.matchAll(/^ {2}\["([\w-]+)", "/gm)].map((m) => m[1]);
   assert.deepEqual(
     files.sort(),
-    codes
+    LANGUAGES.map(([code]) => code)
       .filter((c) => c !== "en")
       .map((c) => `${c}.json`)
       .sort(),

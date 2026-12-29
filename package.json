@@ -11,7 +11,7 @@
     "build": "vite build",
     "check": "npm run check:version && npm run check:static && npm test && npm run test:app && npm run check:clean",
     "check:static": "tsc --noEmit && eslint . && prettier --check .",
-    "check:version": "node scripts/check-version.mjs",
+    "check:version": "node scripts/check-version.mjs && node kit/check.mjs",
     "check:clean": "node scripts/check-clean.mjs --all",
     "check:shipped": "node scripts/check-shipped.mjs",
     "format": "prettier --write .",

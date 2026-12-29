@@ -36,7 +36,7 @@ test("hero", async ({ page }) => {
   await r.click(step(page, "colours"), 400);
   await r.click(style(page, "Coloured areas"), 1300);
   await r.click(step(page, "object"), 300);
-  await r.click(named(page, "Round"), 900);
+  await r.click(page.getByRole("radio", { name: "Round", exact: true }), 900);
   await r.click(step(page, "print"), 1200);
   await r.turn(-60, -50, 10, 1800);
   r.save("hero");
@@ -125,7 +125,7 @@ test("plates", async ({ page }) => {
   await style(page, "Coloured areas").click();
   await step(page, "object").click();
   await r.start(600);
-  await r.type(field(page, "Width").and(page.locator("[type=number]")), "480", 700);
+  await r.type(field(page, "Width").and(page.locator("[type=text]")), "480", 700);
   await r.click(step(page, "print"), 1500);
   await r.click(named(page, "Plates"), 1200);
   await r.turn(120, 40, 10, 1800);

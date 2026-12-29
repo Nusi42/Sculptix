@@ -7,9 +7,10 @@ import { bedFor, layOut } from "./plates.ts";
 import { readProject, writeProject } from "./project.ts";
 import { grid } from "./raster.ts";
 import { sample } from "./sample.ts";
-import { readStl } from "./stl.ts";
+import { readStl } from "../kit/print/stl.ts";
 import { ball, design, made, volumeOf } from "./testing.ts";
-import { unzip, zip } from "./zip.ts";
+import { modelXml } from "./threemf.ts";
+import { unzip, zip } from "../kit/print/zip.ts";
 
 const text = (b: Uint8Array | undefined) => new TextDecoder().decode(b);
 const files = async (part: Partial<Design>, format: "3mf" | "stl" | "obj") => {
@@ -44,6 +45,17 @@ test("a 3MF has every body with its filament", async () => {
   assert.equal(model.match(/<mesh>/g)?.length, built.pieces[0].parts.length);
   assert.match(model, /unit="millimeter"/);
   assert.ok(parts.has("Metadata/model_settings.config"));
+});
+
+test("a name from a damaged file does not damage the 3MF", () => {
+  const xml = modelXml({
+    pieces: [],
+    slots: [],
+    placed: [],
+    changes: [],
+    title: "a\u0002b\ud800<",
+  });
+  assert.match(xml.join(""), /<metadata name="Title">a b\ufffd&lt;</);
 });
 
 test("each plate is a file, and an STL has one for each filament", async () => {

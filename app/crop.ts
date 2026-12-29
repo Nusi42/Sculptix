@@ -1,7 +1,7 @@
 // The frame that says what is kept of the picture, with handles, over the flat picture.
 import { dragged, LEAST, shaped, type Frame, type Handle } from "../engine/crop.ts";
 import { clamp } from "../engine/raster.ts";
-import { h, svg } from "./dom.ts";
+import { h, svg } from "../kit/ui/dom.ts";
 import { does } from "./icons.ts";
 import { t } from "./lang.ts";
 import { work } from "./state.ts";

@@ -6,7 +6,7 @@ import { SETS } from "./filaments.ts";
 import { bedFor, layOut } from "./plates.ts";
 import { plainLayer } from "./relief.ts";
 import { design, made, volumeOf, wasm } from "./testing.ts";
-import { loadKernel } from "./kernel.ts";
+import { loadKernel } from "../kit/print/kernel.ts";
 import { gathered, settled, type Built } from "./build.ts";
 
 /** Every part is closed and stands on the plate, and the volumes are what is told. */

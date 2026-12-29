@@ -1,0 +1,77 @@
+/* The page itself, its header, and the messages that lie over it. */
+body {
+  margin: 0;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+  background: var(--back);
+  color: var(--text);
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 8px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+h1 {
+  font-size: 18px;
+  margin: 0;
+}
+header nav,
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tools {
+  margin-inline-start: auto;
+}
+/* A file is held over the page. */
+body.over::after {
+  content: attr(data-drop);
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  font-size: 20px;
+  text-align: center;
+  color: var(--text);
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  outline: 3px dashed var(--accent);
+  outline-offset: -14px;
+  pointer-events: none;
+}
+#working {
+  grid-area: 2 / 1;
+  align-self: end;
+  justify-self: center;
+  z-index: 1;
+  margin: 0 0 14px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  pointer-events: none;
+}
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 90px;
+  translate: -50% 0;
+  max-width: 90vw;
+  padding: 9px 16px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--back);
+}
+header {
+  position: relative;
+}
+#stage {
+  position: relative;
+}

@@ -19,7 +19,7 @@ import { brightness, grid, type Grid, type Pixels } from "../engine/raster.ts";
 import { shapeOf } from "../engine/relief.ts";
 import { sample } from "../engine/sample.ts";
 import { heightsOf } from "../engine/sculpt.ts";
-import type { ZipEntry } from "../engine/zip.ts";
+import type { ZipEntry } from "../kit/print/zip.ts";
 import { messageOf } from "./message.ts";
 
 export interface Source {

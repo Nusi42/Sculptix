@@ -9,7 +9,8 @@ import {
 } from "../engine/design.ts";
 import { guessedDistance, isChanging, plain, SETS, type Filament } from "../engine/filaments.ts";
 import { plainLayer } from "../engine/relief.ts";
-import { button, h } from "./dom.ts";
+import { readNumber, typed } from "../kit/ui/controls.ts";
+import { button, h } from "../kit/ui/dom.ts";
 import {
   choiceRow,
   colourField,
@@ -27,7 +28,7 @@ import {
 } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
-import { bedOf, printerOf, PRINTERS } from "./printers.ts";
+import { bedOf, printerOf, PRINTERS } from "../kit/print/printers.ts";
 import { change, design, isOpen, set, setLayer, work } from "./state.ts";
 
 export interface Actions {
@@ -75,6 +76,7 @@ export function picturePanel(a: Actions): HTMLElement {
       t("Or drop a picture here, or paste one. It stays on your computer."),
     ),
     group(
+      "turn-and-crop",
       t("Turn and crop"),
       true,
       h(
@@ -88,6 +90,7 @@ export function picturePanel(a: Actions): HTMLElement {
       ),
     ),
     group(
+      "adjust",
       t("Adjust"),
       true,
       setting("light", t("Brightness"), 1, PER_CENT),
@@ -120,7 +123,10 @@ export function reliefPanel(a: Actions): HTMLElement {
           () => {
             setLayer(i, { shown: !l.shown });
           },
-          { class: "icon", "aria-label": l.shown ? t("Hide {0}", l.name) : t("Show {0}", l.name) },
+          {
+            class: "square",
+            "aria-label": l.shown ? t("Hide {0}", l.name) : t("Show {0}", l.name),
+          },
         );
         const name = button(
           l.name,
@@ -171,11 +177,11 @@ export function reliefPanel(a: Actions): HTMLElement {
         if (i > 0)
           line.append(
             button(
-              icon("bin"),
+              icon("remove"),
               () => {
                 removeLayer(i, a);
               },
-              { class: "icon", "aria-label": t("Delete {0}", l.name) },
+              { class: "square", "aria-label": t("Delete {0}", l.name) },
             ),
           );
         return line;
@@ -217,6 +223,7 @@ export function reliefPanel(a: Actions): HTMLElement {
       () => !hasRelief(),
     ),
     group(
+      "layers",
       t("Layers"),
       true,
       list,
@@ -268,6 +275,7 @@ export function reliefPanel(a: Actions): HTMLElement {
       ),
     ),
     group(
+      "shape",
       t("Shape"),
       true,
       iconRow(
@@ -378,12 +386,12 @@ function filamentEditor(f: Filament, i: number): HTMLElement {
               setFilament(i, { cycle: next, colour: next[0] });
             }),
             button(
-              icon("bin"),
+              icon("remove"),
               () => {
                 const next = cycle.filter((_, n) => n !== k);
                 setFilament(i, { cycle: next.length > 1 ? next : [], colour: next[0] });
               },
-              { class: "icon", "aria-label": t("Take this colour out") },
+              { class: "square", "aria-label": t("Take this colour out") },
             ),
           ),
         ),
@@ -419,12 +427,12 @@ function filamentEditor(f: Filament, i: number): HTMLElement {
       name,
       more,
       button(
-        icon("bin"),
+        icon("remove"),
         () => {
           removeFilament(i);
         },
         {
-          class: "icon",
+          class: "square",
           "aria-label": t("Delete {0}", f.name),
           disabled: d().filaments.length < 2,
         },
@@ -632,18 +640,18 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
         which.addEventListener("change", () => {
           put(d().bands.map((o, k) => (k === i ? { ...o, filament: Number(which.value) } : o)));
         });
-        const from = h("input", {
-          type: "number",
-          min: i === 0 ? 1 : 2,
-          max: 2000,
-          value: b.from + 1,
-          disabled: i === 0,
-          "aria-label": t("From layer"),
+        const { element: from, show } = typed({
+          id: `band${i}`,
+          text: () => String((d().bands[i]?.from ?? 0) + 1),
+          read: readNumber,
+          put: (n) => {
+            const v = Math.min(1999, Math.max(1, Math.round(n) - 1));
+            put(d().bands.map((o, k) => (k === i ? { ...o, from: v } : o)));
+          },
         });
-        from.addEventListener("change", () => {
-          const v = Math.max(1, Math.round(Number(from.value)) - 1);
-          put(d().bands.map((o, k) => (k === i ? { ...o, from: v } : o)));
-        });
+        from.setAttribute("aria-label", t("From layer"));
+        from.disabled = i === 0;
+        show();
         return h(
           "div",
           { class: "band" },
@@ -651,11 +659,11 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           from,
           which,
           button(
-            icon("bin"),
+            icon("remove"),
             () => {
               put(d().bands.filter((_, k) => k !== i));
             },
-            { class: "icon", "aria-label": t("Take this change out"), disabled: i === 0 },
+            { class: "square", "aria-label": t("Take this change out"), disabled: i === 0 },
           ),
         );
       }),
@@ -671,6 +679,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
     cards,
     about,
     group(
+      "how-it-is-made",
       t("How it is made"),
       true,
       legend,
@@ -745,6 +754,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       wish,
     ),
     group(
+      "my-filaments",
       t("My filaments"),
       true,
       presets,
@@ -777,6 +787,7 @@ export function objectPanel(): HTMLElement {
     "div",
     {},
     group(
+      "size",
       t("Size"),
       true,
       setting("width", t("Width"), 1, { far: 600, unit: "mm" }),
@@ -793,6 +804,7 @@ export function objectPanel(): HTMLElement {
       setting("depth", t("Depth of the relief"), 0.1, { far: 20, unit: "mm" }),
     ),
     group(
+      "outline",
       t("Outline"),
       true,
       iconRow(
@@ -855,6 +867,7 @@ export function objectPanel(): HTMLElement {
       ),
     ),
     group(
+      "hang-it-or-stand-it",
       t("Hang it or stand it"),
       true,
       iconRow(
@@ -908,6 +921,7 @@ export function printPanel(facts: HTMLElement): HTMLElement {
     {},
     facts,
     group(
+      "printer",
       t("Printer"),
       true,
       selectRow(
@@ -945,6 +959,7 @@ export function printPanel(facts: HTMLElement): HTMLElement {
       ),
     ),
     group(
+      "plates",
       t("Plates"),
       true,
       setting("copies", t("How many"), 1, { far: 12 }),

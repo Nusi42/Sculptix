@@ -3,8 +3,8 @@ import type { Built } from "./build.ts";
 import type { Design } from "./design.ts";
 import { topOf } from "./paint.ts";
 import type { Layout, Placed } from "./plates.ts";
-import { crc32, zip, type ZipEntry } from "./zip.ts";
-import { writeStl, type Triangles } from "./stl.ts";
+import { crc32, zip, type ZipEntry } from "../kit/print/zip.ts";
+import { writeStl, type Triangles } from "../kit/print/stl.ts";
 import { write3mf, type Change } from "./threemf.ts";
 import type { Grid } from "./raster.ts";
 
@@ -93,7 +93,10 @@ export async function platesAs(
           slots.length > 1
             ? `${title} ${slot + 1} ${safe(built.slots[slot].name)}.stl`
             : `${title}.stl`,
-        bytes: writeStl(bodies.filter((b) => b.slot === slot)),
+        bytes: writeStl(
+          "Sculptix",
+          bodies.filter((b) => b.slot === slot),
+        ),
       });
   }
   return out;

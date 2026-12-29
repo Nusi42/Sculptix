@@ -39,9 +39,14 @@ const tell = (what: Changed) => {
   for (const f of listeners) f(what);
 };
 
+function remember(w: Work): void {
+  back.push(w);
+  if (back.length > STEPS) back = back.slice(-STEPS);
+}
+
 /** Opens something else; what was open can be got back. */
 export function open(w: Work): void {
-  if (now) back.push(now);
+  if (now) remember(now);
   now = w;
   forth = [];
   last = { tag: "", at: 0 };
@@ -53,8 +58,7 @@ export function change(part: Partial<Work>, tag = "", quiet = false): void {
   if (!now) return;
   const time = performance.now();
   if (tag === "" || tag !== last.tag || time - last.at > TOGETHER) {
-    back.push(now);
-    if (back.length > STEPS) back = back.slice(-STEPS);
+    remember(now);
     forth = [];
   }
   last = { tag, at: time };
@@ -147,11 +151,13 @@ export async function keep(): Promise<void> {
     t.oncomplete = () => {
       done();
     };
-    t.onerror = () => {
+    // A full disk shows only at the end, as an abort without an error before it.
+    t.onerror = t.onabort = () => {
       failed(new Error("not kept"));
     };
+  }).finally(() => {
+    db.close();
   });
-  db.close();
 }
 
 export async function kept(): Promise<Uint8Array<ArrayBuffer> | undefined> {

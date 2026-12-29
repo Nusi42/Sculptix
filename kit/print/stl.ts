@@ -26,11 +26,11 @@ export function normalOf(m: Triangles, t: number): [number, number, number] {
 const HEADER = 80;
 const RECORD = 50;
 
-/** A binary STL of all the meshes together. */
-export function writeStl(meshes: readonly Triangles[]): Uint8Array<ArrayBuffer> {
+/** A binary STL of all the meshes together. Its header names the program that wrote it. */
+export function writeStl(program: string, meshes: readonly Triangles[]): Uint8Array<ArrayBuffer> {
   const count = meshes.reduce((n, m) => n + m.triangles.length / 3, 0);
   const bytes = new Uint8Array(HEADER + 4 + count * RECORD);
-  bytes.set(new TextEncoder().encode("Sculptix"));
+  bytes.set(new TextEncoder().encode(program).subarray(0, HEADER));
   const view = new DataView(bytes.buffer);
   view.setUint32(HEADER, count, true);
   let at = HEADER + 4;
@@ -66,7 +66,7 @@ export function readStl(bytes: Uint8Array): Triangles {
     }
   }
   if (corners.length === 0 || corners.length % 9 !== 0 || !corners.every(Number.isFinite)) {
-    throw new Error("not an STL file, or damaged");
+    throw new Error("This is not an STL file, or it is damaged.");
   }
   const seen = new Map<string, number>();
   const positions: number[] = [];

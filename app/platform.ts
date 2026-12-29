@@ -1,18 +1,7 @@
-// Reading pictures, saving and opening files.
+// Reading and packing pictures.
 import { MOST_SIDE } from "../engine/project.ts";
 import type { Pixels } from "../engine/raster.ts";
-import type { ZipEntry } from "../engine/zip.ts";
-import { h } from "./dom.ts";
-
-/** Hands a file to the browser's downloads. */
-export function saveFile(file: ZipEntry): void {
-  const url = URL.createObjectURL(new Blob([file.bytes]));
-  h("a", { href: url, download: file.name }).click();
-  // The browser reads the file after this turn.
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 60_000);
-}
+import { h } from "../kit/ui/dom.ts";
 
 /** Pictures are worked on no larger than this: finer than a nozzle draws on most prints. */
 const USUAL_SIDE = 1100;
@@ -83,18 +72,4 @@ export async function pack(p: Pixels): Promise<Uint8Array<ArrayBuffer>> {
   });
   if (!blob) throw new Error("no picture");
   return new Uint8Array(await blob.arrayBuffer());
-}
-
-/** A file the user picks; undefined when they cancel. */
-export function openFile(accept: string): Promise<File | undefined> {
-  return new Promise((done) => {
-    const input = h("input", { type: "file", accept });
-    input.addEventListener("change", () => {
-      done(input.files?.[0]);
-    });
-    input.addEventListener("cancel", () => {
-      done(undefined);
-    });
-    input.click();
-  });
 }

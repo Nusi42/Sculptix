@@ -25,7 +25,7 @@ import { byDepth, depthSteps } from "../engine/select.ts";
 import { estimateDepth } from "./ai.ts";
 import { Crop } from "./crop.ts";
 import { syncAll } from "./controls.ts";
-import { button, h } from "./dom.ts";
+import { button, h } from "../kit/ui/dom.ts";
 import { gramsOf, instructions, pieceName } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { Desk, Superseded } from "./jobs.ts";
@@ -45,7 +45,8 @@ import {
   rememberBands,
   type Actions,
 } from "./panels.ts";
-import { openFile, pack, readPicture, saveFile, unpack } from "./platform.ts";
+import { openFile, saveFile } from "../kit/ui/files.ts";
+import { pack, readPicture, unpack } from "./platform.ts";
 import {
   canRedo,
   canUndo,
@@ -384,10 +385,10 @@ const aims = [
     {},
     "Home",
   ),
-  does("side", t("From the side"), () => {
+  does("top", t("From the side"), () => {
     view.aim("side");
   }),
-  does("behind", t("From below"), () => {
+  does("below", t("From below"), () => {
     view.aim("behind");
   }),
 ];
@@ -992,13 +993,13 @@ function go(to: Step): void {
 
 const undoButton = button(icon("undo"), undo, {
   id: "undo",
-  class: "icon",
+  class: "square",
   "aria-label": t("Undo"),
   title: `${t("Undo")} (Ctrl+Z)`,
 });
 const redoButton = button(icon("redo"), redo, {
   id: "redo",
-  class: "icon",
+  class: "square",
   "aria-label": t("Redo"),
   title: `${t("Redo")} (Ctrl+Y)`,
 });
@@ -1064,9 +1065,19 @@ const languages = h(
   ...LANGUAGES.map(([code, name]) => h("option", { value: code, lang: code }, name)),
 );
 languages.value = language;
+/** Whether it was said that the work gets lost; then the language counts more. */
+let warned = false;
 languages.addEventListener("change", () => {
   act(async () => {
-    if (isOpen()) await keep();
+    try {
+      if (isOpen() && !warned) await keep();
+    } catch {
+      warned = true;
+      languages.value = language;
+      throw new Error(
+        "The browser cannot keep your work. Save it as a file, then choose the language again.",
+      );
+    }
     changeLanguage(languages.value);
   });
 });
@@ -1190,25 +1201,43 @@ find("head").append(
   ),
 );
 
+/** The boxes with something in them that is not taken over yet. */
+const typing = new WeakSet<HTMLInputElement>();
+document.addEventListener("input", (e) => {
+  if (e.target instanceof HTMLInputElement && e.target.type === "text") typing.add(e.target);
+});
+for (const done of ["change", "focusout"])
+  document.addEventListener(done, (e) => {
+    if (e.target instanceof HTMLInputElement) typing.delete(e.target);
+  });
+
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && menu.open) {
     menu.open = false;
     menu.querySelector("summary")?.focus();
     return;
   }
+  const key = e.key.toLowerCase();
+  const files = (e.ctrlKey || e.metaKey) && !e.altKey && (key === "o" || key === "s");
+  // The browser would open or save the page itself.
+  if (files) e.preventDefault();
   if (about.open || keysBox.open || !isOpen()) return;
+  if (files) {
+    // What is being typed counts, too.
+    if (e.target instanceof HTMLInputElement) e.target.blur();
+    if (key === "o") actions.openPicture();
+    else saveButton.click();
+    return;
+  }
   if (!(e.ctrlKey || e.metaKey)) {
     if (!e.altKey && !isWriting(e.target)) plainKey(e);
     return;
   }
   if (e.altKey) return;
   // A text box has its own undo while it is being typed in.
-  if (e.target instanceof HTMLInputElement && e.target.type === "text") return;
-  const key = e.key.toLowerCase();
+  if (e.target instanceof HTMLInputElement && typing.has(e.target)) return;
   const painting = shown === "relief" && step !== "object" && step !== "print";
-  if (key === "o") actions.openPicture();
-  else if (key === "s") saveButton.click();
-  else if (["a", "d", "j"].includes(key) && isWriting(e.target)) return;
+  if (["a", "d", "j"].includes(key) && isWriting(e.target)) return;
   else if (key === "a") {
     if (painting) tools.all();
   } else if (key === "d") tools.none();
@@ -1246,22 +1275,33 @@ addEventListener("keyup", (e) => {
 
 // ---- Files that are dropped or pasted --------------------------------------------------------
 
+/** Pictures of the page itself can be dragged, too; those are no files for it. */
+let ownDrag = false;
+addEventListener("dragstart", () => (ownDrag = true));
+addEventListener("dragend", () => (ownDrag = false));
+const bringsFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") === true;
+/** Under a dialog nobody sees what a file would replace. */
+const takesFiles = () => !ownDrag && !about.open && !keysBox.open;
 addEventListener("dragover", (e) => {
+  if (!bringsFiles(e)) return;
+  // The browser would open the file in place of the page.
   e.preventDefault();
+  if (!takesFiles()) return;
   stage.classList.add("over");
 });
 addEventListener("dragleave", (e) => {
   if (!e.relatedTarget) stage.classList.remove("over");
 });
 addEventListener("drop", (e) => {
+  if (!bringsFiles(e)) return;
   e.preventDefault();
   stage.classList.remove("over");
   const file = e.dataTransfer?.files[0];
-  if (file) act(() => openAny(file));
+  if (file && takesFiles()) act(() => openAny(file));
 });
 addEventListener("paste", (e) => {
   const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
-  if (file) act(() => openAny(file));
+  if (file && takesFiles()) act(() => openAny(file));
 });
 
 // ---- After every change -----------------------------------------------------------------------

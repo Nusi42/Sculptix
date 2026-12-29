@@ -1,7 +1,7 @@
 // A project as a file: a ZIP with the settings, the picture and what was done by hand.
 import { readDesign, type Design } from "./design.ts";
 import { grid, type Grid } from "./raster.ts";
-import { unzip, zip } from "./zip.ts";
+import { unzip, zip } from "../kit/print/zip.ts";
 
 export interface Project {
   name: string;

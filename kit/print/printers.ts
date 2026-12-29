@@ -2,12 +2,16 @@
 // depth as in the slicers' profiles (Bambu Studio, OrcaSlicer) and the makers'
 // pages, December 2026. Where a corner stays free, the smaller size that has
 // none of it is given; with two nozzles, what one of them reaches.
-import type { Design } from "../engine/design.ts";
 
 export interface Printer {
   name: string;
   width: number;
   depth: number;
+}
+/** The bed that parts are laid out on, in mm. */
+export interface Bed {
+  bedWidth: number;
+  bedDepth: number;
 }
 const square = (name: string, side: number): Printer => ({ name, width: side, depth: side });
 const bed = (name: string, width: number, depth: number): Printer => ({ name, width, depth });
@@ -93,13 +97,13 @@ const ALL = Object.entries(PRINTERS).flatMap(([maker, printers]) =>
 );
 
 /** The bed of a printer, as settings; nothing for one that is not in the list. */
-export function bedOf(id: string): Pick<Design, "bedWidth" | "bedDepth"> | undefined {
+export function bedOf(id: string): Bed | undefined {
   const p = ALL.find((one) => one.id === id);
   return p && { bedWidth: p.width, bedDepth: p.depth };
 }
 
 /** The printer the list shows: the chosen one, unless its bed was changed since. */
-export function printerOf(s: Pick<Design, "printer" | "bedWidth" | "bedDepth">): string {
+export function printerOf(s: Bed & { printer: string }): string {
   const its = bedOf(s.printer);
   return its?.bedWidth === s.bedWidth && its.bedDepth === s.bedDepth ? s.printer : "";
 }

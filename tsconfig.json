@@ -17,5 +17,5 @@
     "noUncheckedIndexedAccess": false,
     "types": ["node"]
   },
-  "include": ["engine", "app/**/*.ts", "tests", "vite.config.ts", "playwright.config.ts"]
+  "include": ["engine", "kit", "app/**/*.ts", "tests", "vite.config.ts", "playwright.config.ts"]
 }

@@ -13,10 +13,22 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(self.clients.claim());
 });
 
+/** An AI file is called `name.version.z`: the older versions of this one go. */
+const dropOlder = async (url) => {
+  const name = /^.*\/ai\/[^./]+\./.exec(url)?.[0];
+  if (name === undefined) return;
+  const cache = await caches.open(CACHE);
+  for (const old of await cache.keys())
+    if (old.url.startsWith(name) && old.url !== url) await cache.delete(old);
+};
+
 const fetched = (request) =>
   fetch(request).then(async (answer) => {
     // Where the copy cannot be kept, as with a full disk, the answer still counts.
-    if (answer.ok) await keep(request, answer.clone()).catch(() => undefined);
+    if (answer.ok) {
+      await dropOlder(request.url).catch(() => undefined);
+      await keep(request, answer.clone()).catch(() => undefined);
+    }
     return answer;
   });
 

@@ -3,7 +3,7 @@ import type { Built } from "./build.ts";
 import { rgbOf, oklab } from "./colour.ts";
 import type { Design } from "./design.ts";
 import { usualColour } from "./filaments.ts";
-import { loadKernel } from "./kernel.ts";
+import { loadKernel } from "../kit/print/kernel.ts";
 import { note } from "./note.ts";
 import { box } from "./outline.ts";
 import type { PartMesh } from "./build.ts";

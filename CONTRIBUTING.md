@@ -22,6 +22,13 @@ translation. In `app/` a text goes through `t("…")`, in `engine/` through `not
 changed one goes into every file in `app/lang/`, too. The tests find the texts in
 the code and say which translations are missing.
 
+## The shared kit
+
+`kit/` holds what several programs share: controls, colours, languages, printers
+and file formats. It is a copy with the sums of its files in `kit/kit.json`, and
+the check refuses changes made here, as the next copy would undo them. Propose
+such a change in an issue; it is made at the source.
+
 ## Commit messages
 
 Conventional Commits in plain English: `<type>(<scope>): <summary>`, a type

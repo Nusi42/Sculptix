@@ -15,7 +15,7 @@ import { BRUSHES, dab, ramp, type Brush, type Stroke } from "../engine/sculpt.ts
 import { MOST } from "../engine/relief.ts";
 import { brightness, clamp, grid, type Grid } from "../engine/raster.ts";
 import { lookAt, selectAt } from "./ai.ts";
-import { h, svg } from "./dom.ts";
+import { h, svg } from "../kit/ui/dom.ts";
 import { does, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { change, design, isOpen, work } from "./state.ts";

@@ -1,0 +1,39 @@
+/* Settings beside the stage, with a footer below it. An app laid out otherwise leaves this out. */
+body {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+main {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  min-height: 0;
+}
+#settings {
+  overflow-y: auto;
+  /* The bar has its place, so nothing shifts when a group opens. */
+  scrollbar-gutter: stable;
+  background: var(--panel);
+  border-inline-end: 1px solid var(--line);
+  padding: 10px 6px 30px 14px;
+}
+#stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+}
+footer {
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.export {
+  display: flex;
+  gap: 6px;
+}

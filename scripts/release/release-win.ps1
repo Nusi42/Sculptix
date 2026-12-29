@@ -148,6 +148,7 @@ try {
 
     # Phase 2: gates. Static first: a typo fails in seconds.
     Invoke-Gate "Version guard (one version, from package.json)" { & node scripts\check-version.mjs }
+    Invoke-Gate "Shared kit (as it was copied)" { & node kit\check.mjs }
     Invoke-Gate "Commit guard (no foreign files, private data or secrets)" { & node scripts\check-clean.mjs --all }
     # The one list of checks is `check` in package.json: a check added there
     # holds a release too.

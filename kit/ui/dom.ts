@@ -1,0 +1,131 @@
+// Small helpers to make and find elements. Nothing here translates: what an app
+// hands in is shown as it is, as it may be something the user wrote.
+
+export type Attributes = Record<string, string | number | boolean | undefined>;
+
+function dress<E extends Element>(e: E, attributes: Attributes, children: (Node | string)[]): E {
+  for (const [key, value] of Object.entries(attributes)) {
+    if (value === undefined || value === false) continue;
+    e.setAttribute(key, value === true ? "" : String(value));
+  }
+  e.append(...children);
+  return e;
+}
+
+export const h = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attributes: Attributes = {},
+  ...children: (Node | string)[]
+): HTMLElementTagNameMap[K] => dress(document.createElement(tag), attributes, children);
+
+export const svg = <K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attributes: Attributes = {},
+  ...children: (Node | string)[]
+): SVGElementTagNameMap[K] =>
+  dress(document.createElementNS("http://www.w3.org/2000/svg", tag), attributes, children);
+
+/** A button that does something. */
+export function button(
+  label: string | Node,
+  act: () => void,
+  attributes: Attributes = {},
+): HTMLButtonElement {
+  const b = h("button", { type: "button", ...attributes }, label);
+  b.addEventListener("click", act);
+  return b;
+}
+
+/** The element of the page with this id. */
+export function byId<E extends HTMLElement>(id: string, type: abstract new () => E): E {
+  const found = document.getElementById(id);
+  if (!(found instanceof type)) throw new Error(`the page has no ${id}`);
+  return found;
+}
+
+/** Where a pointer is in the drawing's own coordinates, y down; undefined while it is not shown. */
+export const placeIn = (root: SVGSVGElement, e: PointerEvent): DOMPoint | undefined => {
+  const m = root.getScreenCTM();
+  return m ? new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()) : undefined;
+};
+
+/** Follows the pointer that went down on a shape; `end` hears whether it was let go or taken away. */
+export function follow(
+  shape: SVGElement,
+  e: PointerEvent,
+  move: (now: PointerEvent) => void,
+  end: (letGo: boolean) => void,
+): void {
+  shape.setPointerCapture(e.pointerId);
+  const held = new AbortController();
+  const { signal } = held;
+  // A second finger is none of its business.
+  const same = (act: (now: PointerEvent) => void) => (now: PointerEvent) => {
+    if (now.pointerId === e.pointerId) act(now);
+  };
+  const stop = same((now) => {
+    held.abort();
+    end(now.type === "pointerup");
+  });
+  // Escape takes back what is being pulled, and nothing else.
+  const leave = (key: KeyboardEvent) => {
+    if (key.key !== "Escape") return;
+    key.preventDefault();
+    key.stopPropagation();
+    held.abort();
+    end(false);
+  };
+  document.addEventListener("keydown", leave, { signal, capture: true });
+  shape.addEventListener("pointermove", same(move), { signal });
+  shape.addEventListener("pointerup", stop, { signal });
+  shape.addEventListener("pointercancel", stop, { signal });
+}
+
+/** Which way an arrow key moves something in a drawing, up to the back; undefined for other keys. */
+export function arrowWay(key: string, step: number): [number, number] | undefined {
+  const ways: Record<string, [number, number]> = {
+    ArrowLeft: [-step, 0],
+    ArrowRight: [step, 0],
+    ArrowUp: [0, step],
+    ArrowDown: [0, -step],
+  };
+  return ways[key];
+}
+
+/** Puts a new drawing into its box; the keyboard stays on the piece with the same `name`. */
+export function redraw(box: HTMLElement, drawing: SVGElement, name = "aria-label"): void {
+  const held = box.contains(document.activeElement)
+    ? document.activeElement?.getAttribute(name)
+    : null;
+  box.replaceChildren(drawing);
+  if (held) box.querySelector<SVGElement>(`[${name}="${CSS.escape(held)}"]`)?.focus();
+}
+
+/** Makes a drawn shape work like a checkbox, with the mouse and the keyboard. */
+export function toggles(
+  shape: SVGElement,
+  label: string,
+  on: boolean,
+  flip: () => void,
+  /** Its name in the design. */
+  piece: string,
+): SVGElement {
+  dress(
+    shape,
+    {
+      role: "checkbox",
+      tabindex: 0,
+      "aria-label": label,
+      "aria-checked": String(on),
+      "data-piece": piece,
+    },
+    [],
+  );
+  shape.addEventListener("click", flip);
+  shape.addEventListener("keydown", (e) => {
+    if (e.key !== " " && e.key !== "Enter") return;
+    e.preventDefault();
+    flip();
+  });
+  return shape;
+}

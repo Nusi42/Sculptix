@@ -23,7 +23,7 @@ Fixes go into the newest release and
 the `main` branch; older releases are not patched.
 
 The parts most worth a look are the readers of files that come from
-elsewhere: the projects (`engine/zip.ts`, `engine/project.ts`,
+elsewhere: the projects (`kit/print/zip.ts`, `engine/project.ts`,
 `engine/design.ts`) and the pictures, which the browser decodes
 (`app/platform.ts`). A damaged or crafted file must give an
 error, never a crash or worse.

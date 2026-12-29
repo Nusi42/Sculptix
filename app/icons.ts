@@ -1,25 +1,9 @@
-// The page's own icons, drawn on a square of 24. `fill` is solid, `d` a line.
-import { button, svg } from "./dom.ts";
-
-interface Icon {
-  d?: string;
-  fill?: string;
-  /** Drawn as a dashed line. */
-  dash?: true;
-}
+// The page's own icons, beside those of the kit: on a square of 24, `fill` is solid, `d` a line.
+import { iconSet } from "../kit/ui/icons.ts";
 
 const HILL = "M2 19c4 0 5-9 10-9s6 9 10 9";
 
-const ICONS = {
-  undo: { d: "M9 14L4 9l5-5M4 9h10a5.5 5.5 0 0 1 0 11h-3" },
-  redo: { d: "M15 14l5-5-5-5M20 9H10a5.5 5.5 0 0 0 0 11h3" },
-  menu: { fill: "M3 10h4v4H3ZM10 10h4v4h-4ZM17 10h4v4h-4Z" },
-  open: { d: "M3 19V5h6l2 3h8v3M3 19l3-8h15l-3 8Z" },
-  store: { d: "M4 4h12l4 4v12H4ZM8 4v5h7V4M8 20v-6h8v6" },
-  language: {
-    d: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18",
-  },
-  bin: { d: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" },
+export const { icon, does } = iconSet({
   eye: {
     d: "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12ZM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z",
   },
@@ -74,7 +58,6 @@ const ICONS = {
   },
   picture: { d: "M3 5h18v14H3ZM3 16l5-5 4 4 3-3 6 5M15.500 8a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z" },
   printed: { d: "M9 3h6v5l-2 3h-2L9 8ZM4 15h16M4 18h16M4 21h16" },
-  cube: { d: "M12 3l8 4.500v9L12 21l-8-4.500v-9ZM4 7.500l8 4.500 8-4.500M12 12v9" },
   plates: { d: "M7 5h14l-4 14H3ZM5 12h14M14 5l-4 14" },
   ai: { d: "M11 4l2 5 5 2-5 2-2 5-2-5-5-2 5-2ZM19 3v4M17 5h4M18.500 17v4M16.500 19h4" },
   flat: { d: "M3 13h18v5H3Z" },
@@ -121,24 +104,6 @@ const ICONS = {
   move: {
     d: "M20.500 9.500C19 7.900 15.800 7 12 7c-5 0-9 2.200-9 5s4 5 9 5c1.200 0 2.300-.1 3.400-.4M13 13.500l3 3-3 3M12 3c2 0 3.500 4 3.500 9M12 3c-2 0-3.500 4-3.500 9s1.500 9 3.500 9",
   },
-  auto: { d: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", fill: "M12 3a9 9 0 0 1 0 18Z" },
-  light: {
-    d: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8",
-  },
-  dark: { d: "M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5Z" },
-  help: { d: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v5.5M12 7.5v.01" },
-  front: {
-    d: "M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9",
-    fill: "M4 7.5l8 4.5v9l-8-4.5Z",
-  },
-  side: {
-    d: "M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9",
-    fill: "M12 3l8 4.5-8 4.5-8-4.5Z",
-  },
-  behind: {
-    d: "M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 16.5l8-4.5 8 4.5M12 12V3",
-    fill: "M12 12l8 4.5-8 4.5-8-4.5Z",
-  },
   drop: { d: "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11Z" },
   swap: { d: "M4 9h16M16 5l4 4-4 4M20 16H4M8 12l-4 4 4 4" },
   check: { d: "M4 12.5l5 5L20 6.500" },
@@ -150,33 +115,6 @@ const ICONS = {
   touching: {
     d: "M8 7a5 5 0 1 0 0 10M8 7a5 5 0 0 1 4 2M16 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10ZM8 17a5 5 0 0 0 4-2",
   },
-} as const satisfies Record<string, Icon>;
+});
 
-export type IconName = keyof typeof ICONS;
-
-/** An icon beside or in place of words; what it is on has to say what it means. */
-export function icon(name: IconName): SVGSVGElement {
-  const { d, fill, dash }: Icon = ICONS[name];
-  return svg(
-    "svg",
-    { class: "icon", viewBox: "0 0 24 24", "aria-hidden": "true" },
-    ...(fill === undefined ? [] : [svg("path", { class: "solid", d: fill })]),
-    ...(d === undefined ? [] : [svg("path", { d, ...(dash && { "stroke-dasharray": "3 3" }) })]),
-  );
-}
-
-/** A square button with an icon; `name` says what it does, `key` which key does it, too. */
-export function does(
-  glyph: IconName,
-  name: string,
-  act: () => void,
-  more: Record<string, string | number | boolean | undefined> = {},
-  key?: string,
-): HTMLButtonElement {
-  return button(icon(glyph), act, {
-    class: "square",
-    "aria-label": name,
-    title: key === undefined ? name : `${name} (${key})`,
-    ...more,
-  });
-}
+export type IconName = Parameters<typeof icon>[0];

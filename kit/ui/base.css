@@ -1,0 +1,333 @@
+/* Colours, controls and rows. An app sets the colours it wants otherwise after this. */
+:root {
+  color-scheme: light;
+  --back: #f4f2ee;
+  --panel: #ffffff;
+  --field: #f0ede8;
+  --line: #d9d4cb;
+  --text: #22252a;
+  --soft: #646a73;
+  --accent: #b04a15;
+  --on-accent: #ffffff;
+  --wrong: #b3261e;
+  --part: #e8743b;
+  --part-second: #f7f5f0;
+  --part-plate: #8b919a;
+  --part-edge: #5a2710;
+  --part-glow: #3f8cff;
+  --bed-line: #cdc8be;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --back: #17191d;
+  --panel: #1f2227;
+  --field: #2a2e35;
+  --line: #383d46;
+  --text: #e8e6e2;
+  --soft: #a0a7b1;
+  --accent: #f08a50;
+  --on-accent: #1b1007;
+  --wrong: #ff8a80;
+  --part-edge: #3a1808;
+  --bed-line: #343941;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  min-height: 30px;
+  padding: 3px 9px;
+}
+button,
+select,
+summary,
+input[type="checkbox"] {
+  cursor: pointer;
+}
+button:hover:enabled,
+select:hover {
+  border-color: var(--accent);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button.main,
+nav button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.group {
+  border-top: 1px solid var(--line);
+}
+.group summary {
+  font-weight: 600;
+  padding: 9px 0;
+}
+.rows {
+  display: grid;
+  gap: 9px;
+  padding-bottom: 12px;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px;
+  align-items: center;
+  gap: 3px 10px;
+}
+.row.wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.about-picture {
+  display: block;
+  width: min(100%, 460px);
+  margin: 0 auto;
+}
+.row > select,
+.row.wide > input,
+.row > button {
+  width: 100%;
+}
+.row > button {
+  grid-column: 1 / -1;
+}
+.help {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--soft);
+  font-size: 12px;
+}
+input[type="checkbox"] {
+  justify-self: end;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  accent-color: var(--accent);
+}
+input[aria-invalid] {
+  border-color: var(--wrong);
+  outline-color: var(--wrong);
+}
+/* A minus sign stays before its number, and # before a colour, in every language. */
+input[inputmode="decimal"],
+.swatch input {
+  direction: ltr;
+}
+span.number {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.number input {
+  width: 100%;
+  min-width: 0;
+  text-align: end;
+}
+.number button {
+  flex: 0 0 30px;
+  padding: 0;
+}
+.steps input {
+  text-align: center;
+}
+.unit {
+  flex: 0 0 24px;
+  color: var(--soft);
+}
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+dialog {
+  max-width: 640px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+input[type="range"] {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--accent);
+  cursor: pointer;
+  /* A finger that scrolls the settings changes nothing on its way. */
+  touch-action: pan-y;
+}
+.number input[type="range"] + input {
+  flex: 0 0 62px;
+  padding-inline: 6px;
+}
+dialog a {
+  color: var(--accent);
+}
+dialog pre {
+  max-height: 220px;
+  overflow: auto;
+  font-size: 11px;
+  white-space: pre-wrap;
+}
+.help.failed {
+  color: var(--wrong);
+}
+.help.failed:empty {
+  display: none;
+}
+.swatch {
+  display: flex;
+  gap: 4px;
+}
+.swatch input[type="text"] {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+input[type="color"] {
+  flex: 0 0 34px;
+  padding: 2px;
+  cursor: pointer;
+}
+svg.icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+svg.icon .solid {
+  fill: currentcolor;
+  stroke: none;
+}
+button.square {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 5px;
+}
+/* The name of a setting, with the button that explains it. */
+.name {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+button.info {
+  flex: 0 0 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--soft);
+}
+button.info .icon {
+  width: 16px;
+  height: 16px;
+}
+button.info:hover,
+button.info[aria-expanded="true"] {
+  color: var(--accent);
+}
+.count {
+  margin-inline-start: 8px;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--accent);
+}
+.group[open] > summary .count {
+  display: none;
+}
+/* A choice of few, side by side. */
+.segments {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--field);
+}
+.segments label {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  min-height: 30px;
+  border-radius: 5px;
+}
+.segments input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.segments label:hover {
+  color: var(--accent);
+}
+.segments label:has(:checked) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.segments label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.word {
+  display: block;
+  text-align: center;
+  font-size: 12px;
+  color: var(--soft);
+}
+.segments.words label {
+  flex: none;
+  padding: 0 12px;
+}
+/* Fingers need more room than a mouse. */
+@media (pointer: coarse) {
+  button,
+  select,
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  summary {
+    min-height: 40px;
+  }
+  button.square {
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
+    width: 40px;
+    height: 40px;
+  }
+  button.info {
+    min-height: 0;
+  }
+}

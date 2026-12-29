@@ -1,6 +1,7 @@
 // Every text the page can show, found in the code: what goes through `t`, the
 // notes of the engine, and what it says when something goes wrong.
 import { readdirSync, readFileSync } from "node:fs";
+import { MESSAGES } from "../kit/messages.ts";
 import { SETS } from "../engine/filaments.ts";
 
 const STRING = String.raw`"((?:[^"\\]|\\.)*)"`;
@@ -27,6 +28,8 @@ export function allTexts(): string[] {
     for (const s of all(code, new RegExp(String.raw`new Error\(\s*${STRING}`, "g")))
       if (/^[A-Z]/.test(s)) out.add(s);
   }
+  // Of the kit only what the page uses.
+  for (const s of MESSAGES.zip) out.add(s);
   for (const [name, filaments] of Object.entries(SETS)) {
     out.add(name);
     for (const f of filaments) out.add(f.name);

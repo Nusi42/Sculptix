@@ -5,9 +5,9 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname } from "node:path";
 import { pathToFileURL } from "node:url";
-import { PRINTERS } from "../app/printers.ts";
+import { PRINTERS } from "../kit/print/printers.ts";
 import { readProject } from "../engine/project.ts";
-import { unzip } from "../engine/zip.ts";
+import { unzip } from "../kit/print/zip.ts";
 
 /** The program for the disk, with the AI inside. */
 const WHOLE = pathToFileURL("dist/index.html").href;
@@ -147,7 +147,7 @@ test("a selection by colour becomes a layer with settings of its own", async ({ 
   await go(page, "relief");
   await expect(page.locator(".layer")).toHaveCount(2);
   await expect(page.locator(".layer .name").nth(1)).toHaveAttribute("aria-pressed", "true");
-  const raise = page.locator(".row", { hasText: "Raise" }).locator("input[type=number]");
+  const raise = page.locator(".row", { hasText: "Raise" }).locator("input:not([type=range])");
   await raise.fill("30");
   await raise.press("Enter");
   await idle(page);
@@ -200,7 +200,7 @@ test("large prints are split, one file for each plate", async ({ page }) => {
   await go(page, "print");
   await page.getByLabel("Printer", { exact: true }).selectOption("Bambu Lab A1 mini");
   await page.locator("[data-step=object]").click();
-  const width = page.getByRole("spinbutton", { name: "Width", exact: true });
+  const width = page.getByRole("textbox", { name: "Width", exact: true });
   await width.fill("220");
   await width.press("Enter");
   await go(page, "print");
@@ -215,7 +215,7 @@ test("a small print is split when asked, and its tiles click together", async ({
   const errors = await open(page);
   await go(page, "print");
   await page.getByLabel("Split into tiles").selectOption("own");
-  await page.getByRole("button", { name: "Tabs that click in" }).click();
+  await page.getByRole("radio", { name: "Tabs that click in" }).check();
   await expect(page.locator("#facts")).toContainText("Parts: 4. Plates: 1.");
   await page.getByText("Every part on a plate of its own").click();
   await expect(page.locator("#facts")).toContainText("Parts: 4. Plates: 4.");
@@ -231,7 +231,7 @@ test("the printer sets the bed, and another bed is another printer", async ({ pa
   await expect(list.locator("option:checked")).toHaveText("Not in the list");
   await expect(list.locator("optgroup")).toHaveCount(Object.keys(PRINTERS).length);
   await list.selectOption("Prusa XL");
-  const width = page.getByRole("spinbutton", { name: "Print bed width" });
+  const width = page.getByRole("textbox", { name: "Print bed width" });
   await expect(width).toHaveValue("360");
   await width.fill("340");
   await width.press("Enter");
@@ -283,7 +283,7 @@ test("the work is there again after a reload, and a saved file opens", async ({ 
 });
 async function openDrawingAsBrightness(page: Page): Promise<void> {
   await go(page, "relief");
-  await page.getByRole("button", { name: "Brightness", exact: true }).click();
+  await page.getByRole("radio", { name: "Brightness", exact: true }).check();
   await openDrawing(page);
 }
 
@@ -483,7 +483,7 @@ test("a reset keeps the picture, printer and filaments, and undo takes it back",
   await go(page, "colours");
   await page.getByLabel("Start with a set").selectOption("Rainbow spool");
   await go(page, "object");
-  await page.getByRole("button", { name: "Heart" }).click();
+  await page.getByRole("radio", { name: "Heart" }).check();
   await go(page, "print");
   await page.getByLabel("Printer", { exact: true }).selectOption("Prusa XL");
   await idle(page);
@@ -504,6 +504,80 @@ test("a reset keeps the picture, printer and filaments, and undo takes it back",
   const back = await project(page);
   expect(back.design).toEqual(before.design);
   expect(back.edit).toEqual(before.edit);
+  expect(errors).toEqual([]);
+});
+
+test("a number takes a comma, marks what it cannot read and goes with the arrow keys", async ({
+  page,
+}) => {
+  const errors = await open(page);
+  await go(page, "object");
+  const base = page.getByRole("textbox", { name: "Thickness of the base" });
+  await base.fill("3,5");
+  await base.press("Enter");
+  await expect(base).toHaveValue("3.5");
+  await base.press("ArrowUp");
+  await expect(base).toHaveValue("3.6");
+  // Quick changes of one number are one step.
+  await base.press("Control+z");
+  await expect(base).toHaveValue("2");
+  await base.fill("abc");
+  await base.press("Enter");
+  await expect(base).toHaveAttribute("aria-invalid", "true");
+  expect((await project(page)).design.base).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test("under a dialog no file is taken, and dragged text never is", async ({ page }) => {
+  const errors = await open(page);
+  const drop = (text: boolean) =>
+    page.evaluate((text) => {
+      const dataTransfer = new DataTransfer();
+      if (text) dataTransfer.setData("text/plain", "word");
+      else dataTransfer.items.add(new File(["no picture"], "dropped.png", { type: "image/png" }));
+      const e = new DragEvent("dragover", { dataTransfer, bubbles: true, cancelable: true });
+      document.body.dispatchEvent(e);
+      const marked = document.querySelector("#stage")?.classList.contains("over");
+      document.body.dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true }));
+      return [e.defaultPrevented, marked];
+    }, text);
+  expect(await drop(true)).toEqual([false, false]);
+  await page.keyboard.press("?");
+  expect(await drop(false)).toEqual([true, false]);
+  await expect(page.locator("#toast")).toBeHidden();
+  await page.keyboard.press("Escape");
+  expect(await drop(false)).toEqual([true, true]);
+  await expect(page.locator("#toast")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("saving works from the name field, with the name that is in it", async ({ page }) => {
+  const errors = await open(page);
+  await page.locator("#name").fill("Garden");
+  const file = await saved(page, () => page.keyboard.press("Control+s"));
+  expect(file.name).toBe("Garden.sculptix");
+  expect(errors).toEqual([]);
+});
+
+test("a full disk does not keep anybody from another language", async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => {
+    const begin = Reflect.get<IDBDatabase, "transaction">(IDBDatabase.prototype, "transaction");
+    IDBDatabase.prototype.transaction = function (...given) {
+      const all = begin.apply(this, given);
+      if (all.mode === "readwrite")
+        setTimeout(() => {
+          all.abort();
+        });
+      return all;
+    };
+  });
+  await page.locator("#menu summary").click();
+  await page.locator("#language").selectOption("de");
+  await expect(page.locator("#toast")).toContainText("Save it as a file");
+  await expect(page.locator("#language")).toHaveValue("en");
+  await page.locator("#language").selectOption("de");
+  await expect(page.locator("html")).toHaveAttribute("lang", "de");
   expect(errors).toEqual([]);
 });
 
@@ -551,7 +625,7 @@ test("brightness, contrast and colour strength show in the picture", async ({ pa
   const view = page.locator("#view");
   let last = await view.screenshot();
   for (const name of ["Brightness", "Contrast", "Colour strength"]) {
-    const field = page.getByRole("spinbutton", { name, exact: true });
+    const field = page.getByRole("textbox", { name, exact: true });
     await field.fill("60");
     await field.press("Enter");
     await idle(page);
