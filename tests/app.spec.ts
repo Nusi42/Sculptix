@@ -1,0 +1,349 @@
+// The built page, opened from disk like the offline file.
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { extname } from "node:path";
+import { pathToFileURL } from "node:url";
+import { PRINTERS } from "../app/printers.ts";
+import { readProject } from "../engine/project.ts";
+import { unzip } from "../engine/zip.ts";
+
+/** The program for the disk, with the AI inside. */
+const WHOLE = pathToFileURL("dist/index.html").href;
+/** The same page without the AI: it loads faster. */
+const LIGHT = pathToFileURL("dist/site/index.html").href;
+
+/** Waits until nothing is worked on any more. */
+async function idle(page: Page): Promise<void> {
+  // Work begins a moment after what asks for it.
+  await page.waitForTimeout(550);
+  await expect(page.locator("body")).not.toHaveAttribute("data-busy", /.*/, { timeout: 60_000 });
+}
+
+async function open(page: Page, at = LIGHT): Promise<string[]> {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(at);
+  await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
+  await idle(page);
+  return errors;
+}
+
+const go = async (page: Page, step: string) => {
+  await page.locator(`[data-step=${step}]`).click();
+  await idle(page);
+};
+
+async function saved(page: Page, click: () => Promise<void>) {
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: 30_000 }),
+    click(),
+  ]);
+  return {
+    name: download.suggestedFilename(),
+    bytes: new Uint8Array(readFileSync(await download.path())),
+  };
+}
+const project = async (page: Page) =>
+  readProject((await saved(page, () => page.locator("#store").click())).bytes);
+
+/** Puts the pointer to a place of the view, given in shares of it. */
+async function place(page: Page, x: number, y: number): Promise<[number, number]> {
+  const box = await page.locator("#view").boundingBox();
+  if (!box) throw new Error("no view");
+  return [box.x + box.width * x, box.y + box.height * y];
+}
+async function drag(page: Page, from: [number, number], to: [number, number]): Promise<void> {
+  await page.mouse.move(...(await place(page, ...from)));
+  await page.mouse.down();
+  await page.mouse.move(...(await place(page, ...to)), { steps: 12 });
+  await page.mouse.up();
+}
+
+/** A drawing: a dark disc on white. */
+const drawing = (page: Page) =>
+  page.evaluate(() => {
+    const c = Object.assign(document.createElement("canvas"), { width: 400, height: 300 });
+    const to = c.getContext("2d");
+    if (!to) return "";
+    to.fillStyle = "#ffffff";
+    to.fillRect(0, 0, 400, 300);
+    to.fillStyle = "#2255cc";
+    to.arc(200, 150, 90, 0, 7);
+    to.fill();
+    return c.toDataURL("image/png").split(",")[1];
+  });
+async function openDrawing(page: Page): Promise<void> {
+  const buffer = Buffer.from(await drawing(page), "base64");
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.locator("#open").click(),
+  ]);
+  await chooser.setFiles({ name: "disc.png", mimeType: "image/png", buffer });
+  await expect(page.locator("#name")).toHaveValue("disc");
+  await idle(page);
+}
+
+test("shows a sample at first and makes a 3MF of it", async ({ page }) => {
+  const errors = await open(page, WHOLE);
+  await go(page, "print");
+  await expect(page.locator("#facts")).toContainText("150 × 112.5 ×");
+  const file = await saved(page, () => page.locator("#save-3mf").click());
+  expect(file.name).toBe("Snail.3mf");
+  expect([...(await unzip(file.bytes)).keys()]).toContain("3D/3dmodel.model");
+  expect(errors).toEqual([]);
+});
+
+test("the AI finds the depth of a picture, and a thing in it", async ({ page }) => {
+  const errors = await open(page, WHOLE);
+  await openDrawing(page);
+  const depth = (await project(page)).depth;
+  expect(depth?.at.some((v) => v > 0.5)).toBe(true);
+  await page.locator("[data-tool=pick]").click();
+  await page.mouse.click(...(await place(page, 0.5, 0.5)));
+  await idle(page);
+  await page.locator("#to-layer").click();
+  await idle(page);
+  const { design, labels } = await project(page);
+  expect(design.layers).toHaveLength(2);
+  // The disc covers 21 % of the picture.
+  const share = labels.reduce((a, b) => a + b, 0) / labels.length;
+  expect(share).toBeGreaterThan(0.18);
+  expect(share).toBeLessThan(0.24);
+  expect(errors).toEqual([]);
+});
+
+test("brushes change the relief, and undo takes it back", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 500 });
+  const errors = await open(page);
+  await go(page, "relief");
+  await expect(page.locator("#undo")).toBeDisabled();
+  await page.keyboard.press("1");
+  await drag(page, [0.35, 0.5], [0.5, 0.5]);
+  await idle(page);
+  expect((await project(page)).edit.some((v) => v > 0.02)).toBe(true);
+  await page.locator("#undo").click();
+  await idle(page);
+  expect((await project(page)).edit.every((v) => v === 0)).toBe(true);
+  await page.locator("#redo").click();
+  await page.locator("[data-tool=ramp]").click();
+  await drag(page, [0.3, 0.6], [0.7, 0.6]);
+  await idle(page);
+  expect((await project(page)).edit.some((v) => v > 0.3)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("a selection by colour becomes a layer with settings of its own", async ({ page }) => {
+  const errors = await open(page);
+  await page.locator("[data-tool=wand]").click();
+  await page.mouse.click(...(await place(page, 0.25, 0.2)));
+  await page.getByRole("button", { name: "To a new layer", exact: true }).click();
+  await idle(page);
+  await go(page, "relief");
+  await expect(page.locator(".layer")).toHaveCount(2);
+  await expect(page.locator(".layer .name").nth(1)).toHaveAttribute("aria-pressed", "true");
+  const raise = page.locator(".row", { hasText: "Raise" }).locator("input[type=number]");
+  await raise.fill("30");
+  await raise.press("Enter");
+  await idle(page);
+  expect((await project(page)).design.layers[1].lift).toBeCloseTo(0.3);
+  await page.locator(".group button", { hasText: /^3$/ }).click();
+  await expect(page.locator(".layer")).toHaveCount(3);
+  expect(errors).toEqual([]);
+});
+
+const ways = [
+  ["Coloured areas", 2],
+  ["Filament painting", 2],
+  ["Mixed colours", 2],
+  ["Mixing nozzle", 2],
+  ["Lithophane", 1],
+] as const;
+for (const [way, least] of ways)
+  test(`prints as: ${way}`, async ({ page }) => {
+    const errors = await open(page);
+    await go(page, "colours");
+    await page.locator(".styles button", { hasText: way }).click();
+    await idle(page);
+    await go(page, "print");
+    expect(await page.locator("#facts tr").count()).toBeGreaterThanOrEqual(least);
+    const file = await saved(page, () => page.locator("#save-3mf").click());
+    expect(file.bytes.length).toBeGreaterThan(10_000);
+    const guide = await saved(page, () => page.locator("#instructions").click());
+    const text = new TextDecoder().decode(guide.bytes);
+    expect(text).toContain("<!doctype html>");
+    expect(text).toContain("Settings of the slicer");
+    if (way === "Mixing nozzle") expect(text).toContain("M163 S0 P");
+    if (way === "Filament painting") expect(text).toContain("Changes of the filament");
+    expect(errors).toEqual([]);
+  });
+
+test("a changing spool colours the print by its height", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "colours");
+  await page.getByLabel("Start with a set").selectOption("Rainbow spool");
+  await idle(page);
+  await expect(page.locator("#strip")).toBeVisible();
+  await page.locator(".swatch").nth(2).click();
+  await idle(page);
+  expect((await project(page)).design.cutOff).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test("large prints are split, one file for each plate", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "print");
+  await page.getByLabel("Printer", { exact: true }).selectOption("Bambu Lab A1 mini");
+  await page.locator("[data-step=object]").click();
+  const width = page.getByRole("spinbutton", { name: "Width", exact: true });
+  await width.fill("220");
+  await width.press("Enter");
+  await go(page, "print");
+  await expect(page.locator("#facts")).toContainText("Plates: 2");
+  const file = await saved(page, () => page.locator("#save-3mf").click());
+  expect(file.name).toBe("Snail.zip");
+  expect([...(await unzip(file.bytes)).keys()]).toContain("Snail plate 2.3mf");
+  expect(errors).toEqual([]);
+});
+
+test("the test card, the depth map and the STL are saved", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "colours");
+  const card = await saved(page, () => page.getByRole("button", { name: "Test card" }).click());
+  expect(card.name).toBe("Test card.3mf");
+  await go(page, "print");
+  const png = await saved(page, () => page.getByRole("button", { name: "Depth map" }).click());
+  expect(png.bytes[24]).toBe(16);
+  const stl = await saved(page, () => page.getByRole("button", { name: "STL" }).click());
+  expect(stl.name).toBe("Snail.stl");
+  expect(errors).toEqual([]);
+});
+
+test("the work is there again after a reload, and a saved file opens", async ({ page }) => {
+  const errors = await open(page);
+  await openDrawingAsBrightness(page);
+  const file = await saved(page, () => page.locator("#store").click());
+  expect(file.name).toBe("disc.sculptix");
+  // Kept a moment after the last change.
+  await page.waitForTimeout(2500);
+  await page.reload();
+  await expect(page.locator("#name")).toHaveValue("disc");
+  await page.getByRole("button", { name: "Try the snail" }).click();
+  await expect(page.locator("#name")).toHaveValue("Snail", { timeout: 20_000 });
+  await idle(page);
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.locator("#open").click(),
+  ]);
+  await chooser.setFiles({
+    name: file.name,
+    mimeType: "application/zip",
+    buffer: Buffer.from(file.bytes),
+  });
+  await expect(page.locator("#name")).toHaveValue("disc");
+  await idle(page);
+  expect((await project(page)).design.source).toBe("brightness");
+  expect(errors).toEqual([]);
+});
+async function openDrawingAsBrightness(page: Page): Promise<void> {
+  await go(page, "relief");
+  await page.getByRole("button", { name: "Brightness", exact: true }).click();
+  await openDrawing(page);
+}
+
+test("the picture is cropped, turned and mirrored with all that is on it", async ({ page }) => {
+  const errors = await open(page);
+  await page.getByRole("button", { name: "1 : 1" }).click();
+  await idle(page);
+  let p = await project(page);
+  expect(p.width).toBe(p.height);
+  expect(p.depth?.width).toBe(p.width);
+  await page.getByRole("button", { name: "16 : 9" }).click();
+  await idle(page);
+  await page.getByRole("button", { name: "Turn", exact: true }).click();
+  await idle(page);
+  await page.getByRole("button", { name: "Mirror" }).click();
+  await idle(page);
+  p = await project(page);
+  expect(p.height / p.width).toBeCloseTo(16 / 9, 1);
+  expect(p.labels.length).toBe(p.width * p.height);
+  expect(errors).toEqual([]);
+});
+
+test("every text goes through the translation", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("Sculptix.language", "test");
+  });
+  await open(page);
+  await go(page, "print");
+  const makers = Object.keys(PRINTERS);
+  const plain = await page.evaluate((names) => {
+    const out: string[] = [];
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const { textContent, parentElement } = walk.currentNode;
+      const text = textContent?.trim() ?? "";
+      if (!/\p{L}{3}/u.test(text)) continue;
+      if (parentElement?.closest("script,style,pre,#language,#about summary,#about h2,h1"))
+        continue;
+      // What the user has named, and what is called the same everywhere.
+      if (names.some((n) => text.startsWith(n))) continue;
+      if (/⟦.*⟧/s.test(text)) continue;
+      out.push(text);
+    }
+    return out;
+  }, makers);
+  expect(plain.filter((s) => !["STL", "OBJ"].includes(s))).toEqual([]);
+});
+
+test("a phone has room for everything", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  const errors = await open(page);
+  for (const step of ["relief", "colours", "object", "print"]) {
+    await go(page, step);
+    const over = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(over).toBeLessThanOrEqual(0);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("the website loads the AI from beside the page and asks nobody else", async ({ page }) => {
+  const TYPES: Record<string, string> = {
+    ".html": "text/html",
+    ".js": "text/javascript",
+    ".svg": "image/svg+xml",
+  };
+  const server = createServer((request, response) => {
+    const path = new URL(request.url ?? "/", "http://localhost").pathname;
+    const name = path === "/" ? "/index.html" : path;
+    try {
+      const bytes = readFileSync(`dist/site${name}`);
+      response.setHeader("content-type", TYPES[extname(name)] ?? "application/octet-stream");
+      response.end(bytes);
+    } catch {
+      response.statusCode = 404;
+      response.end();
+    }
+  });
+  await new Promise<void>((done) => {
+    server.listen(0, "127.0.0.1", done);
+  });
+  try {
+    const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+    const asked: string[] = [];
+    page.on("request", (r) => asked.push(r.url()));
+    const errors = await open(page, at);
+    expect(asked.some((u) => u.includes("/ai/"))).toBe(false);
+    await openDrawing(page);
+    expect((await project(page)).depth).toBeDefined();
+    expect(asked.some((u) => u.includes("/ai/depth."))).toBe(true);
+    expect(asked.filter((u) => !/^(data|blob):/.test(u) && !u.startsWith(at))).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});

@@ -1,0 +1,170 @@
+// The work: the picture, its depth, the layers, what was done by hand, and the design.
+import { DEFAULTS, type Design, type Layer } from "../engine/design.ts";
+import { readProject, writeProject, type Project } from "../engine/project.ts";
+import type { Grid, Pixels } from "../engine/raster.ts";
+
+export interface Work {
+  name: string;
+  picture: Pixels;
+  /** The picture as a file, for saving. */
+  packed: Uint8Array<ArrayBuffer>;
+  depth: Grid | undefined;
+  labels: Uint8Array;
+  edit: Float32Array;
+  design: Design;
+}
+
+/** So many steps back; each may hold a few MB. */
+const STEPS = 40;
+/** Changes to the same setting within this time are one step. */
+const TOGETHER = 900;
+
+let now: Work | undefined;
+let back: Work[] = [];
+let forth: Work[] = [];
+let last = { tag: "", at: 0 };
+const listeners = new Set<(what: Changed) => void>();
+/** What has to be done again: `all` after opening something. */
+export type Changed = "all" | "work" | "design";
+
+export const work = (): Work => {
+  if (!now) throw new Error("nothing is open");
+  return now;
+};
+export const isOpen = (): boolean => now !== undefined;
+export const design = (): Design => now?.design ?? DEFAULTS;
+
+export const onChange = (f: (what: Changed) => void) => listeners.add(f);
+const tell = (what: Changed) => {
+  for (const f of listeners) f(what);
+};
+
+/** Opens something else; what was open can be got back. */
+export function open(w: Work): void {
+  if (now) back.push(now);
+  now = w;
+  forth = [];
+  last = { tag: "", at: 0 };
+  tell("all");
+}
+
+/** One step. Changes with the same `tag` in quick succession count as one. */
+export function change(part: Partial<Work>, tag = "", quiet = false): void {
+  if (!now) return;
+  const time = performance.now();
+  if (tag === "" || tag !== last.tag || time - last.at > TOGETHER) {
+    back.push(now);
+    if (back.length > STEPS) back = back.slice(-STEPS);
+    forth = [];
+  }
+  last = { tag, at: time };
+  now = { ...now, ...part };
+  if (!quiet) tell(Object.keys(part).every((k) => k === "design") ? "design" : "work");
+}
+
+export const set = (part: Partial<Design>, tag = Object.keys(part).join()): void => {
+  change({ design: { ...design(), ...part } }, tag);
+};
+
+export function setLayer(index: number, part: Partial<Layer>): void {
+  const layers = design().layers.map((l, i) => (i === index ? { ...l, ...part } : l));
+  set({ layers }, `layer ${index} ${Object.keys(part).join()}`);
+}
+
+/** Something that came later and is no step of its own, such as the depth from the AI. */
+export function complete(part: Partial<Work>): void {
+  if (!now) return;
+  now = { ...now, ...part };
+  tell("work");
+}
+
+export const finished = (): void => {
+  tell("work");
+};
+
+export const canUndo = (): boolean => back.length > 0;
+export const canRedo = (): boolean => forth.length > 0;
+function step(from: Work[], to: Work[]): void {
+  const next = from.pop();
+  if (!next || !now) return;
+  to.push(now);
+  now = next;
+  last = { tag: "", at: 0 };
+  tell("all");
+}
+export const undo = (): void => {
+  step(back, forth);
+};
+export const redo = (): void => {
+  step(forth, back);
+};
+
+const projectOf = (w: Work): Project => ({
+  name: w.name,
+  design: w.design,
+  picture: w.packed,
+  width: w.picture.width,
+  height: w.picture.height,
+  depth: w.depth,
+  labels: w.labels,
+  edit: w.edit,
+});
+export const packedWork = (): Promise<Uint8Array<ArrayBuffer>> => writeProject(projectOf(work()));
+
+export async function unpackedWork(
+  bytes: Uint8Array<ArrayBuffer>,
+  decode: (picture: Uint8Array<ArrayBuffer>, w: number, h: number) => Promise<Pixels>,
+): Promise<Work> {
+  const p = await readProject(bytes);
+  const picture = await decode(p.picture, p.width, p.height);
+  const { name, design: d, depth, labels, edit } = p;
+  return { name, picture, packed: p.picture, depth, labels, edit, design: d };
+}
+
+// The last work is kept in the browser for the next visit.
+const STORE = "work";
+const store = (): Promise<IDBDatabase> =>
+  new Promise((done, failed) => {
+    const ask = indexedDB.open("Sculptix", 1);
+    ask.onupgradeneeded = () => {
+      ask.result.createObjectStore(STORE);
+    };
+    ask.onsuccess = () => {
+      done(ask.result);
+    };
+    ask.onerror = () => {
+      failed(new Error("no storage"));
+    };
+  });
+
+export async function keep(): Promise<void> {
+  if (!now) return;
+  const bytes = await packedWork();
+  const db = await store();
+  await new Promise<void>((done, failed) => {
+    const t = db.transaction(STORE, "readwrite");
+    t.objectStore(STORE).put(bytes, "last");
+    t.oncomplete = () => {
+      done();
+    };
+    t.onerror = () => {
+      failed(new Error("not kept"));
+    };
+  });
+  db.close();
+}
+
+export async function kept(): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  const db = await store();
+  const found = await new Promise<unknown>((done) => {
+    const ask = db.transaction(STORE).objectStore(STORE).get("last");
+    ask.onsuccess = () => {
+      done(ask.result);
+    };
+    ask.onerror = () => {
+      done(undefined);
+    };
+  });
+  db.close();
+  return found instanceof Uint8Array ? (found as Uint8Array<ArrayBuffer>) : undefined;
+}

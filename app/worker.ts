@@ -1,0 +1,180 @@
+// The slow work, off the page's thread: heights and colours for the view, solids and files.
+import wasmUrl from "manifold-3d/manifold.wasm?url";
+import { build, settled, type Built, type Share } from "../engine/build.ts";
+import { testCard } from "../engine/card.ts";
+import type { Rgb } from "../engine/colour.ts";
+import type { Band, Design } from "../engine/design.ts";
+import { changesOf, platesAs, together, writeDepthPng, type Format } from "../engine/files.ts";
+import type { Note } from "../engine/note.ts";
+import {
+  adjusted,
+  changingColours,
+  cutFor,
+  paintOf,
+  type Paint,
+  type Tone,
+} from "../engine/paint.ts";
+import { bedFor, layOut, type Layout } from "../engine/plates.ts";
+import { brightness, grid, type Grid, type Pixels } from "../engine/raster.ts";
+import { shapeOf } from "../engine/relief.ts";
+import { sample } from "../engine/sample.ts";
+import { heightsOf } from "../engine/sculpt.ts";
+import type { ZipEntry } from "../engine/zip.ts";
+import { messageOf } from "./message.ts";
+
+export interface Source {
+  picture: Pixels;
+  depth: Grid | undefined;
+  labels: Uint8Array;
+  edit: Float32Array;
+  design: Design;
+}
+
+export interface Preview {
+  /** 0 to 1, without what was done by hand. */
+  shape: Grid;
+  /** In mm. */
+  heights: Grid;
+  seen: Pixels;
+  bands: Band[];
+  tones: Tone[];
+  /** How many points each tone has. */
+  counts: number[];
+  error: number;
+  /** Of a changing filament: its colour in each layer. */
+  along: Rgb[];
+}
+
+export interface Print {
+  built: Built;
+  layout: Layout;
+  bands: Band[];
+}
+
+export type Request =
+  | { do: "sample" }
+  | { do: "preview"; from: Source }
+  | { do: "print"; from: Source; share: Share }
+  | { do: "cut"; from: Source; colour: string }
+  | { do: "card"; design: Design }
+  | { do: "save"; format: Format; name: string; print: Print; design: Design }
+  | { do: "depth"; heights: Grid; name: string };
+
+interface Answers {
+  sample: { picture: Pixels; depth: Grid };
+  preview: Preview;
+  print: Print;
+  cut: number;
+  card: Print;
+  save: ZipEntry;
+  depth: ZipEntry;
+}
+export type AnswerTo<K extends Request["do"]> = Answers[K];
+
+const wasm = fetch(wasmUrl)
+  .then((r) => r.arrayBuffer())
+  .then((b) => new Uint8Array(b));
+
+interface Ready {
+  design: Design;
+  notes: Note[];
+  picture: Pixels;
+  light: Grid;
+  shape: Grid;
+  relief: Grid;
+  paint: Paint;
+  heights: Grid;
+}
+
+/** The last picture with its adjustments: most changes are to something else. */
+let kept: { from: Pixels; key: string; picture: Pixels; light: Grid } | undefined;
+
+function prepared(from: Source): Ready {
+  const { design, notes } = settled(from.design);
+  const key = `${design.light} ${design.contrast} ${design.saturation}`;
+  const same =
+    kept?.key === key &&
+    kept.from.width === from.picture.width &&
+    kept.from.data.length === from.picture.data.length &&
+    kept.from.data.every((v, i) => v === from.picture.data[i]);
+  if (!kept || !same) {
+    const picture = adjusted(from.picture, design);
+    kept = { from: from.picture, key, picture, light: brightness(picture) };
+  }
+  const { picture, light } = kept;
+  const shape = shapeOf({ light, depth: from.depth, labels: from.labels }, design);
+  const relief = heightsOf(shape, from.edit);
+  const { paint, heights } = paintOf(picture, light, relief, design, from.labels);
+  return { design, notes, picture, light, shape, relief, paint, heights };
+}
+
+function preview(from: Source): Preview {
+  const { shape, heights, paint, design, picture } = prepared(from);
+  const counts = paint.tones.map(() => 0);
+  if (paint.tones.length > 0) for (const t of paint.map) counts[t]++;
+  const f = design.filaments[design.bodyFilament];
+  const along =
+    design.style === "one" && f && f.cycle.length > 1
+      ? changingColours(design, heights, (design.width / picture.width) ** 2)
+      : [];
+  const { seen, bands, tones, error } = paint;
+  return { shape, heights, seen, bands, tones, counts, error, along };
+}
+
+const placed = (built: Built, s: Design): Layout => layOut(built.pieces, bedFor(s), s.copies);
+
+async function print(from: Source, share: Share): Promise<Print> {
+  const { design, notes, paint, heights, light } = prepared(from);
+  const work = { design, heights, paint, light, labels: from.labels };
+  const built = await build(await wasm, work, share);
+  built.notes.unshift(...notes);
+  return { built, layout: placed(built, design), bands: paint.bands };
+}
+
+async function run(r: Request): Promise<Answers[keyof Answers]> {
+  switch (r.do) {
+    case "sample":
+      return sample();
+    case "preview":
+      return preview(r.from);
+    case "print":
+      return print(r.from, r.share);
+    case "cut": {
+      const { design, heights, picture } = prepared(r.from);
+      return cutFor(design, heights, (design.width / picture.width) ** 2, r.colour);
+    }
+    case "card": {
+      const built = await testCard(await wasm, r.design);
+      return { built, layout: placed(built, { ...r.design, copies: 1 }), bands: [] };
+    }
+    case "save": {
+      const { built, layout, bands } = r.print;
+      const changes = changesOf(r.design, built, bands);
+      return together(await platesAs(r.format, r.name, built, layout, changes), r.name);
+    }
+    case "depth": {
+      const { width, height, at } = r.heights;
+      let low = Infinity;
+      for (const v of at) low = Math.min(low, v);
+      const bytes = await writeDepthPng(
+        grid(
+          width,
+          height,
+          at.map((v) => v - low),
+        ),
+      );
+      return { name: `${r.name} depth.png`, bytes };
+    }
+  }
+}
+
+addEventListener("message", (e: MessageEvent<Request>) => {
+  run(e.data).then(
+    (ok) => {
+      postMessage({ ok });
+    },
+    (error: unknown) => {
+      postMessage({ error: messageOf(error) });
+    },
+  );
+});

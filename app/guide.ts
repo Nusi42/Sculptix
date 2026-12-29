@@ -1,0 +1,226 @@
+// What to do at the printer, as a page to print or keep beside it.
+import { DENSITY, isChanging, PER_METRE } from "../engine/filaments.ts";
+import type { Design } from "../engine/design.ts";
+import { layersIn, topOf } from "../engine/paint.ts";
+import { h } from "./dom.ts";
+import { language, t } from "./lang.ts";
+import type { Print } from "./worker.ts";
+
+const STYLE = `body{font:15px/1.5 system-ui,sans-serif;max-width:820px;margin:32px auto;padding:0 20px;color:#22252a}
+h1{margin:0 0 4px}h2{margin:28px 0 8px;font-size:18px}img{max-width:100%;max-height:300px;border-radius:8px}
+table{border-collapse:collapse}td,th{border:1px solid #d9d4cb;padding:4px 10px;text-align:start}
+i.s{display:inline-block;width:1em;height:1em;border-radius:3px;border:1px solid #888;vertical-align:-2px;margin-inline-end:6px}
+pre{background:#f4f2ee;padding:10px;border-radius:6px;overflow:auto}li{margin:4px 0}`;
+
+const mm = (v: number) => String(Math.round(v * 100) / 100);
+
+export const gramsOf = (volume: number): number => volume * DENSITY;
+
+/** The words on a part's name are the engine's; the page's language comes in here. */
+export function pieceName(name: string): string {
+  const found = /^(Relief|Stand|Test card)(?: (.+))?$/.exec(name);
+  return found ? `${t(found[1])}${found[2] ? ` ${found[2]}` : ""}` : name;
+}
+
+export function instructions(name: string, s: Design, print: Print, picture: string): string {
+  const { built, layout, bands } = print;
+  const swatch = (colour: string) => h("i", { class: "s", style: `background:${colour}` });
+  const table = (head: string[], rows: (string | Node)[][]) =>
+    h(
+      "table",
+      {},
+      h("tr", {}, ...head.map((x) => h("th", {}, x))),
+      ...rows.map((r) => h("tr", {}, ...r.map((x) => h("td", {}, x)))),
+    );
+  const part = (title: string, ...inside: (HTMLElement | undefined)[]) => [
+    h("h2", {}, title),
+    ...inside.filter((x) => x !== undefined),
+  ];
+  const list = (...items: string[]) => h("ul", {}, ...items.map((i) => h("li", {}, i)));
+
+  const thin = s.style === "layers" || s.style === "bands";
+  const tips = [
+    t("Layer height {0} mm, first layer {1} mm.", mm(s.layer), mm(s.first)),
+    s.style === "lithophane"
+      ? t("Infill 100 %, at least 6 walls: gaps inside show in the light.")
+      : t("Infill 15 % is enough, with 3 walls and 5 solid layers on top."),
+    ...(thin
+      ? [
+          t(
+            "Infill 100 % where the colours are: the thin layers count on what lies below them. No ironing.",
+          ),
+        ]
+      : []),
+    ...(s.upright || s.bend > 0
+      ? [t("Add a brim: it stands on a narrow edge.")]
+      : [t("No supports. It lies on its back.")]),
+    ...(s.style === "one"
+      ? [t("A variable layer height makes gentle slopes smoother.")]
+      : [t("Keep the layer height the same all the way: the colours depend on it.")]),
+  ];
+  const own = (i: number) => built.slots[i];
+  const changes = bands
+    .slice(1)
+    .map((b, i) => [
+      String(b.from + 1),
+      `${mm(topOf(b.from - 1, s))} mm`,
+      s.filaments[bands[i].filament].name,
+      h("span", {}, swatch(s.filaments[b.filament].colour), s.filaments[b.filament].name),
+    ]);
+  const mixing = built.slots.some((x) => x.shares);
+  const body = s.filaments[s.bodyFilament];
+  const tiles = built.pieces.filter((p) => /^Relief \d+-\d+$/.test(p.name));
+  const grid = tiles.map((p) => (/(\d+)-(\d+)/.exec(p.name) ?? []).slice(1).map(Number));
+  const rows = Math.max(0, ...grid.map(([r]) => r));
+  const cols = Math.max(0, ...grid.map(([, c]) => c));
+
+  const main = h(
+    "body",
+    {},
+    h("h1", {}, name),
+    h("p", {}, `${built.size.map((v) => Math.round(v * 10) / 10).join(" × ")} mm`),
+    h("img", { src: picture, alt: "" }),
+    ...part(t("Settings of the slicer"), list(...tips)),
+    ...part(
+      t("Filaments"),
+      table(
+        [t("No."), t("Filament"), t("At most"), ""],
+        built.slots.map((x, i) => [
+          String(i + 1),
+          h("span", {}, swatch(x.colour), x.name),
+          `${Math.ceil(gramsOf(built.volumes[i]) * s.copies)} g`,
+          `${Math.ceil((built.volumes[i] * s.copies) / PER_METRE)} m`,
+        ]),
+      ),
+      h(
+        "p",
+        {},
+        t(
+          "The amounts are for solid prints; with infill it is less. Waste from changing colours comes on top.",
+        ),
+      ),
+    ),
+    ...(changes.length > 0
+      ? part(
+          t("Changes of the filament"),
+          table([t("Before layer"), t("Height"), t("Take out"), t("Put in")], changes),
+          h(
+            "p",
+            {},
+            s.change === "hand"
+              ? t(
+                  "Start with {0}. In the slicer, add a pause or a filament change at each of these layers. The 3MF holds them for PrusaSlicer.",
+                  s.filaments[bands[0].filament].name,
+                )
+              : t(
+                  "They are in the 3MF: every band is a body with its own filament. Only check that each has the right one.",
+                ),
+          ),
+        )
+      : []),
+    ...(s.style === "one" && isChanging(body)
+      ? part(
+          t("The changing filament"),
+          list(
+            t("Find the place on the spool where the first colour begins."),
+            t("Cut off {0} m from there.", mm(s.cutOff)),
+            t("Print nothing else before, and the skirt as short as you can."),
+            t("Use solid infill (100 %): that is what the colours are worked out with."),
+          ),
+        )
+      : []),
+    ...(mixing
+      ? part(
+          t("Mixtures"),
+          table(
+            [t("Tool"), t("Colour"), ...s.filaments.map((f) => f.name)],
+            built.slots.map((x, i) => [
+              `T${i}`,
+              h("span", {}, swatch(x.colour), x.name),
+              ...s.filaments.map((_, k) =>
+                x.shares
+                  ? `${Math.round((x.shares[k] ?? 0) * 100)} %`
+                  : k === x.filament
+                    ? "100 %"
+                    : "0 %",
+              ),
+            ]),
+          ),
+          h("p", {}, t("For Marlin with a mixing extruder, put this into the start G-code:")),
+          h(
+            "pre",
+            {},
+            built.slots
+              .map((x, i) =>
+                [
+                  ...s.filaments.map(
+                    (_, k) =>
+                      `M163 S${k} P${(x.shares ? (x.shares[k] ?? 0) : k === x.filament ? 1 : 0).toFixed(3)}`,
+                  ),
+                  `M164 S${i}`,
+                ].join("\n"),
+              )
+              .join("\n"),
+          ),
+        )
+      : []),
+    ...part(
+      t("Plates"),
+      table(
+        [t("Plate"), t("Parts")],
+        Array.from({ length: layout.plates }, (_, n) => [
+          String(n + 1),
+          layout.placed
+            .filter((p) => p.plate === n)
+            .map((p) => pieceName(built.pieces[p.piece].name))
+            .join(", "),
+        ]),
+      ),
+    ),
+    ...(tiles.length > 1
+      ? part(
+          t("Putting it together"),
+          h(
+            "p",
+            {},
+            t(
+              "This is how the tiles lie, seen from the front. The number is on the back of each; the arrow points up.",
+            ),
+          ),
+          table(
+            ["", ...Array.from({ length: cols }, (_, c) => String(c + 1))],
+            Array.from({ length: rows }, (_, r) => [
+              String(r + 1),
+              ...Array.from({ length: cols }, (_, c) => `${r + 1}-${c + 1}`),
+            ]),
+          ),
+          list(
+            s.joint === "keys"
+              ? t(
+                  "Lay the tiles face down on something flat and press the keys of each into the gaps of the next, from above.",
+                )
+              : s.joint === "pins"
+                ? t(
+                    "Cut 1.75 mm filament into bits of 15 mm and put them into the holes in the edges.",
+                  )
+                : t("Lay the tiles face down on something flat."),
+            t("A little glue in the seams holds it for good."),
+          ),
+        )
+      : []),
+    ...(own(0) && built.pieces.some((p) => !/^(Relief|Stand|Test card)/.test(p.name))
+      ? [h("p", {}, t("Glue the layers that are pieces of their own into their pockets."))]
+      : []),
+    ...(layersIn(built.size[2], s) > 0
+      ? [h("p", {}, t("The object has about {0} layers.", layersIn(built.size[2], s)))]
+      : []),
+  );
+  const dir = document.documentElement.dir;
+  const page = h(
+    "html",
+    { lang: language, dir },
+    h("head", {}, h("meta", { charset: "utf-8" }), h("title", {}, name), h("style", {}, STYLE)),
+    main,
+  );
+  return `<!doctype html>\n${page.outerHTML}`;
+}

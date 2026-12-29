@@ -1,0 +1,659 @@
+// The 3D view: the relief as it is worked on, and the pieces as they are printed. WebGL 2.
+import { clamp, sampleAt, type Grid, type Pixels } from "../engine/raster.ts";
+import type { Placed } from "../engine/plates.ts";
+import type { Piece } from "../engine/build.ts";
+
+type V3 = [number, number, number];
+type Colour = readonly [number, number, number];
+export type Look = "clay" | "picture" | "print";
+
+const HEAD = `#version 300 es
+precision highp float; precision highp sampler2D; precision highp int;
+`;
+const SHADE = `
+uniform vec3 lamp; uniform vec3 eye;
+vec3 shaded(vec3 own, vec3 n, vec3 v, float open, float gloss) {
+  float key = max(dot(n, lamp), 0.0);
+  float sky = 0.5 + 0.5 * n.z;
+  float back = max(dot(n, normalize(vec3(-lamp.xy, 0.5))), 0.0);
+  vec3 half_ = normalize(lamp + v);
+  float shine = pow(max(dot(n, half_), 0.0), 34.0) * gloss;
+  return own * open * (0.1 + 0.17 * sky + 0.95 * key + 0.1 * back) + shine * open;
+}`;
+
+const RELIEF_VERTEX = `${HEAD}
+uniform sampler2D heights; uniform ivec2 net; uniform vec2 size; uniform mat4 view;
+out vec2 uv; out vec3 place; flat out int side;
+void main() {
+  // One more row and column all around, on the ground: the sides.
+  ivec2 at = ivec2(gl_VertexID % (net.x + 2), gl_VertexID / (net.x + 2)) - 1;
+  ivec2 on = clamp(at, ivec2(0), net - 1);
+  uv = vec2(on) / vec2(net - 1);
+  ivec2 points = textureSize(heights, 0);
+  float z = texelFetch(heights, ivec2(uv * vec2(points - 1) + 0.5), 0).r;
+  side = at == on ? 0 : 1;
+  place = vec3((uv.x - 0.5) * size.x, (0.5 - uv.y) * size.y, at == on ? z : 0.0);
+  gl_Position = view * vec4(place, 1.0);
+}`;
+const RELIEF_FRAGMENT = `${HEAD}${SHADE}
+uniform sampler2D heights; uniform sampler2D paint; uniform sampler2D marks;
+uniform vec2 size; uniform int look; uniform vec3 clay;
+uniform vec3 brush; uniform float time; uniform vec4 line;
+in vec2 uv; in vec3 place; flat in int side; out vec4 pixel;
+float height(vec2 p) {
+  vec2 points = vec2(textureSize(heights, 0));
+  vec2 q = clamp(p, vec2(0.0), points - 1.0);
+  ivec2 a = ivec2(floor(q)); ivec2 b = min(a + 1, ivec2(points) - 1); vec2 t = fract(q);
+  return mix(mix(texelFetch(heights, a, 0).r, texelFetch(heights, ivec2(b.x, a.y), 0).r, t.x),
+             mix(texelFetch(heights, ivec2(a.x, b.y), 0).r, texelFetch(heights, b, 0).r, t.x), t.y);
+}
+void main() {
+  vec2 points = vec2(textureSize(heights, 0));
+  float mm = size.x / points.x;
+  vec2 p = uv * (points - 1.0);
+  vec3 n = normalize(cross(dFdx(place), dFdy(place)));
+  float open = 1.0;
+  bool front = side == 0 && place.z > 0.0;
+  if (front) {
+    float dx = height(p + vec2(1, 0)) - height(p - vec2(1, 0));
+    float dy = height(p - vec2(0, 1)) - height(p + vec2(0, 1));
+    n = normalize(vec3(-dx, -dy, 2.0 * mm));
+    // How much of the sky the hollows see.
+    float z = height(p); float shut = 0.0;
+    for (int i = 0; i < 10; i++) {
+      float a = float(i) * 2.399963; float r = (1.0 + float(i)) * points.x / 420.0;
+      shut += clamp((height(p + vec2(cos(a), sin(a)) * r) - z) / (r * mm) - 0.12, 0.0, 1.2);
+    }
+    open = 1.0 / (1.0 + shut * 0.16);
+  }
+  vec3 own = look == 0 ? clay : texture(paint, uv).rgb;
+  vec3 v = normalize(eye - place);
+  vec3 c = shaded(pow(own, vec3(2.2)), n, v, open, look == 1 ? 0.03 : 0.1);
+  c = pow(c * 1.12, vec3(1.0 / 2.2));
+  if (front) {
+    vec2 px = 1.0 / points;
+    float inside = texture(marks, uv).r; float shape = texture(marks, uv).g;
+    // What is not printed.
+    c = mix(c * 0.28, c, smoothstep(0.35, 0.65, shape));
+    if (texture(marks, vec2(0.5)).a > 0.5) {
+      float edge = 0.0;
+      vec2 w = px * max(1.0, points.x * fwidth(uv.x) * 1.2);
+      for (int i = 0; i < 4; i++) {
+        vec2 d = i == 0 ? vec2(w.x, 0) : i == 1 ? vec2(-w.x, 0) : i == 2 ? vec2(0, w.y) : vec2(0, -w.y);
+        edge = max(edge, abs(texture(marks, uv + d).r - inside));
+      }
+      float ants = step(0.5, fract((gl_FragCoord.x + gl_FragCoord.y) / 10.0 - time));
+      c = mix(c, vec3(0.25, 0.6, 1.0), inside * 0.22);
+      c = mix(c, vec3(ants), smoothstep(0.3, 0.6, edge));
+    }
+    if (brush.z > 0.0) {
+      float d = length(p - brush.xy); float w = max(1.0, fwidth(d)) * 1.3;
+      c = mix(c, vec3(1.0, 0.62, 0.25), 1.0 - smoothstep(0.0, w, abs(d - brush.z)));
+    }
+    if (line.x >= 0.0) {
+      vec2 a = line.xy; vec2 b = line.zw; vec2 ab = b - a;
+      float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-3), 0.0, 1.0);
+      float d = length(p - a - ab * t); float w = max(1.0, fwidth(d)) * 1.5;
+      c = mix(c, vec3(1.0, 0.62, 0.25), 1.0 - smoothstep(0.0, w, d - (t > 0.99 ? 4.0 * w : 0.0)));
+    }
+  }
+  pixel = vec4(c, 1.0);
+}`;
+
+const MESH_VERTEX = `${HEAD}
+uniform mat4 view; uniform mat4 stand;
+in vec3 at; out vec3 place; out float level;
+void main() {
+  level = at.z;
+  place = (stand * vec4(at, 1.0)).xyz;
+  gl_Position = view * vec4(place, 1.0);
+}`;
+const MESH_FRAGMENT = `${HEAD}${SHADE}
+uniform vec3 colour; uniform bool lit; uniform float cut; uniform bool along; uniform sampler2D paint;
+uniform vec2 layers; uniform float alpha;
+in vec3 place; in float level; out vec4 pixel;
+void main() {
+  if (level > cut) discard;
+  if (!lit) { pixel = vec4(colour, alpha); return; }
+  vec3 n = normalize(cross(dFdx(place), dFdy(place)));
+  vec3 own = colour;
+  if (along) {
+    float l = floor((level - layers.x) / layers.y + 1.0 - 0.001);
+    float count = float(textureSize(paint, 0).x);
+    own = texelFetch(paint, ivec2(clamp(l, 0.0, count - 1.0), 0), 0).rgb;
+  }
+  vec3 v = normalize(eye - place);
+  // Cut open, the inside shows its own colour, brighter than the outside.
+  vec3 c = gl_FrontFacing ? shaded(pow(own, vec3(2.2)), n, v, 0.88, 0.1) : pow(own, vec3(2.2)) * 0.9;
+  pixel = vec4(pow(c * 1.12, vec3(1.0 / 2.2)), 1.0);
+}`;
+
+const multiply = (a: number[], b: number[]): number[] =>
+  Array.from({ length: 16 }, (_, i) => {
+    const row = i % 4;
+    const col = i - row;
+    let sum = 0;
+    for (let k = 0; k < 4; k++) sum += a[row + k * 4] * b[col + k];
+    return sum;
+  });
+
+const FIELD_OF_VIEW = (30 * Math.PI) / 180;
+
+/** Meshes in the order they are drawn. */
+interface Batch {
+  array: WebGLVertexArrayObject;
+  buffers: WebGLBuffer[];
+  count: number;
+  colour: Colour;
+  stand: number[];
+  piece: number;
+}
+
+export interface Scene {
+  pieces: readonly Piece[];
+  placed: readonly Placed[];
+  plates: number;
+  bed: { width: number; depth: number };
+  colours: readonly Colour[];
+  /** The colours of a changing filament by layer, and the heights of the first and the others. */
+  along?: { colours: readonly Colour[]; first: number; layer: number };
+  /** Where they belong instead of on the plates. */
+  together: boolean;
+}
+
+export class View {
+  readonly canvas: HTMLCanvasElement;
+  private readonly gl: WebGL2RenderingContext;
+  private readonly reliefProgram: WebGLProgram;
+  private readonly meshProgram: WebGLProgram;
+  private readonly places = new Map<string, WebGLUniformLocation | null>();
+  private readonly textures: Record<"heights" | "paint" | "marks" | "along", WebGLTexture>;
+  private readonly empty: WebGLVertexArrayObject;
+  private readonly indices: WebGLBuffer;
+  private net = { cols: 0, rows: 0, count: 0 };
+  private batches: Batch[] = [];
+  private lines: Batch | undefined;
+  private scene: Scene | undefined;
+  private asked = false;
+
+  mode: "relief" | "pieces" = "relief";
+  look: Look = "clay";
+  clay: Colour = [0.81, 0.78, 0.73];
+  heights: Grid | undefined;
+  /** mm of the relief's width. */
+  width = 150;
+  brush: V3 = [0, 0, 0];
+  line: readonly [number, number, number, number] | undefined;
+  lamp = { turn: 2.35, tilt: 0.55 };
+  /** Nothing above this height, in mm, is shown. */
+  cut = Infinity;
+  selecting = false;
+  private cameras = {
+    relief: { turn: 0, tilt: 0, away: 1, x: 0, y: 0, fit: 0 },
+    pieces: { turn: -0.5, tilt: 0.75, away: 1, x: 0, y: 0, fit: 0 },
+  };
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const gl = canvas.getContext("webgl2", { antialias: true, preserveDrawingBuffer: false });
+    if (!gl) throw new Error("This browser cannot show 3D pictures (WebGL 2).");
+    this.gl = gl;
+    this.reliefProgram = this.program(RELIEF_VERTEX, RELIEF_FRAGMENT);
+    this.meshProgram = this.program(MESH_VERTEX, MESH_FRAGMENT);
+    const texture = () => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      const all = [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER];
+      for (const p of all) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+      for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+        gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+    this.textures = {
+      heights: texture(),
+      paint: texture(),
+      marks: texture(),
+      along: texture(),
+    };
+    for (const name of ["paint", "marks"] as const) {
+      gl.bindTexture(gl.TEXTURE_2D, this.textures[name]);
+      for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+        gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR);
+    }
+    this.empty = gl.createVertexArray();
+    this.indices = gl.createBuffer();
+    new ResizeObserver(() => {
+      this.draw();
+    }).observe(canvas);
+    const ants = () => {
+      if (this.selecting && this.mode === "relief") this.draw();
+    };
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setInterval(ants, 160);
+  }
+
+  private program(vertex: string, fragment: string): WebGLProgram {
+    const { gl } = this;
+    const p = gl.createProgram();
+    for (const [kind, text] of [
+      [gl.VERTEX_SHADER, vertex],
+      [gl.FRAGMENT_SHADER, fragment],
+    ] as const) {
+      const s = gl.createShader(kind);
+      if (!s) throw new Error("no shader");
+      gl.shaderSource(s, text);
+      gl.compileShader(s);
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      const [a, b] = gl.getAttachedShaders(p) ?? [];
+      throw new Error(`${gl.getShaderInfoLog(a) ?? ""}${gl.getShaderInfoLog(b) ?? ""}`);
+    }
+    return p;
+  }
+
+  private at(program: WebGLProgram, name: string): WebGLUniformLocation | null {
+    const key = `${program === this.meshProgram ? "m" : "r"} ${name}`;
+    let found = this.places.get(key);
+    if (found === undefined) {
+      found = this.gl.getUniformLocation(program, name);
+      this.places.set(key, found);
+    }
+    return found;
+  }
+
+  /** New heights in mm; `box` when only a part of the same grid changed. */
+  setHeights(g: Grid, box?: { x0: number; y0: number; x1: number; y1: number }): void {
+    const { gl } = this;
+    const same = this.heights?.width === g.width && this.heights.height === g.height;
+    this.heights = g;
+    gl.bindTexture(gl.TEXTURE_2D, this.textures.heights);
+    if (box && same) {
+      const [w, h] = [box.x1 - box.x0 + 1, box.y1 - box.y0 + 1];
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, g.width);
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, box.x0);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, box.y0);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, box.x0, box.y0, w, h, gl.RED, gl.FLOAT, g.at);
+      for (const p of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS])
+        gl.pixelStorei(p, 0);
+    } else {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, g.width, g.height, 0, gl.RED, gl.FLOAT, g.at);
+      const by = Math.min(1, 620 / Math.max(g.width, g.height));
+      const [cols, rows] = [Math.round(g.width * by), Math.round(g.height * by)];
+      if (cols !== this.net.cols || rows !== this.net.rows) this.makeNet(cols, rows);
+    }
+    this.draw();
+  }
+
+  private makeNet(cols: number, rows: number): void {
+    const { gl } = this;
+    const [w, h] = [cols + 2, rows + 2];
+    const out = new Uint32Array((w - 1) * (h - 1) * 6);
+    let n = 0;
+    for (let y = 0; y < h - 1; y++)
+      for (let x = 0; x < w - 1; x++) {
+        const a = y * w + x;
+        for (const i of [a, a + w, a + 1, a + 1, a + w, a + w + 1]) out[n++] = i;
+      }
+    gl.bindVertexArray(this.empty);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indices);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, out, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    this.net = { cols, rows, count: out.length };
+  }
+
+  setPaint(p: Pixels): void {
+    const { gl } = this;
+    gl.bindTexture(gl.TEXTURE_2D, this.textures.paint);
+    const data = new Uint8Array(p.data.buffer);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, p.width, p.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    this.draw();
+  }
+
+  /** What is selected, and what is within the outline of the object. */
+  setMarks(selected: Uint8Array | undefined, shape: Uint8Array, width: number, height: number) {
+    const { gl } = this;
+    const data = new Uint8Array(width * height * 4);
+    for (let i = 0; i < width * height; i++) {
+      data[i * 4] = selected?.[i] ? 255 : 0;
+      data[i * 4 + 1] = shape[i] ? 255 : 0;
+      data[i * 4 + 3] = selected ? 255 : 0;
+    }
+    this.selecting = selected !== undefined;
+    gl.bindTexture(gl.TEXTURE_2D, this.textures.marks);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    this.draw();
+  }
+
+  private batch(positions: Float32Array, triangles: Uint32Array): Omit<Batch, "colour" | "stand"> {
+    const { gl } = this;
+    const array = gl.createVertexArray();
+    gl.bindVertexArray(array);
+    const [points, faces] = [gl.createBuffer(), gl.createBuffer()];
+    gl.bindBuffer(gl.ARRAY_BUFFER, points);
+    gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
+    const at = gl.getAttribLocation(this.meshProgram, "at");
+    gl.enableVertexAttribArray(at);
+    gl.vertexAttribPointer(at, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, faces);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, triangles, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { array, buffers: [points, faces], count: triangles.length, piece: -1 };
+  }
+
+  private forget(b: Batch): void {
+    this.gl.deleteVertexArray(b.array);
+    for (const buffer of b.buffers) this.gl.deleteBuffer(buffer);
+  }
+
+  setScene(scene: Scene): void {
+    const { gl } = this;
+    const same = this.scene?.pieces === scene.pieces;
+    this.scene = scene;
+    if (!same) {
+      this.batches.forEach((b) => {
+        this.forget(b);
+      });
+      this.batches = scene.pieces.flatMap((p, piece) =>
+        p.parts.map((part) => ({
+          ...this.batch(part.positions, part.triangles),
+          colour: scene.colours[part.slot] ?? [1, 1, 1],
+          stand: [],
+          piece,
+        })),
+      );
+    }
+    if (this.lines) this.forget(this.lines);
+    const lines: number[] = [];
+    if (!scene.together)
+      for (let n = 0; n < scene.plates; n++) {
+        const [x, y] = this.plateAt(n);
+        const { width: w, depth: d } = scene.bed;
+        for (let i = 0; i <= w + 0.01; i += w / Math.round(w / 20))
+          lines.push(x + i, y, 0, x + i, y + d, 0);
+        for (let i = 0; i <= d + 0.01; i += d / Math.round(d / 20))
+          lines.push(x, y + i, 0, x + w, y + i, 0);
+      }
+    const made = this.batch(
+      Float32Array.from(lines),
+      Uint32Array.from({ length: lines.length / 3 }, (_, i) => i),
+    );
+    this.lines = { ...made, colour: [0.5, 0.5, 0.5], stand: [] };
+    if (scene.along) {
+      const { colours } = scene.along;
+      const data = Uint8Array.from(colours.flatMap(([r, g, b]) => [r, g, b, 255]));
+      gl.bindTexture(gl.TEXTURE_2D, this.textures.along);
+      const n = colours.length;
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    }
+    this.draw();
+  }
+
+  /** The corner of a plate; they lie side by side, about as many as below each other. */
+  private plateAt(n: number): [number, number] {
+    if (!this.scene) return [0, 0];
+    const cols = Math.ceil(Math.sqrt(this.scene.plates));
+    const { width, depth } = this.scene.bed;
+    return [(n % cols) * width * 1.12, -Math.floor(n / cols) * depth * 1.12];
+  }
+
+  private bounds(): { middle: V3; wide: number; high: number } {
+    const s = this.scene;
+    if (this.mode === "relief" || !s) {
+      const h = this.heights;
+      const high = h ? (this.width * h.height) / h.width : this.width;
+      return { middle: [0, 0, 0], wide: this.width, high };
+    }
+    if (s.together) {
+      const own = s.pieces.filter((p) => p.at);
+      const min = [0, 1].map((a) => Math.min(...own.map((p) => p.at?.[a] ?? 0)));
+      const max = [0, 1].map((a) => Math.max(...own.map((p) => (p.at?.[a] ?? 0) + p.size[a])));
+      const middle: V3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, 0];
+      return { middle, wide: max[0] - min[0], high: max[1] - min[1] };
+    }
+    const cols = Math.ceil(Math.sqrt(s.plates));
+    const rows = Math.ceil(s.plates / cols);
+    const wide = s.bed.width * (cols + (cols - 1) * 0.12);
+    const high = s.bed.depth * (rows + (rows - 1) * 0.12);
+    return { middle: [wide / 2, s.bed.depth - high / 2, 0], wide, high };
+  }
+
+  private camera(): { view: number[]; eye: V3; turn: number[] } {
+    const c = this.cameras[this.mode];
+    const { middle, wide, high } = this.bounds();
+    const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
+    const f = 1 / Math.tan(FIELD_OF_VIEW / 2);
+    // What is seen from the side comes nearer at its edges.
+    const across = this.mode === "relief" ? wide : Math.hypot(wide, high);
+    const fit = Math.max(high, across / aspect) * 0.6 * f;
+    c.fit = fit;
+    const away = fit * c.away;
+    let turn: number[];
+    if (this.mode === "relief") {
+      // Like a picture on the wall: around its upright axis, then up and down.
+      const [ct, st, cu, su] = [
+        Math.cos(c.turn),
+        Math.sin(c.turn),
+        Math.cos(c.tilt),
+        Math.sin(c.tilt),
+      ];
+      turn = [ct, su * st, -cu * st, 0, 0, cu, su, 0, st, -su * ct, cu * ct, 0, 0, 0, 0, 1];
+    } else {
+      const [ct, st] = [Math.cos(c.turn), Math.sin(c.turn)];
+      const [cu, su] = [Math.cos(c.tilt - Math.PI / 2), Math.sin(c.tilt - Math.PI / 2)];
+      turn = [ct, cu * st, su * st, 0, -st, cu * ct, su * ct, 0, 0, -su, cu, 0, 0, 0, 0, 1];
+    }
+    const move = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -middle[0], -middle[1], -middle[2], 1];
+    const back = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, c.x * fit, c.y * fit, -away, 1];
+    const [near, far] = [Math.max(away * 0.02, 0.5), away + (wide + high) * 2];
+    const lens = [
+      f / aspect,
+      0,
+      0,
+      0,
+      0,
+      f,
+      0,
+      0,
+      0,
+      0,
+      (far + near) / (near - far),
+      -1,
+      0,
+      0,
+      (2 * far * near) / (near - far),
+      0,
+    ];
+    // The eye is where the turned space has its 0.
+    const e = [-c.x * fit, -c.y * fit, away];
+    const eye = [0, 1, 2].map(
+      (a) => turn[a * 4] * e[0] + turn[a * 4 + 1] * e[1] + turn[a * 4 + 2] * e[2] + middle[a],
+    ) as V3;
+    return { view: multiply(lens, multiply(back, multiply(turn, move))), eye, turn };
+  }
+
+  draw(): void {
+    if (this.asked) return;
+    this.asked = true;
+    requestAnimationFrame(() => {
+      this.asked = false;
+      this.paint();
+    });
+  }
+
+  private paint(): void {
+    const { gl, canvas } = this;
+    const dense = Math.min(2, devicePixelRatio);
+    const [w, h] = [
+      Math.round(canvas.clientWidth * dense),
+      Math.round(canvas.clientHeight * dense),
+    ];
+    if (w === 0 || h === 0) return;
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    const { view, eye, turn } = this.camera();
+    // The lamp stays where it is while the object turns.
+    const { turn: a, tilt: b } = this.lamp;
+    const l = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
+    const lamp = [0, 1, 2].map(
+      (i) => turn[i * 4] * l[0] + turn[i * 4 + 1] * l[1] + turn[i * 4 + 2] * l[2],
+    );
+    const program = this.mode === "relief" ? this.reliefProgram : this.meshProgram;
+    const u = (name: string) => this.at(program, name);
+    gl.useProgram(program);
+    gl.uniformMatrix4fv(u("view"), false, view);
+    gl.uniform3fv(u("eye"), eye);
+    gl.uniform3fv(u("lamp"), lamp);
+    if (this.mode === "relief") {
+      if (!this.heights) return;
+      const names = ["heights", "paint", "marks"] as const;
+      names.forEach((name, i) => {
+        gl.activeTexture(gl.TEXTURE0 + i);
+        gl.bindTexture(gl.TEXTURE_2D, this.textures[name]);
+        gl.uniform1i(u(name), i);
+      });
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform2i(u("net"), this.net.cols, this.net.rows);
+      const { width, height } = this.heights;
+      gl.uniform2f(u("size"), this.width, (this.width * height) / width);
+      gl.uniform1i(u("look"), this.look === "clay" ? 0 : this.look === "picture" ? 1 : 2);
+      gl.uniform3fv(u("clay"), this.clay);
+      gl.uniform3fv(u("brush"), this.brush);
+      gl.uniform4fv(u("line"), this.line ?? [-1, 0, 0, 0]);
+      gl.uniform1f(u("time"), (performance.now() / 1000) % 1000);
+      gl.bindVertexArray(this.empty);
+      gl.drawElements(gl.TRIANGLES, this.net.count, gl.UNSIGNED_INT, 0);
+      gl.bindVertexArray(null);
+      return;
+    }
+    const s = this.scene;
+    if (!s) return;
+    const mesh = (b: Batch, stand: number[]) => {
+      gl.uniformMatrix4fv(u("stand"), false, stand);
+      gl.uniform3fv(u("colour"), b.colour);
+      gl.bindVertexArray(b.array);
+      const kind = b === this.lines ? gl.LINES : gl.TRIANGLES;
+      gl.drawElements(kind, b.count, gl.UNSIGNED_INT, 0);
+    };
+    gl.uniform1f(u("alpha"), 1);
+    gl.uniform1f(u("cut"), 1e9);
+    gl.uniform1i(u("lit"), 0);
+    gl.uniform1i(u("along"), 0);
+    const same = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    if (this.lines && !s.together) mesh(this.lines, [...same.slice(0, 14), -0.05, 1]);
+    gl.uniform1i(u("lit"), 1);
+    gl.uniform1f(u("cut"), Math.min(1e9, this.cut));
+    if (s.along) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.textures.along);
+      gl.uniform1i(u("paint"), 0);
+      gl.uniform1i(u("along"), 1);
+      gl.uniform2f(u("layers"), s.along.first, s.along.layer);
+    }
+    const all = s.together
+      ? s.pieces.flatMap((p, piece) =>
+          p.at ? [{ piece, stand: [...same.slice(0, 12), ...p.at, 1] }] : [],
+        )
+      : s.placed.map((p) => {
+          const [x, y] = this.plateAt(p.plate);
+          const deep = s.pieces[p.piece].size[1];
+          return {
+            piece: p.piece,
+            stand: p.turned
+              ? [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, x + p.x + deep, y + p.y, 0, 1]
+              : [...same.slice(0, 12), x + p.x, y + p.y, 0, 1],
+          };
+        });
+    for (const { piece, stand } of all)
+      for (const b of this.batches) if (b.piece === piece) mesh(b, stand);
+    gl.bindVertexArray(null);
+  }
+
+  /** Which point of the picture is under a place on the screen; undefined beside the relief. */
+  pick(clientX: number, clientY: number): { x: number; y: number } | undefined {
+    const g = this.heights;
+    if (!g || this.mode !== "relief") return undefined;
+    const { left, top, width, height } = this.canvas.getBoundingClientRect();
+    const { eye, turn } = this.camera();
+    const t = Math.tan(FIELD_OF_VIEW / 2);
+    const from = [
+      (((clientX - left) / width) * 2 - 1) * t * (width / height),
+      (1 - ((clientY - top) / height) * 2) * t,
+      -1,
+    ];
+    const ray = [0, 1, 2].map(
+      (a) => turn[a * 4] * from[0] + turn[a * 4 + 1] * from[1] + turn[a * 4 + 2] * from[2],
+    );
+    const scale = this.width / g.width;
+    const at = (d: number) => {
+      const [px, py, pz] = [0, 1, 2].map((a) => eye[a] + ray[a] * d);
+      return { x: px / scale + g.width / 2 - 0.5, y: g.height / 2 - py / scale - 0.5, z: pz };
+    };
+    let highest = 0;
+    for (let i = 0; i < g.at.length; i += 7) highest = Math.max(highest, g.at[i]);
+    // From just above the relief down to the ground.
+    if (Math.abs(ray[2]) < 1e-6) return undefined;
+    const enter = Math.max(0, (highest + 0.5 - eye[2]) / ray[2]);
+    const leave = -eye[2] / ray[2];
+    if (leave <= enter) return undefined;
+    let before = enter;
+    const STEPS = 300;
+    for (let i = 0; i <= STEPS; i++) {
+      const d = enter + ((leave - enter) * i) / STEPS;
+      const p = at(d);
+      const over = p.x < -0.5 || p.y < -0.5 || p.x > g.width - 0.5 || p.y > g.height - 0.5;
+      if (!over && p.z <= sampleAt(g, p.x, p.y)) {
+        let [a, b] = [before, d];
+        for (let k = 0; k < 12; k++) {
+          const m = (a + b) / 2;
+          const q = at(m);
+          if (q.z <= sampleAt(g, q.x, q.y)) b = m;
+          else a = m;
+        }
+        const { x, y } = at(b);
+        return { x: clamp(x, 0, g.width - 1), y: clamp(y, 0, g.height - 1) };
+      }
+      before = d;
+    }
+    return undefined;
+  }
+
+  orbit(dx: number, dy: number): void {
+    const c = this.cameras[this.mode];
+    if (this.mode === "relief") {
+      c.turn = clamp(c.turn + dx * 0.008, -1.45, 1.45);
+      c.tilt = clamp(c.tilt + dy * 0.008, -1.45, 1.45);
+    } else {
+      c.turn += dx * 0.008;
+      c.tilt = clamp(c.tilt + dy * 0.008, -Math.PI / 2, Math.PI / 2);
+    }
+    this.draw();
+  }
+
+  pan(dx: number, dy: number): void {
+    const c = this.cameras[this.mode];
+    const by = (2 * Math.tan(FIELD_OF_VIEW / 2) * c.away) / this.canvas.clientHeight;
+    c.x += dx * by;
+    c.y -= dy * by;
+    this.draw();
+  }
+
+  zoom(by: number): void {
+    const c = this.cameras[this.mode];
+    c.away = clamp(c.away * by, 0.06, 6);
+    this.draw();
+  }
+
+  /** Straight from the front or from above, or a little from the side. */
+  aim(from: "front" | "side"): void {
+    const relief = this.mode === "relief";
+    const c = this.cameras[this.mode];
+    const side = relief ? { turn: -0.5, tilt: 0.38 } : { turn: -0.5, tilt: 0.75 };
+    const front = relief ? { turn: 0, tilt: 0 } : { turn: 0, tilt: Math.PI / 2 };
+    Object.assign(c, from === "front" ? front : side, { away: 1, x: 0, y: 0 });
+    this.draw();
+  }
+}

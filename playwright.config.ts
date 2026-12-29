@@ -7,10 +7,15 @@ export default defineConfig({
   testMatch: "*.spec.ts",
   outputDir: "test-results",
   fullyParallel: true,
+  timeout: 60_000,
+  workers: "25%",
+  expect: { timeout: 15_000 },
   reporter: "list",
   use: {
     actionTimeout: 5_000,
-    viewport: { width: 1280, height: 800 },
+    // Without a graphics card every point of the 3D view costs time.
+    viewport: { width: 1100, height: 700 },
+    contextOptions: { reducedMotion: "reduce" },
     locale: "en-GB",
   },
   projects: [{ name: "chromium", use: { browserName: "chromium" } }],

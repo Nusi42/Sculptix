@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Turn a picture into a relief you can sculpt and 3D print, in the filaments you have. Everything is computed on your device."
+    />
+    <meta name="theme-color" content="#17191d" />
+    <title>Sculptix</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header id="head"></header>
+    <main>
+      <aside id="settings"></aside>
+      <section id="stage"><canvas id="view" tabindex="0"></canvas></section>
+    </main>
+    <dialog id="about"></dialog>
+    <div id="toast" role="alert" hidden></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
