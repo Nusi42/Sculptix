@@ -1,0 +1,33 @@
+node_modules/
+dist/
+*.stl
+*.3mf
+*.step
+*.obj
+*.sculptix
+# The checkout's role (scripts/lib/checkout-role.mjs): never committed.
+.env.local
+
+# Playwright output (npm run test:app).
+test-results/
+playwright-report/
+
+# Built releases (npm run release:win): a local copy, published by release:publish.
+/releases/
+
+# Secrets and keys live outside the repository; these are here as a second net.
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Your own setup: notes, Claude Code settings. Never committed.
+*.local
+*.local.md
+/.claude/local/
+/.claude/settings.local.json
+
+# The AI models (npm run models): fetched and checked by their hash, never committed.
+/models/

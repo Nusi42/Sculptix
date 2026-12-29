@@ -1,0 +1,60 @@
+name: Bug report
+description: Something does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please check that the problem is still there in the
+        [latest release](https://github.com/Nusi42/Sculptix/releases/latest).
+
+        **Everything here is public.** Please attach only files you may share.
+  - type: input
+    id: version
+    attributes:
+      label: Sculptix version
+      description: "Shown when you press **About**."
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where does it run?
+      description: "The browser and the system."
+      placeholder: "Firefox 140, Windows 11"
+    validations:
+      required: true
+  - type: input
+    id: design
+    attributes:
+      label: Design
+      description: "Press **Copy link** and paste it here, or drop in the file that **Keep…** saves."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      placeholder: |
+        1. Set the lid to Sliding and the width to 1.5
+        2. Save as 3MF and open it in the slicer
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: slicer
+    attributes:
+      label: Program that opened the export
+      description: "If the exported file is the problem: the slicer or other program, with its version."
+      placeholder: "PrusaSlicer 2.9"
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: "The graphics card helps when the picture is wrong."

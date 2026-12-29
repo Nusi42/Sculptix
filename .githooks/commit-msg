@@ -1,0 +1,2 @@
+#!/bin/sh
+node scripts/check-clean.mjs --message "$1" && exec node scripts/check-commit-msg.mjs "$1"

@@ -1,0 +1,13 @@
+// Starts the geometry kernel. Every build gets a fresh one: its memory is not
+// garbage-collected, so throwing the whole instance away is how it is freed.
+import Module from "manifold-3d";
+import type { Kernel } from "./shapes.ts";
+
+/** What the kernel's loader takes; its own types name only `locateFile`. */
+type Load = (config: { wasmBinary: Uint8Array }) => Promise<Kernel>;
+
+export async function loadKernel(wasm: Uint8Array): Promise<Kernel> {
+  const kernel = await (Module as unknown as Load)({ wasmBinary: wasm });
+  kernel.setup();
+  return kernel;
+}
