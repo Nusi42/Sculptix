@@ -1,5 +1,6 @@
 // The work: the picture, its depth, the layers, what was done by hand, and the design.
-import { DEFAULTS, type Design, type Layer } from "../engine/design.ts";
+import { DEFAULTS, LIMITS, type Design, type Layer } from "../engine/design.ts";
+import { printerOf, type Bed } from "../kit/print/printers.ts";
 import { readProject, writeProject, type Project } from "../engine/project.ts";
 import type { Grid, Pixels } from "../engine/raster.ts";
 import { History } from "../kit/work/history.ts";
@@ -19,6 +20,66 @@ export interface Work {
 const history = new History<Work>({ steps: 40, together: 900 });
 
 let now: Work | undefined;
+
+// ---- The printer ---------------------------------------------------------------------
+// It belongs to the user, not to a piece of work: once chosen it holds for all that is
+// opened, and it is no step to undo. Before that, work has the bed it came with.
+
+type Printer = Bed & { printer: string };
+const PRINTER = "Sculptix.printer";
+const printerOnly = ({ printer, bedWidth, bedDepth }: Printer): Printer => ({
+  printer,
+  bedWidth,
+  bedDepth,
+});
+function storedPrinter(): Printer | undefined {
+  try {
+    const kept = JSON.parse(localStorage.getItem(PRINTER) ?? "null") as Partial<Printer> | null;
+    const { printer, bedWidth, bedDepth } = kept ?? {};
+    const within = (v: unknown, [low, high]: readonly [number, number]): v is number =>
+      typeof v === "number" && v >= low && v <= high;
+    if (
+      typeof printer === "string" &&
+      within(bedWidth, LIMITS.bedWidth) &&
+      within(bedDepth, LIMITS.bedDepth)
+    )
+      return { printer, bedWidth, bedDepth };
+  } catch {
+    // Without storage, or with something else in it, none was chosen.
+  }
+  return undefined;
+}
+let chosen = storedPrinter();
+
+/** The print bed that counts now, and the printer of the list if it is still that one's. */
+export function bed(): Printer {
+  const all = printerOnly(chosen ?? design());
+  return { ...all, printer: printerOf(all) };
+}
+/** The work as it is made on the user's printer. */
+function onBed(w: Work): Work {
+  const s = w.design;
+  if (
+    !chosen ||
+    (s.printer === chosen.printer &&
+      s.bedWidth === chosen.bedWidth &&
+      s.bedDepth === chosen.bedDepth)
+  )
+    return w;
+  return { ...w, design: { ...s, ...chosen } };
+}
+export function chooseBed(part: Partial<Printer>): void {
+  chosen = printerOnly({ ...bed(), ...part });
+  try {
+    localStorage.setItem(PRINTER, JSON.stringify(chosen));
+  } catch {
+    // It holds until the page is closed.
+  }
+  if (!now) return;
+  now = onBed(now);
+  tell("design");
+}
+
 const listeners = new Set<(what: Changed) => void>();
 /** What has to be done again: `all` after opening something. */
 export type Changed = "all" | "work" | "design";
@@ -38,7 +99,7 @@ const tell = (what: Changed) => {
 /** Opens something else; what was open can be got back. */
 export function open(w: Work): void {
   if (now) history.push(now, "");
-  now = w;
+  now = onBed(w);
   tell("all");
 }
 
@@ -46,7 +107,7 @@ export function open(w: Work): void {
 export function change(part: Partial<Work>, tag = "", quiet = false): void {
   if (!now) return;
   history.push(now, tag);
-  now = { ...now, ...part };
+  now = onBed({ ...now, ...part });
   if (!quiet) tell(Object.keys(part).every((k) => k === "design") ? "design" : "work");
 }
 
@@ -75,7 +136,7 @@ export const canRedo = (): boolean => history.canRedo;
 function step(way: "undo" | "redo"): void {
   const next = now && history[way](now);
   if (!next) return;
-  now = next;
+  now = onBed(next);
   tell("all");
 }
 export const undo = (): void => {

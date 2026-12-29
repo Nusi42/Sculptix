@@ -100,8 +100,9 @@ possible, or every part on its own; every plate is a file.
   - a printable **test card** to measure how well your filaments cover
 - **Shapes**: rectangle, rounded, circle, oval, hexagon, heart, arch, or around the thing itself
 - **Frames**, keyholes, magnets, a loop, a stand, or bent up to almost a whole cylinder
-- **Plates** for many printers from a list, or your own bed size, with keys, tabs that click in or pins between tiles, copies,
-  and room for the prime tower
+- **Plates** with keys, tabs that click in or pins between tiles, copies, and room for the prime tower
+- **Your printer** is chosen once, in the “…” menu, from a list or by the size of its bed, and holds
+  for everything you open
 - **Files**: 3MF with a filament for each body, STL, OBJ, a 16-bit depth map, and **instructions** with
   the filament changes, the slicer settings and how it all goes together
 

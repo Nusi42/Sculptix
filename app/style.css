@@ -80,6 +80,23 @@ h1 img {
 #menu {
   position: relative;
 }
+#menu > div > label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#menu > div > label select {
+  flex: 1;
+}
+#printing {
+  padding: 10px 0;
+  border-block: 1px solid var(--line);
+}
+.row > .to-printer {
+  grid-column: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 #menu summary {
   display: grid;
   place-items: center;
@@ -93,7 +110,9 @@ h1 img {
   z-index: 5;
   inset-inline-end: 0;
   top: 36px;
-  width: 230px;
+  width: min(340px, 100vw - 16px);
+  max-height: calc(100dvh - 60px);
+  overflow-y: auto;
   display: grid;
   gap: 8px;
   padding: 12px;

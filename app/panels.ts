@@ -14,14 +14,15 @@ import { button, h } from "../kit/ui/dom.ts";
 import { choiceRow, colourField, group, iconRow, rows, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
-import { bedOf, printerOf, PRINTERS } from "../kit/print/printers.ts";
-import { change, design, isOpen, set, setLayer, work } from "./state.ts";
+import { bedOf, PRINTERS } from "../kit/print/printers.ts";
+import { bed, change, chooseBed, design, isOpen, set, setLayer, work } from "./state.ts";
 
 export interface Actions {
   openPicture: () => void;
   sample: () => void;
   rearrange: (how: "right" | "left" | "mirror" | "upside") => void;
   crop: () => void;
+  toPrinter: () => void;
   openDepth: () => void;
   askDepth: () => void;
   splitByDepth: (count: number) => void;
@@ -900,7 +901,49 @@ export function objectPanel(): HTMLElement {
   );
 }
 
-export function printPanel(facts: HTMLElement): HTMLElement {
+/** The printer and its bed, which belong to the user like the language: they lie in the menu. */
+export function printerRows(): HTMLElement {
+  const size = (key: "bedWidth" | "bedDepth", label: string) =>
+    rows.number(
+      label,
+      () => bed()[key],
+      (v) => {
+        chooseBed({ [key]: v });
+      },
+      { min: LIMITS[key][0], max: LIMITS[key][1], far: 500, step: 1, unit: "mm" },
+    );
+  return h(
+    "div",
+    { class: "rows", id: "printing" },
+    rows.list(
+      t("Printer"),
+      () => [
+        ["", t("Not in the list")],
+        ...Object.entries(PRINTERS).flatMap(([maker, all]) =>
+          all.map((p) => [`${maker} ${p.name}`, p.name, maker] as const),
+        ),
+      ],
+      () => bed().printer,
+      (printer) => {
+        chooseBed({ printer, ...bedOf(printer) });
+      },
+    ),
+    size("bedWidth", t("Print bed width")),
+    size("bedDepth", t("Print bed depth")),
+  );
+}
+
+export function printPanel(facts: HTMLElement, a: Actions): HTMLElement {
+  // It says which printer all this is for, and leads to it in the menu.
+  const which = button("", a.toPrinter, { class: "to-printer" });
+  const toPrinter = rows.row(
+    t("Printer"),
+    rows.follows(which, () => {
+      const { printer, bedWidth, bedDepth } = bed();
+      which.textContent = printer || `${bedWidth} × ${bedDepth} mm`;
+      which.setAttribute("aria-label", `${t("Printer")}: ${which.textContent}`);
+    }),
+  );
   const flat = () => d().bend === 0 && d().style !== "lithophane";
   return h(
     "div",
@@ -910,21 +953,7 @@ export function printPanel(facts: HTMLElement): HTMLElement {
       "printer",
       t("Printer"),
       true,
-      rows.list(
-        t("Printer"),
-        () => [
-          ["", t("Not in the list")],
-          ...Object.entries(PRINTERS).flatMap(([maker, all]) =>
-            all.map((p) => [`${maker} ${p.name}`, p.name, maker] as const),
-          ),
-        ],
-        () => printerOf(d()),
-        (printer) => {
-          set({ printer, ...bedOf(printer) });
-        },
-      ),
-      setting("bedWidth", t("Print bed width"), 1, { far: 500, unit: "mm" }),
-      setting("bedDepth", t("Print bed depth"), 1, { far: 500, unit: "mm" }),
+      toPrinter,
       setting("layer", t("Layer height"), 0.01, { far: 0.32, unit: "mm" }),
       setting("first", t("First layer"), 0.01, { far: 0.4, unit: "mm" }),
       setting("fineness", t("Finest detail"), 0.05, {

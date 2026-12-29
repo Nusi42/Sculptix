@@ -7,6 +7,7 @@ import { extname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { PRINTERS } from "../kit/print/printers.ts";
 import { readProject } from "../engine/project.ts";
+import { decodePng } from "../kit/readme/gif.ts";
 import { unzip } from "../kit/print/zip.ts";
 
 /** The program for the disk, with the AI inside. */
@@ -51,6 +52,15 @@ const exportAs = async (page: Page, format: string) => {
 };
 const project = async (page: Page) =>
   readProject((await saved(page, () => page.locator("#store").click())).bytes);
+
+/** From the row in the settings to the list in the menu. */
+const choosePrinter = async (page: Page, name: string) => {
+  await page.locator(".to-printer").click();
+  await expect(page.locator("#printing select")).toBeFocused();
+  await page.locator("#printing select").selectOption(name);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#printing")).toBeHidden();
+};
 
 /** Puts the pointer to a place of the view, given in shares of it. */
 async function place(page: Page, x: number, y: number): Promise<[number, number]> {
@@ -198,7 +208,7 @@ test("a changing spool colours the print by its height", async ({ page }) => {
 test("large prints are split, one file for each plate", async ({ page }) => {
   const errors = await open(page);
   await go(page, "print");
-  await page.getByLabel("Printer", { exact: true }).selectOption("Bambu Lab A1 mini");
+  await choosePrinter(page, "Bambu Lab A1 mini");
   await page.locator("[data-step=object]").click();
   const width = page.getByRole("textbox", { name: "Width", exact: true });
   await width.fill("220");
@@ -224,19 +234,50 @@ test("a small print is split when asked, and its tiles click together", async ({
   expect(errors).toEqual([]);
 });
 
-test("the printer sets the bed, and another bed is another printer", async ({ page }) => {
+test("the printer is chosen in the menu and holds for everything", async ({ page }) => {
   const errors = await open(page);
   await go(page, "print");
-  const list = page.getByLabel("Printer", { exact: true });
-  await expect(list.locator("option:checked")).toHaveText("Not in the list");
+  const row = page.locator(".to-printer");
+  const list = page.locator("#printing select");
+  await expect(row).toHaveText("250 × 250 mm");
+  const before = await saved(page, () => page.locator("#store").click());
   await expect(list.locator("optgroup")).toHaveCount(Object.keys(PRINTERS).length);
-  await list.selectOption("Prusa XL");
+  await choosePrinter(page, "Prusa XL");
+  await expect(row).toHaveText("Prusa XL");
+  await expect(page.locator("#undo")).toBeDisabled();
+
+  // Another bed is another printer.
+  await row.click();
   const width = page.getByRole("textbox", { name: "Print bed width" });
   await expect(width).toHaveValue("360");
   await width.fill("340");
   await width.press("Enter");
   await expect(list).toHaveValue("");
-  await expect(width).toHaveValue("340");
+  await expect(row).toHaveText("340 × 360 mm");
+  await page.keyboard.press("Escape");
+
+  // A file made for another bed, undo, a reset and the next visit change nothing.
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.locator("#open").click(),
+  ]);
+  await chooser.setFiles({
+    name: before.name,
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(before.bytes),
+  });
+  await expect(page.locator("#undo")).toBeEnabled();
+  await idle(page);
+  await expect(row).toHaveText("340 × 360 mm");
+  expect((await project(page)).design.bedWidth).toBe(340);
+  await page.locator("#undo").click();
+  await expect(row).toHaveText("340 × 360 mm");
+  await page.locator("#reset").click();
+  await expect(row).toHaveText("340 × 360 mm");
+  await page.reload();
+  await idle(page);
+  await go(page, "print");
+  await expect(row).toHaveText("340 × 360 mm");
   expect(errors).toEqual([]);
 });
 
@@ -443,6 +484,13 @@ test("plus zooms once, whether the view or the page has the keyboard", async ({ 
   expect(await nearness()).toBeLessThan(130);
 });
 
+/** How far two pictures of the same size are apart at most, of 255. */
+function apart(a: Buffer, b: Buffer): number {
+  const [x, y] = [decodePng(a).data, decodePng(b).data];
+  expect(x.length).toBe(y.length);
+  return x.reduce((most, v, i) => Math.max(most, Math.abs(v - y[i])), 0);
+}
+
 test("the view comes back when the graphics card was taken away", async ({ page }) => {
   const errors = await open(page);
   await page.locator("[data-step=relief]").click();
@@ -465,9 +513,10 @@ test("the view comes back when the graphics card was taken away", async ({ page 
         kept.card?.[way]();
       });
     }, way);
-    if (way === "loseContext") expect((await look()).equals(before)).toBe(false);
+    if (way === "loseContext") expect(apart(await look(), before)).toBeGreaterThan(20);
   }
-  expect((await look()).equals(before)).toBe(true);
+  // The card may round the last of 255 steps differently.
+  expect(apart(await look(), before)).toBeLessThanOrEqual(2);
   expect(errors).toEqual([]);
 });
 
@@ -553,7 +602,7 @@ test("a reset keeps the picture, printer and filaments, and undo takes it back",
   await go(page, "object");
   await page.getByRole("radio", { name: "Heart" }).check();
   await go(page, "print");
-  await page.getByLabel("Printer", { exact: true }).selectOption("Prusa XL");
+  await choosePrinter(page, "Prusa XL");
   await idle(page);
   const before = await project(page);
   await page.getByRole("button", { name: "Reset to standard settings" }).click();

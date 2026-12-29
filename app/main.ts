@@ -43,6 +43,7 @@ import {
   objectPanel,
   picturePanel,
   printPanel,
+  printerRows,
   reliefPanel,
   rememberBands,
   type Actions,
@@ -623,7 +624,7 @@ async function openPixels(
 function resetAll(): void {
   const s = design();
   const w = work();
-  const { filaments, printer, bedWidth, bedDepth, layer, first, fineness, tower } = s;
+  const { filaments, layer, first, fineness, tower, printer, bedWidth, bedDepth } = s;
   chooseLayer(0);
   tools.select(undefined);
   change({
@@ -763,6 +764,10 @@ const actions: Actions = {
     act(() => rearrange(...ways[how]));
   },
   crop: toCrop,
+  toPrinter: () => {
+    menu.open = true;
+    printing.querySelector("select")?.focus();
+  },
   say: toast,
   openDepth: () => {
     act(async () => {
@@ -961,7 +966,7 @@ const panels: Record<Step, HTMLElement> = {
   relief: reliefPanel(actions),
   colours: coloursPanel(actions, legend),
   object: objectPanel(),
-  print: printPanel(facts),
+  print: printPanel(facts, actions),
 };
 settings.setAttribute("aria-label", t("Settings"));
 settings.append(...Object.values(panels));
@@ -1171,6 +1176,7 @@ const keysBox = h("dialog", { id: "keys", "aria-labelledby": "keys-title" });
   );
 }
 document.body.append(keysBox);
+const printing = printerRows();
 const menu = h(
   "details",
   { id: "menu" },
@@ -1179,6 +1185,7 @@ const menu = h(
     "div",
     {},
     h("label", {}, icon("language"), languages),
+    printing,
     button(t("Keyboard shortcuts"), () => {
       menu.open = false;
       keysBox.showModal();
@@ -1190,7 +1197,10 @@ const menu = h(
   ),
 );
 document.addEventListener("click", (e) => {
-  if (!e.composedPath().includes(menu)) menu.open = false;
+  const way = e.composedPath();
+  // The button that leads to the menu has just opened it.
+  const leads = way.some((e) => e instanceof Element && e.matches(".to-printer"));
+  if (!way.includes(menu) && !leads) menu.open = false;
 });
 find("head").append(
   h("h1", {}, h("img", { src: appIcon, alt: "" }), "Sculptix"),
@@ -1290,6 +1300,7 @@ onChange((what) => {
   lastPicture = w.picture;
   showBrief();
   rows.sync(settings);
+  rows.sync(printing);
   nameField.value = w.name;
   undoButton.disabled = !canUndo();
   redoButton.disabled = !canRedo();
@@ -1307,6 +1318,7 @@ onChange((what) => {
   }, 1500);
 });
 rows.sync(settings);
+rows.sync(printing);
 undoButton.disabled = redoButton.disabled = true;
 go("picture");
 
