@@ -45,6 +45,10 @@ async function saved(page: Page, click: () => Promise<void>) {
     bytes: new Uint8Array(readFileSync(await download.path())),
   };
 }
+const exportAs = async (page: Page, format: string) => {
+  await page.locator("#format").selectOption(format);
+  await page.locator("#export").click();
+};
 const project = async (page: Page) =>
   readProject((await saved(page, () => page.locator("#store").click())).bytes);
 
@@ -89,7 +93,7 @@ test("shows a sample at first and makes a 3MF of it", async ({ page }) => {
   const errors = await open(page, WHOLE);
   await go(page, "print");
   await expect(page.locator("#facts")).toContainText("150 × 112.5 ×");
-  const file = await saved(page, () => page.locator("#save-3mf").click());
+  const file = await saved(page, () => exportAs(page, "3mf"));
   expect(file.name).toBe("Snail.3mf");
   expect([...(await unzip(file.bytes)).keys()]).toContain("3D/3dmodel.model");
   expect(errors).toEqual([]);
@@ -119,7 +123,7 @@ test("brushes change the relief, and undo takes it back", async ({ page }) => {
   const errors = await open(page);
   await go(page, "relief");
   await expect(page.locator("#undo")).toBeDisabled();
-  await page.keyboard.press("1");
+  await page.keyboard.press("b");
   await drag(page, [0.35, 0.5], [0.5, 0.5]);
   await idle(page);
   expect((await project(page)).edit.some((v) => v > 0.02)).toBe(true);
@@ -138,7 +142,7 @@ test("a selection by colour becomes a layer with settings of its own", async ({ 
   const errors = await open(page);
   await page.locator("[data-tool=wand]").click();
   await page.mouse.click(...(await place(page, 0.25, 0.2)));
-  await page.getByRole("button", { name: "To a new layer", exact: true }).click();
+  await page.getByRole("button", { name: "New layer", exact: true }).click();
   await idle(page);
   await go(page, "relief");
   await expect(page.locator(".layer")).toHaveCount(2);
@@ -168,9 +172,9 @@ for (const [way, least] of ways)
     await idle(page);
     await go(page, "print");
     expect(await page.locator("#facts tr").count()).toBeGreaterThanOrEqual(least);
-    const file = await saved(page, () => page.locator("#save-3mf").click());
+    const file = await saved(page, () => exportAs(page, "3mf"));
     expect(file.bytes.length).toBeGreaterThan(10_000);
-    const guide = await saved(page, () => page.locator("#instructions").click());
+    const guide = await saved(page, () => exportAs(page, "instructions"));
     const text = new TextDecoder().decode(guide.bytes);
     expect(text).toContain("<!doctype html>");
     expect(text).toContain("Settings of the slicer");
@@ -201,7 +205,7 @@ test("large prints are split, one file for each plate", async ({ page }) => {
   await width.press("Enter");
   await go(page, "print");
   await expect(page.locator("#facts")).toContainText("Plates: 2");
-  const file = await saved(page, () => page.locator("#save-3mf").click());
+  const file = await saved(page, () => exportAs(page, "3mf"));
   expect(file.name).toBe("Snail.zip");
   expect([...(await unzip(file.bytes)).keys()]).toContain("Snail plate 2.3mf");
   expect(errors).toEqual([]);
@@ -211,11 +215,11 @@ test("a small print is split when asked, and its tiles click together", async ({
   const errors = await open(page);
   await go(page, "print");
   await page.getByLabel("Split into tiles").selectOption("own");
-  await page.getByLabel("Joints", { exact: true }).selectOption("click");
+  await page.getByRole("button", { name: "Tabs that click in" }).click();
   await expect(page.locator("#facts")).toContainText("Parts: 4. Plates: 1.");
   await page.getByText("Every part on a plate of its own").click();
   await expect(page.locator("#facts")).toContainText("Parts: 4. Plates: 4.");
-  const file = await saved(page, () => page.locator("#save-3mf").click());
+  const file = await saved(page, () => exportAs(page, "3mf"));
   expect((await unzip(file.bytes)).size).toBe(4);
   expect(errors).toEqual([]);
 });
@@ -239,12 +243,14 @@ test("the printer sets the bed, and another bed is another printer", async ({ pa
 test("the test card, the depth map and the STL are saved", async ({ page }) => {
   const errors = await open(page);
   await go(page, "colours");
-  const card = await saved(page, () => page.getByRole("button", { name: "Test card" }).click());
+  const card = await saved(page, () =>
+    page.getByRole("button", { name: "Test card", exact: true }).click(),
+  );
   expect(card.name).toBe("Test card.3mf");
   await go(page, "print");
-  const png = await saved(page, () => page.getByRole("button", { name: "Depth map" }).click());
+  const png = await saved(page, () => exportAs(page, "depth"));
   expect(png.bytes[24]).toBe(16);
-  const stl = await saved(page, () => page.getByRole("button", { name: "STL" }).click());
+  const stl = await saved(page, () => exportAs(page, "stl"));
   expect(stl.name).toBe("Snail.stl");
   expect(errors).toEqual([]);
 });
@@ -283,12 +289,23 @@ async function openDrawingAsBrightness(page: Page): Promise<void> {
 
 test("the picture is cropped, turned and mirrored with all that is on it", async ({ page }) => {
   const errors = await open(page);
-  await page.getByRole("button", { name: "1 : 1" }).click();
+  await page.keyboard.press("c");
+  await page.getByLabel("Proportions").selectOption("1 : 1");
+  // One after the other does not make the frame smaller.
+  await page.getByLabel("Proportions").selectOption("16 : 9");
+  await page.getByLabel("Proportions").selectOption("1 : 1");
+  await page.keyboard.press("Escape");
+  expect((await project(page)).width).toBe(720);
+  await page.keyboard.press("c");
+  await page.getByLabel("Proportions").selectOption("1 : 1");
+  await page.keyboard.press("Enter");
   await idle(page);
   let p = await project(page);
-  expect(p.width).toBe(p.height);
+  expect([p.width, p.height]).toEqual([540, 540]);
   expect(p.depth?.width).toBe(p.width);
-  await page.getByRole("button", { name: "16 : 9" }).click();
+  await page.keyboard.press("c");
+  await page.getByLabel("Proportions").selectOption("16 : 9");
+  await page.locator("#apply-crop").click();
   await idle(page);
   await page.getByRole("button", { name: "Turn", exact: true }).click();
   await idle(page);
@@ -297,6 +314,138 @@ test("the picture is cropped, turned and mirrored with all that is on it", async
   p = await project(page);
   expect(p.height / p.width).toBeCloseTo(16 / 9, 1);
   expect(p.labels.length).toBe(p.width * p.height);
+  expect(errors).toEqual([]);
+});
+
+test("every handle of the crop frame can be taken", async ({ page }) => {
+  const errors = await open(page);
+  await page.keyboard.press("c");
+  const text = page.locator("#options .unit");
+  for (const [x, y] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+  ]) {
+    const before = (await text.textContent()) ?? "";
+    const box = await page.locator(`#crop [data-x="${x}"][data-y="${y}"]`).boundingBox();
+    if (!box) throw new Error("no handle");
+    const [px, py] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(px, py);
+    await page.mouse.down();
+    await page.mouse.move(px - x * 40, py - y * 40, { steps: 3 });
+    await page.mouse.up();
+    await expect(text, `${x} ${y}`).not.toHaveText(before);
+  }
+  const [width, height] = ((await text.textContent()) ?? "").split(" × ").map(Number);
+  await page.keyboard.press("Enter");
+  await idle(page);
+  const p = await project(page);
+  expect([p.width, p.height]).toEqual([width, height]);
+  expect(errors).toEqual([]);
+});
+
+test("areas are selected by dragging, added, cut and moved as in other programs", async ({
+  page,
+}) => {
+  const errors = await open(page);
+  const layer = async () => {
+    await page.keyboard.press("Control+j");
+    await idle(page);
+  };
+  const held = async (key: string, from: [number, number], to: [number, number]) => {
+    await page.keyboard.down(key);
+    await drag(page, from, to);
+    await page.keyboard.up(key);
+  };
+  await page.keyboard.press("m");
+  await drag(page, [0.15, 0.15], [0.29, 0.35]);
+  await layer();
+  await drag(page, [0.35, 0.15], [0.49, 0.35]);
+  await held("Shift", [0.49, 0.15], [0.63, 0.35]);
+  await layer();
+  await drag(page, [0.15, 0.45], [0.29, 0.65]);
+  await held("Alt", [0.22, 0.4], [0.33, 0.7]);
+  await layer();
+  await page.keyboard.press("Shift+M");
+  await drag(page, [0.35, 0.45], [0.49, 0.65]);
+  await layer();
+  await page.keyboard.press("l");
+  await page.mouse.click(...(await place(page, 0.55, 0.45)));
+  await page.mouse.click(...(await place(page, 0.69, 0.45)));
+  await page.mouse.click(...(await place(page, 0.69, 0.65)));
+  await page.keyboard.press("Enter");
+  await layer();
+  const { labels } = await project(page);
+  const [box, two, half, oval, corner] = [1, 2, 3, 4, 5].map(
+    (n) => labels.filter((l) => l === n).length,
+  );
+  expect(box / labels.length).toBeGreaterThan(0.03);
+  expect(two / box).toBeCloseTo(2, 1);
+  expect(half / box).toBeCloseTo(0.5, 1);
+  expect(oval / box).toBeCloseTo(Math.PI / 4, 1);
+  expect(corner / box).toBeCloseTo(0.5, 1);
+  expect(errors).toEqual([]);
+});
+
+test("everything, nothing and the rest are selected by key, and Escape lets go", async ({
+  page,
+}) => {
+  const errors = await open(page);
+  const layer = page.locator("#to-layer");
+  await page.keyboard.press("m");
+  await expect(layer).toBeDisabled();
+  await page.keyboard.press("Control+a");
+  await expect(layer).toBeEnabled();
+  await page.keyboard.press("i");
+  await expect(layer).toBeDisabled();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+d");
+  await expect(layer).toBeDisabled();
+  // Escape while something is drawn drops it.
+  await page.mouse.move(...(await place(page, 0.3, 0.3)));
+  await page.mouse.down();
+  await page.mouse.move(...(await place(page, 0.5, 0.5)), { steps: 3 });
+  await expect(page.locator("#sketch")).not.toHaveAttribute("hidden", /.*/);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(layer).toBeDisabled();
+  // A slider that was used last does not keep the keys to itself.
+  await go(page, "relief");
+  await page.keyboard.press("b");
+  await page.locator("#options input").first().click();
+  await page.keyboard.press("w");
+  await expect(page.locator("[data-tool=wand]")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("?");
+  await expect(page.locator("#keys")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("4");
+  await expect(page.locator("[data-step=object]")).toHaveAttribute("aria-current", "step");
+  expect(errors).toEqual([]);
+});
+
+test("the wheel zooms to the pointer, and 0 shows all again", async ({ page }) => {
+  const errors = await open(page);
+  await page.mouse.move(...(await place(page, 0.3, 0.3)));
+  await page.mouse.wheel(0, -400);
+  await expect(page.locator("#fit")).not.toHaveText("100 %");
+  await page.keyboard.press("0");
+  await expect(page.locator("#fit")).toHaveText("100 %");
+  expect(errors).toEqual([]);
+});
+
+test("a layer is renamed in the list", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "relief");
+  await page.locator(".layer .name").dblclick();
+  await page.locator(".layer input").fill("Meadow");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".layer .name")).toHaveText("Meadow");
+  expect((await project(page)).design.layers[0].name).toBe("Meadow");
   expect(errors).toEqual([]);
 });
 
@@ -314,7 +463,7 @@ test("every text goes through the translation", async ({ page }) => {
       const { textContent, parentElement } = walk.currentNode;
       const text = textContent?.trim() ?? "";
       if (!/\p{L}{3}/u.test(text)) continue;
-      if (parentElement?.closest("script,style,pre,#language,#about summary,#about h2,h1"))
+      if (parentElement?.closest("script,style,pre,kbd,#language,#about summary,#about h2,h1"))
         continue;
       // What the user has named, and what is called the same everywhere.
       if (parentElement?.closest("optgroup")?.label) continue;
@@ -324,7 +473,7 @@ test("every text goes through the translation", async ({ page }) => {
     }
     return out;
   }, makers);
-  expect(plain.filter((s) => !["STL", "OBJ"].includes(s))).toEqual([]);
+  expect(plain.filter((s) => !["3MF", "STL", "OBJ"].includes(s))).toEqual([]);
 });
 
 test("brightness, contrast and colour strength show in the picture", async ({ page }) => {

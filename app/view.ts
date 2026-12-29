@@ -22,7 +22,7 @@ vec3 shaded(vec3 own, vec3 n, vec3 v, float open, float gloss) {
 }`;
 
 const RELIEF_VERTEX = `${HEAD}
-uniform sampler2D heights; uniform ivec2 net; uniform vec2 size; uniform mat4 view;
+uniform sampler2D heights; uniform ivec2 net; uniform vec2 size; uniform mat4 view; uniform bool flat_;
 out vec2 uv; out vec3 place; flat out int side;
 void main() {
   // One more row and column all around, on the ground: the sides.
@@ -31,6 +31,7 @@ void main() {
   uv = vec2(on) / vec2(net - 1);
   ivec2 points = textureSize(heights, 0);
   float z = texelFetch(heights, ivec2(uv * vec2(points - 1) + 0.5), 0).r;
+  if (flat_) z = 0.0;
   side = at == on ? 0 : 1;
   place = vec3((uv.x - 0.5) * size.x, (0.5 - uv.y) * size.y, at == on ? z : 0.0);
   gl_Position = view * vec4(place, 1.0);
@@ -38,7 +39,7 @@ void main() {
 const RELIEF_FRAGMENT = `${HEAD}${SHADE}
 uniform sampler2D heights; uniform sampler2D paint; uniform sampler2D marks;
 uniform vec2 size; uniform int look; uniform vec3 clay;
-uniform vec3 brush; uniform float time; uniform vec4 line;
+uniform vec3 brush; uniform float time; uniform vec4 line; uniform bool flat_;
 in vec2 uv; in vec3 place; flat in int side; out vec4 pixel;
 float height(vec2 p) {
   vec2 points = vec2(textureSize(heights, 0));
@@ -53,8 +54,8 @@ void main() {
   vec2 p = uv * (points - 1.0);
   vec3 n = normalize(cross(dFdx(place), dFdy(place)));
   float open = 1.0;
-  bool front = side == 0 && place.z > 0.0;
-  if (front) {
+  bool front = side == 0 && (flat_ || place.z > 0.0);
+  if (front && !flat_) {
     float dx = height(p + vec2(1, 0)) - height(p - vec2(1, 0));
     float dy = height(p - vec2(0, 1)) - height(p + vec2(0, 1));
     n = normalize(vec3(-dx, -dy, 2.0 * mm));
@@ -72,6 +73,7 @@ void main() {
   c = pow(c * 1.12, vec3(1.0 / 2.2));
   // A picture has its own light; the lamp only hints at the shape, least of all on steep edges.
   if (look == 1 && front) c = mix(own, min(c, own * 1.25), 0.45 * n.z);
+  if (flat_) c = own;
   if (front) {
     vec2 px = 1.0 / points;
     float inside = texture(marks, uv).r; float shape = texture(marks, uv).g;
@@ -179,6 +181,10 @@ export class View {
   private asked = false;
 
   mode: "relief" | "pieces" = "relief";
+  /** The picture itself, straight from the front and without any light. */
+  flat = false;
+  /** Runs after each time the view was drawn. */
+  drawn: () => void = () => undefined;
   look: Look = "clay";
   clay: Colour = [0.81, 0.78, 0.73];
   heights: Grid | undefined;
@@ -192,8 +198,12 @@ export class View {
   selecting = false;
   private cameras = {
     relief: { turn: 0, tilt: 0, away: 1, x: 0, y: 0, fit: 0 },
+    flat: { turn: 0, tilt: 0, away: 1, x: 0, y: 0, fit: 0 },
     pieces: { turn: -0.5, tilt: 0.75, away: 1, x: 0, y: 0, fit: 0 },
   };
+  private get cam() {
+    return this.cameras[this.mode === "relief" && this.flat ? "flat" : this.mode];
+  }
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -421,13 +431,13 @@ export class View {
   }
 
   private camera(): { view: number[]; eye: V3; turn: number[] } {
-    const c = this.cameras[this.mode];
+    const c = this.cam;
     const { middle, wide, high } = this.bounds();
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
     const f = 1 / Math.tan(FIELD_OF_VIEW / 2);
     // What is seen from the side comes nearer at its edges.
     const across = this.mode === "relief" ? wide : Math.hypot(wide, high);
-    const fit = Math.max(high, across / aspect) * 0.6 * f;
+    const fit = Math.max(high, across / aspect) * (this.mode === "relief" ? 0.6 : 0.66) * f;
     c.fit = fit;
     const away = fit * c.away;
     let turn: number[];
@@ -480,6 +490,7 @@ export class View {
     requestAnimationFrame(() => {
       this.asked = false;
       this.paint();
+      this.drawn();
     });
   }
 
@@ -519,6 +530,7 @@ export class View {
       });
       gl.activeTexture(gl.TEXTURE0);
       gl.uniform2i(u("net"), this.net.cols, this.net.rows);
+      gl.uniform1i(u("flat_"), this.flat ? 1 : 0);
       const { width, height } = this.heights;
       gl.uniform2f(u("size"), this.width, (this.width * height) / width);
       gl.uniform1i(u("look"), this.look === "clay" ? 0 : this.look === "picture" ? 1 : 2);
@@ -574,8 +586,36 @@ export class View {
     gl.bindVertexArray(null);
   }
 
+  private highAt(x: number, y: number): number {
+    return this.heights && !this.flat ? sampleAt(this.heights, x, y) : 0;
+  }
+
+  /** Where a point of the picture is on the screen, in pixels from the view's corner. */
+  placeOf(x: number, y: number): [number, number] {
+    const g = this.heights;
+    if (!g) return [0, 0];
+    const scale = this.width / g.width;
+    const at = [
+      (x + 0.5 - g.width / 2) * scale,
+      (g.height / 2 - y - 0.5) * scale,
+      this.highAt(x, y),
+      1,
+    ];
+    const { view } = this.camera();
+    const [px, py, , w] = [0, 1, 2, 3].map((r) =>
+      at.reduce((sum, v, k) => sum + view[r + k * 4] * v, 0),
+    );
+    const { clientWidth, clientHeight } = this.canvas;
+    return [((px / w + 1) / 2) * clientWidth, ((1 - py / w) / 2) * clientHeight];
+  }
+
+  /** Like `pick`, but beside the relief it goes on at the relief's middle height. */
+  place(clientX: number, clientY: number): { x: number; y: number } | undefined {
+    return this.pick(clientX, clientY) ?? this.pick(clientX, clientY, true);
+  }
+
   /** Which point of the picture is under a place on the screen; undefined beside the relief. */
-  pick(clientX: number, clientY: number): { x: number; y: number } | undefined {
+  pick(clientX: number, clientY: number, beside = false): { x: number; y: number } | undefined {
     const g = this.heights;
     if (!g || this.mode !== "relief") return undefined;
     const { left, top, width, height } = this.canvas.getBoundingClientRect();
@@ -594,10 +634,20 @@ export class View {
       const [px, py, pz] = [0, 1, 2].map((a) => eye[a] + ray[a] * d);
       return { x: px / scale + g.width / 2 - 0.5, y: g.height / 2 - py / scale - 0.5, z: pz };
     };
-    let highest = 0;
-    for (let i = 0; i < g.at.length; i += 7) highest = Math.max(highest, g.at[i]);
-    // From just above the relief down to the ground.
     if (Math.abs(ray[2]) < 1e-6) return undefined;
+    let [highest, sum, n] = [0, 0, 0];
+    if (!this.flat)
+      for (let i = 0; i < g.at.length; i += 7) {
+        highest = Math.max(highest, g.at[i]);
+        sum += g.at[i];
+        n++;
+      }
+    if (beside || this.flat) {
+      const p = at(((n > 0 ? sum / n : 0) - eye[2]) / ray[2]);
+      const over = p.x < -0.5 || p.y < -0.5 || p.x > g.width - 0.5 || p.y > g.height - 0.5;
+      return over && !beside ? undefined : { x: p.x, y: p.y };
+    }
+    // From just above the relief down to the ground.
     const enter = Math.max(0, (highest + 0.5 - eye[2]) / ray[2]);
     const leave = -eye[2] / ray[2];
     if (leave <= enter) return undefined;
@@ -624,7 +674,7 @@ export class View {
   }
 
   orbit(dx: number, dy: number): void {
-    const c = this.cameras[this.mode];
+    const c = this.cam;
     if (this.mode === "relief") {
       c.turn = clamp(c.turn + dx * 0.008, -1.45, 1.45);
       c.tilt = clamp(c.tilt + dy * 0.008, -1.45, 1.45);
@@ -636,26 +686,47 @@ export class View {
   }
 
   pan(dx: number, dy: number): void {
-    const c = this.cameras[this.mode];
+    const c = this.cam;
     const by = (2 * Math.tan(FIELD_OF_VIEW / 2) * c.away) / this.canvas.clientHeight;
     c.x += dx * by;
     c.y -= dy * by;
     this.draw();
   }
 
-  zoom(by: number): void {
-    const c = this.cameras[this.mode];
+  /** Nearer or farther; what is under the given place of the screen stays there. */
+  zoom(by: number, clientX?: number, clientY?: number): void {
+    const c = this.cam;
+    const was = c.away;
     c.away = clamp(c.away * by, 0.06, 6);
+    if (clientX !== undefined && clientY !== undefined) {
+      const { left, top, width, height } = this.canvas.getBoundingClientRect();
+      const t = Math.tan(FIELD_OF_VIEW / 2) * (c.away - was);
+      c.x += (((clientX - left) / width) * 2 - 1) * t * (width / height);
+      c.y += (1 - ((clientY - top) / height) * 2) * t;
+    }
     this.draw();
   }
 
-  /** Straight from the front or from above, or a little from the side. */
-  aim(from: "front" | "side"): void {
+  /** How large it is shown: 1 fills the view. */
+  get nearness(): number {
+    return 1 / this.cam.away;
+  }
+
+  /** All of it, from where one looks already. */
+  fit(): void {
+    Object.assign(this.cam, { away: 1, x: 0, y: 0 });
+    this.draw();
+  }
+
+  /** Straight from the front or from above, a little from the side, or from below. */
+  aim(from: "front" | "side" | "behind"): void {
     const relief = this.mode === "relief";
-    const c = this.cameras[this.mode];
+    const c = this.cam;
     const side = relief ? { turn: -0.5, tilt: 0.38 } : { turn: -0.5, tilt: 0.75 };
     const front = relief ? { turn: 0, tilt: 0 } : { turn: 0, tilt: Math.PI / 2 };
-    Object.assign(c, from === "front" ? front : side, { away: 1, x: 0, y: 0 });
+    const behind = { turn: 0, tilt: -Math.PI / 2 };
+    const to = from === "front" ? front : from === "behind" && !relief ? behind : side;
+    Object.assign(c, to, { away: 1, x: 0, y: 0 });
     this.draw();
   }
 }

@@ -13,7 +13,14 @@ export default defineConfig({
   reporter: "list",
   use: {
     actionTimeout: 5_000,
-    // Without a graphics card every point of the 3D view costs time.
+    // Uses the graphics card if there is one: without it every point of the 3D view costs time.
+    launchOptions: {
+      args: [
+        "--enable-gpu",
+        "--ignore-gpu-blocklist",
+        ...(process.platform === "win32" ? ["--use-angle=d3d11"] : []),
+      ],
+    },
     viewport: { width: 1100, height: 700 },
     contextOptions: { reducedMotion: "reduce" },
     locale: "en-GB",

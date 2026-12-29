@@ -23,10 +23,11 @@ import {
 import { plainLayer } from "../engine/relief.ts";
 import { byDepth, depthSteps } from "../engine/select.ts";
 import { estimateDepth } from "./ai.ts";
+import { Crop } from "./crop.ts";
 import { syncAll } from "./controls.ts";
 import { button, h } from "./dom.ts";
 import { gramsOf, instructions, pieceName } from "./guide.ts";
-import { icon } from "./icons.ts";
+import { does, icon, type IconName } from "./icons.ts";
 import { Desk, Superseded } from "./jobs.ts";
 import { changeLanguage, language, LANGUAGES, setDirection, t } from "./lang.ts";
 import ortLicence from "./licences/onnxruntime.txt?raw";
@@ -34,6 +35,7 @@ import { messageOf } from "./message.ts";
 import {
   addLayer,
   chooseLayer,
+  currentLayer,
   coloursPanel,
   hasRelief,
   objectPanel,
@@ -63,7 +65,7 @@ import {
   work,
   type Work,
 } from "./state.ts";
-import { Tools } from "./tools.ts";
+import { isWriting, shownKey, Tools } from "./tools.ts";
 import { View, type Look } from "./view.ts";
 import type { Preview, Print, Source } from "./worker.ts";
 
@@ -132,6 +134,7 @@ type Shown = "relief" | "object" | "plates";
 /** What the stage shows: the relief to work on, the object, or the plates. */
 let shown: Shown = "relief";
 let look: Look = "clay";
+let step: Step = "picture";
 
 let preview: Preview | undefined;
 let print: Print | undefined;
@@ -146,10 +149,31 @@ const tools = new Tools({
   selected: showMarks,
   busy,
   toast,
-  toLayer: () => {
-    actions.toLayer("new");
+  toLayer,
+  toCrop,
+  cropping: (on) => {
+    if (!on) crop.stop();
+    else if (!crop.active) crop.start(tools.selection);
+    return crop.options;
   },
 });
+
+const crop = new Crop(
+  view,
+  () => {
+    const box = crop.result;
+    tools.choose("move");
+    act(() => rearrange({ do: "crop", ...box }));
+  },
+  () => {
+    tools.choose("move");
+  },
+);
+/** The frame lies on the flat picture, so that is where one gets. */
+function toCrop(): void {
+  if (step !== "picture" || shown !== "relief" || !view.flat) go("picture");
+  tools.choose("crop");
+}
 
 /** The outline of the object as a mask over the picture. */
 let outline: { key: string; mask: Uint8Array } | undefined;
@@ -187,7 +211,7 @@ function showMarks(): void {
   if (!isOpen()) return;
   const { width, height } = work().picture;
   if (tools.selection && tools.selection.length !== width * height) tools.selection = undefined;
-  view.setMarks(tools.selection, outlineMask(), width, height);
+  view.setMarks(tools.marked, outlineMask(), width, height);
 }
 
 const sourceOf = (w: Work): Source => ({
@@ -266,6 +290,8 @@ async function showPreview(): Promise<void> {
 function showPaint(): void {
   if (!preview) return;
   view.look = look;
+  view.flat = step === "picture" && look === "picture";
+  stage.classList.toggle("flat", view.flat && shown === "relief");
   view.setPaint(look === "picture" ? preview.picture : preview.seen);
 }
 
@@ -322,40 +348,75 @@ function showScene(): void {
 
 // ---- Around the view -----------------------------------------------------------------
 
-const lookButtons = h("span", { class: "choice", role: "group", "aria-label": t("Look") });
-const shownButtons = h("span", { class: "choice", role: "group", "aria-label": t("Show") });
-const looks: [Look, string][] = [
-  ["clay", t("Clay")],
-  ["picture", t("Picture")],
-  ["print", t("Printed")],
+type ViewName = Look | "object" | "plates";
+const VIEWS: [ViewName, IconName, string][] = [
+  ["clay", "clay", t("Clay")],
+  ["picture", "picture", t("Picture")],
+  ["print", "printed", t("Printed")],
+  ["object", "cube", t("Object")],
+  ["plates", "plates", t("Plates")],
 ];
-for (const [value, name] of looks)
-  lookButtons.append(
-    button(
-      name,
-      () => {
-        look = value;
-        showPaint();
-        showButtons();
-      },
-      { "data-value": value },
-    ),
-  );
-const views: [Shown, string][] = [
-  ["relief", t("Work")],
-  ["object", t("Object")],
-  ["plates", t("Plates")],
+const setLook = (to: Look): void => {
+  look = to;
+  if (shown !== "relief") show("relief");
+  showPaint();
+  showButtons();
+  view.draw();
+};
+const viewButtons = VIEWS.map(([value, glyph, name]) =>
+  does(
+    glyph,
+    name,
+    () => {
+      if (value === "object" || value === "plates") show(value);
+      else setLook(value);
+    },
+    { "data-value": value },
+  ),
+);
+const aims = [
+  does(
+    "front",
+    t("From the front"),
+    () => {
+      view.aim("front");
+    },
+    {},
+    "Home",
+  ),
+  does("side", t("From the side"), () => {
+    view.aim("side");
+  }),
+  does("behind", t("From below"), () => {
+    view.aim("behind");
+  }),
 ];
-for (const [value, name] of views)
-  shownButtons.append(
-    button(
-      name,
-      () => {
-        show(value);
-      },
-      { "data-value": value },
-    ),
-  );
+const fitButton = button(
+  "100 %",
+  () => {
+    view.fit();
+  },
+  { id: "fit", title: `${t("Show all of it")} (0)`, "aria-label": t("Show all of it") },
+);
+const nearer = () => {
+  view.zoom(0.8);
+};
+const farther = () => {
+  view.zoom(1.25);
+};
+const zoomBox = h(
+  "div",
+  { id: "zoom", class: "panel" },
+  does("minus", t("Zoom out"), farther, {}, "−"),
+  fitButton,
+  does("plus", t("Zoom in"), nearer, {}, "+"),
+);
+const drawDraft = view.drawn;
+view.drawn = () => {
+  drawDraft();
+  crop.draw();
+  fitButton.textContent = `${Math.round(view.nearness * 100)} %`;
+};
 
 const cutSlider = h("input", { type: "range", min: 1, max: 1, value: 1, id: "cut-slider" });
 const cutText = h("span", { class: "unit" });
@@ -381,7 +442,7 @@ const lamp = h("div", {
   role: "slider",
   tabindex: 0,
   "aria-label": t("Light"),
-  title: t("Drag to move the light"),
+  title: t("Drag to move the light, double-click to put it back"),
   "aria-valuemin": 0,
   "aria-valuemax": 360,
 });
@@ -405,6 +466,10 @@ const moveLamp = (e: PointerEvent) => {
 };
 lamp.addEventListener("pointerdown", moveLamp);
 lamp.addEventListener("pointermove", moveLamp);
+const LAMP = { ...view.lamp };
+lamp.addEventListener("dblclick", () => {
+  aimLamp(LAMP.turn, LAMP.tilt);
+});
 lamp.addEventListener("keydown", (e) => {
   const by = { ArrowLeft: 0.15, ArrowRight: -0.15 }[e.key];
   if (by !== undefined) aimLamp(view.lamp.turn + by, view.lamp.tilt);
@@ -415,37 +480,42 @@ canvas.setAttribute(
   t("3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too."),
 );
 stage.append(
+  tools.sketch,
+  crop.layer,
   h(
     "div",
-    { id: "top" },
-    tools.options,
-    cutBox,
-    h(
-      "div",
-      { id: "looks", class: "bar" },
-      lookButtons,
-      shownButtons,
-      button(
-        icon("front"),
-        () => {
-          view.aim("front");
-        },
-        { class: "icon", "aria-label": t("From the front"), title: t("From the front") },
-      ),
-      button(
-        icon("side"),
-        () => {
-          view.aim("side");
-        },
-        { class: "icon", "aria-label": t("From the side"), title: t("From the side") },
-      ),
-    ),
+    { id: "looks" },
+    h("div", { class: "panel", role: "group", "aria-label": t("Show") }, ...viewButtons),
+    h("div", { class: "panel", role: "group", "aria-label": t("Look from") }, ...aims),
   ),
-  tools.bar,
-  tools.hint,
-  lamp,
-  busyLine,
+  h("div", { id: "corner" }, zoomBox, lamp),
 );
+type Kind = Format | "depth" | "instructions";
+const formats = h(
+  "select",
+  { id: "format", "aria-label": t("What to export") },
+  ...(
+    [
+      ["3mf", "3MF"],
+      ["stl", "STL"],
+      ["obj", "OBJ"],
+      ["depth", t("Depth map")],
+      ["instructions", t("Instructions")],
+    ] satisfies [Kind, string][]
+  ).map(([value, name]) => h("option", { value }, name)),
+);
+const exportButton = button(
+  icon("save"),
+  () => {
+    exportAs(formats.value as Kind);
+  },
+  { id: "export", class: "main" },
+);
+exportButton.append(h("span", {}, t("Export")));
+const brief = h("span", { id: "brief", class: "unit" });
+find("options-bar").append(tools.options, cutBox);
+find("tool-column").append(tools.bar);
+find("status").append(tools.hint, busyLine, brief, formats, exportButton);
 aimLamp(view.lamp.turn, view.lamp.tilt);
 
 function show(what: Shown): void {
@@ -456,21 +526,30 @@ function show(what: Shown): void {
   }
   shown = what;
   view.mode = what === "relief" ? "relief" : "pieces";
-  stage.classList.toggle("pieces", what !== "relief");
+  document.body.classList.toggle("pieces", what !== "relief");
   showButtons();
   if (what === "relief") view.draw();
   else if (isOpen()) act(makePrint);
 }
 
 function showButtons(): void {
-  const press = (box: HTMLElement, value: string) => {
-    for (const b of box.querySelectorAll("button"))
-      b.setAttribute("aria-pressed", String(b.dataset.value === value));
-  };
-  press(lookButtons, look);
-  press(shownButtons, shown);
-  lookButtons.hidden = shown !== "relief";
+  const now = shown === "relief" ? look : shown;
+  for (const b of viewButtons) b.setAttribute("aria-pressed", String(b.dataset.value === now));
+  aims[2].hidden = shown === "relief";
   cutBox.hidden = shown === "relief";
+  tools.options.hidden = shown !== "relief";
+  stage.classList.toggle("flat", view.flat && shown === "relief");
+}
+
+function showBrief(): void {
+  const { picture, design: s } = work();
+  const mm = (v: number) => String(Math.round(v * 10) / 10);
+  const size = `${mm(s.width)} × ${mm((s.width * picture.height) / picture.width)} mm`;
+  const parts = print && printed === work() && !cardShown ? print : undefined;
+  const count = parts?.built.pieces.reduce((n, p) => n + p.count, 0) ?? 0;
+  brief.textContent = parts
+    ? `${size} · ${t("Parts: {0}. Plates: {1}.", count * s.copies, parts.layout.plates)}`
+    : size;
 }
 
 // ---- What can be done ------------------------------------------------------------------
@@ -543,8 +622,7 @@ async function openAny(file: File): Promise<void> {
     }
     const name = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || t("Relief");
     await openPixels(await readPicture(file), name);
-    look = "clay";
-    go("relief");
+    go("picture");
   } finally {
     done();
   }
@@ -574,65 +652,43 @@ async function openSample(): Promise<void> {
   }
 }
 
-/** Crops, turns or mirrors the picture and everything that lies on it. */
-async function rearrange(how: Rearrange): Promise<void> {
+/** Crops, turns or mirrors the picture and everything that lies on it, as one step. */
+async function rearrange(...all: Rearrange[]): Promise<void> {
   const w = work();
+  let next: Work = w;
+  for (const how of all) {
+    const one = moved(next, how);
+    if (!one) {
+      toast(t("That would leave too little of the picture."));
+      return;
+    }
+    next = one;
+  }
+  const { picture, depth } = next;
+  // The AI would see the cut picture otherwise: with less around it, it knows less.
+  if (depth) depths.set(picture, Promise.resolve(depth));
+  const packed = await pack(picture);
+  tools.select(undefined);
+  change({ ...next, packed });
+  view.fit();
+}
+function moved(w: Work, how: Rearrange): Work | undefined {
   const { width, height } = w.picture;
   const size = sizeAfter(width, height, how);
-  if (size.width < 16 || size.height < 16) {
-    toast(t("That would leave too little of the picture."));
-    return;
-  }
+  if (size.width < 16 || size.height < 16) return undefined;
   const picture: Pixels = { ...size, data: rearranged(w.picture.data, width, height, how, 4) };
   const depth = w.depth && {
     ...size,
     at: rearranged(resize(w.depth, width, height).at, width, height, how),
   };
-  // The AI would see the cut picture otherwise: with less around it, it knows less.
-  if (depth) depths.set(picture, Promise.resolve(depth));
-  const packed = await pack(picture);
-  tools.select(undefined);
   const s = w.design;
-  change({
+  return {
+    ...w,
     picture,
-    packed,
     depth,
     labels: rearranged(w.labels, width, height, how),
     edit: rearranged(w.edit, width, height, how),
     design: how.do === "turn" ? { ...s, width: (s.width * height) / width } : s,
-  });
-}
-
-function cropBox(ratio: number | undefined): Rearrange | undefined {
-  const { width, height } = work().picture;
-  const mask = tools.selection;
-  let [x0, y0, x1, y1] = [width, height, 0, 0];
-  if (mask)
-    mask.forEach((v, i) => {
-      if (!v) return;
-      const [x, y] = [i % width, Math.floor(i / width)];
-      [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
-    });
-  else if (ratio === undefined) return undefined;
-  else [x0, y0, x1, y1] = [0, 0, width - 1, height - 1];
-  if (ratio === undefined) {
-    const edge = Math.round(Math.max(x1 - x0, y1 - y0) * 0.05);
-    [x0, y0] = [Math.max(0, x0 - edge), Math.max(0, y0 - edge)];
-    [x1, y1] = [Math.min(width - 1, x1 + edge), Math.min(height - 1, y1 + edge)];
-    return { do: "crop", x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
-  }
-  // Upright pictures get upright shapes.
-  const r = width >= height ? ratio : 1 / ratio;
-  const w = Math.floor(Math.min(width, height * r));
-  const tall = Math.min(height, Math.floor(w / r));
-  const middle = (a: number, b: number, long: number, all: number) =>
-    Math.round(Math.min(all - long, Math.max(0, (a + b) / 2 - long / 2)));
-  return {
-    do: "crop",
-    x: middle(x0, x1 + 1, w, width),
-    y: middle(y0, y1 + 1, tall, height),
-    width: w,
-    height: tall,
   };
 }
 
@@ -669,13 +725,18 @@ const actions: Actions = {
     act(openSample);
   },
   rearrange: (how) => {
-    act(async () => {
-      if (how === "turn" || how === "mirror") return rearrange({ do: how });
-      const box = cropBox(how === "cropSelection" ? undefined : how);
-      if (box) await rearrange(box);
-      else toast(t("Select something first, with the tools on the left."));
-    });
+    const turn = { do: "turn" } as const;
+    const mirror = { do: "mirror" } as const;
+    const ways = {
+      right: [turn],
+      left: [turn, turn, turn],
+      mirror: [mirror],
+      upside: [turn, turn, mirror],
+    };
+    act(() => rearrange(...ways[how]));
   },
+  crop: toCrop,
+  say: toast,
   openDepth: () => {
     act(async () => {
       const file = await openFile("image/*");
@@ -701,26 +762,18 @@ const actions: Actions = {
       plainLayer(i === 0 ? t("Background") : i === count - 1 ? t("Front") : t("Layer {0}", i)),
     );
     chooseLayer(count - 1);
+    const had = design().layers.length > 1;
     change({ labels, design: { ...design(), layers } });
+    if (had) toast(t("Undo brings your layers back."));
   },
   selectLayer: (index) => {
-    tools.select(work().labels.map((l) => (l === index ? 1 : 0)));
+    tools.flash(work().labels.map((l) => (l === index ? 1 : 0)));
     syncAll(settings);
   },
-  toLayer: (index) => {
-    const mask = tools.selection;
-    if (!mask) {
-      toast(t("Select something first, with the tools on the left."));
-      return;
-    }
-    if (index === "new") {
-      if (addLayer(mask, t("Layer {0}", design().layers.length)) === undefined)
-        toast(t("There is no room for more layers."));
-      tools.select(undefined);
-    } else change({ labels: work().labels.map((l, i) => (mask[i] ? index : l)) });
-  },
   clearEdits: () => {
+    if (!work().edit.some((v) => v !== 0)) return;
     change({ edit: new Float32Array(work().edit.length) });
+    toast(t("Undo brings it back."));
   },
   cutFor: (colour) => {
     act(async () => {
@@ -759,24 +812,39 @@ const actions: Actions = {
       }
     });
   },
-  exportPrint: (format) => {
-    act(() => savePrint(format));
-  },
-  exportDepth: () => {
-    act(async () => {
+};
+
+/** Turns the selection into a layer, or puts it to the one that is chosen. */
+function toLayer(which: "new" | "current"): void {
+  const mask = tools.selection;
+  if (!mask) return;
+  if (which === "new") {
+    if (addLayer(mask, t("Layer {0}", design().layers.length)) === undefined) {
+      toast(t("There is no room for more layers."));
+      return;
+    }
+  } else {
+    const index = currentLayer();
+    change({ labels: work().labels.map((l, i) => (mask[i] ? index : l)) });
+  }
+  tools.select(undefined);
+  tools.flash(mask);
+}
+
+function exportAs(kind: Kind): void {
+  act(async () => {
+    if (kind === "depth") {
       if (!preview) return;
       saveFile(await quick.ask({ do: "depth", heights: preview.heights, name: work().name }));
-    });
-  },
-  instructions: () => {
-    act(async () => {
-      await makePrint();
-      if (!print) return;
-      const text = instructions(work().name, design(), print, smallPicture());
-      saveFile({ name: `${work().name}.html`, bytes: new TextEncoder().encode(text) });
-    });
-  },
-};
+      return;
+    }
+    if (kind !== "instructions") return savePrint(kind);
+    await makePrint();
+    if (!print) return;
+    const text = instructions(work().name, design(), print, smallPicture());
+    saveFile({ name: `${work().name}.html`, bytes: new TextEncoder().encode(text) });
+  });
+}
 
 // ---- The settings ------------------------------------------------------------------------
 
@@ -823,6 +891,7 @@ function showLegend(): void {
 const facts = h("div", { id: "facts", role: "status" });
 function showFacts(): void {
   if (!print) return;
+  showBrief();
   const { built, layout } = print;
   const s = design();
   const pieces = built.pieces.reduce((n, p) => n + p.count, 0);
@@ -865,7 +934,7 @@ const panels: Record<Step, HTMLElement> = {
   relief: reliefPanel(actions),
   colours: coloursPanel(actions, legend),
   object: objectPanel(),
-  print: printPanel(actions, facts),
+  print: printPanel(facts),
 };
 settings.setAttribute("aria-label", t("Settings"));
 settings.append(...Object.values(panels));
@@ -878,7 +947,8 @@ const stepButtons = STEPS.map(([value, name], i) => {
     },
     { "data-step": value },
   );
-  b.append(name);
+  b.append(h("span", {}, name));
+  b.title = `${name} (${i + 1})`;
   return b;
 });
 
@@ -889,6 +959,8 @@ function go(to: Step): void {
     else b.removeAttribute("aria-current");
   }
   settings.scrollTop = 0;
+  step = to;
+  tools.offer(to === "object" || to === "print" ? "none" : to);
   look = to === "picture" ? "picture" : to === "colours" ? "print" : "clay";
   showPaint();
   show(to === "object" ? "object" : to === "print" ? "plates" : "relief");
@@ -912,7 +984,10 @@ const nameField = h("input", { type: "text", id: "name", maxlength: 60, "aria-la
 nameField.addEventListener("change", () => {
   change({ name: nameField.value.trim() || t("Relief") }, "name");
 });
-const openButton = button(icon("open"), actions.openPicture, { id: "open" });
+const openButton = button(icon("open"), actions.openPicture, {
+  id: "open",
+  title: `${t("Open a picture or saved work")} (Ctrl+O)`,
+});
 openButton.append(h("span", {}, t("Open")));
 const saveButton = button(
   icon("store"),
@@ -921,7 +996,7 @@ const saveButton = button(
       saveFile({ name: `${work().name}.sculptix`, bytes: await packedWork() });
     });
   },
-  { id: "store", title: t("Keep the work as a file to open again") },
+  { id: "store", title: `${t("Keep the work as a file to open again")} (Ctrl+S)` },
 );
 saveButton.append(h("span", {}, t("Save")));
 
@@ -934,19 +1009,33 @@ const storedTheme = (() => {
   }
 })();
 const light = matchMedia("(prefers-color-scheme: light)");
-const setTheme = (to: string) => {
-  document.documentElement.dataset.theme = to;
+type Theme = "auto" | "light" | "dark";
+let theme: Theme = storedTheme === "light" || storedTheme === "dark" ? storedTheme : "auto";
+/** What one click after the other goes through. */
+const NEXT = { auto: "light", light: "dark", dark: "auto" } as const;
+const THEMES = {
+  auto: t("Colours: like the system"),
+  light: t("Colours: light"),
+  dark: t("Colours: dark"),
 };
-setTheme(storedTheme ?? (light.matches ? "light" : "dark"));
-const themeButton = button(t("Light or dark"), () => {
-  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  setTheme(next);
+const themeButton = does("auto", THEMES.auto, () => {
+  theme = NEXT[theme];
+  showTheme();
   try {
-    localStorage.setItem(THEME, next);
+    localStorage.setItem(THEME, theme);
   } catch {
     // It holds until the page is closed.
   }
 });
+function showTheme(): void {
+  document.documentElement.dataset.theme =
+    theme === "auto" ? (light.matches ? "light" : "dark") : theme;
+  themeButton.replaceChildren(icon(theme));
+  themeButton.title = THEMES[theme];
+  themeButton.setAttribute("aria-label", THEMES[theme]);
+}
+light.addEventListener("change", showTheme);
+showTheme();
 const languages = h(
   "select",
   { id: "language", "aria-label": t("Language") },
@@ -996,6 +1085,48 @@ about.append(
     { class: "main" },
   ),
 );
+const keysBox = h("dialog", { id: "keys", "aria-labelledby": "keys-title" });
+{
+  const table = (...rows: (readonly [string, string])[]) =>
+    h(
+      "table",
+      {},
+      ...rows.map(([key, name]) => h("tr", {}, h("td", {}, h("kbd", {}, key)), h("td", {}, name))),
+    );
+  keysBox.append(
+    h("h2", { id: "keys-title" }, t("Keyboard shortcuts")),
+    h(
+      "div",
+      { class: "columns" },
+      table(...tools.infos.map((i) => [shownKey(i.key), i.name] as const)),
+      table(
+        ["1 – 5", t("Steps")],
+        ["Ctrl+A", t("Select everything")],
+        ["Ctrl+D", t("Select nothing")],
+        ["I", t("Invert")],
+        ["Ctrl+J", t("New layer")],
+        ["[  ]", t("Size of the brush")],
+        ["{  }", t("Selection smaller, larger")],
+        ["+  −", t("Zoom")],
+        ["0", t("Show all of it")],
+        ["Home", t("From the front")],
+        ["\\", t("Hold to see the picture")],
+        ["Ctrl+O", t("Open")],
+        ["Ctrl+S", t("Save")],
+        ["Ctrl+Z", t("Undo")],
+        ["Ctrl+Y", t("Redo")],
+      ),
+    ),
+    button(
+      t("Close"),
+      () => {
+        keysBox.close();
+      },
+      { class: "main" },
+    ),
+  );
+}
+document.body.append(keysBox);
 const menu = h(
   "details",
   { id: "menu" },
@@ -1003,8 +1134,11 @@ const menu = h(
   h(
     "div",
     {},
-    languages,
-    themeButton,
+    h("label", {}, icon("language"), languages),
+    button(t("Keyboard shortcuts"), () => {
+      menu.open = false;
+      keysBox.showModal();
+    }),
     button(t("About"), () => {
       menu.open = false;
       about.showModal();
@@ -1025,19 +1159,63 @@ find("head").append(
     redoButton,
     openButton,
     saveButton,
+    themeButton,
     menu,
   ),
 );
 
 document.addEventListener("keydown", (e) => {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  if (e.key === "Escape" && menu.open) {
+    menu.open = false;
+    menu.querySelector("summary")?.focus();
+    return;
+  }
+  if (about.open || keysBox.open || !isOpen()) return;
+  if (!(e.ctrlKey || e.metaKey)) {
+    if (!e.altKey && !isWriting(e.target)) plainKey(e);
+    return;
+  }
+  if (e.altKey) return;
   // A text box has its own undo while it is being typed in.
   if (e.target instanceof HTMLInputElement && e.target.type === "text") return;
   const key = e.key.toLowerCase();
-  if (key === "z" && !e.shiftKey) undo();
+  const painting = shown === "relief" && step !== "object" && step !== "print";
+  if (key === "o") actions.openPicture();
+  else if (key === "s") saveButton.click();
+  else if (["a", "d", "j"].includes(key) && isWriting(e.target)) return;
+  else if (key === "a") {
+    if (painting) tools.all();
+  } else if (key === "d") tools.none();
+  else if (key === "j") {
+    if (painting) toLayer("new");
+  } else if (key === "z" && !e.shiftKey) undo();
   else if (key === "y" || (key === "z" && e.shiftKey)) redo();
   else return;
   e.preventDefault();
+});
+
+/** What the look was before the picture itself was shown, while the key is held. */
+let before: Look | undefined;
+function plainKey(e: KeyboardEvent): void {
+  const nth = "12345".indexOf(e.key);
+  if (nth >= 0) go(STEPS[nth][0]);
+  else if (e.key === "+" || e.key === "=") nearer();
+  else if (e.key === "-") farther();
+  else if (e.key === "0") view.fit();
+  else if (e.key === "Home") view.aim("front");
+  else if (e.key === "?") keysBox.showModal();
+  else if (e.key === "\\") {
+    if (!e.repeat && shown === "relief") {
+      before = look;
+      setLook("picture");
+    }
+  } else return;
+  e.preventDefault();
+}
+addEventListener("keyup", (e) => {
+  if (e.key !== "\\" || before === undefined) return;
+  setLook(before);
+  before = undefined;
 });
 
 // ---- Files that are dropped or pasted --------------------------------------------------------
@@ -1062,6 +1240,7 @@ addEventListener("paste", (e) => {
 
 // ---- After every change -----------------------------------------------------------------------
 
+let lastPicture: Pixels | undefined;
 let buildTimer: ReturnType<typeof setTimeout> | undefined;
 let keepTimer: ReturnType<typeof setTimeout> | undefined;
 onChange((what) => {
@@ -1070,7 +1249,13 @@ onChange((what) => {
     print = printed = undefined;
   }
   const w = work();
-  if (what === "all") tools.select(undefined);
+  if (what === "all") {
+    if (tools.tool === "crop") tools.choose("move");
+    // Undo leaves the selection as long as it fits.
+    if (w.picture !== lastPicture) tools.select(undefined);
+  }
+  lastPicture = w.picture;
+  showBrief();
   syncAll(settings);
   nameField.value = w.name;
   undoButton.disabled = !canUndo();

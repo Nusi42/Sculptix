@@ -13,18 +13,19 @@ import { button, h } from "./dom.ts";
 import {
   choiceRow,
   colourField,
+  explained,
   follows,
   forget,
   group,
+  iconRow,
   numberRow,
-  row,
   selectRow,
   setting,
   shownWhen,
   switchRow,
   syncAll,
 } from "./controls.ts";
-import { icon } from "./icons.ts";
+import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { bedOf, printerOf, PRINTERS } from "./printers.ts";
 import { change, design, isOpen, set, setLayer, work } from "./state.ts";
@@ -32,19 +33,16 @@ import { change, design, isOpen, set, setLayer, work } from "./state.ts";
 export interface Actions {
   openPicture: () => void;
   sample: () => void;
-  rearrange: (how: "turn" | "mirror" | "cropSelection" | number) => void;
+  rearrange: (how: "right" | "left" | "mirror" | "upside") => void;
+  crop: () => void;
   openDepth: () => void;
   askDepth: () => void;
   splitByDepth: (count: number) => void;
   selectLayer: (index: number) => void;
-  /** Turns the selection into a new layer, or puts it to one there is. */
-  toLayer: (index: number | "new") => void;
   clearEdits: () => void;
+  say: (text: string) => void;
   cutFor: (colour: string) => void;
   testCard: () => void;
-  exportPrint: (format: "3mf" | "stl" | "obj") => void;
-  exportDepth: () => void;
-  instructions: () => void;
 }
 
 /** The layer whose settings are open. */
@@ -58,21 +56,17 @@ const PER_CENT = { times: 100, step: 1, unit: "%" };
 const d = design;
 
 export function picturePanel(a: Actions): HTMLElement {
-  const ratios: [string, number][] = [
-    ["1 : 1", 1],
-    ["5 : 4", 5 / 4],
-    ["4 : 3", 4 / 3],
-    ["3 : 2", 3 / 2],
-    ["16 : 9", 16 / 9],
-    ["A4", Math.SQRT2],
-  ];
+  const turn = (glyph: IconName, name: string, how: Parameters<Actions["rearrange"]>[0]) =>
+    does(glyph, name, () => {
+      a.rearrange(how);
+    });
   return h(
     "div",
     {},
     h(
       "div",
       { class: "buttons" },
-      button(t("Open a picture…"), a.openPicture, { class: "main" }),
+      button(t("Open a picture…"), a.openPicture),
       button(t("Try the snail"), a.sample),
     ),
     h(
@@ -81,37 +75,24 @@ export function picturePanel(a: Actions): HTMLElement {
       t("Or drop a picture here, or paste one. It stays on your computer."),
     ),
     group(
-      t("Adjust"),
-      true,
-      setting("light", t("Brightness"), 1, PER_CENT),
-      setting("contrast", t("Contrast"), 1, PER_CENT),
-      setting("saturation", t("Colour strength"), 1, PER_CENT),
-    ),
-    group(
       t("Turn and crop"),
       true,
       h(
         "div",
         { class: "buttons" },
-        button(t("Turn"), () => {
-          a.rearrange("turn");
-        }),
-        button(t("Mirror"), () => {
-          a.rearrange("mirror");
-        }),
-        button(t("Crop to the selection"), () => {
-          a.rearrange("cropSelection");
-        }),
+        does("crop", t("Crop"), a.crop, {}, "C"),
+        turn("left", t("Turn to the left"), "left"),
+        turn("rotate", t("Turn"), "right"),
+        turn("mirror", t("Mirror"), "mirror"),
+        turn("upside", t("Upside down"), "upside"),
       ),
-      h(
-        "div",
-        { class: "buttons", role: "group", "aria-label": t("Crop to a shape") },
-        ...ratios.map(([label, ratio]) =>
-          button(label, () => {
-            a.rearrange(ratio);
-          }),
-        ),
-      ),
+    ),
+    group(
+      t("Adjust"),
+      true,
+      setting("light", t("Brightness"), 1, PER_CENT),
+      setting("contrast", t("Contrast"), 1, PER_CENT),
+      setting("saturation", t("Colour strength"), 1, PER_CENT),
     ),
   );
 }
@@ -125,7 +106,11 @@ export function reliefPanel(a: Actions): HTMLElement {
   let made = "";
   follows(list, () => {
     const { layers } = d();
-    const key = JSON.stringify([layers.map((l) => [l.name, l.shown, l.piece]), currentLayer()]);
+    const key = JSON.stringify([
+      layers.map((l) => [l.name, l.shown, l.piece, l.filament]),
+      d().filaments.map((f) => f.colour),
+      currentLayer(),
+    ]);
     if (key === made) return;
     made = key;
     list.replaceChildren(
@@ -143,16 +128,52 @@ export function reliefPanel(a: Actions): HTMLElement {
             current = i;
             a.selectLayer(i);
           },
-          { class: "name", "aria-pressed": String(i === currentLayer()) },
+          {
+            class: "name",
+            "aria-pressed": String(i === currentLayer()),
+            title: t("Double-click to rename"),
+          },
         );
+        const rename = () => {
+          const field = h("input", { type: "text", value: l.name, maxlength: 60 });
+          field.setAttribute("aria-label", t("Name"));
+          const leave = (keep: boolean) => {
+            made = "";
+            const text = field.value.trim();
+            if (keep && text !== "" && text !== l.name) setLayer(i, { name: text });
+            else syncAll(list);
+          };
+          field.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") field.value = l.name;
+            if (e.key === "Enter" || e.key === "Escape") field.blur();
+          });
+          field.addEventListener("blur", () => {
+            leave(true);
+          });
+          line.querySelector(".name")?.replaceWith(field);
+          field.select();
+        };
+        const colour = d().filaments[l.filament]?.colour;
+        const dot = h("i", {
+          class: colour === undefined ? "dot any" : "dot",
+          style: colour && `background:${colour}`,
+        });
+        name.prepend(dot);
         const line = h("div", { class: "layer" }, eye, name);
+        // The first click of the two has made the list anew.
+        line.addEventListener("dblclick", (e) => {
+          if (e.target instanceof Element && e.target.closest(".name")) rename();
+        });
+        name.addEventListener("keydown", (e) => {
+          if (e.key === "F2") rename();
+        });
         if (l.piece) line.append(h("span", { class: "tag" }, t("own piece")));
         if (i > 0)
           line.append(
             button(
               icon("bin"),
               () => {
-                removeLayer(i);
+                removeLayer(i, a);
               },
               { class: "icon", "aria-label": t("Delete {0}", l.name) },
             ),
@@ -165,10 +186,6 @@ export function reliefPanel(a: Actions): HTMLElement {
   const put = (part: Partial<Layer>) => {
     setLayer(currentLayer(), part);
   };
-  const name = h("input", { type: "text", maxlength: 60 });
-  name.addEventListener("change", () => {
-    if (name.value.trim()) put({ name: name.value.trim() });
-  });
   const share = (
     label: string,
     key: "lift" | "strength" | "detail" | "round",
@@ -200,14 +217,65 @@ export function reliefPanel(a: Actions): HTMLElement {
       () => !hasRelief(),
     ),
     group(
+      t("Layers"),
+      true,
+      list,
+      share(t("Raise"), "lift", -1, 1.5, 1),
+      share(t("Strength"), "strength", 0, 3, 2),
+      share(t("Fine detail"), "detail", 0, 3, 2),
+      share(
+        t("Roundness"),
+        "round",
+        0,
+        1.5,
+        1,
+        t("Lets it bulge like a cushion: good for drawings and logos."),
+      ),
+      switchRow(
+        t("Print as a piece of its own"),
+        () => own("piece"),
+        (piece) => {
+          put({ piece });
+        },
+        {
+          when: () => currentLayer() > 0,
+          help: t(
+            "It is printed separately, in another colour if you like, and sits in a pocket. That gives two colours without a printer that changes them.",
+          ),
+        },
+      ),
+      selectRow(
+        t("Filament"),
+        () => [
+          ["-1", t("as the picture says")],
+          ...d().filaments.map((f, i) => [String(i), f.name] as const),
+        ],
+        () => String(own("filament")),
+        (v) => {
+          put({ filament: Number(v) });
+        },
+      ),
+      h(
+        "div",
+        { class: "buttons", role: "group", "aria-label": t("Split by depth") },
+        icon("split"),
+        h("span", {}, t("Split by depth")),
+        ...[2, 3, 4].map((n) =>
+          button(String(n), () => {
+            a.splitByDepth(n);
+          }),
+        ),
+      ),
+    ),
+    group(
       t("Shape"),
       true,
-      choiceRow(
+      iconRow(
         t("Depth from"),
         [
-          ["ai", t("AI")],
-          ["brightness", t("Brightness")],
-          ["flat", t("Nothing")],
+          ["ai", "ai", t("AI")],
+          ["brightness", "light", t("Brightness")],
+          ["flat", "flat", t("Nothing")],
         ],
         () => d().source,
         (source) => {
@@ -249,91 +317,14 @@ export function reliefPanel(a: Actions): HTMLElement {
       h(
         "div",
         { class: "buttons" },
-        button(t("Use a depth map…"), a.openDepth),
-        button(t("Undo all sculpting"), a.clearEdits),
-      ),
-    ),
-    group(
-      t("Layers"),
-      true,
-      h(
-        "p",
-        { class: "help" },
-        t(
-          "Click a thing with “Pick a thing” in the bar on the left, then make it a layer. Each layer gets a height, strength and roundness of its own.",
-        ),
-      ),
-      h(
-        "div",
-        { class: "buttons" },
-        button(
-          t("Selection to a new layer"),
-          () => {
-            a.toLayer("new");
-          },
-          { class: "main", id: "to-layer" },
-        ),
-        button(t("Add it to this layer"), () => {
-          a.toLayer(currentLayer());
-        }),
-      ),
-      list,
-      row(
-        t("Name"),
-        follows(name, () => {
-          if (document.activeElement !== name) name.value = own("name");
-        }),
-      ),
-      share(t("Raise"), "lift", -1, 1.5, 1),
-      share(t("Strength"), "strength", 0, 3, 2),
-      share(t("Fine detail"), "detail", 0, 3, 2),
-      share(
-        t("Roundness"),
-        "round",
-        0,
-        1.5,
-        1,
-        t("Lets it bulge like a cushion: good for drawings and logos."),
-      ),
-      switchRow(
-        t("Print as a piece of its own"),
-        () => own("piece"),
-        (piece) => {
-          put({ piece });
-        },
-        {
-          when: () => currentLayer() > 0,
-          help: t(
-            "It is printed separately, in another colour if you like, and sits in a pocket. That gives two colours without a printer that changes them.",
-          ),
-        },
-      ),
-      selectRow(
-        t("Filament"),
-        () => [
-          ["-1", t("as the picture says")],
-          ...d().filaments.map((f, i) => [String(i), f.name] as const),
-        ],
-        () => String(own("filament")),
-        (v) => {
-          put({ filament: Number(v) });
-        },
-      ),
-      h(
-        "div",
-        { class: "buttons", role: "group", "aria-label": t("Split by depth") },
-        h("span", {}, t("Split by depth")),
-        ...[2, 3, 4].map((n) =>
-          button(String(n), () => {
-            a.splitByDepth(n);
-          }),
-        ),
+        does("depthmap", t("Use a depth map…"), a.openDepth),
+        does("restore", t("Undo all sculpting"), a.clearEdits),
       ),
     ),
   );
 }
 
-function removeLayer(index: number): void {
+function removeLayer(index: number, a: Actions): void {
   const w = work();
   const labels = w.labels.map((l) => (l === index ? 0 : l > index ? l - 1 : l));
   current = 0;
@@ -341,6 +332,7 @@ function removeLayer(index: number): void {
     labels,
     design: { ...w.design, layers: w.design.layers.filter((_, i) => i !== index) },
   });
+  a.say(t("Undo brings it back."));
 }
 
 export function addLayer(mask: Uint8Array, name: string): number | undefined {
@@ -363,6 +355,9 @@ const setFilament = (i: number, part: Partial<Filament>) => {
     `filament ${i}`,
   );
 };
+
+/** Whose further settings are open. */
+const unfolded = new Set<number>();
 
 function filamentEditor(f: Filament, i: number): HTMLElement {
   const name = h("input", { type: "text", value: f.name, maxlength: 60, "aria-label": t("Name") });
@@ -396,13 +391,33 @@ function filamentEditor(f: Filament, i: number): HTMLElement {
     : colourField(f.name, f.colour, (colour) => {
         setFilament(i, { colour, distance: guessedDistance(colour) });
       });
+  const first = isChanging(f)
+    ? h("i", { class: "dot", style: `background:linear-gradient(90deg,${cycle.join()})` })
+    : h("input", { type: "color", value: f.colour, "aria-label": t("Colour of {0}", f.name) });
+  first.addEventListener("change", () => {
+    if (!(first instanceof HTMLInputElement)) return;
+    setFilament(i, { colour: first.value, distance: guessedDistance(first.value) });
+  });
+  const more = does(
+    "more",
+    t("More about {0}", f.name),
+    () => {
+      if (!unfolded.delete(i)) unfolded.add(i);
+      rest.hidden = !unfolded.has(i);
+      more.setAttribute("aria-expanded", String(unfolded.has(i)));
+    },
+    { "aria-expanded": String(unfolded.has(i)) },
+  );
+  const rest = h("div", { class: "rows", hidden: !unfolded.has(i) });
   const box = h(
     "div",
     { class: "filament" },
     h(
       "div",
       { class: "head" },
+      first,
       name,
+      more,
       button(
         icon("bin"),
         () => {
@@ -415,6 +430,9 @@ function filamentEditor(f: Filament, i: number): HTMLElement {
         },
       ),
     ),
+    rest,
+  );
+  rest.append(
     colours,
     numberRow(
       t("Hides below"),
@@ -426,7 +444,7 @@ function filamentEditor(f: Filament, i: number): HTMLElement {
     ),
   );
   if (isChanging(f))
-    box.append(
+    rest.append(
       numberRow(
         t("Length of a colour"),
         () => d().filaments[i]?.metres ?? 1,
@@ -436,7 +454,7 @@ function filamentEditor(f: Filament, i: number): HTMLElement {
         { min: 0.05, max: 200, far: 20, step: 0.05, unit: "m" },
       ),
     );
-  box.append(
+  rest.append(
     h(
       "div",
       { class: "buttons" },
@@ -449,6 +467,7 @@ function filamentEditor(f: Filament, i: number): HTMLElement {
 }
 
 function removeFilament(i: number): void {
+  unfolded.clear();
   const s = d();
   const moved = (n: number) => (n === i ? -1 : n > i ? n - 1 : n);
   set({
@@ -461,6 +480,15 @@ function removeFilament(i: number): void {
       .map((b) => ({ ...b, filament: moved(b.filament) })),
   });
 }
+
+const STYLE_ICONS: Record<Design["style"], IconName> = {
+  one: "one",
+  areas: "areas",
+  bands: "bands",
+  layers: "layers",
+  nozzle: "nozzle",
+  lithophane: "lithophane",
+};
 
 export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
   const filaments = h("div", { class: "filaments" });
@@ -539,25 +567,37 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       t("Dark places are thick. It shows its picture when light comes from behind."),
     ],
   ];
+  const about = h("p", { class: "help" });
   const cards = h(
     "div",
     { class: "styles", role: "group", "aria-label": t("Way of printing") },
     ...styles.map(([style, title, text]) => {
-      const b = button(h("b", {}, title), () => {
-        const s = d();
-        const more: Partial<Design> =
-          style === "lithophane" && s.style !== "lithophane"
-            ? { base: 0.8, depth: 2.4 }
-            : s.style === "lithophane"
-              ? { base: DEFAULTS.base, depth: DEFAULTS.depth }
-              : {};
-        set({ style, ...more });
-      });
-      b.append(h("small", {}, text));
+      const b = button(
+        icon(STYLE_ICONS[style]),
+        () => {
+          const s = d();
+          const more: Partial<Design> =
+            style === "lithophane" && s.style !== "lithophane"
+              ? { base: 0.8, depth: 2.4 }
+              : s.style === "lithophane"
+                ? { base: DEFAULTS.base, depth: DEFAULTS.depth }
+                : {};
+          set({ style, ...more });
+        },
+        { title: text },
+      );
+      b.append(h("span", {}, title));
       return follows(b, () => {
         b.setAttribute("aria-pressed", String(d().style === style));
+        if (d().style === style) about.textContent = text;
       });
     }),
+  );
+  const hides = explained(
+    t("Test card"),
+    t(
+      "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.",
+    ),
   );
   const presets = selectRow(
     t("Start with a set"),
@@ -629,6 +669,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
     "div",
     {},
     cards,
+    about,
     group(
       t("How it is made"),
       true,
@@ -716,14 +757,9 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
             set({ filaments: [...d().filaments, plain(t("Filament"), "#8a8f98")] });
         }),
         button(t("Test card"), a.testCard),
+        hides.mark,
       ),
-      h(
-        "p",
-        { class: "help" },
-        t(
-          "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.",
-        ),
-      ),
+      hides.more,
     ),
   );
 }
@@ -759,17 +795,17 @@ export function objectPanel(): HTMLElement {
     group(
       t("Outline"),
       true,
-      selectRow(
+      iconRow(
         t("Shape"),
-        () => [
-          ["rectangle", t("Rectangle")],
-          ["rounded", t("Rounded")],
-          ["circle", t("Circle")],
-          ["oval", t("Oval")],
-          ["hexagon", t("Hexagon")],
-          ["heart", t("Heart")],
-          ["arch", t("Arch")],
-          ["subject", t("Around my layers")],
+        [
+          ["rectangle", "rectangle", t("Rectangle")],
+          ["rounded", "rounded", t("Rounded")],
+          ["circle", "circle", t("Circle")],
+          ["oval", "oval", t("Oval")],
+          ["hexagon", "hexagon", t("Hexagon")],
+          ["heart", "heart", t("Heart")],
+          ["arch", "arch", t("Arch")],
+          ["subject", "subject", t("Around my layers")],
         ],
         () => d().shape,
         (shape) => {
@@ -781,14 +817,14 @@ export function objectPanel(): HTMLElement {
         far: 60,
         unit: "mm",
       }),
-      selectRow(
+      iconRow(
         t("Frame"),
-        () => [
-          ["none", t("None")],
-          ["flat", t("Flat")],
-          ["round", t("Round")],
-          ["bevel", t("Bevelled")],
-          ["stepped", t("Stepped")],
+        [
+          ["none", "frame-none", t("None")],
+          ["flat", "frame-flat", t("Flat")],
+          ["round", "frame-round", t("Round")],
+          ["bevel", "frame-bevel", t("Bevelled")],
+          ["stepped", "frame-stepped", t("Stepped")],
         ],
         () => d().frame,
         (frame) => {
@@ -821,13 +857,13 @@ export function objectPanel(): HTMLElement {
     group(
       t("Hang it or stand it"),
       true,
-      selectRow(
+      iconRow(
         t("To hang it"),
-        () => [
-          ["none", t("Nothing")],
-          ["keyhole", t("Keyhole for a screw")],
-          ["magnets", t("Holes for magnets")],
-          ["loop", t("Loop")],
+        [
+          ["none", "none", t("Nothing")],
+          ["keyhole", "keyhole", t("Keyhole for a screw")],
+          ["magnets", "magnets", t("Holes for magnets")],
+          ["loop", "loop", t("Loop")],
         ],
         () => d().hang,
         (hang) => {
@@ -865,31 +901,12 @@ export function objectPanel(): HTMLElement {
   );
 }
 
-export function printPanel(a: Actions, facts: HTMLElement): HTMLElement {
+export function printPanel(facts: HTMLElement): HTMLElement {
   const flat = () => d().bend === 0 && d().style !== "lithophane";
   return h(
     "div",
     {},
     facts,
-    h(
-      "div",
-      { class: "buttons" },
-      button(
-        t("Save as 3MF"),
-        () => {
-          a.exportPrint("3mf");
-        },
-        { class: "main", id: "save-3mf" },
-      ),
-      button("STL", () => {
-        a.exportPrint("stl");
-      }),
-      button("OBJ", () => {
-        a.exportPrint("obj");
-      }),
-      button(t("Depth map"), a.exportDepth),
-      button(t("Instructions"), a.instructions, { id: "instructions" }),
-    ),
     group(
       t("Printer"),
       true,
@@ -959,13 +976,13 @@ export function printPanel(a: Actions, facts: HTMLElement): HTMLElement {
         far: 8,
         when: () => flat() && d().split === "own" && !d().upright,
       }),
-      selectRow(
+      iconRow(
         t("Joints"),
-        () => [
-          ["keys", t("Keys, hidden in the back")],
-          ["click", t("Tabs that click in")],
-          ["pins", t("Holes for bits of filament")],
-          ["none", t("None, just glue")],
+        [
+          ["keys", "joint-keys", t("Keys, hidden in the back")],
+          ["click", "joint-click", t("Tabs that click in")],
+          ["pins", "joint-pins", t("Holes for bits of filament")],
+          ["none", "joint-none", t("None, just glue")],
         ],
         () => d().joint,
         (joint) => {

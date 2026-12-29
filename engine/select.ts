@@ -12,22 +12,78 @@ import {
 } from "./raster.ts";
 import { under } from "./sculpt.ts";
 
-export type How = "new" | "add" | "remove";
+export type How = "new" | "add" | "remove" | "cross";
 
-/** `mask` with `more` put to it or taken from it. */
+/** `mask` with `more` put to it, taken from it, or only what is in both. */
 export function combined(mask: Uint8Array | undefined, more: Uint8Array, how: How): Uint8Array {
-  if (!mask || how === "new") return how === "remove" ? new Uint8Array(more.length) : more;
+  if (!mask || how === "new")
+    return how === "remove" || how === "cross" ? new Uint8Array(more.length) : more;
+  if (how === "cross") return mask.map((v, i) => (more[i] ? v : 0));
   return mask.map((v, i) => (more[i] ? (how === "add" ? 1 : 0) : v));
 }
 
-/** What looks like the point clicked on and hangs together with it. */
-export function wand(p: Pixels, x: number, y: number, tolerance: number): Uint8Array {
+/** What lies between two corners, or in the ellipse that fits there. */
+export function boxMask(
+  width: number,
+  height: number,
+  [x0, y0]: readonly [number, number],
+  [x1, y1]: readonly [number, number],
+  round = false,
+): Uint8Array {
+  const out = new Uint8Array(width * height);
+  const [left, right] = [Math.min(x0, x1), Math.max(x0, x1)];
+  const [top, low] = [Math.min(y0, y1), Math.max(y0, y1)];
+  const [cx, cy] = [(left + right) / 2, (top + low) / 2];
+  const [rx, ry] = [Math.max(0.5, (right - left) / 2), Math.max(0.5, (low - top) / 2)];
+  for (let y = Math.max(0, Math.ceil(top)); y <= Math.min(height - 1, low); y++)
+    for (let x = Math.max(0, Math.ceil(left)); x <= Math.min(width - 1, right); x++)
+      if (!round || ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) out[y * width + x] = 1;
+  return out;
+}
+
+/** What a closed line goes around. */
+export function lassoMask(
+  width: number,
+  height: number,
+  line: readonly (readonly [number, number])[],
+): Uint8Array {
+  const out = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const at: number[] = [];
+    line.forEach(([ax, ay], i) => {
+      const [bx, by] = line[(i + 1) % line.length];
+      if (ay > y !== by > y) at.push(ax + ((y - ay) / (by - ay)) * (bx - ax));
+    });
+    at.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < at.length; i += 2)
+      for (let x = Math.max(0, Math.ceil(at[i])); x <= Math.min(width - 1, at[i + 1]); x++)
+        out[y * width + x] = 1;
+  }
+  return out;
+}
+
+/** Without small holes and small islands. */
+export const tidied = (mask: Uint8Array, width: number): Uint8Array =>
+  withoutSpecks(mask, width, Math.round(mask.length / 150));
+
+/** What looks like the point clicked on; with `touching` only what hangs together with it. */
+export function wand(
+  p: Pixels,
+  x: number,
+  y: number,
+  tolerance: number,
+  touching = true,
+): Uint8Array {
   const { width, height, data } = p;
   const lab = (i: number): Lab => oklab([data[i * 4], data[i * 4 + 1], data[i * 4 + 2]]);
   const start = y * width + x;
   const first = lab(start);
   const most = (0.01 + tolerance * 0.35) ** 2;
   const out = new Uint8Array(width * height);
+  if (!touching) {
+    for (let i = 0; i < out.length; i++) out[i] = squared(lab(i), first) > most ? 0 : 1;
+    return evened(out, width, 1);
+  }
   const open = [start];
   out[start] = 1;
   for (let i = open.pop(); i !== undefined; i = open.pop()) {

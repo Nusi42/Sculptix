@@ -25,6 +25,14 @@ that matter. The code is in `engine/`; each part below names its file.
 The result runs from 0 to 1, by hand up to 1.6. Times the depth, plus the base, it is
 the height in mm. A picture has at most 1600 points on its longer side.
 
+## The selections
+
+A selection (`engine/select.ts`) is a mask of the picture's points. Rectangle, oval and lasso are drawn on
+the relief as it is seen, so they also fit when it is turned; beside it they go on at its middle height.
+**Pick a thing** asks the AI, which answers with several outlines: the likeliest comes first, and
+clicking the same place again takes the next larger one. **Pick a colour** and **Pick by depth** begin at
+the point clicked on, and a change of the tolerance does the last click again.
+
 ## The colours
 
 Colours are compared in Oklab, where equal distances look about equally different.

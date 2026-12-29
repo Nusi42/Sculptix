@@ -29,15 +29,14 @@ async function at(page: Page, x: number, y: number) {
 
 test("hero", async ({ page }) => {
   const r = await open(page);
-  await r.start(900);
-  await r.click(named(page, "Picture"), 900);
-  await r.click(named(page, "Clay"), 500);
-  await r.turn(80, 40, 10, 500);
-  await r.turn(-80, -40, 10, 500);
+  await r.start(1100);
+  await r.click(step(page, "relief"), 700);
+  await r.turn(-80, 40, 10, 500);
+  await r.turn(80, -40, 10, 500);
   await r.click(step(page, "colours"), 400);
   await r.click(style(page, "Coloured areas"), 1300);
   await r.click(step(page, "object"), 300);
-  await r.choose(field(page, "Frame"), "Round", 800);
+  await r.click(named(page, "Round"), 900);
   await r.click(step(page, "print"), 1200);
   await r.turn(-60, -50, 10, 1800);
   r.save("hero");
@@ -47,21 +46,42 @@ test("pick", async ({ page }) => {
   const r = await open(page, "dist/index.html");
   await r.start(500);
   await r.click(tool(page, "pick"), 500);
-  const snail = await at(page, 0.42, 0.5);
-  await r.drag(snail, snail, 1, 1200);
-  await r.click(named(page, "To a new layer"), 700);
+  const shell = await at(page, 0.53, 0.42);
+  await r.drag(shell, shell, 1, 1100);
+  // Once more takes the whole snail.
+  await r.drag(shell, shell, 1, 1200);
+  await r.click(named(page, "New layer"), 700);
   await r.click(step(page, "relief"), 500);
   await r.slide(slider(page, "Raise"), 45, 900);
   await r.slide(slider(page, "Roundness"), 60, 900);
   await r.click(tool(page, "move"), 300);
-  await r.turn(85, 40, 12, 1700);
+  await r.turn(-85, 40, 12, 1700);
   r.save("pick");
+});
+
+test("select", async ({ page }) => {
+  const r = await open(page);
+  await r.start(500);
+  await r.click(tool(page, "crop"), 400);
+  const corner = await page.locator("#crop [data-x='1'][data-y='1']").boundingBox();
+  if (!corner) throw new Error("no handle");
+  const from = { x: corner.x + 6, y: corner.y + 6 };
+  await r.drag(from, { x: from.x - 75, y: from.y - 85 }, 9, 500);
+  await r.click(page.locator("#apply-crop"), 800);
+  await r.click(tool(page, "box"), 300);
+  await r.drag(await at(page, 0.3, 0.3), await at(page, 0.55, 0.75), 9, 600);
+  await r.click(named(page, "Add"), 300);
+  await r.click(tool(page, "ellipse"), 300);
+  await r.drag(await at(page, 0.45, 0.2), await at(page, 0.75, 0.6), 9, 700);
+  await r.click(named(page, "Invert"), 1100);
+  await r.click(named(page, "New layer"), 1200);
+  r.save("select");
 });
 
 test("sculpt", async ({ page }) => {
   const r = await open(page);
   await r.start(500);
-  await r.click(named(page, "Clay"), 400);
+  await r.click(step(page, "relief"), 500);
   await r.click(tool(page, "raise"), 400);
   await r.slide(page.locator("#options input[type=range]").first(), 34, 300);
   await r.drag(await at(page, 0.18, 0.22), await at(page, 0.4, 0.17), 20, 500);

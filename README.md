@@ -37,10 +37,18 @@ work on them with brushes, until it looks like a sculpture and not like a map of
 
 ### Pick a thing, make it stand out
 
-Click the snail and the AI finds its outline. As a layer it gets a height, strength and
+Click the shell and the AI finds its outline; click again and it takes the whole snail. As a layer it gets a height, strength and
 roundness of its own. Or print it as a separate piece in another colour that sits in a pocket.
 
-<img src="docs/media/pick.gif" alt="A click selects the snail; it becomes a layer, is raised and rounded, and the relief is turned to show it." width="100%">
+<img src="docs/media/pick.gif" alt="A click selects the shell, another the whole snail; it becomes a layer, is raised and rounded, and the relief is turned to show it." width="100%">
+
+### Crop and select
+
+Crop with a frame, free or in proportions. Select with a rectangle, an oval, a lasso, by colour, by
+depth, or by painting, and add, take away or keep the overlap. The keys are those of other picture
+programs; `?` lists them.
+
+<img src="docs/media/select.gif" alt="The picture is cropped with a frame; a rectangle and an oval are selected together, turned into the rest of the picture and made a layer." width="100%">
 
 ### Sculpt
 
@@ -85,7 +93,7 @@ possible, or every part on its own; every plate is a file.
 - **Heights** from an AI depth estimate, a depth map of your own, the brightness, or a flat plate
   - evens out the gaps between things, so that the few millimetres go where they count
   - fine detail from the picture: fur, hair, bark, wrinkles
-- **Selections**: by a click with the AI, by colour, by depth, or painted; up to 24 layers, also split by depth in one step
+- **Selections**: rectangle, oval, lasso, by a click with the AI, by colour, by depth, or painted; up to 24 layers, also split by depth in one step
 - **Brushes** for raising, lowering, smoothing, flattening, sharpening and restoring, that can keep to the
   selection or work on both sides alike, and 40 steps of undo
 - **Colours** in the five ways above, with up to 16 filaments, as hex, RGB or CMYK, and a preview of what comes out

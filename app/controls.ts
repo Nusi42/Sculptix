@@ -2,6 +2,7 @@
 import { LIMITS } from "../engine/design.ts";
 import { parseColour } from "../engine/colour.ts";
 import { button, h } from "./dom.ts";
+import { icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { design, set } from "./state.ts";
 
@@ -29,6 +30,27 @@ export interface RowOptions {
   when?: () => boolean;
 }
 
+/** A mark that opens an explanation below its row. */
+export function explained(name: string, text: string): { mark: HTMLElement; more: HTMLElement } {
+  const id = `help${count++}`;
+  const more = h("p", { class: "help", id, hidden: true }, text);
+  const mark = button(
+    icon("help"),
+    () => {
+      more.hidden = !more.hidden;
+      mark.setAttribute("aria-expanded", String(!more.hidden));
+    },
+    {
+      class: "info",
+      "aria-label": t("Help: {0}", name),
+      title: text,
+      "aria-expanded": "false",
+      "aria-controls": id,
+    },
+  );
+  return { mark, more };
+}
+
 /** A label and what it is for. */
 export function row(label: string, control: HTMLElement, o: RowOptions = {}): HTMLElement {
   const id = `c${count++}`;
@@ -38,12 +60,13 @@ export function row(label: string, control: HTMLElement, o: RowOptions = {}): HT
       control.querySelector<HTMLElement>("input,select") ??
       control);
   field.id = id;
+  const help = o.help === undefined ? undefined : explained(label, o.help);
   const e = h(
     "div",
     { class: "row" },
-    h("label", { for: id }, label),
+    h("div", { class: "name" }, h("label", { for: id }, label), ...(help ? [help.mark] : [])),
     control,
-    ...(o.help ? [h("p", { class: "help" }, o.help)] : []),
+    ...(help ? [help.more] : []),
   );
   const { when } = o;
   if (when) follows(e, () => (e.hidden = !when()));
@@ -189,6 +212,43 @@ export function choiceRow<T extends string>(
   return e;
 }
 
+/** A choice of few, each as an icon, with the name of the chosen one below. */
+export function iconRow<T extends string>(
+  label: string,
+  options: readonly (readonly [T, IconName, string])[],
+  get: () => T,
+  put: (v: T) => void,
+  o: RowOptions = {},
+): HTMLElement {
+  const all = options.map(([value, glyph, name]) => {
+    const b = button(
+      icon(glyph),
+      () => {
+        put(value);
+      },
+      { "aria-label": name, title: name },
+    );
+    return { value, name, b };
+  });
+  const word = h("span", { class: "word", "aria-hidden": "true" });
+  const box = h(
+    "div",
+    { role: "group", "aria-label": label },
+    h("div", { class: "choice icons" }, ...all.map((a) => a.b)),
+    word,
+  );
+  const sync = () => {
+    for (const { value, name, b } of all) {
+      const on = value === get();
+      b.setAttribute("aria-pressed", String(on));
+      if (on) word.textContent = name;
+    }
+  };
+  const e = row(label, follows(box, sync), o);
+  if (options.length > 5) e.classList.add("wide");
+  return e;
+}
+
 export function switchRow(
   label: string,
   get: () => boolean,
@@ -236,7 +296,22 @@ export function group(title: string, open: boolean, ...rows: HTMLElement[]): HTM
     h("summary", {}, title),
     h("div", { class: "rows" }, ...rows),
   );
-  e.open = open;
+  const KEY = `Sculptix.open.${title}`;
+  const was = (() => {
+    try {
+      return localStorage.getItem(KEY);
+    } catch {
+      return null;
+    }
+  })();
+  e.open = was === null ? open : was === "true";
+  e.addEventListener("toggle", () => {
+    try {
+      localStorage.setItem(KEY, String(e.open));
+    } catch {
+      // It holds until the page is closed.
+    }
+  });
   return e;
 }
 

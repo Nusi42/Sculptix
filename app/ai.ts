@@ -85,16 +85,22 @@ export async function estimateDepth(picture: Pixels): Promise<Grid> {
 
 let looked: { picture: Pixels; ready: Promise<unknown> } | undefined;
 
+/** Has the AI look at a picture; what goes wrong is told when it is asked something. */
+export function lookAt(picture: Pixels): void {
+  if (looked?.picture === picture) return;
+  const ready = give("runtime", "encoder", "decoder").then(() => ask({ do: "look", picture }));
+  looked = { picture, ready };
+  ready.catch(() => (looked = undefined));
+}
+
 /** The mask of what the points are on. The first question about a picture takes longest. */
 export async function selectAt(
   picture: Pixels,
   points: { x: number; y: number; on: boolean }[],
+  /** How many sizes larger than what is likeliest meant. */
+  larger = 0,
 ): Promise<Grid> {
-  if (looked?.picture !== picture) {
-    const ready = give("runtime", "encoder", "decoder").then(() => ask({ do: "look", picture }));
-    looked = { picture, ready };
-    ready.catch(() => (looked = undefined));
-  }
+  lookAt(picture);
   await looked?.ready;
-  return (await ask({ do: "select", points })) as Grid;
+  return (await ask({ do: "select", points, larger })) as Grid;
 }

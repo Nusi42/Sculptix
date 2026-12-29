@@ -9,7 +9,7 @@ export type AiRequest =
   | { id: number; do: "file"; name: Name; bytes: ArrayBuffer }
   | { id: number; do: "depth"; picture: Pixels }
   | { id: number; do: "look"; picture: Pixels }
-  | { id: number; do: "select"; points: { x: number; y: number; on: boolean }[] };
+  | { id: number; do: "select"; points: { x: number; y: number; on: boolean }[]; larger: number };
 export type AiAnswer = { id: number } & ({ ok: Grid | true } | { error: string });
 
 const files = new Map<Name, ArrayBuffer>();
@@ -86,7 +86,10 @@ async function look(p: Pixels): Promise<true> {
 let size = { width: FIELD, height: FIELD };
 
 /** A soft mask of what the points are on: above 0 is inside. */
-async function select(points: { x: number; y: number; on: boolean }[]): Promise<Grid> {
+async function select(
+  points: { x: number; y: number; on: boolean }[],
+  larger: number,
+): Promise<Grid> {
   const model = await session("decoder");
   if (!seen) throw new Error("The picture was not looked at yet.");
   const { features, scale } = seen;
@@ -100,8 +103,16 @@ async function select(points: { x: number; y: number; on: boolean }[]): Promise<
     input_labels: new ort.Tensor("int64", kinds, [1, 1, n]),
   });
   const sure = [...(scores.data as Float32Array)];
-  const best = sure.indexOf(Math.max(...sure));
   const all = masks.data as Float32Array;
+  const area = sure.map((_, k) => {
+    let n = 0;
+    for (let i = k * MASK * MASK; i < (k + 1) * MASK * MASK; i++) if (all[i] > 0) n++;
+    return n;
+  });
+  // The likeliest at first; asked again, the next larger one, and after the largest the smallest.
+  const order = sure.map((_, k) => k).sort((a, b) => area[a] - area[b]);
+  const likely = sure.indexOf(Math.max(...sure));
+  const best = order[(order.indexOf(likely) + larger) % order.length];
   // Only the part of the field that the picture covers.
   const width = Math.max(1, Math.round((size.width / FIELD) * MASK));
   const height = Math.max(1, Math.round((size.height / FIELD) * MASK));
@@ -122,7 +133,7 @@ async function answer(r: AiRequest): Promise<AiAnswer> {
         ? await depth(r.picture)
         : r.do === "look"
           ? await look(r.picture)
-          : await select(r.points);
+          : await select(r.points, r.larger);
     return { id: r.id, ok };
   } catch (e) {
     return { id: r.id, error: messageOf(e) };

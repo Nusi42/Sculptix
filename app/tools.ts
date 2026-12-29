@@ -1,95 +1,157 @@
 // The tools that work on the relief in the 3D view: selecting, sculpting, turning.
-import { combined, dabMask, grown, nearer, sharpMask, wand, type How } from "../engine/select.ts";
+import {
+  boxMask,
+  combined,
+  dabMask,
+  grown,
+  lassoMask,
+  nearer,
+  sharpMask,
+  tidied,
+  wand,
+  type How,
+} from "../engine/select.ts";
 import { BRUSHES, dab, ramp, type Brush, type Stroke } from "../engine/sculpt.ts";
 import { MOST } from "../engine/relief.ts";
 import { brightness, clamp, grid, type Grid } from "../engine/raster.ts";
-import { selectAt } from "./ai.ts";
-import { button, h } from "./dom.ts";
-import { icon, type IconName } from "./icons.ts";
+import { lookAt, selectAt } from "./ai.ts";
+import { h, svg } from "./dom.ts";
+import { does, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { change, design, isOpen, work } from "./state.ts";
 import type { View } from "./view.ts";
 
-export type Tool = "move" | "pick" | "wand" | "near" | "select" | Brush | "ramp";
+type Selecting = "box" | "ellipse" | "lasso" | "pick" | "wand" | "near" | "select";
+export type Tool = "move" | "crop" | Selecting | Brush | "ramp";
+const SELECTING: readonly Tool[] = ["box", "ellipse", "lasso", "pick", "wand", "near", "select"];
+const selects = (tool: Tool): tool is Selecting => SELECTING.includes(tool);
+type Place = { x: number; y: number };
 
 const isBrush = (tool: Tool): tool is Brush => (BRUSHES as readonly string[]).includes(tool);
 
 interface Info {
   tool: Tool;
+  /** Which key takes it; with Shift when it is a capital. */
   key: string;
   name: string;
   help: string;
 }
-const TOOLS = (): (Info | undefined)[] => [
-  {
-    tool: "move",
-    key: "v",
-    name: t("Turn the view"),
-    help: t(
-      "Drag to turn. With any tool the right button turns, the wheel zooms, and Shift with the right button moves.",
-    ),
-  },
-  undefined,
-  {
-    tool: "pick",
-    key: "p",
-    name: t("Pick a thing"),
-    help: t("Click a thing: the AI finds its outline. Shift adds, Alt takes away."),
-  },
-  {
-    tool: "wand",
-    key: "w",
-    name: t("Pick a colour"),
-    help: t("Click a colour: what hangs together with it is selected. Shift adds, Alt takes away."),
-  },
-  {
-    tool: "near",
-    key: "n",
-    name: t("Pick by depth"),
-    help: t(
-      "Click something: all of it that is as near or nearer is selected. Shift adds, Alt takes away.",
-    ),
-  },
-  {
-    tool: "select",
-    key: "s",
-    name: t("Paint a selection"),
-    help: t("Paint over what you want to select. Alt takes away."),
-  },
-  undefined,
-  {
-    tool: "raise",
-    key: "1",
-    name: t("Raise"),
-    help: t("Paint to raise the relief. Alt lowers it."),
-  },
-  {
-    tool: "lower",
-    key: "2",
-    name: t("Lower"),
-    help: t("Paint to lower the relief. Alt raises it."),
-  },
-  { tool: "smooth", key: "3", name: t("Smooth"), help: t("Paint to smooth the relief.") },
-  {
-    tool: "flatten",
-    key: "4",
-    name: t("Flatten"),
-    help: t("Paint to bring all to the height where you begin."),
-  },
-  { tool: "sharpen", key: "5", name: t("Sharpen"), help: t("Paint to bring out what is there.") },
-  {
-    tool: "restore",
-    key: "6",
-    name: t("Restore"),
-    help: t("Paint to take back what you sculpted."),
-  },
-  {
-    tool: "ramp",
-    key: "7",
-    name: t("Tilt"),
-    help: t("Drag a line: the relief rises along it. Alt lets it fall. It works on the selection."),
-  },
+const TOOLS = (): Info[][] => [
+  [
+    {
+      tool: "move",
+      key: "v",
+      name: t("Turn the view"),
+      help: t(
+        "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.",
+      ),
+    },
+    {
+      tool: "crop",
+      key: "c",
+      name: t("Crop"),
+      help: t("Drag the frame or its handles. Enter crops, Escape leaves it as it was."),
+    },
+  ],
+  [
+    {
+      tool: "box",
+      key: "m",
+      name: t("Rectangle"),
+      help: t(
+        "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.",
+      ),
+    },
+    {
+      tool: "ellipse",
+      key: "M",
+      name: t("Oval"),
+      help: t(
+        "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.",
+      ),
+    },
+    {
+      tool: "lasso",
+      key: "l",
+      name: t("Lasso"),
+      help: t("Draw around it, or click corner after corner: Enter or a double click closes it."),
+    },
+    {
+      tool: "pick",
+      key: "p",
+      name: t("Pick a thing"),
+      help: t(
+        "Click a thing: the AI finds its outline. Click there again for more of it. Shift adds, Alt takes away.",
+      ),
+    },
+    {
+      tool: "wand",
+      key: "w",
+      name: t("Pick a colour"),
+      help: t(
+        "Click a colour: what hangs together with it is selected. Shift adds, Alt takes away.",
+      ),
+    },
+    {
+      tool: "near",
+      key: "n",
+      name: t("Pick by depth"),
+      help: t(
+        "Click something: all of it that is as near or nearer is selected. Shift adds, Alt takes away.",
+      ),
+    },
+    {
+      tool: "select",
+      key: "s",
+      name: t("Paint a selection"),
+      help: t("Paint over what you want to select. Alt takes away."),
+    },
+  ],
+  [
+    {
+      tool: "raise",
+      key: "b",
+      name: t("Raise"),
+      help: t("Paint to raise the relief. Alt lowers it, Shift smooths."),
+    },
+    {
+      tool: "lower",
+      key: "d",
+      name: t("Lower"),
+      help: t("Paint to lower the relief. Alt raises it, Shift smooths."),
+    },
+    { tool: "smooth", key: "k", name: t("Smooth"), help: t("Paint to smooth the relief.") },
+    {
+      tool: "flatten",
+      key: "f",
+      name: t("Flatten"),
+      help: t("Paint to bring all to the height where you begin."),
+    },
+    { tool: "sharpen", key: "j", name: t("Sharpen"), help: t("Paint to bring out what is there.") },
+    {
+      tool: "restore",
+      key: "e",
+      name: t("Restore"),
+      help: t("Paint to take back what you sculpted."),
+    },
+    {
+      tool: "ramp",
+      key: "t",
+      name: t("Tilt"),
+      help: t(
+        "Drag a line: the relief rises along it. Alt lets it fall. It works on the selection.",
+      ),
+    },
+  ],
 ];
+export const shownKey = (key: string) => (/[A-Z]/.test(key) ? `Shift+${key}` : key.toUpperCase());
+
+/** Whether somebody writes there, so that letters are no shortcuts. */
+export const isWriting = (at: EventTarget | null): boolean =>
+  at instanceof HTMLElement &&
+  at.closest(
+    "textarea,select,dialog,input:not([type=range],[type=checkbox],[type=radio],[type=color])",
+  ) !== null;
 
 export interface Host {
   view: View;
@@ -102,8 +164,33 @@ export interface Host {
   selected: () => void;
   busy: (text: string) => () => void;
   toast: (text: string) => void;
-  toLayer: () => void;
+  toLayer: (which: "new" | "current") => void;
+  /** Goes to where the picture can be cropped, with this tool in hand. */
+  toCrop: () => void;
+  /** The frame is put over the picture or taken away. */
+  cropping: (on: boolean) => HTMLElement[];
 }
+
+/** What is being drawn before it is selected. */
+type Draft =
+  | {
+      kind: "box" | "ellipse";
+      from: Place;
+      to: Place;
+      how: How;
+      /** Shift and Alt mean something else once they were let go. */
+      free: { shift: boolean; alt: boolean };
+      even: boolean;
+      middle: boolean;
+    }
+  | { kind: "lasso"; points: Place[]; next: Place | undefined; how: How; far: number };
+
+const HOWS = (): [How, IconName, string][] => [
+  ["new", "selNew", t("New")],
+  ["add", "selAdd", t("Add")],
+  ["remove", "selCut", t("Take away")],
+  ["cross", "selCross", t("Overlap")],
+];
 
 export class Tools {
   tool: Tool = "move";
@@ -113,15 +200,30 @@ export class Tools {
   strength = 0.5;
   tolerance = 0.3;
   how: How = "new";
+  touching = true;
   symmetric = false;
   /** Whether the hand is at work: then nothing else changes the heights. */
   working = false;
   private readonly host: Host;
   private readonly buttons = new Map<Tool, HTMLButtonElement>();
-  private readonly infos = TOOLS();
+  private readonly sets = TOOLS();
+  readonly infos = this.sets.flat();
+  private draft: Draft | undefined;
+  /** The last click of a picking tool, to do it again in another way. */
+  private clicked:
+    { tool: Tool; at: Place; before: Uint8Array | undefined; how: How; times: number } | undefined;
+  /** Shown for a moment in place of the selection. */
+  private flashed: Uint8Array | undefined;
+  private flashing: ReturnType<typeof setTimeout> | undefined;
+  private space = false;
+  private moving = false;
+  private press = 1;
   readonly bar = h("div", { id: "tools", role: "toolbar", "aria-label": t("Tools") });
   readonly options = h("div", { id: "options" });
   readonly hint = h("p", { id: "hint" });
+  private readonly lines = [svg("path"), svg("path", { class: "ants" })];
+  private readonly measure = svg("text");
+  readonly sketch = svg("svg", { id: "sketch" }, ...this.lines, this.measure);
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private live: { edit: Float32Array; heights: Grid; stroke: Stroke; mirror: Stroke } | undefined;
   private line: [number, number, number, number] | undefined;
@@ -130,55 +232,134 @@ export class Tools {
 
   constructor(host: Host) {
     this.host = host;
-    for (const info of this.infos) {
-      if (!info) {
-        this.bar.append(h("hr"));
-        continue;
-      }
-      const b = button(
-        icon(info.tool satisfies IconName),
-        () => {
-          this.choose(info.tool);
-        },
-        {
-          class: "icon",
-          "aria-label": info.name,
-          title: `${info.name} (${info.key.toUpperCase()})`,
-          "data-tool": info.tool,
-        },
+    for (const set of this.sets)
+      this.bar.append(
+        h(
+          "div",
+          {},
+          ...set.map((info) => {
+            const b = does(
+              info.tool satisfies IconName,
+              info.name,
+              () => {
+                this.choose(info.tool);
+              },
+              { "data-tool": info.tool },
+              shownKey(info.key),
+            );
+            this.buttons.set(info.tool, b);
+            return b;
+          }),
+        ),
       );
-      this.buttons.set(info.tool, b);
-      this.bar.append(b);
-    }
+    // The bar is one stop of the Tab key; the arrows go from tool to tool.
+    this.bar.addEventListener("keydown", (e) => {
+      const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (by === undefined) return;
+      const all = [...this.buttons.values()].filter((b) => !b.hidden);
+      const next = all.at((all.indexOf(e.target as HTMLButtonElement) + by) % all.length);
+      next?.click();
+      next?.focus();
+      e.preventDefault();
+    });
+    // After a click, Space moves the view and does not press the button again.
+    for (const box of [this.bar, this.options])
+      box.addEventListener("click", (e) => {
+        if (e.detail > 0 && e.target instanceof Element && e.target.closest("button"))
+          this.takeFocus();
+      });
     this.listen();
     this.choose("move");
   }
 
   choose(tool: Tool): void {
+    if (this.tool === "crop" && tool !== "crop") this.host.cropping(false);
+    // The AI needs a while to look at the picture: it may begin.
+    if (tool === "pick") lookAt(work().picture);
+    this.drop();
+    this.clicked = undefined;
     this.tool = tool;
-    for (const [one, b] of this.buttons) b.setAttribute("aria-pressed", String(one === tool));
-    this.hint.textContent = this.infos.find((i) => i?.tool === tool)?.help ?? "";
-    this.host.view.canvas.dataset.tool = tool;
+    for (const [one, b] of this.buttons) {
+      b.setAttribute("aria-pressed", String(one === tool));
+      b.tabIndex = one === tool ? 0 : -1;
+    }
+    this.hint.textContent = this.hint.title = this.infos.find((i) => i.tool === tool)?.help ?? "";
+    this.host.view.canvas.dataset.hand = tool;
     this.host.view.brush = [0, 0, 0];
     this.host.view.draw();
     this.showOptions();
+    // So that Enter crops, whatever was pressed before.
+    if (tool === "crop") this.takeFocus();
+  }
+
+  /** The view gets the keys, without a ring around it. */
+  private takeFocus(): void {
+    const { canvas } = this.host.view;
+    canvas.classList.add("quiet");
+    canvas.focus({ preventScroll: true });
+  }
+
+  /** Only what is of use in this step of the work. */
+  offer(tools: "picture" | "relief" | "colours" | "none"): void {
+    const has = (tool: Tool) =>
+      tool === "move" ||
+      (tool === "crop" ? tools === "picture" : selects(tool) || tools === "relief");
+    for (const [tool, b] of this.buttons) b.hidden = tools === "none" || !has(tool);
+    for (const set of this.bar.children)
+      (set as HTMLElement).hidden = [...set.children].every((b) => (b as HTMLElement).hidden);
+    if (!has(this.tool) || tools === "none") this.choose("move");
   }
 
   /** What the tool in hand can be set to, and what can be done with the selection. */
   showOptions(): void {
     const { tool } = this;
-    const slider = (label: string, get: number, put: (v: number) => void, max = 100) => {
-      const input = h("input", { type: "range", min: 1, max, value: Math.round(get) });
+    if (tool === "crop") {
+      this.options.replaceChildren(...this.host.cropping(true));
+      return;
+    }
+    const slider = (label: string, get: number, put: (v: number) => void) => {
+      const input = h("input", { type: "range", min: 1, max: 100, value: Math.round(get) });
+      const value = h("output", {}, input.value);
       input.addEventListener("input", () => {
+        value.textContent = input.value;
         put(Number(input.value));
       });
-      return h("label", {}, h("span", {}, label), input);
+      return h("label", { title: label }, h("span", {}, label), input, value);
     };
+    const toggle = (glyph: IconName, name: string, on: boolean, put: (on: boolean) => void) =>
+      does(
+        glyph,
+        name,
+        () => {
+          put(!on);
+          this.showOptions();
+        },
+        { "aria-pressed": String(on) },
+      );
     const parts: HTMLElement[] = [];
+    if (selects(tool))
+      parts.push(
+        h(
+          "span",
+          { class: "choice", role: "group", "aria-label": t("The selection") },
+          ...HOWS().map(([how, glyph, name]) =>
+            does(
+              glyph,
+              name,
+              () => {
+                this.how = how;
+                this.showOptions();
+              },
+              { "aria-pressed": String(this.how === how) },
+            ),
+          ),
+        ),
+      );
     if (isBrush(tool) || tool === "select")
       parts.push(
         slider(t("Size"), this.size, (v) => {
           this.size = v;
+          this.showSize();
         }),
       );
     if (isBrush(tool) || tool === "ramp")
@@ -191,66 +372,129 @@ export class Tools {
       parts.push(
         slider(t("Tolerance"), this.tolerance * 100, (v) => {
           this.tolerance = v / 100;
+          this.again();
         }),
       );
-    if (isBrush(tool)) {
-      const both = h("input", { type: "checkbox" });
-      both.checked = this.symmetric;
-      both.addEventListener("change", () => {
-        this.symmetric = both.checked;
-      });
-      parts.push(h("label", {}, both, h("span", {}, t("Both sides alike"))));
-    }
-    if (["pick", "wand", "near", "select"].includes(tool)) {
-      const ways: [How, string][] = [
-        ["new", t("New")],
-        ["add", t("Add")],
-        ["remove", t("Take away")],
-      ];
-      const box = h("span", { class: "choice", role: "group", "aria-label": t("The selection") });
-      for (const [how, name] of ways)
-        box.append(
-          button(
-            name,
-            () => {
-              this.how = how;
-              this.showOptions();
-            },
-            { "aria-pressed": String(this.how === how) },
-          ),
-        );
-      parts.push(box);
-    }
-    if (this.selection) {
-      const mask = this.selection;
-      const { width, height } = work().picture;
-      const reach = Math.max(1, Math.max(width, height) / 350);
+    if (tool === "wand")
       parts.push(
-        h(
-          "span",
-          { class: "buttons" },
-          button(t("To a new layer"), this.host.toLayer, { class: "main" }),
-          button(t("Larger"), () => {
-            this.select(grown(mask, width, reach));
-          }),
-          button(t("Smaller"), () => {
-            this.select(grown(mask, width, -reach));
-          }),
-          button(t("The rest instead"), () => {
-            this.select(mask.map((v) => 1 - v));
-          }),
-          button(t("Select nothing"), () => {
-            this.select(undefined);
-          }),
-        ),
+        toggle("touching", t("Only what hangs together"), this.touching, (on) => {
+          this.touching = on;
+          this.again();
+        }),
       );
-    }
+    if (isBrush(tool))
+      parts.push(
+        toggle("symmetry", t("Both sides alike"), this.symmetric, (on) => {
+          this.symmetric = on;
+        }),
+      );
+    if (selects(tool) || this.selection) parts.push(...this.withSelection());
     this.options.replaceChildren(...parts);
-    this.options.hidden = parts.length === 0;
+  }
+
+  private withSelection(): HTMLElement[] {
+    const mask = this.selection;
+    const off = { disabled: mask === undefined };
+    const change = (f: (mask: Uint8Array, width: number) => Uint8Array) => () => {
+      if (mask) this.select(f(mask, work().picture.width));
+    };
+    const layerNew = does(
+      "layerNew",
+      t("New layer"),
+      () => {
+        this.host.toLayer("new");
+      },
+      { class: "square main", id: "to-layer", ...off },
+      "Ctrl+J",
+    );
+    layerNew.append(h("span", {}, t("New layer")));
+    return [
+      h(
+        "span",
+        { class: "bar" },
+        does("all", t("Select everything"), this.all, {}, "Ctrl+A"),
+        does("none", t("Select nothing"), this.none, off, "Ctrl+D"),
+        does(
+          "invert",
+          t("Invert"),
+          change((m) => m.map((v) => 1 - v)),
+          off,
+          "I",
+        ),
+        does(
+          "smaller",
+          t("Smaller"),
+          change((m, w) => grown(m, w, -this.reach())),
+          off,
+          "{",
+        ),
+        does(
+          "larger",
+          t("Larger"),
+          change((m, w) => grown(m, w, this.reach())),
+          off,
+          "}",
+        ),
+        does("tidy", t("Fill holes, drop specks"), change(tidied), off),
+      ),
+      h("span", { class: "gap" }),
+      h(
+        "span",
+        { class: "bar" },
+        does("crop", t("Crop to the selection"), this.host.toCrop, off, "C"),
+        does(
+          "layerInto",
+          t("Add it to this layer"),
+          () => {
+            this.host.toLayer("current");
+          },
+          off,
+        ),
+        layerNew,
+      ),
+    ];
+  }
+
+  private reach(): number {
+    const { width, height } = work().picture;
+    return Math.max(1, Math.max(width, height) / 350);
+  }
+  readonly none = (): void => {
+    this.select(undefined);
+  };
+  readonly all = (): void => {
+    const { width, height } = work().picture;
+    this.select(new Uint8Array(width * height).fill(1));
+  };
+
+  /** What is to be marked in the view. */
+  get marked(): Uint8Array | undefined {
+    return this.flashed ?? this.selection;
+  }
+  /** Marks something for a moment, or as long as `false` does not follow. */
+  flash(mask: Uint8Array | undefined, long = false): void {
+    clearTimeout(this.flashing);
+    this.flashed = mask;
+    this.host.selected();
+    if (mask && !long)
+      this.flashing = setTimeout(() => {
+        this.flash(undefined);
+      }, 1600);
+  }
+
+  /** The ring in the middle of the view while the size changes. */
+  private showSize(): void {
+    const { view } = this.host;
+    const { left, top, width, height } = view.canvas.getBoundingClientRect();
+    const at = view.place(left + width / 2, top + height / 2);
+    view.brush = at ? [at.x, at.y, this.radius()] : [0, 0, 0];
+    view.draw();
   }
 
   select(mask: Uint8Array | undefined): void {
     this.selection = mask?.some((v) => v > 0) ? mask : undefined;
+    clearTimeout(this.flashing);
+    this.flashed = undefined;
     this.host.selected();
     this.showOptions();
   }
@@ -275,7 +519,9 @@ export class Tools {
         this.end(false);
         return;
       }
-      if (e.button === 0 && this.tool !== "move" && this.canUse()) this.begin(e);
+      const looks = this.tool === "move" || this.tool === "crop";
+      this.moving = this.space || (looks && this.host.view.flat);
+      if (e.button === 0 && !this.moving && !looks && this.canUse()) this.begin(e);
     });
     canvas.addEventListener("pointermove", (e) => {
       const before = this.pointers.get(e.pointerId);
@@ -292,7 +538,11 @@ export class Tools {
         if (!other) return;
         const was = Math.hypot(before.x - other.x, before.y - other.y);
         const is = Math.hypot(now.x - other.x, now.y - other.y);
-        view.zoom(clamp(was / Math.max(1, is), 0.5, 2));
+        view.zoom(
+          clamp(was / Math.max(1, is), 0.5, 2),
+          (now.x + other.x) / 2,
+          (now.y + other.y) / 2,
+        );
         view.pan(dx / 2, dy / 2);
         return;
       }
@@ -301,7 +551,8 @@ export class Tools {
         // The browser bundles moves; a fast stroke needs them all.
         const all = e.getCoalescedEvents();
         for (const one of all.length > 0 ? all : [e]) this.go(one);
-      } else if (e.buttons & 4 || e.shiftKey) view.pan(dx, dy);
+      } else if (e.buttons & 4 || this.moving || (view.flat && e.buttons & 2) || e.shiftKey)
+        view.pan(dx, dy);
       else if (this.tool === "move" || e.buttons & 2 || view.mode === "pieces") view.orbit(dx, dy);
     });
     const up = (e: PointerEvent) => {
@@ -318,7 +569,7 @@ export class Tools {
       "wheel",
       (e) => {
         e.preventDefault();
-        this.host.view.zoom(Math.exp(clamp(e.deltaY, -200, 200) * 0.0012));
+        this.host.view.zoom(Math.exp(clamp(e.deltaY, -200, 200) * 0.0012), e.clientX, e.clientY);
       },
       { passive: false },
     );
@@ -338,35 +589,167 @@ export class Tools {
         ArrowDown: () => {
           view.orbit(0, step);
         },
-        "+": () => {
-          view.zoom(0.9);
-        },
-        "-": () => {
-          view.zoom(1.1);
-        },
       };
       const run = way[e.key];
       if (!run || e.ctrlKey || e.metaKey) return;
       e.preventDefault();
       run();
     });
+    canvas.addEventListener("pointerdown", () => {
+      this.takeFocus();
+    });
+    canvas.addEventListener("blur", () => {
+      canvas.classList.remove("quiet");
+    });
+    canvas.addEventListener("dblclick", () => {
+      if (this.draft?.kind === "lasso") this.close();
+      else if (this.tool === "move") this.host.view.fit();
+    });
+    this.host.view.drawn = () => {
+      this.showDraft();
+    };
     addEventListener("keydown", (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || !this.canUse()) return;
-      const at = e.target;
-      if (at instanceof HTMLElement && at.closest("input,select,textarea,dialog")) return;
-      const info = this.infos.find((i) => i?.key === e.key.toLowerCase());
-      if (info) this.choose(info.tool);
+      if (isWriting(e.target) || !this.canUse()) return;
+      // Some keyboards need the third level for brackets.
+      const third = e.getModifierState("AltGraph");
+      if (!third && (e.ctrlKey || e.metaKey || e.altKey)) return;
+      const info = this.infos.find((i) => i.key === e.key);
+      if (e.key === " ") {
+        if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
+        this.space = true;
+        canvas.toggleAttribute("data-moving", true);
+      } else if (info?.tool === "crop") this.host.toCrop();
+      else if (info && !this.buttons.get(info.tool)?.hidden) this.choose(info.tool);
       else if (e.key === "[" || e.key === "]") {
         this.size = clamp(this.size * (e.key === "]" ? 1.15 : 0.87), 1, 100);
         this.showOptions();
-      } else if (e.key === "Escape") this.select(undefined);
-      else return;
+        this.showSize();
+      } else if (e.key === "{" || e.key === "}") {
+        const { selection } = this;
+        const by = e.key === "}" ? 1 : -1;
+        if (selection) this.select(grown(selection, work().picture.width, by * this.reach()));
+      } else if (e.key === "i" && this.selection) this.select(this.selection.map((v) => 1 - v));
+      else if (e.key === "Escape") {
+        // First what is being done, then the selection.
+        if (this.working || this.draft) this.drop();
+        else this.select(undefined);
+      } else if (e.key === "Enter" && this.draft?.kind === "lasso") this.close();
+      else if (e.key === "Backspace" && this.draft?.kind === "lasso") {
+        this.draft.points.pop();
+        if (this.draft.points.length === 0) this.drop();
+        this.host.view.draw();
+      } else return;
       e.preventDefault();
     });
+    addEventListener("keyup", (e) => {
+      if (e.key !== " ") return;
+      this.space = false;
+      canvas.toggleAttribute("data-moving", false);
+    });
+  }
+
+  /** Leaves off what was begun, as if it had not been. */
+  private drop(): void {
+    this.draft = undefined;
+    if (this.working) this.end(false);
+    this.host.view.draw();
+  }
+
+  /** The corners of a box that is being drawn. */
+  private corners(d: Exclude<Draft, { kind: "lasso" }>): [[number, number], [number, number]] {
+    let [dx, dy] = [d.to.x - d.from.x, d.to.y - d.from.y];
+    if (d.even) {
+      const long = Math.max(Math.abs(dx), Math.abs(dy));
+      [dx, dy] = [long * (dx < 0 ? -1 : 1), long * (dy < 0 ? -1 : 1)];
+    }
+    const { x, y } = d.from;
+    return [d.middle ? [x - dx, y - dy] : [x, y], [x + dx, y + dy]];
+  }
+
+  private showDraft(): void {
+    const { draft: d } = this;
+    const { view } = this.host;
+    this.sketch.toggleAttribute("hidden", !d);
+    if (!d) return;
+    let line: [number, number][];
+    let text = "";
+    if (d.kind === "lasso")
+      line = [...d.points, ...(d.next ? [d.next] : [])].map((p) => [p.x, p.y]);
+    else {
+      const [[x0, y0], [x1, y1]] = this.corners(d);
+      const n = 64;
+      line = Array.from({ length: n }, (_, i): [number, number] => {
+        if (d.kind === "ellipse") {
+          const a = (i / n) * 2 * Math.PI;
+          return [(x0 + x1 + (x1 - x0) * Math.cos(a)) / 2, (y0 + y1 + (y1 - y0) * Math.sin(a)) / 2];
+        }
+        const s = (i % (n / 4)) / (n / 4);
+        const side = Math.floor(i / (n / 4));
+        return side === 0
+          ? [x0 + (x1 - x0) * s, y0]
+          : side === 1
+            ? [x1, y0 + (y1 - y0) * s]
+            : side === 2
+              ? [x1 + (x0 - x1) * s, y1]
+              : [x0, y1 + (y0 - y1) * s];
+      });
+      const mm = design().width / work().picture.width;
+      text = `${Math.round(Math.abs(x1 - x0) * mm)} × ${Math.round(Math.abs(y1 - y0) * mm)} mm`;
+      const [px, py] = view.placeOf(d.to.x, d.to.y);
+      this.measure.setAttribute("x", String(px + 14));
+      this.measure.setAttribute("y", String(py + 22));
+    }
+    this.measure.textContent = text;
+    const at = line.map(([x, y]) =>
+      view
+        .placeOf(x, y)
+        .map((v) => v.toFixed(1))
+        .join(" "),
+    );
+    const path = `M${at.join("L")}${d.kind === "lasso" ? "" : "Z"}`;
+    for (const one of this.lines) one.setAttribute("d", path);
+  }
+
+  /** The lasso is closed, and what it goes around is selected. */
+  private close(): void {
+    const { draft } = this;
+    this.draft = undefined;
+    this.working = false;
+    this.host.view.draw();
+    if (draft?.kind !== "lasso" || draft.points.length < 3) return;
+    const { width, height } = work().picture;
+    const line = draft.points.map((p): [number, number] => [p.x, p.y]);
+    this.select(combined(this.selection, lassoMask(width, height, line), draft.how));
+  }
+
+  /** Does the last click again, after the tolerance has changed. */
+  private again(): void {
+    const { clicked } = this;
+    if (clicked && clicked.tool === this.tool) this.pickBy(clicked);
+  }
+  private pickBy(c: NonNullable<Tools["clicked"]>): void {
+    const { picture } = work();
+    const [x, y] = [Math.round(c.at.x), Math.round(c.at.y)];
+    const shape = this.host.shape();
+    if (c.tool === "near" && (shape?.width !== picture.width || shape.height !== picture.height))
+      return;
+    const found =
+      c.tool === "near" && shape
+        ? nearer(shape, x, y, this.tolerance)
+        : wand(picture, x, y, this.tolerance, this.touching);
+    this.clicked = c;
+    this.selection = combined(c.before, found, c.how);
+    if (!this.selection.some((v) => v > 0)) this.selection = undefined;
+    this.host.selected();
   }
 
   private hover(e: PointerEvent): void {
     const { view } = this.host;
+    if (this.canUse() && this.draft?.kind === "lasso") {
+      this.draft.next = view.place(e.clientX, e.clientY);
+      view.draw();
+      return;
+    }
     if (!this.canUse() || !(isBrush(this.tool) || this.tool === "select")) return;
     const at = view.pick(e.clientX, e.clientY);
     view.brush = at ? [at.x, at.y, this.radius()] : [0, 0, 0];
@@ -375,28 +758,49 @@ export class Tools {
 
   private begin(e: PointerEvent): void {
     const { host, tool } = this;
+    const how: How =
+      e.altKey && e.shiftKey ? "cross" : e.altKey ? "remove" : e.shiftKey ? "add" : this.how;
+    if (tool === "box" || tool === "ellipse" || tool === "lasso") {
+      const from = host.view.place(e.clientX, e.clientY);
+      if (!from) return;
+      this.working = true;
+      if (tool !== "lasso") {
+        const free = { shift: !e.shiftKey, alt: !e.altKey };
+        this.draft = { kind: tool, from, to: from, how, free, even: false, middle: false };
+      } else if (this.draft?.kind === "lasso") {
+        const [fx, fy] = host.view.placeOf(this.draft.points[0].x, this.draft.points[0].y);
+        const [px, py] = host.view.placeOf(from.x, from.y);
+        if (this.draft.points.length > 2 && Math.hypot(fx - px, fy - py) < 10) this.close();
+        else this.draft.points.push(from);
+      } else this.draft = { kind: "lasso", points: [from], next: undefined, how, far: 0 };
+      host.view.draw();
+      return;
+    }
     const at = host.view.pick(e.clientX, e.clientY);
     if (!at) return;
-    const how: How = e.altKey ? "remove" : e.shiftKey ? "add" : this.how;
     const [x, y] = [Math.round(at.x), Math.round(at.y)];
     const w = work();
     const { width, height } = w.picture;
     if (tool === "pick") {
-      void this.pickAt(x, y, how);
+      const last = this.clicked;
+      // The same place again: the next larger thing there.
+      const same = last?.tool === tool && Math.hypot(last.at.x - x, last.at.y - y) < width / 60;
+      this.clicked = same
+        ? { ...last, times: last.times + 1 }
+        : { tool, at: { x, y }, before: this.selection, how, times: 0 };
+      void this.pickAt(this.clicked);
       return;
     }
-    if (tool === "wand") {
-      this.select(combined(this.selection, wand(w.picture, x, y, this.tolerance), how));
+    if (tool === "wand" || tool === "near") {
+      this.pickBy({ tool, at: { x, y }, before: this.selection, how, times: 0 });
+      this.showOptions();
       return;
     }
     const shape = host.shape();
     if (!shape || shape.width !== width || shape.height !== height) return;
-    if (tool === "near") {
-      this.select(combined(this.selection, nearer(shape, x, y, this.tolerance), how));
-      return;
-    }
     if (tool === "select") {
       const start = how === "new" ? undefined : this.selection;
+      this.unpainted = this.selection;
       this.selection = start ? start.slice() : new Uint8Array(width * height);
       this.working = true;
       this.painting = how !== "remove";
@@ -424,7 +828,7 @@ export class Tools {
     const edit = w.edit.slice();
     const i = y * width + x;
     const stroke: Stroke = {
-      brush: flipped ? (tool === "raise" ? "lower" : "raise") : tool,
+      brush: e.shiftKey ? "smooth" : flipped ? (tool === "raise" ? "lower" : "raise") : tool,
       radius: this.radius(),
       strength: this.strength,
       level: clamp(shape.at[i] + edit[i], 0, MOST),
@@ -448,9 +852,35 @@ export class Tools {
     }, 60);
   }
   private painting = true;
+  private unpainted: Uint8Array | undefined;
   private falling = false;
 
   private go(e: PointerEvent): void {
+    this.press = e.pointerType === "pen" && e.pressure > 0 ? e.pressure * 1.6 : 1;
+    const { draft } = this;
+    if (draft) {
+      const to = this.host.view.place(e.clientX, e.clientY);
+      if (!to) return;
+      if (draft.kind === "lasso") {
+        const last = draft.points[draft.points.length - 1];
+        const far = Math.hypot(to.x - last.x, to.y - last.y);
+        if (far < 1.5) return;
+        draft.far += far;
+        draft.points.push(to);
+      } else {
+        if (this.space) {
+          const [dx, dy] = [to.x - draft.to.x, to.y - draft.to.y];
+          draft.from = { x: draft.from.x + dx, y: draft.from.y + dy };
+        }
+        draft.free.shift ||= !e.shiftKey;
+        draft.free.alt ||= !e.altKey;
+        draft.even = e.shiftKey && draft.free.shift;
+        draft.middle = e.altKey && draft.free.alt;
+        draft.to = to;
+      }
+      this.host.view.draw();
+      return;
+    }
     const at = this.host.view.pick(e.clientX, e.clientY);
     if (!at) return;
     if (this.line) {
@@ -491,7 +921,7 @@ export class Tools {
         ]
       : [[x, stroke]];
     for (const [u, s] of places) {
-      const box = dab(shape, edit, u, y, s);
+      const box = dab(shape, edit, u, y, { ...s, strength: s.strength * this.press });
       if (box.x1 < box.x0 || box.y1 < box.y0) continue;
       for (let v = box.y0; v <= box.y1; v++)
         for (let k = v * width + box.x0; k <= v * width + box.x1; k++)
@@ -511,7 +941,30 @@ export class Tools {
     this.host.view.line = undefined;
     if (!was) return;
     if (this.tool === "select") {
-      this.select(this.selection);
+      this.select(keep ? this.selection : this.unpainted);
+      return;
+    }
+    const { draft } = this;
+    if (draft?.kind === "lasso") {
+      const { width } = work().picture;
+      // Drawn in one go it closes by itself; a click was only a corner.
+      if (!keep) this.draft = undefined;
+      else if (draft.far > width / 40) this.close();
+      return;
+    }
+    if (draft) {
+      this.draft = undefined;
+      this.host.view.draw();
+      if (!keep) return;
+      const { width, height } = work().picture;
+      const [from, to] = this.corners(draft);
+      const [a, b] = [this.host.view.placeOf(...from), this.host.view.placeOf(...to)];
+      if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 4) {
+        if (draft.how === "new") this.select(undefined);
+        return;
+      }
+      const mask = boxMask(width, height, from, to, draft.kind === "ellipse");
+      this.select(combined(this.selection, mask, draft.how));
       return;
     }
     const shape = this.host.shape();
@@ -527,13 +980,13 @@ export class Tools {
     if (live) change({ edit: keep ? live.edit : work().edit });
   }
 
-  private async pickAt(x: number, y: number, how: How): Promise<void> {
+  private async pickAt(c: NonNullable<Tools["clicked"]>): Promise<void> {
     const { picture } = work();
     const done = this.host.busy(t("The AI looks at the picture…"));
     try {
-      const soft = await selectAt(picture, [{ x, y, on: true }]);
+      const soft = await selectAt(picture, [{ ...c.at, on: true }], c.times);
       if (work().picture === picture)
-        this.select(combined(this.selection, sharpMask(soft, brightness(picture)), how));
+        this.select(combined(c.before, sharpMask(soft, brightness(picture)), c.how));
     } catch (e) {
       this.host.toast(t(e instanceof Error ? e.message : String(e)));
     } finally {

@@ -10,13 +10,15 @@ test("about", async ({ page }) => {
   await page.locator("[data-step=colours]").click();
   await page.locator(".styles button").filter({ hasText: "Coloured areas" }).click();
   await page.locator("[data-step=object]").click();
-  await page.getByLabel("Frame", { exact: true }).selectOption("round");
+  await page.getByRole("button", { name: "Round", exact: true }).click();
   await page.locator("[data-step=print]").click();
   await page.locator("#facts").getByText("Terracotta").waitFor();
   await page.waitForTimeout(4000);
   await page.getByRole("button", { name: "Object", exact: true }).click();
   await page.waitForTimeout(1500);
-  await page.addStyleTag({ content: "#stage > :not(#view) { visibility: hidden }" });
+  await page.addStyleTag({
+    content: "#stage > :not(#view), #stage > :not(#view) * { visibility: hidden }",
+  });
   const box = await page.locator("#view").boundingBox();
   if (!box) throw new Error("no view");
   const height = Math.min(box.height, box.width * 0.7);
