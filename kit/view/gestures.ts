@@ -39,6 +39,10 @@ const KEY_CLOSER = 1.15;
 export const usualDrag = (e: PointerEvent): "turn" | "move" =>
   e.shiftKey || (e.buttons & 6) !== 0 ? "move" : "turn";
 
+/**
+ * Listens to a view. The arrow keys, + and - are taken with `preventDefault`, but still
+ * reach the document: keys of the app's own there have to look at `defaultPrevented`.
+ */
 export function gestures(canvas: HTMLCanvasElement, on: Gestures): void {
   const held = new Map<number, Place>();
   let stroke: Stroke | undefined;

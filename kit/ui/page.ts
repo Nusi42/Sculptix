@@ -115,7 +115,8 @@ export function shortcuts(on: {
 
 /**
  * Takes a file that is dropped on the page or pasted. While one is held over it, the
- * page's body has the class `over`. The page's own pictures and texts can be dragged,
+ * page's body has the class `over`, which frame.css shows with the text in the body's
+ * `data-drop`. The page's own pictures and texts can be dragged,
  * too, and are none; under a dialog nothing is taken.
  */
 export function acceptFiles(take: (file: File) => void): void {
@@ -145,6 +146,10 @@ export function acceptFiles(take: (file: File) => void): void {
   document.addEventListener("paste", (e) => {
     const file = e.clipboardData?.files[0];
     if (!file || covered()) return;
+    // Office programs put a picture beside the text that was copied; a field wants the text.
+    const field =
+      e.target instanceof Element && e.target.closest("input, textarea, [contenteditable]");
+    if (field && e.clipboardData?.types.includes("text/plain")) return;
     e.preventDefault();
     take(file);
   });

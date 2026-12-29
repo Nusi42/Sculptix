@@ -571,6 +571,25 @@ test("a number takes a comma, marks what it cannot read and goes with the arrow 
   expect(errors).toEqual([]);
 });
 
+test("text with a picture beside it can be pasted into the name", async ({ page }) => {
+  const errors = await open(page);
+  const paste = (text: boolean) =>
+    page.locator("#name").evaluate((field, text) => {
+      const clipboardData = new DataTransfer();
+      if (text) clipboardData.setData("text/plain", "cell");
+      clipboardData.items.add(new File(["no picture"], "image.png", { type: "image/png" }));
+      const e = new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true });
+      field.dispatchEvent(e);
+      return e.defaultPrevented;
+    }, text);
+  expect(await paste(true)).toBe(false);
+  await expect(page.locator("#toast")).toBeHidden();
+  // A picture alone is meant for the page: this one cannot be read, and that is said.
+  expect(await paste(false)).toBe(true);
+  await expect(page.locator("#toast")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("under a dialog no file is taken, and dragged text never is", async ({ page }) => {
   const errors = await open(page);
   const drop = (text: boolean) =>
