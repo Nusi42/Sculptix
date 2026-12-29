@@ -514,6 +514,31 @@ test("the mouse turns and moves the view, with a brush in hand, too", async ({ p
   expect(errors).toEqual([]);
 });
 
+test("the reset is in the header on the narrowest phone, and its message can be read", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 640 },
+    hasTouch: true,
+    isMobile: true,
+    colorScheme: "light",
+  });
+  const page = await context.newPage();
+  await open(page);
+  const tops = await page
+    .locator("#more > :visible")
+    .evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((r) => r.y + r.height / 2));
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(4);
+  await page.locator("#reset").click();
+  await expect(page.locator("#toast")).toBeVisible();
+  const [text, back] = await page.locator("#toast").evaluate((e) => {
+    const { color, backgroundColor } = getComputedStyle(e);
+    return [color, backgroundColor].map((c) => (c.match(/\d+/g) ?? []).slice(0, 3).map(Number));
+  });
+  expect(Math.min(...text.map((v, i) => Math.abs(v - back[i])))).toBeGreaterThan(150);
+  await context.close();
+});
+
 test("a reset keeps the picture, printer and filaments, and undo takes it back", async ({
   page,
 }) => {
@@ -531,7 +556,6 @@ test("a reset keeps the picture, printer and filaments, and undo takes it back",
   await page.getByLabel("Printer", { exact: true }).selectOption("Prusa XL");
   await idle(page);
   const before = await project(page);
-  await page.locator("#menu summary").click();
   await page.getByRole("button", { name: "Reset to standard settings" }).click();
   await idle(page);
   const after = await project(page);

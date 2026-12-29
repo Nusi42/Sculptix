@@ -609,6 +609,8 @@ kbd {
 }
 #toast {
   z-index: 9;
+  /* What lies behind the view is a middle grey here, too weak for a text. */
+  color: var(--panel);
 }
 @media (max-width: 760px) {
   header {
@@ -635,6 +637,10 @@ kbd {
   }
   #steps b {
     display: none;
+  }
+  /* All of it in one row, on the narrowest phone, too. */
+  #more {
+    gap: 3px;
   }
   /* Only hidden from the eye. */
   #more button span {

@@ -1007,6 +1007,18 @@ const redoButton = button(icon("redo"), redo, {
   "aria-label": t("Redo"),
   title: `${t("Redo")} (Ctrl+Y)`,
 });
+const resetButton = button(
+  icon("reset"),
+  () => {
+    if (isOpen()) resetAll();
+  },
+  {
+    id: "reset",
+    class: "square",
+    "aria-label": t("Reset to standard settings"),
+    title: t("Reset to standard settings"),
+  },
+);
 const nameField = h("input", { type: "text", id: "name", maxlength: 60, "aria-label": t("Name") });
 nameField.addEventListener("change", () => {
   change({ name: nameField.value.trim() || t("Relief") }, "name");
@@ -1167,10 +1179,6 @@ const menu = h(
     "div",
     {},
     h("label", {}, icon("language"), languages),
-    button(t("Reset to standard settings"), () => {
-      menu.open = false;
-      if (isOpen()) resetAll();
-    }),
     button(t("Keyboard shortcuts"), () => {
       menu.open = false;
       keysBox.showModal();
@@ -1193,6 +1201,7 @@ find("head").append(
     nameField,
     undoButton,
     redoButton,
+    resetButton,
     openButton,
     saveButton,
     themeButton,

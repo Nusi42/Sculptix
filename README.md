@@ -111,7 +111,7 @@ Português, Русский, Svenska, Türkçe, Українська, اردو, T
 繁體中文. It starts in your browser's; the “…” menu changes it. The translations were
 made by a machine, so corrections are welcome: they are in `app/lang/`.
 
-**Reset to standard settings** in the “…” menu clears layers, sculpting and settings, but keeps the
+**Reset to standard settings**, the button after undo and redo, clears layers, sculpting and settings, but keeps the
 picture, the printer and the filaments. Undo brings it all back.
 
 **Save** keeps your work in a file to go on with later. The page also remembers it by itself.
