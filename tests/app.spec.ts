@@ -471,6 +471,42 @@ test("the mouse turns and moves the view, with a brush in hand, too", async ({ p
   expect(errors).toEqual([]);
 });
 
+test("a reset keeps the picture, printer and filaments, and undo takes it back", async ({
+  page,
+}) => {
+  const errors = await open(page);
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+j");
+  await go(page, "relief");
+  await page.keyboard.press("b");
+  await drag(page, [0.35, 0.5], [0.5, 0.5]);
+  await go(page, "colours");
+  await page.getByLabel("Start with a set").selectOption("Rainbow spool");
+  await go(page, "object");
+  await page.getByRole("button", { name: "Heart" }).click();
+  await go(page, "print");
+  await page.getByLabel("Printer", { exact: true }).selectOption("Prusa XL");
+  await idle(page);
+  const before = await project(page);
+  await page.locator("#menu summary").click();
+  await page.getByRole("button", { name: "Reset to standard settings" }).click();
+  await idle(page);
+  const after = await project(page);
+  expect(after.design.shape).toBe("rectangle");
+  expect(after.design.layers).toHaveLength(1);
+  expect(after.labels.some((l) => l > 0)).toBe(false);
+  expect(after.edit.some((v) => v !== 0)).toBe(false);
+  expect(after.design.filaments).toEqual(before.design.filaments);
+  expect([after.design.printer, after.design.bedWidth]).toEqual(["Prusa XL", 360]);
+  expect(after.width).toBe(before.width);
+  await page.locator("#undo").click();
+  await idle(page);
+  const back = await project(page);
+  expect(back.design).toEqual(before.design);
+  expect(back.edit).toEqual(before.edit);
+  expect(errors).toEqual([]);
+});
+
 test("a layer is renamed in the list", async ({ page }) => {
   const errors = await open(page);
   await go(page, "relief");

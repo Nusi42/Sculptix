@@ -614,6 +614,26 @@ async function openPixels(
   });
 }
 
+/** Everything as at the start but the picture, the printer and the filaments; undo takes it back. */
+function resetAll(): void {
+  const s = design();
+  const w = work();
+  const { filaments, printer, bedWidth, bedDepth, layer, first, fineness, tower } = s;
+  chooseLayer(0);
+  tools.select(undefined);
+  change({
+    labels: new Uint8Array(w.labels.length),
+    edit: new Float32Array(w.edit.length),
+    design: {
+      ...DEFAULTS,
+      layers: [plainLayer(t("Background"))],
+      ...{ filaments, printer, bedWidth, bedDepth, layer, first, fineness, tower },
+    },
+  });
+  view.fit();
+  toast(t("Undo brings it back."));
+}
+
 async function openAny(file: File): Promise<void> {
   const done = busy(t("Opening…"));
   try {
@@ -1137,6 +1157,10 @@ const menu = h(
     "div",
     {},
     h("label", {}, icon("language"), languages),
+    button(t("Reset to standard settings"), () => {
+      menu.open = false;
+      if (isOpen()) resetAll();
+    }),
     button(t("Keyboard shortcuts"), () => {
       menu.open = false;
       keysBox.showModal();
