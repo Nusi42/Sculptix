@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300" role="img" aria-labelledby="t d">
+  <title id="t">Sculptix</title>
+  <desc id="d">A snail stands out of a plate as a relief while a lamp moves around it, next to the words Sculptix: pictures you can touch.</desc>
+  <style>
+    text { font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+    .glow { animation: glow 5s ease-in-out infinite alternate; }
+    @keyframes glow { from { opacity: .45; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .glow { animation: none; } }
+  </style>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22262d"/><stop offset="1" stop-color="#121418"/>
+    </linearGradient>
+    <radialGradient id="warm"><stop offset="0" stop-color="#e8743b" stop-opacity=".32"/><stop offset="1" stop-color="#e8743b" stop-opacity="0"/></radialGradient>
+    <clipPath id="card"><rect width="960" height="300" rx="18"/></clipPath>
+    <clipPath id="plate"><rect x="556" y="34" width="348" height="232" rx="10"/></clipPath>
+    <filter id="relief" filterUnits="userSpaceOnUse" x="556" y="34" width="348" height="232" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="7" result="soft"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6" result="crisp"/>
+      <feComposite in="soft" in2="crisp" operator="arithmetic" k1="0" k2=".7" k3=".3" result="height"/>
+      <feDiffuseLighting in="height" surfaceScale="16" diffuseConstant="1.25" lighting-color="#fff4e2" result="lit">
+        <feDistantLight azimuth="225" elevation="50">
+          <animate attributeName="azimuth" values="195;285;195" dur="9s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>
+        </feDistantLight>
+      </feDiffuseLighting>
+      <feFlood flood-color="#d8cdb9"/>
+      <feComposite in2="lit" operator="arithmetic" k1="1.05"/>
+    </filter>
+  </defs>
+  <g clip-path="url(#card)">
+    <rect width="960" height="300" fill="url(#bg)"/>
+    <ellipse class="glow" cx="730" cy="150" rx="330" ry="220" fill="url(#warm)"/>
+    <text x="56" y="142" font-size="74" font-weight="700" fill="#fff" letter-spacing="-1.5">Sculptix</text>
+    <text x="60" y="184" font-size="23" fill="#c9ced6">Pictures you can touch.</text>
+    <g transform="translate(60 212)">
+      <circle cx="9" cy="9" r="9" fill="#d8cdb9"/><circle cx="35" cy="9" r="9" fill="#e8743b"/><circle cx="61" cy="9" r="9" fill="#5b9a3c"/><circle cx="87" cy="9" r="9" fill="#7fa8d6"/><circle cx="113" cy="9" r="9" fill="#2b2f36" stroke="#5a616c"/>
+    </g>
+    <g clip-path="url(#plate)">
+      <g filter="url(#relief)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M540 236Q640 204 730 226T920 212V290H540Z" fill="#000" fill-opacity=".35"/>
+        <path d="M612 236Q700 214 762 230Q800 226 818 176L838 132" stroke="#000" stroke-opacity=".75" stroke-width="30"/>
+        <path d="M836 128L848 88M842 130L872 100" stroke="#000" stroke-opacity=".7" stroke-width="7"/>
+        <circle cx="849" cy="84" r="8" fill="#000" fill-opacity=".9"/><circle cx="875" cy="97" r="8" fill="#000" fill-opacity=".9"/>
+        <circle cx="712" cy="146" r="82" fill="#000" fill-opacity=".55"/>
+        <path d="M712 146a9 9 0 0 1 18 0a22 22 0 0 1-44 0a36 36 0 0 1 72 0a50 50 0 0 1-100 0a63 63 0 0 1 126 0" stroke="#000" stroke-width="11"/>
+      </g>
+    </g>
+    <rect x="556" y="34" width="348" height="232" rx="10" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="2"/>
+  </g>
+</svg>

@@ -1,13 +1,16 @@
 # Sculptix: working rules
 
-A Gridfinity generator in one HTML file. `engine/` turns a design into solids
-and files and knows nothing of the page; `app/` is the page.
+Turns pictures into reliefs to 3D print, in one HTML file. `engine/` turns a
+picture and a design into heights, colours, solids and files and knows nothing
+of the page; `app/` is the page.
 
 - **Before you call something done**: `npm run check`. A change comes with its
-  test, and with its doc: `docs/geometry.md` for dimensions, `README.md` for
+  test, and with its doc: `docs/how-it-works.md` for
+  what is computed and how, `README.md` for
   what a user sees.
 - **The page stays one file** that works from disk without a network. Nothing
-  is loaded from or sent to anywhere.
+  is loaded from or sent to anywhere; only the website loads its AI files, from
+  beside the page. `npm run models` fetches them once for the build.
 - **The repository is public.** Everything tracked, commit messages included,
   describes only what anyone who clones it needs. How or where somebody works
   (folders, machine, accounts, other projects) goes into untracked files:

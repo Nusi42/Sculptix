@@ -28,16 +28,14 @@ body:
   - type: input
     id: design
     attributes:
-      label: Design
-      description: "Press **Copy link** and paste it here, or drop in the file that **Keep…** saves."
-    validations:
-      required: true
+      label: Project
+      description: "If you may share the picture: zip the file that **Save** makes and drop it in below. Otherwise say what kind of picture it is."
   - type: textarea
     id: steps
     attributes:
       label: What did you do?
       placeholder: |
-        1. Set the lid to Sliding and the width to 1.5
+        1. Open a photo, choose Filament painting with 4 colours
         2. Save as 3MF and open it in the slicer
     validations:
       required: true

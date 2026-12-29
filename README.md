@@ -1,0 +1,178 @@
+<!-- The GitHub front page centres its banner and shows its images at full width, which only HTML can do; the banner image is the title. -->
+<!-- markdownlint-disable MD033 MD041 -->
+
+<p align="center">
+  <img src="docs/media/banner.svg" alt="Sculptix: a snail stands out of a plate as a relief while a lamp moves around it. Pictures you can touch." width="100%">
+</p>
+
+<p align="center">
+  <b>Turn any picture into a relief, sculpt it, and print it in the filaments you have.</b><br>
+  one HTML file · nothing to install · works offline · 3MF, STL, OBJ
+</p>
+
+<p align="center">
+  <a href="https://nusi42.github.io/Sculptix/"><b>Open it in your browser</b></a>
+</p>
+
+<p align="center">
+  <a href="#a-tour">Tour</a> ·
+  <a href="#what-it-does">Features</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#how-it-is-built">Architecture</a> ·
+  <a href="#license">License</a>
+</p>
+
+---
+
+<img src="docs/media/hero.gif" alt="A picture of a snail becomes a relief, is turned around in 3D, gets the colours of six filaments and a round frame, and is ready to print." width="100%">
+
+## More than bright is high
+
+Many programs make light places high and dark places low. That is fine for a logo and
+odd for a dog with a black nose. Sculptix has an AI look at the picture and estimate what is
+near and what is far. Then it is your turn: pick things out, raise them, round them, and
+work on them with brushes, until it looks like a sculpture and not like a map of the light.
+
+## A tour
+
+### Pick a thing, make it stand out
+
+Click the snail and the AI finds its outline. As a layer it gets a height, strength and
+roundness of its own. Or print it as a separate piece in another colour that sits in a pocket.
+
+<img src="docs/media/pick.gif" alt="A click selects the snail; it becomes a layer, is raised and rounded, and the relief is turned to show it." width="100%">
+
+### Sculpt
+
+Raise, lower, smooth, flatten, sharpen, restore. Draw a ramp. Move the lamp to see what light
+will do to it. Whatever you do by hand stays when you change a setting.
+
+<img src="docs/media/sculpt.gif" alt="Brushes raise a cloud in the sky, smooth it and deepen the spiral of the snail's shell; then the lamp moves around the relief." width="100%">
+
+### Five ways to colour
+
+Enter the filaments you have, and choose what your printer can do.
+
+- **Coloured areas**: each part in the filament that comes closest, for AMS, MMU and tool changers.
+- **Mixed colours**: a few thin layers of different filaments at every place make many more
+  colours than you have spools.
+- **Filament painting**: the filament changes only at a few heights, so **any** printer can do it,
+  by hand too. Sculptix finds the best changes.
+- **Mixing nozzle**: for printers that melt several filaments into one, with the G-code that sets up the mixtures.
+- **Lithophane**: shows its picture when light comes from behind, flat or bent around a lamp.
+
+<img src="docs/media/colours.gif" alt="The same snail as coloured areas, mixed colours, a filament painting and a lithophane." width="100%">
+
+### Rainbow spools, on purpose
+
+Some filaments change their colour every few metres. Say in which order and how long each
+colour is, and Sculptix shows which height gets which. Click the colour you want on top, and it
+says how much to cut off first.
+
+<img src="docs/media/spool.gif" alt="A rainbow spool colours the relief in bands; a click on a colour moves it to the upper half." width="100%">
+
+### Larger than your printer
+
+Sculptix splits what does not fit, away from the things that matter in the picture. The tiles click
+together with keys hidden in the back, and each has its place written there. Everything is laid
+out on as few plates as possible.
+
+<img src="docs/media/plates.gif" alt="The relief is made 480 mm wide, is split into tiles, and the tiles are shown on their print plates." width="100%">
+
+## What it does
+
+- **Heights** from an AI depth estimate, a depth map of your own, the brightness, or a flat plate
+  - evens out the gaps between things, so that the few millimetres go where they count
+  - fine detail from the picture: fur, hair, bark, wrinkles
+- **Selections**: by a click with the AI, by colour, by depth, or painted; up to 24 layers, also split by depth in one step
+- **Brushes** for raising, lowering, smoothing, flattening, sharpening and restoring, that can keep to the
+  selection or work on both sides alike, and 40 steps of undo
+- **Colours** in the five ways above, with up to 16 filaments, as hex, RGB or CMYK, and a preview of what comes out
+  - a printable **test card** to measure how well your filaments cover
+- **Shapes**: rectangle, rounded, circle, oval, hexagon, heart, arch, or around the thing itself
+- **Frames**, keyholes, magnets, a loop, a stand, or bent up to almost a whole cylinder
+- **Plates** for many printers from a list, or your own bed size, with keys or pins between tiles, copies,
+  and room for the prime tower
+- **Files**: 3MF with a filament for each body, STL, OBJ, a 16-bit depth map, and **instructions** with
+  the filament changes, the slicer settings and how it all goes together
+
+The page speaks 23 languages: English, العربية, বাংলা, Čeština, Deutsch, Español,
+Français, हिन्दी, Bahasa Indonesia, Italiano, 日本語, 한국어, Nederlands, Polski,
+Português, Русский, Svenska, Türkçe, Українська, اردو, Tiếng Việt, 简体中文 and
+繁體中文. It starts in your browser's; the “…” menu changes it. The translations were
+made by a machine, so corrections are welcome: they are in `app/lang/`.
+
+**Save** keeps your work in a file to go on with later. The page also remembers it by itself.
+
+## Getting started
+
+Open [**the website**](https://nusi42.github.io/Sculptix/). The first picture loads the AI, about 30 MB, once.
+After that it also works there without a network.
+
+Or keep it as a file:
+
+1. Download
+   [**Sculptix.html**](https://github.com/Nusi42/Sculptix/releases/latest/download/Sculptix.html)
+   from the latest release. It is about 54 MB, because the AI is inside.
+2. Open it in a browser with WebGL 2, which all current ones have.
+
+Everything is computed on your device, the AI too. Your pictures are never sent anywhere. What changed in
+each version is in [HISTORY.md](HISTORY.md).
+
+The colours on the screen are a prediction. How a filament covers differs from brand to brand, so print
+the test card before a large print.
+
+## How it is built
+
+```mermaid
+flowchart LR
+  subgraph file [Sculptix.html]
+    page["The page<br/>settings, brushes"]
+    viewer["3D view<br/>(WebGL 2)"]
+    subgraph one [Worker]
+      engine["engine/<br/>heights, colours, solids"]
+      kernel["Manifold<br/>(WebAssembly)"]
+    end
+    subgraph two [Worker]
+      ai["Depth and outlines<br/>(ONNX Runtime)"]
+    end
+  end
+  files["3MF · STL · OBJ"]
+  page -- picture --> ai
+  ai -- depth --> engine
+  page -- design --> engine
+  engine <--> kernel
+  engine -- heights, triangles --> viewer
+  engine --> files
+```
+
+`engine/` turns a picture and a design into heights, colours, solids and files and knows nothing of
+the page; `app/` is the page. Vite puts it all into one file. What is computed and how, and the
+project file: [docs/how-it-works.md](docs/how-it-works.md).
+
+To work on it you need Node 24 or newer:
+
+```sh
+npm ci                            # also turns on the git hooks
+npm run models                    # once: downloads the AI for the build
+npx playwright install chromium   # once, for the page tests
+npm run dev                       # the page, at the address it prints
+npm run build                     # dist/index.html, the whole program, and dist/site/
+npm run check                     # every check there is
+```
+
+The animations on this page are recorded from the program itself with
+`npm run readme:media`. See [CONTRIBUTING.md](CONTRIBUTING.md) and
+[docs/releasing.md](docs/releasing.md).
+
+## Credits
+
+[Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2) (Small, Apache-2.0) estimates the depth,
+[SlimSAM](https://github.com/czg1225/SlimSAM) (Apache-2.0) finds outlines, and
+[ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) runs both.
+[Manifold](https://github.com/elalish/manifold) (Apache-2.0) computes the solids. **About** shows the licences.
+[HueForge](https://shop.thehueforge.com/) made painting with filament known; Sculptix is independent of it.
+
+## License
+
+[MIT](LICENSE)

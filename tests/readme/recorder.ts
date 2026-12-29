@@ -50,9 +50,15 @@ export class Recorder {
     );
   }
 
-  /** Waits until the page has built and drawn what it was asked for. */
-  private async settle(): Promise<void> {
-    await this.page.waitForFunction(() => document.body.dataset.ready === "true");
+  /** Waits until the page has drawn, and with `work` until it has computed what it was asked for. */
+  private async settle(work: boolean): Promise<void> {
+    if (work) {
+      // It begins a moment after what asks for it.
+      await this.page.waitForTimeout(500);
+      await this.page.waitForFunction(() => document.body.dataset.busy === undefined, undefined, {
+        timeout: 60_000,
+      });
+    }
     await this.page.evaluate(
       () =>
         new Promise<void>((done) => {
@@ -67,7 +73,7 @@ export class Recorder {
 
   /** The page as it is now. */
   async shot(delay = HOLD): Promise<void> {
-    await this.settle();
+    await this.settle(delay >= 300);
     this.frames.push({ image: decodePng(await this.page.screenshot()), delay });
   }
 
@@ -134,12 +140,31 @@ export class Recorder {
     // A field that a button has just opened is ready, with its old value selected.
     if (!(await target.evaluate((e) => e === document.activeElement)))
       await this.click(target, 200);
+    await target.selectText();
     for (const letter of text) {
       await this.page.keyboard.type(letter);
       await this.shot(70);
     }
     await this.page.keyboard.press("Enter");
     await this.shot(hold);
+  }
+
+  /** Drags the handle of a slider to a value. */
+  async slide(target: Locator, to: number, hold = HOLD): Promise<void> {
+    await this.moveTo(target);
+    const box = await target.boundingBox();
+    if (!box) throw new Error("the slider is not visible");
+    const [low, high, now] = await target.evaluate((e: HTMLInputElement) => [
+      Number(e.min),
+      Number(e.max),
+      Number(e.value),
+    ]);
+    // The middle of the handle stays half of it away from the ends.
+    const at = (v: number) => ({
+      x: box.x + 7 + ((v - low) / (high - low)) * (box.width - 14),
+      y: box.y + box.height / 2,
+    });
+    await this.drag(at(now), at(to), 6, hold);
   }
 
   /** Drags from one point to another. */
@@ -155,7 +180,7 @@ export class Recorder {
 
   /** Turns the 3D view by dragging across it. */
   async turn(dx: number, dy = 0, steps = 12, hold = HOLD): Promise<void> {
-    const from = { x: 820 - dx / 2, y: 380 - dy / 2 };
+    const from = { x: 860 - dx / 2, y: 380 - dy / 2 };
     await this.drag(from, { x: from.x + dx, y: from.y + dy }, steps, hold);
   }
 

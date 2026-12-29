@@ -9,18 +9,18 @@ Thank you for helping.
 - Set up as the README's "How it is built" says. `npm ci` turns on the git hooks.
 - Run `npm run check` before you push: types, lint, tests,
   the page tests in Chromium and the content guard. A change comes with its
-  test and its doc (`docs/geometry.md` for the dimensions, the README for what a user sees).
+  test and its doc (`docs/how-it-works.md` for what is computed, the README for what a user sees).
 - Pull requests are squash-merged: the pull request title becomes the commit
   message, so write it as a
   [Conventional Commit](https://www.conventionalcommits.org/) of at most 72
-  characters, for example `fix(lid): keep the rim above the lip`.
+  characters, for example `fix(frame): close the corners of arches`.
 
 ## Texts and languages
 
 The source is written in English, and the English text is the key of its
-translation. A new or changed text goes into `app/texts.ts`, unless it is in one
-of the tables of settings, and into every file in `app/lang/`. The tests say
-which ones are missing.
+translation. In `app/` a text goes through `t("…")`, in `engine/` through `note("…")`. A new or
+changed one goes into every file in `app/lang/`, too. The tests find the texts in
+the code and say which translations are missing.
 
 ## Commit messages
 
@@ -66,8 +66,9 @@ every other push and names the command to use. Never push with
 
 Code and text only. `scripts/check-clean.mjs` refuses binary files other than
 the README's pictures (`npm run readme:media` records them), and files over
-512 KiB. Models by others (STL, 3MF, STEP) do not belong here: tests make the
-shapes they need.
+512 KiB. Pictures and models by others do not belong here: tests make what they
+need. The AI's files are not in the repository either: `npm run models` downloads
+them into `models/` and checks them against the sums in `scripts/models.json`.
 
 The repository is public: commit only what anyone who clones it needs to
 build, test, use or release the program. Your own setup (folders, machine,

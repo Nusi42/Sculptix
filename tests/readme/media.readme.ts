@@ -1,0 +1,113 @@
+// The scenes of the README's animations, played on the built page.
+import { test, type Page } from "@playwright/test";
+import { pathToFileURL } from "node:url";
+import { Recorder } from "./recorder.ts";
+
+async function open(page: Page, file = "dist/site/index.html"): Promise<Recorder> {
+  await page.goto(pathToFileURL(file).href);
+  await page.waitForFunction(
+    () => document.querySelector<HTMLInputElement>("#name")?.value === "Snail",
+    undefined,
+    { timeout: 40_000 },
+  );
+  return new Recorder(page);
+}
+const step = (page: Page, name: string) => page.locator(`[data-step=${name}]`);
+const tool = (page: Page, name: string) => page.locator(`[data-tool=${name}]`);
+const named = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const field = (page: Page, name: string) =>
+  page.getByLabel(name, { exact: true }).locator("visible=true");
+const slider = (page: Page, name: string) => field(page, name).and(page.locator("[type=range]"));
+const style = (page: Page, name: string) =>
+  page.locator(".styles button").filter({ hasText: name });
+/** A place of the view, given in shares of it. */
+async function at(page: Page, x: number, y: number) {
+  const box = await page.locator("#view").boundingBox();
+  if (!box) throw new Error("no view");
+  return { x: box.x + box.width * x, y: box.y + box.height * y };
+}
+
+test("hero", async ({ page }) => {
+  const r = await open(page);
+  await r.start(900);
+  await r.click(named(page, "Picture"), 900);
+  await r.click(named(page, "Clay"), 500);
+  await r.turn(80, 40, 10, 500);
+  await r.turn(-80, -40, 10, 500);
+  await r.click(step(page, "colours"), 400);
+  await r.click(style(page, "Coloured areas"), 1300);
+  await r.click(step(page, "object"), 300);
+  await r.choose(field(page, "Frame"), "Round", 800);
+  await r.click(step(page, "print"), 1200);
+  await r.turn(-60, -50, 10, 1800);
+  r.save("hero");
+});
+
+test("pick", async ({ page }) => {
+  const r = await open(page, "dist/index.html");
+  await r.start(500);
+  await r.click(tool(page, "pick"), 500);
+  const snail = await at(page, 0.42, 0.5);
+  await r.drag(snail, snail, 1, 1200);
+  await r.click(named(page, "To a new layer"), 700);
+  await r.click(step(page, "relief"), 500);
+  await r.slide(slider(page, "Raise"), 45, 900);
+  await r.slide(slider(page, "Roundness"), 60, 900);
+  await r.click(tool(page, "move"), 300);
+  await r.turn(85, 40, 12, 1700);
+  r.save("pick");
+});
+
+test("sculpt", async ({ page }) => {
+  const r = await open(page);
+  await r.start(500);
+  await r.click(named(page, "Clay"), 400);
+  await r.click(tool(page, "raise"), 400);
+  await r.slide(page.locator("#options input[type=range]").first(), 34, 300);
+  await r.drag(await at(page, 0.18, 0.22), await at(page, 0.4, 0.17), 20, 500);
+  await r.click(tool(page, "smooth"), 400);
+  await r.drag(await at(page, 0.16, 0.22), await at(page, 0.42, 0.17), 14, 700);
+  await r.click(tool(page, "sharpen"), 400);
+  await r.drag(await at(page, 0.4, 0.45), await at(page, 0.5, 0.6), 7, 700);
+  await r.click(tool(page, "move"), 200);
+  // The lamp.
+  const lamp = await page.locator("#lamp").boundingBox();
+  if (!lamp) throw new Error("no lamp");
+  const [x, y] = [lamp.x + lamp.width / 2, lamp.y + lamp.height / 2];
+  await r.drag({ x: x - 18, y: y - 18 }, { x: x + 22, y: y - 6 }, 10, 400);
+  await r.drag({ x: x + 22, y: y - 6 }, { x: x - 18, y: y - 18 }, 10, 1200);
+  r.save("sculpt");
+});
+
+test("colours", async ({ page }) => {
+  const r = await open(page);
+  await step(page, "colours").click();
+  await r.start(700);
+  for (const way of ["Coloured areas", "Mixed colours", "Filament painting", "Lithophane"])
+    await r.click(style(page, way), 1700);
+  r.save("colours");
+});
+
+test("spool", async ({ page }) => {
+  const r = await open(page);
+  await step(page, "colours").click();
+  await r.start(600);
+  await r.choose(field(page, "Start with a set"), "Rainbow spool", 1500);
+  await r.click(page.locator(".swatch").nth(3), 1500);
+  await r.click(page.locator(".swatch").nth(1), 1700);
+  r.save("spool");
+});
+
+test("plates", async ({ page }) => {
+  const r = await open(page);
+  // In colours it is seen better what is on which tile.
+  await step(page, "colours").click();
+  await style(page, "Coloured areas").click();
+  await step(page, "object").click();
+  await r.start(600);
+  await r.type(field(page, "Width").and(page.locator("[type=number]")), "480", 700);
+  await r.click(step(page, "print"), 1500);
+  await r.click(named(page, "Plates"), 1200);
+  await r.turn(120, 40, 10, 1800);
+  r.save("plates");
+});

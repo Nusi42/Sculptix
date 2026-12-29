@@ -1,0 +1,120 @@
+# How it works
+
+What Sculptix computes on the way from a picture to a print, with the numbers
+that matter. The code is in `engine/`; each part below names its file.
+
+## The heights
+
+1. **Depth** (`app/ai.worker.ts`): Depth Anything V2 Small estimates for every point how
+   near it is. 1 is near, 0 is far. A depth map from a file can take its place, or the
+   brightness of the picture, or nothing.
+2. **Lean back** (`leaning`): takes height from the lower part of the picture. The ground
+   near the camera would otherwise take most of the depth.
+3. **Even out** (`squashed`): a relief has a few millimetres for metres of depth, and most
+   would go into the gaps between things. Every slope is dampened, steep ones much more,
+   and the surface is put together again from the slopes with a multigrid Poisson solver
+   (`engine/poisson.ts`), after Weyrich and others, “Digital Bas-Relief from 3D Scenes” (2007).
+4. **Sharp edges**: a guided filter makes the edges of the depth follow those of the picture.
+5. **Fine detail** (`detailOf`): what differs between the picture and two edge-keeping
+   blurs of it, added to the heights.
+6. **Layers** (`layered`): each has its own height, strength, detail and roundness.
+   Roundness is a quarter circle over the distance to the layer's edge.
+7. **Sculpting** (`engine/sculpt.ts`): what the brushes do is kept apart from all of the above,
+   so every setting can still be changed afterwards.
+
+The result runs from 0 to 1, by hand up to 1.6. Times the depth, plus the base, it is
+the height in mm. A picture has at most 1600 points on its longer side.
+
+## The colours
+
+Colours are compared in Oklab, where equal distances look about equally different.
+
+| Way               | What is printed                                                                           |
+| ----------------- | ----------------------------------------------------------------------------------------- |
+| One filament      | One body. A spool that changes its colour gives colours by height (below).                |
+| Coloured areas    | A skin (0.8 mm) of the nearest filaments on a body of the base's filament                 |
+| Filament painting | Bands by height. Thin layers shine through, so few filaments give many colours            |
+| Mixed colours     | At every place a stack of thin layers (5) of different filaments                          |
+| Mixing nozzle     | Areas as above, of mixtures of two or three filaments in quarters, each a tool of its own |
+| Lithophane        | Dark is thick, so that light from behind shows the picture                                |
+
+**Thin layers** (`over` in `engine/colour.ts`) follow Kubelka and Munk: each layer scatters
+some light and swallows some, for red, green and blue apart. How strongly it scatters
+comes from the filament's **transmission distance**, the thickness at which a tenth of
+the light gets through. So yellow over cyan is green, as in print. The test card shows
+the distance of a filament: it has fields of 1, 2, 3, 4, 6, 8, 11 and 15 layers over stripes,
+and the first field that hides them is the answer.
+
+**Mixtures** (`blended`) use the same model for pigments in one mass.
+
+**Bands** (`bestBands`) are found by simulated annealing: 2600 small changes to where the
+filament changes and to which. A change has to be worth its time. The dice are always
+the same, so a design always gives the same print.
+
+**Changing spools** (`changingColours`): the volume of each layer says how many metres of
+filament it takes, and so which colour comes out. “Cut off before the print” moves the
+colours; a click on a colour finds how much brings it to the upper half. It counts solid
+prints: with infill each colour reaches higher.
+
+These are predictions from a colour value and a distance. A real filament can differ;
+print a test card before a large print.
+
+## The solids
+
+`engine/build.ts` turns heights into a mesh with a point every 0.4 mm (**Finest detail**) and
+does the rest with [Manifold](https://github.com/elalish/manifold), whose results are
+always closed. A surface is built from at most 420,000 points; larger ones get coarser. Flat
+places are thinned out by at most 0.015 mm.
+
+| What           | Dimensions                                                                        |
+| -------------- | --------------------------------------------------------------------------------- |
+| Keyhole        | 9 mm for the screw's head, 4.4 mm slot, 8 mm long; needs a base of 3.6 mm         |
+| Magnets        | 0.2 mm wider than the magnet, 0.8 mm of base over it                              |
+| Loop           | Hole of 4.8 mm                                                                    |
+| Keys           | Dovetails 7 to 11 mm wide, 6 mm long, about every 45 mm, 0.8 mm under the surface |
+| Pins           | Holes of 2.1 mm, 8 mm deep in each tile, about every 50 mm; base of 3.4 mm        |
+| Play           | 0.12 mm around keys and around layers that are pieces of their own                |
+| Between pieces | 5 mm, and 4 mm to the edge of the bed                                             |
+| Prime tower    | 45 mm at the back of the bed stay free when the printer changes colours           |
+
+**Seams** go where they are seen least: not through your layers, and rather through busy
+parts of the picture than through a clear sky. Every tile has its row and column on its back.
+
+## The files
+
+- **3MF**: millimetres, one object for each piece, with a body for each filament and the filament's
+  number, as Bambu Studio, OrcaSlicer and PrusaSlicer read it. When you change the filament by
+  hand, it holds the changes for PrusaSlicer; other slicers get them from the instructions.
+- **STL and OBJ**: the shape without colours. STL has one file for each filament on a plate.
+- More than one file comes as a ZIP.
+- **Depth map**: a PNG with 16 bits of grey, white is high.
+- **Instructions**: a page to print or to keep, with the plates, the filaments, the changes and the
+  settings that matter for this way of printing.
+
+## The project file
+
+`.sculptix` is a ZIP. Values are little-endian, row by row from the top left.
+
+| Entry          | Content                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `project.json` | `format` (1), `program`, `name`, `width`, `height`, size of `depth`, and `design` with all settings (`engine/design.ts`) |
+| `picture`      | The picture as PNG or WebP                                                                                               |
+| `layers`       | For each point the number of its layer, 8 bits; 0 is the background                                                      |
+| `by-hand`      | For each point what was sculpted, signed 16 bits in steps of 1/16000 of the depth                                        |
+| `depth`        | The depth map, 16 bits, if there is one                                                                                  |
+
+What is missing or impossible in `design` gets its usual value, so later versions can add
+settings. A file with a higher `format` is refused.
+
+## The AI
+
+The models run on your processor with ONNX Runtime (WebAssembly), in a worker. `npm run models`
+downloads them for the build, held to the sums in `scripts/models.json`:
+
+| Model                                                                                    | For            | License    |
+| ---------------------------------------------------------------------------------------- | -------------- | ---------- |
+| [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small) | the depth      | Apache-2.0 |
+| [SlimSAM 77](https://huggingface.co/Xenova/slimsam-77-uniform)                           | “Pick a thing” | Apache-2.0 |
+
+The program for the disk holds them as compressed text. The website loads them from its own
+folder `ai/` when they are first needed.
