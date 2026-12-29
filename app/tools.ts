@@ -43,7 +43,7 @@ const TOOLS = (): Info[][] => [
       key: "v",
       name: t("Turn the view"),
       help: t(
-        "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.",
+        "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.",
       ),
     },
     {
@@ -217,6 +217,7 @@ export class Tools {
   private flashing: ReturnType<typeof setTimeout> | undefined;
   private space = false;
   private moving = false;
+  private turning = false;
   private press = 1;
   readonly bar = h("div", { id: "tools", role: "toolbar", "aria-label": t("Tools") });
   readonly options = h("div", { id: "options" });
@@ -520,8 +521,10 @@ export class Tools {
         return;
       }
       const looks = this.tool === "move" || this.tool === "crop";
+      // On a Mac, Ctrl with a click counts as the right button.
+      this.turning = e.ctrlKey || e.metaKey;
       this.moving = this.space || (looks && this.host.view.flat);
-      if (e.button === 0 && !this.moving && !looks && this.canUse()) this.begin(e);
+      if (e.button === 0 && !this.moving && !this.turning && !looks && this.canUse()) this.begin(e);
     });
     canvas.addEventListener("pointermove", (e) => {
       const before = this.pointers.get(e.pointerId);
@@ -551,9 +554,11 @@ export class Tools {
         // The browser bundles moves; a fast stroke needs them all.
         const all = e.getCoalescedEvents();
         for (const one of all.length > 0 ? all : [e]) this.go(one);
-      } else if (e.buttons & 4 || this.moving || (view.flat && e.buttons & 2) || e.shiftKey)
-        view.pan(dx, dy);
-      else if (this.tool === "move" || e.buttons & 2 || view.mode === "pieces") view.orbit(dx, dy);
+      } else if (view.mode === "relief" && view.flat) {
+        if (this.moving || this.turning || e.shiftKey || e.buttons & 6) view.pan(dx, dy);
+      } else if (this.turning) view.orbit(dx, dy);
+      else if (this.moving || e.shiftKey || e.buttons & 6) view.pan(dx, dy);
+      else if (this.tool === "move" || view.mode === "pieces") view.orbit(dx, dy);
     });
     const up = (e: PointerEvent) => {
       this.pointers.delete(e.pointerId);
@@ -569,7 +574,11 @@ export class Tools {
       "wheel",
       (e) => {
         e.preventDefault();
-        this.host.view.zoom(Math.exp(clamp(e.deltaY, -200, 200) * 0.0012), e.clientX, e.clientY);
+        this.host.view.zoom(
+          Math.exp(clamp(e.deltaY * (e.deltaMode === 1 ? 33 : 1), -200, 200) * 0.0012),
+          e.clientX,
+          e.clientY,
+        );
       },
       { passive: false },
     );
@@ -584,10 +593,10 @@ export class Tools {
           view.orbit(step, 0);
         },
         ArrowUp: () => {
-          view.orbit(0, -step);
+          view.orbit(0, step);
         },
         ArrowDown: () => {
-          view.orbit(0, step);
+          view.orbit(0, -step);
         },
       };
       const run = way[e.key];
@@ -603,7 +612,8 @@ export class Tools {
     });
     canvas.addEventListener("dblclick", () => {
       if (this.draft?.kind === "lasso") this.close();
-      else if (this.tool === "move") this.host.view.fit();
+      else if (this.host.view.mode === "pieces") this.host.view.aim("side");
+      else if (this.tool === "move") this.host.view.aim("front");
     });
     this.host.view.drawn = () => {
       this.showDraft();

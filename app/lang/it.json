@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 è piatto, 90 un paralume attorno a una lampada, 350 quasi un cilindro intero. Si stampa in verticale.",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "Vista 3D. Trascina per ruotare, scorri per lo zoom; vanno anche le frecce e più e meno.",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "Vista 3D. Trascina per ruotare, usa la rotella per lo zoom, trascina con il tasto destro per spostare; funzionano anche le frecce e i tasti più e meno.",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "Pochi layer sottili di filamenti diversi in ogni punto danno molti più colori delle bobine che hai. Per stampanti che cambiano filamento da sole.",
   "A little glue in the seams holds it for good.": "Un po' di colla nelle fughe lo tiene per sempre.",
   "A variable layer height makes gentle slopes smoother.": "Un'altezza layer variabile rende più lisce le pendenze dolci.",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "Trascina da angolo ad angolo. Maiusc aggiunge, Alt toglie, insieme tengono l'intersezione; Maiusc mentre trascini rende i lati uguali.",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "Trascina la cornice o le sue maniglie. Invio ritaglia, Esc lascia tutto com'era.",
   "Drag to move the light, double-click to put it back": "Trascina per spostare la luce, doppio clic per rimetterla a posto",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "Trascina per ruotare. Con ogni strumento il tasto destro ruota, la rotella zooma e Spazio con trascinamento sposta.",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "Trascina per ruotare, col tasto destro per spostare, scorri per lo zoom. Con ogni altro strumento, Ctrl con trascinamento ruota.",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "Disegna intorno, o fai clic angolo dopo angolo: Invio o un doppio clic chiude.",
   "Earth and stone": "Terra e pietra",
   "Even out": "Uniforma",

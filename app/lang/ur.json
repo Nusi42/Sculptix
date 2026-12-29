@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 چپٹا ہے، 90 لیمپ کے گرد ایک اسکرین، 350 تقریباً پورا سلنڈر۔ یہ کھڑا پرنٹ ہوتا ہے۔",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "3D منظر۔ گھمانے کے لیے گھسیٹیں، زوم کے لیے اسکرول کریں؛ ایرو کیز اور جمع و منفی بھی کام کرتے ہیں۔",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "3D منظر۔ گھمانے کے لیے گھسیٹیں، زوم کے لیے اسکرول کریں، کھسکانے کے لیے دایاں بٹن دبا کر گھسیٹیں؛ تیر والی کلیدیں اور جمع و منفی بھی کام کرتے ہیں۔",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "ہر جگہ مختلف فلامنٹ کی چند پتلی تہیں آپ کے سپولز سے کہیں زیادہ رنگ بناتی ہیں۔ ان پرنٹرز کے لیے جو خود فلامنٹ بدلتے ہیں۔",
   "A little glue in the seams holds it for good.": "جوڑوں میں ذرا سی گوند اسے پکا کر دیتی ہے۔",
   "A variable layer height makes gentle slopes smoother.": "بدلتی لیئر اونچائی ہلکی ڈھلوانوں کو زیادہ ہموار بناتی ہے۔",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "کونے سے کونے تک گھسیٹیں۔ Shift شامل کرتا ہے، Alt ہٹاتا ہے، دونوں مل کر صرف مشترک حصہ رکھتے ہیں؛ گھسیٹتے وقت Shift سب اطراف برابر کرتا ہے۔",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "فریم یا اس کے ہینڈل گھسیٹیں۔ Enter تراشتا ہے، Escape سب پہلے جیسا چھوڑتا ہے۔",
   "Drag to move the light, double-click to put it back": "روشنی ہلانے کے لیے گھسیٹیں، واپس رکھنے کے لیے ڈبل کلک کریں",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "گھمانے کے لیے گھسیٹیں۔ ہر اوزار میں دایاں بٹن گھماتا ہے، پہیہ زوم کرتا ہے، اور Space کے ساتھ گھسیٹنا سرکاتا ہے۔",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "گھمانے کے لیے گھسیٹیں، سرکانے کے لیے دائیں بٹن سے گھسیٹیں، زوم کے لیے اسکرول کریں۔ کسی بھی دوسرے اوزار میں Ctrl کے ساتھ گھسیٹنا گھماتا ہے۔",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "اس کے گرد بنائیں، یا ایک ایک کونے پر کلک کریں: Enter یا ڈبل کلک اسے بند کرتا ہے۔",
   "Earth and stone": "زمین اور پتھر",
   "Even out": "فاصلے ہموار کریں",

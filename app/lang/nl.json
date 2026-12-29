@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 is vlak, 90 een scherm om een lamp, 350 bijna een hele cilinder. Het wordt rechtop geprint.",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "3D-weergave. Sleep om te draaien, scrol om te zoomen; pijltjestoetsen en plus en min werken ook.",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "3D-weergave. Sleep om te draaien, scrol om te zoomen, sleep met rechts om te verschuiven; pijltjestoetsen en plus en min werken ook.",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "Een paar dunne lagen van verschillende filamenten op elke plek geven veel meer kleuren dan je spoelen hebt. Voor printers die zelf van filament wisselen.",
   "A little glue in the seams holds it for good.": "Een beetje lijm in de naden houdt het voorgoed vast.",
   "A variable layer height makes gentle slopes smoother.": "Een variabele laaghoogte maakt flauwe hellingen gladder.",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "Sleep van hoek naar hoek. Shift voegt toe, Alt haalt weg, samen houden ze de overlap; Shift tijdens het slepen maakt alle zijden gelijk.",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "Sleep het kader of de grepen. Enter snijdt bij, Escape laat het zoals het was.",
   "Drag to move the light, double-click to put it back": "Sleep om het licht te verplaatsen, dubbelklik om het terug te zetten",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "Sleep om te draaien. Met elk gereedschap draait de rechterknop, zoomt het wiel en verschuift Spatie met slepen.",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "Sleep om te draaien, sleep met de rechterknop om te verschuiven, scrol om te zoomen. Met elk ander gereedschap draait Ctrl met slepen.",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "Teken eromheen, of klik hoek na hoek: Enter of een dubbelklik sluit het.",
   "Earth and stone": "Aarde en steen",
   "Even out": "Gelijktrekken",

@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 ist flach, 90 ein Schirm um eine Lampe, 350 fast ein ganzer Zylinder. Gedruckt wird aufrecht.",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "3D-Ansicht. Ziehen zum Drehen, Scrollen zum Zoomen; Pfeiltasten, Plus und Minus gehen auch.",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "3D-Ansicht. Ziehen dreht, Scrollen zoomt, Ziehen mit der rechten Taste verschiebt; Pfeiltasten, Plus und Minus gehen auch.",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "Ein paar dünne Schichten verschiedener Filamente an jeder Stelle ergeben viel mehr Farben, als du Spulen hast. Für Drucker, die das Filament selbst wechseln.",
   "A little glue in the seams holds it for good.": "Ein wenig Kleber in den Fugen hält es dauerhaft.",
   "A variable layer height makes gentle slopes smoother.": "Eine variable Schichthöhe macht sanfte Schrägen glatter.",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "Von Ecke zu Ecke ziehen. Umschalt fügt hinzu, Alt nimmt weg, beide behalten die Überschneidung; Umschalt beim Ziehen macht alle Seiten gleich.",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "Den Rahmen oder seine Griffe ziehen. Enter schneidet zu, Escape lässt alles, wie es war.",
   "Drag to move the light, double-click to put it back": "Ziehen bewegt das Licht, Doppelklick setzt es zurück",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "Ziehen dreht. Mit jedem Werkzeug dreht die rechte Taste, das Rad zoomt, und Leertaste mit Ziehen verschiebt.",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "Ziehen dreht, Ziehen mit der rechten Taste verschiebt, Scrollen zoomt. Mit jedem anderen Werkzeug dreht Strg mit Ziehen.",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "Drumherum zeichnen oder Ecke für Ecke klicken: Enter oder ein Doppelklick schließt.",
   "Earth and stone": "Erde und Stein",
   "Even out": "Ausgleichen",

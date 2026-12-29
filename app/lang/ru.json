@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 — плоско, 90 — экран вокруг лампы, 350 — почти целый цилиндр. Печатается стоя.",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "3D-вид. Тяните, чтобы вращать, крутите колесо для масштаба; работают и стрелки, и плюс с минусом.",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "3D-вид. Тяните, чтобы повернуть, прокручивайте, чтобы изменить масштаб, тяните правой кнопкой, чтобы сдвинуть; стрелки, плюс и минус тоже работают.",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "Несколько тонких слоёв разного филамента в каждой точке дают намного больше цветов, чем у вас катушек. Для принтеров, которые меняют филамент сами.",
   "A little glue in the seams holds it for good.": "Капля клея в швах удержит всё надёжно.",
   "A variable layer height makes gentle slopes smoother.": "Переменная высота слоя делает пологие склоны глаже.",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "Тяните от угла к углу. Shift добавляет, Alt убирает, вместе оставляют пересечение; Shift при перетаскивании делает стороны равными.",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "Тяните рамку или её маркеры. Enter обрезает, Escape оставляет как было.",
   "Drag to move the light, double-click to put it back": "Тяните, чтобы сдвинуть свет; двойной щелчок вернёт его на место",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "Тяните, чтобы повернуть. С любым инструментом правая кнопка поворачивает, колесо меняет масштаб, а Пробел с перетаскиванием сдвигает.",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "Тяните, чтобы повернуть, правой кнопкой — чтобы сдвинуть, колесо меняет масштаб. С любым другим инструментом поворачивает Ctrl с перетаскиванием.",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "Обведите или щёлкайте угол за углом: Enter или двойной щелчок замыкает контур.",
   "Earth and stone": "Земля и камень",
   "Even out": "Уплотнить",

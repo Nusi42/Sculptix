@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 är platt, 90 en skärm runt en lampa, 350 nästan en hel cylinder. Den skrivs ut stående.",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "3D-vy. Dra för att vrida, rulla för att zooma; piltangenterna samt plus och minus fungerar också.",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "3D-vy. Dra för att rotera, scrolla för att zooma, högerdra för att flytta; piltangenter, plus och minus fungerar också.",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "Några tunna lager av olika filament på varje ställe ger många fler färger än du har spolar. För skrivare som byter filament själva.",
   "A little glue in the seams holds it for good.": "Lite lim i fogarna håller den för gott.",
   "A variable layer height makes gentle slopes smoother.": "Variabel lagerhöjd gör flacka sluttningar jämnare.",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "Dra från hörn till hörn. Skift lägger till, Alt tar bort, båda behåller överlappet; Skift medan du drar gör alla sidor lika.",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "Dra ramen eller dess handtag. Enter beskär, Escape lämnar allt som det var.",
   "Drag to move the light, double-click to put it back": "Dra för att flytta ljuset, dubbelklicka för att återställa det",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "Dra för att vrida. Med alla verktyg vrider högerknappen, hjulet zoomar och Blanksteg med drag flyttar.",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "Dra för att vrida, dra med högerknappen för att flytta, rulla för att zooma. Med alla andra verktyg vrider Ctrl med drag.",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "Rita runt det, eller klicka hörn för hörn: Enter eller ett dubbelklick sluter det.",
   "Earth and stone": "Jord och sten",
   "Even out": "Jämna ut",

@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 es plano, 90 una pantalla alrededor de una lámpara, 350 casi un cilindro entero. Se imprime en vertical.",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "Vista 3D. Arrastra para girar, desplaza para hacer zoom; las flechas y más y menos también sirven.",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "Vista 3D. Arrastra para girar, usa la rueda para el zoom y arrastra con el botón derecho para mover; también sirven las flechas y las teclas más y menos.",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "Unas capas finas de filamentos distintos en cada punto dan muchos más colores que las bobinas que tienes. Para impresoras que cambian de filamento solas.",
   "A little glue in the seams holds it for good.": "Un poco de pegamento en las juntas lo sujeta para siempre.",
   "A variable layer height makes gentle slopes smoother.": "Una altura de capa variable suaviza las pendientes ligeras.",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "Arrastra de esquina a esquina. Mayús añade, Alt quita, ambas dejan lo común; Mayús al arrastrar iguala los lados.",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "Arrastra el marco o sus tiradores. Intro recorta, Escape lo deja como estaba.",
   "Drag to move the light, double-click to put it back": "Arrastra para mover la luz, doble clic para devolverla a su sitio",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "Arrastra para girar. Con cualquier herramienta, el botón derecho gira, la rueda acerca y Espacio al arrastrar desplaza.",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "Arrastrar gira, arrastrar con el botón derecho desplaza, la rueda acerca. Con cualquier otra herramienta, Ctrl al arrastrar gira.",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "Dibuja alrededor o haz clic esquina por esquina: Intro o un doble clic lo cierra.",
   "Earth and stone": "Tierra y piedra",
   "Even out": "Igualar",

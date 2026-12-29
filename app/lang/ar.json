@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 مسطّح، و90 ساتر حول مصباح، و350 أسطوانة شبه كاملة. يُطبع واقفًا.",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "عرض ثلاثي الأبعاد. اسحب للتدوير ومرّر للتكبير والتصغير؛ وتعمل أيضًا مفاتيح الأسهم وزرّا الزائد والناقص.",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "عرض ثلاثي الأبعاد. اسحب للتدوير، ومرّر للتكبير والتصغير، واسحب بالزر الأيمن للتحريك؛ وتعمل أيضًا مفاتيح الأسهم والزائد والناقص.",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "بضع طبقات رقيقة من خيوط مختلفة في كل موضع تصنع ألوانًا أكثر بكثير من عدد بكراتك. للطابعات التي تبدّل الخيوط بنفسها.",
   "A little glue in the seams holds it for good.": "قليل من الغراء في الوصلات يثبّته نهائيًا.",
   "A variable layer height makes gentle slopes smoother.": "ارتفاع الطبقة المتغيّر يجعل المنحدرات اللطيفة أكثر نعومة.",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "اسحب من زاوية إلى زاوية. Shift للإضافة وAlt للإزالة، وكلاهما معًا يُبقي التقاطع؛ وShift أثناء السحب يساوي الأضلاع.",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "اسحب الإطار أو مقابضه. Enter للقص، وEscape يتركه كما كان.",
   "Drag to move the light, double-click to put it back": "اسحب لتحريك الضوء، وانقر نقرًا مزدوجًا لإعادته",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "اسحب للتدوير. مع أي أداة يدوّر الزر الأيمن، وتكبّر العجلة، ويحرّك السحب مع مفتاح المسافة.",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "اسحب للتدوير، واسحب بالزر الأيمن للتحريك، ومرّر للتكبير. مع أي أداة أخرى يدوّر السحب مع Ctrl.",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "ارسم حوله، أو انقر زاوية بعد زاوية: Enter أو النقر المزدوج يغلقه.",
   "Earth and stone": "أرض وحجر",
   "Even out": "موازنة",

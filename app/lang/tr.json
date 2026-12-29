@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 düz, 90 lamba çevresinde bir siper, 350 neredeyse tam bir silindir. Dik basılır.",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "3D görünüm. Döndürmek için sürükleyin, yakınlaştırmak için kaydırın; ok tuşları ile artı ve eksi de çalışır.",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "3B görünüm. Döndürmek için sürükleyin, yakınlaştırmak için kaydırın, taşımak için sağ tuşla sürükleyin; ok tuşları ile artı ve eksi de çalışır.",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "Her noktada farklı filamentlerden birkaç ince katman, elinizdeki makaralardan çok daha fazla renk verir. Filamenti kendi değiştiren yazıcılar için.",
   "A little glue in the seams holds it for good.": "Ek yerlerine biraz yapıştırıcı kalıcı olarak tutar.",
   "A variable layer height makes gentle slopes smoother.": "Değişken katman yüksekliği hafif eğimleri daha pürüzsüz yapar.",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "Köşeden köşeye sürükleyin. Shift ekler, Alt çıkarır, ikisi birden kesişimi bırakır; sürüklerken Shift tüm kenarları eşitler.",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "Çerçeveyi veya tutamaçlarını sürükleyin. Enter kırpar, Escape olduğu gibi bırakır.",
   "Drag to move the light, double-click to put it back": "Işığı taşımak için sürükleyin, yerine koymak için çift tıklayın",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "Döndürmek için sürükleyin. Her araçta sağ düğme döndürür, tekerlek yakınlaştırır, Boşluk ile sürükleme kaydırır.",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "Sürükleme döndürür, sağ tuşla sürükleme kaydırır, tekerlek yakınlaştırır. Diğer tüm araçlarda Ctrl ile sürükleme döndürür.",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "Çevresini çizin ya da köşe köşe tıklayın: Enter veya çift tıklama kapatır.",
   "Earth and stone": "Toprak ve taş",
   "Even out": "Sıkıştır",

@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 — пласко, 90 — екран навколо лампи, 350 — майже цілий циліндр. Друкується стоячи.",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "3D-вигляд. Тягніть, щоб обертати, крутіть коліщатко для масштабу; працюють також стрілки та плюс і мінус.",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "Тривимірний вигляд. Тягніть, щоб повернути, прокручуйте, щоб змінити масштаб, тягніть правою кнопкою, щоб зсунути; стрілки, плюс і мінус теж працюють.",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "Кілька тонких шарів різних філаментів у кожному місці дають набагато більше кольорів, ніж у вас котушок. Для принтерів, які змінюють філамент самі.",
   "A little glue in the seams holds it for good.": "Крапля клею у швах надійно все триматиме.",
   "A variable layer height makes gentle slopes smoother.": "Змінна висота шару робить пологі схили гладшими.",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "Тягніть від кута до кута. Shift додає, Alt прибирає, разом лишають перетин; Shift під час перетягування робить сторони рівними.",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "Тягніть рамку або її маркери. Enter обрізає, Escape лишає як було.",
   "Drag to move the light, double-click to put it back": "Тягніть, щоб пересунути світло; подвійне клацання поверне його на місце",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "Тягніть, щоб повернути. З будь-яким інструментом права кнопка повертає, коліщатко змінює масштаб, а Пробіл із перетягуванням зсуває.",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "Тягніть, щоб повернути, правою кнопкою — щоб зсунути, коліщатко змінює масштаб. З будь-яким іншим інструментом повертає Ctrl із перетягуванням.",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "Обведіть або клацайте кут за кутом: Enter чи подвійне клацання замикає контур.",
   "Earth and stone": "Земля і камінь",
   "Even out": "Ущільнити",

@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 berarti datar, 90 layar di sekeliling lampu, 350 hampir satu silinder penuh. Dicetak tegak.",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "Tampilan 3D. Seret untuk memutar, gulir untuk zoom; tombol panah serta plus dan minus juga bisa.",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "Tampilan 3D. Seret untuk memutar, gulir untuk zoom, seret dengan tombol kanan untuk menggeser; tombol panah, plus, dan minus juga bisa dipakai.",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "Beberapa lapisan tipis dari filamen berbeda di tiap tempat menghasilkan jauh lebih banyak warna daripada spul yang Anda punya. Untuk printer yang mengganti filamen sendiri.",
   "A little glue in the seams holds it for good.": "Sedikit lem di sambungan akan menahannya dengan kuat.",
   "A variable layer height makes gentle slopes smoother.": "Tinggi lapisan variabel membuat lereng landai lebih halus.",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "Seret dari sudut ke sudut. Shift menambah, Alt mengurangi, keduanya menyisakan irisan; Shift saat menyeret menyamakan semua sisi.",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "Seret bingkai atau pegangannya. Enter memangkas, Escape membiarkannya seperti semula.",
   "Drag to move the light, double-click to put it back": "Seret untuk memindahkan cahaya, klik dua kali untuk mengembalikannya",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "Seret untuk memutar. Dengan alat apa pun tombol kanan memutar, roda memperbesar, dan Spasi sambil menyeret menggeser.",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "Seret untuk memutar, seret dengan tombol kanan untuk menggeser, gulir untuk zoom. Dengan alat lain, Ctrl sambil menyeret memutar.",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "Gambar mengelilinginya, atau klik sudut demi sudut: Enter atau klik ganda menutupnya.",
   "Earth and stone": "Tanah dan batu",
   "Even out": "Ratakan jarak",

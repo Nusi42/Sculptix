@@ -477,7 +477,9 @@ lamp.addEventListener("keydown", (e) => {
 
 canvas.setAttribute(
   "aria-label",
-  t("3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too."),
+  t(
+    "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.",
+  ),
 );
 stage.append(
   tools.sketch,

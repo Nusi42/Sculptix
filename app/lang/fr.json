@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 est plat, 90 un écran autour d'une lampe, 350 presque un cylindre entier. Il s'imprime debout.",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "Vue 3D. Glissez pour tourner, faites défiler pour zoomer ; les flèches, plus et moins marchent aussi.",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "Vue 3D. Faites glisser pour tourner, utilisez la molette pour zoomer, faites glisser avec le bouton droit pour déplacer ; les flèches et les touches plus et moins fonctionnent aussi.",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "Quelques fines couches de filaments différents à chaque endroit donnent bien plus de couleurs que vous n'avez de bobines. Pour les imprimantes qui changent de filament seules.",
   "A little glue in the seams holds it for good.": "Un peu de colle dans les joints le tient pour de bon.",
   "A variable layer height makes gentle slopes smoother.": "Une hauteur de couche variable rend les pentes douces plus lisses.",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "Glissez d'un coin à l'autre. Maj ajoute, Alt retire, les deux gardent l'intersection ; Maj pendant le tracé égalise les côtés.",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "Faites glisser le cadre ou ses poignées. Entrée rogne, Échap laisse tout tel quel.",
   "Drag to move the light, double-click to put it back": "Glisser pour déplacer la lumière, double-cliquer pour la remettre en place",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "Glissez pour tourner. Avec tout outil, le bouton droit tourne, la molette zoome et Espace avec glisser déplace.",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "Glisser tourne, glisser avec le bouton droit déplace, la molette zoome. Avec tout autre outil, Ctrl avec glisser tourne.",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "Tracez autour, ou cliquez coin après coin : Entrée ou un double-clic ferme le tracé.",
   "Earth and stone": "Terre et pierre",
   "Even out": "Égaliser",

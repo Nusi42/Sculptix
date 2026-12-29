@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 सपाट है, 90 लैंप के चारों ओर एक स्क्रीन, 350 लगभग पूरा सिलेंडर। यह खड़ा प्रिंट होता है।",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "3D दृश्य। घुमाने के लिए खींचें, ज़ूम के लिए स्क्रॉल करें; ऐरो कुंजियाँ और प्लस-माइनस भी काम करते हैं।",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "3D दृश्य। घुमाने के लिए खींचें, ज़ूम के लिए स्क्रॉल करें, खिसकाने के लिए दायाँ बटन दबाकर खींचें; तीर वाली कुंजियाँ, प्लस और माइनस भी काम करते हैं।",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "हर जगह अलग-अलग फ़िलामेंट की कुछ पतली परतें आपके स्पूलों से कहीं ज़्यादा रंग बनाती हैं। उन प्रिंटरों के लिए जो खुद फ़िलामेंट बदलते हैं।",
   "A little glue in the seams holds it for good.": "जोड़ों में थोड़ा-सा गोंद इसे पक्का कर देता है।",
   "A variable layer height makes gentle slopes smoother.": "बदलती परत ऊँचाई हल्की ढलानों को ज़्यादा चिकना बनाती है।",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "कोने से कोने तक खींचें। Shift जोड़ता है, Alt हटाता है, दोनों साथ केवल साझा भाग रखते हैं; खींचते समय Shift सभी भुजाएँ बराबर करता है।",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "फ़्रेम या उसके हैंडल खींचें। Enter काटता है, Escape सब पहले जैसा छोड़ता है।",
   "Drag to move the light, double-click to put it back": "रोशनी हिलाने के लिए खींचें, वापस रखने के लिए डबल-क्लिक करें",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "घुमाने के लिए खींचें। हर औज़ार में दायाँ बटन घुमाता है, पहिया ज़ूम करता है और Space के साथ खींचना खिसकाता है।",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "घुमाने के लिए खींचें, खिसकाने के लिए दाएँ बटन से खींचें, ज़ूम के लिए स्क्रॉल करें। किसी भी दूसरे औज़ार में Ctrl के साथ खींचना घुमाता है।",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "उसके चारों ओर बनाएँ, या एक-एक कोने पर क्लिक करें: Enter या डबल-क्लिक उसे बंद करता है।",
   "Earth and stone": "मिट्टी और पत्थर",
   "Even out": "अंतर संतुलित करें",

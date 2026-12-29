@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0は平面、90はランプを囲むスクリーン、350はほぼ完全な円筒です。立てて印刷します。",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "3Dビュー。ドラッグで回転、スクロールでズーム。矢印キーと＋－キーも使えます。",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "3D表示。ドラッグで回転、スクロールで拡大・縮小、右ドラッグで移動します。矢印キーとプラス・マイナスキーも使えます。",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "各場所で異なるフィラメントの薄い層を重ねると、手持ちのスプールより多くの色が出せます。自動でフィラメント交換するプリンター向けです。",
   "A little glue in the seams holds it for good.": "継ぎ目に接着剤を少し付ければしっかり固定できます。",
   "A variable layer height makes gentle slopes smoother.": "可変積層ピッチにすると緩い斜面がなめらかになります。",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "角から角へドラッグします。Shiftで追加、Altで除外、両方で重なりだけを残します。ドラッグ中のShiftで辺の長さがそろいます。",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "枠またはハンドルをドラッグします。Enterで切り抜き、Escapeで元のままにします。",
   "Drag to move the light, double-click to put it back": "ドラッグで光を移動、ダブルクリックで元の位置へ",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "ドラッグで回転します。どのツールでも右ボタンで回転、ホイールで拡大縮小、スペースキーとドラッグで移動します。",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "ドラッグで回転、右ドラッグで移動、スクロールで拡大縮小します。ほかのツールではCtrlとドラッグで回転します。",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "周りを描くか、角を順にクリックします。Enterかダブルクリックで閉じます。",
   "Earth and stone": "土と石",
   "Even out": "均す",

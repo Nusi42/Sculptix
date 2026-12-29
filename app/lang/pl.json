@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 to płasko, 90 to ekran wokół lampy, 350 to prawie cały walec. Drukuje się na stojąco.",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "Widok 3D. Przeciągnij, aby obrócić, przewiń, aby przybliżyć; działają też strzałki oraz plus i minus.",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "Widok 3D. Przeciągnij, aby obrócić, przewiń, aby przybliżyć lub oddalić, przeciągnij prawym przyciskiem, aby przesunąć; działają też strzałki oraz plus i minus.",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "Kilka cienkich warstw różnych filamentów w każdym miejscu daje o wiele więcej kolorów, niż masz szpul. Dla drukarek, które same zmieniają filament.",
   "A little glue in the seams holds it for good.": "Odrobina kleju w szczelinach utrzyma to na dobre.",
   "A variable layer height makes gentle slopes smoother.": "Zmienna wysokość warstwy sprawia, że łagodne skosy są gładsze.",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "Przeciągnij od rogu do rogu. Shift dodaje, Alt odejmuje, oba zostawiają część wspólną; Shift podczas przeciągania wyrównuje boki.",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "Przeciągnij ramkę lub jej uchwyty. Enter przycina, Escape zostawia bez zmian.",
   "Drag to move the light, double-click to put it back": "Przeciągnij, aby przesunąć światło; dwuklik przywraca je na miejsce",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "Przeciągnij, aby obrócić. Przy każdym narzędziu prawy przycisk obraca, kółko przybliża, a Spacja z przeciąganiem przesuwa.",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "Przeciąganie obraca, prawym przyciskiem przesuwa, kółko przybliża. Przy każdym innym narzędziu obraca Ctrl z przeciąganiem.",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "Obrysuj albo klikaj róg po rogu: Enter lub dwuklik zamyka kształt.",
   "Earth and stone": "Ziemia i kamień",
   "Even out": "Wyrównaj",

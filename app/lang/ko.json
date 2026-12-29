@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0은 평면, 90은 램프를 두르는 스크린, 350은 거의 완전한 원통입니다. 세워서 출력합니다.",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "3D 보기. 끌어서 회전, 스크롤로 확대/축소. 화살표 키와 +, - 키도 됩니다.",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "3D 보기. 드래그로 회전, 스크롤로 확대/축소, 오른쪽 버튼 드래그로 이동합니다. 화살표 키와 더하기/빼기 키도 쓸 수 있습니다.",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "곳곳에 서로 다른 필라멘트를 얇게 몇 겹 쌓으면 가진 스풀보다 훨씬 많은 색이 납니다. 필라멘트를 자동으로 바꾸는 프린터용입니다.",
   "A little glue in the seams holds it for good.": "이음새에 접착제를 조금 바르면 단단히 고정됩니다.",
   "A variable layer height makes gentle slopes smoother.": "가변 레이어 높이를 쓰면 완만한 경사가 더 매끄러워집니다.",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "모서리에서 모서리로 드래그하세요. Shift는 추가, Alt는 제외, 둘 다 누르면 겹친 부분만 남습니다. 드래그 중 Shift는 모든 변을 같게 합니다.",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "틀이나 손잡이를 드래그하세요. Enter는 자르고 Escape는 그대로 둡니다.",
   "Drag to move the light, double-click to put it back": "드래그하여 빛을 옮기고, 두 번 클릭하여 되돌리기",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "드래그하여 돌립니다. 어떤 도구에서든 오른쪽 버튼은 돌리고, 휠은 확대하며, 스페이스와 드래그는 옮깁니다.",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "드래그하면 돌리고, 오른쪽 버튼 드래그는 옮기고, 스크롤은 확대합니다. 다른 도구에서는 Ctrl과 드래그로 돌립니다.",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "둘레를 그리거나 모서리를 차례로 클릭하세요. Enter나 두 번 클릭으로 닫습니다.",
   "Earth and stone": "흙과 돌",
   "Even out": "고르게 하기",

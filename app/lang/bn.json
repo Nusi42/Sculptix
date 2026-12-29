@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 মানে সমতল, 90 হলে বাতির চারপাশের পর্দা, 350 প্রায় পুরো সিলিন্ডার। এটি খাড়া করে প্রিন্ট হয়।",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "3D ভিউ। ঘোরাতে টানুন, জুম করতে স্ক্রল করুন; অ্যারো কী এবং প্লাস-মাইনসও কাজ করে।",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "3D ভিউ। ঘোরাতে টানুন, জুম করতে স্ক্রল করুন, সরাতে ডান বোতাম চেপে টানুন; অ্যারো কি, প্লাস ও মাইনাসও কাজ করে।",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "প্রতিটি জায়গায় আলাদা ফিলামেন্টের কয়েকটি পাতলা স্তর আপনার স্পুলের চেয়ে অনেক বেশি রং তৈরি করে। যেসব প্রিন্টার নিজে ফিলামেন্ট বদলায় তাদের জন্য।",
   "A little glue in the seams holds it for good.": "জোড়ে একটু আঠা দিলে এটি পাকাপোক্ত হয়।",
   "A variable layer height makes gentle slopes smoother.": "পরিবর্তনশীল লেয়ার উচ্চতা হালকা ঢালগুলোকে আরও মসৃণ করে।",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "কোণ থেকে কোণে টানুন। Shift যোগ করে, Alt বাদ দেয়, দুটি একসঙ্গে শুধু মিলিত অংশ রাখে; টানার সময় Shift সব বাহু সমান করে।",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "ফ্রেম বা তার হাতল টানুন। Enter ছাঁটে, Escape আগের মতো রেখে দেয়।",
   "Drag to move the light, double-click to put it back": "আলো সরাতে টানুন, ফিরিয়ে আনতে ডাবল-ক্লিক করুন",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "ঘোরাতে টানুন। যেকোনো টুলে ডান বোতাম ঘোরায়, চাকা জুম করে, আর Space চেপে টানলে সরে।",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "ঘোরাতে টানুন, সরাতে ডান বোতামে টানুন, জুম করতে স্ক্রল করুন। অন্য যেকোনো টুলে Ctrl চেপে টানলে ঘোরে।",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "চারপাশে আঁকুন, বা একের পর এক কোণে ক্লিক করুন: Enter বা ডাবল-ক্লিকে বন্ধ হয়।",
   "Earth and stone": "মাটি ও পাথর",
   "Even out": "ফাঁক সমান করুন",

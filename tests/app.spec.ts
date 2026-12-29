@@ -438,6 +438,39 @@ test("the wheel zooms to the pointer, and 0 shows all again", async ({ page }) =
   expect(errors).toEqual([]);
 });
 
+test("the mouse turns and moves the view, with a brush in hand, too", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "relief");
+  const view = page.locator("#view");
+  const look = async () => (await view.screenshot()).toString("base64");
+  const start = await look();
+  // The right button moves: the view is the same again when it is dragged back.
+  const right = async (to: [number, number], from: [number, number]) => {
+    await page.mouse.move(...(await place(page, ...from)));
+    await page.mouse.down({ button: "right" });
+    await page.mouse.move(...(await place(page, ...to)), { steps: 4 });
+    await page.mouse.up({ button: "right" });
+  };
+  await right([0.6, 0.6], [0.4, 0.4]);
+  const moved = await look();
+  expect(moved).not.toBe(start);
+  await page.keyboard.press("0");
+  await page.mouse.move(...(await place(page, 0.4, 0.4)));
+  expect(await look()).toBe(start);
+  await page.keyboard.press("b");
+  await page.keyboard.down("Control");
+  await drag(page, [0.4, 0.4], [0.6, 0.5]);
+  await page.keyboard.up("Control");
+  await expect(page.locator("#undo")).toBeDisabled();
+  await page.keyboard.press("v");
+  // What only was moved is all back with 0; what was turned is not.
+  await page.keyboard.press("0");
+  expect(await look()).not.toBe(start);
+  await page.mouse.dblclick(...(await place(page, 0.4, 0.4)));
+  await expect.poll(look).toBe(start);
+  expect(errors).toEqual([]);
+});
+
 test("a layer is renamed in the list", async ({ page }) => {
   const errors = await open(page);
   await go(page, "relief");

@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 是平面，90 適合圍在燈外的弧形屏，350 幾乎是完整的圓筒。列印時直立擺放。",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "3D 檢視。拖曳旋轉，滾輪縮放；方向鍵和加減號也可以。",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "3D 檢視。拖曳可旋轉，滾輪可縮放，按住右鍵拖曳可平移；也可使用方向鍵和加減鍵。",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "每個位置疊幾層不同線材的薄層，就能調出遠多於手邊線材捲數的顏色。適用於能自動換料的印表機。",
   "A little glue in the seams holds it for good.": "在接縫處塗一點膠水就能牢牢固定。",
   "A variable layer height makes gentle slopes smoother.": "可變層高能讓緩坡更平滑。",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "從一角拖曳到另一角。Shift 加入，Alt 去除，兩者同按保留重疊部分；拖曳時按 Shift 使各邊相等。",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "拖曳邊框或其控制點。Enter 裁切，Escape 保持原樣。",
   "Drag to move the light, double-click to put it back": "拖曳可移動光源，按兩下可還原",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "拖曳可旋轉。使用任何工具時，右鍵旋轉，滾輪縮放，按住空白鍵拖曳可平移。",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "拖曳可旋轉，按右鍵拖曳可平移，捲動可縮放。使用其他工具時，按住 Ctrl 拖曳可旋轉。",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "沿四周繪製，或逐一點擊角點：按 Enter 或按兩下即可閉合。",
   "Earth and stone": "大地與岩石",
   "Even out": "均化",

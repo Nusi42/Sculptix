@@ -1,6 +1,6 @@
 {
   "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.": "0 là phẳng, 90 là tấm chắn quanh đèn, 350 gần như trọn một hình trụ. Được in dựng đứng.",
-  "3D view. Drag to turn, scroll to zoom; arrow keys and plus and minus work too.": "Khung 3D. Kéo để xoay, cuộn để thu phóng; phím mũi tên và phím cộng, trừ cũng được.",
+  "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.": "Khung nhìn 3D. Kéo để xoay, cuộn để thu phóng, kéo bằng nút phải để di chuyển; cũng có thể dùng phím mũi tên, cộng và trừ.",
   "A few thin layers of different filaments at every place make many more colours than you have spools. For printers that change filaments by themselves.": "Vài lớp mỏng từ các nhựa khác nhau ở mỗi chỗ tạo ra nhiều màu hơn hẳn số cuộn bạn có. Dành cho máy in tự đổi nhựa.",
   "A little glue in the seams holds it for good.": "Chút keo ở mối nối sẽ giữ chắc lâu dài.",
   "A variable layer height makes gentle slopes smoother.": "Chiều cao lớp biến thiên làm dốc thoải mượt hơn.",
@@ -69,7 +69,7 @@
   "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.": "Kéo từ góc này sang góc kia. Shift thêm, Alt bớt, cả hai giữ phần chung; Shift khi kéo làm các cạnh bằng nhau.",
   "Drag the frame or its handles. Enter crops, Escape leaves it as it was.": "Kéo khung hoặc các tay nắm. Enter để cắt, Escape giữ nguyên như cũ.",
   "Drag to move the light, double-click to put it back": "Kéo để di chuyển ánh sáng, nhấp đúp để đưa về chỗ cũ",
-  "Drag to turn. With any tool the right button turns, the wheel zooms, and Space with a drag moves.": "Kéo để xoay. Với mọi công cụ, nút phải xoay, con lăn thu phóng, và phím Cách kèm kéo để dời.",
+  "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.": "Kéo để xoay, kéo bằng nút phải để dời, cuộn để thu phóng. Với mọi công cụ khác, Ctrl kèm kéo để xoay.",
   "Draw around it, or click corner after corner: Enter or a double click closes it.": "Vẽ quanh nó, hoặc nhấp từng góc: Enter hay nhấp đúp để khép lại.",
   "Earth and stone": "Đất và đá",
   "Even out": "Làm đều",
