@@ -921,6 +921,8 @@ function showLegend(): void {
 }
 
 const facts = h("div", { id: "facts", role: "status" });
+/** What is to be known about the print; the facts at the top say how much there is. */
+const notes = h("ul", { id: "notes", tabindex: -1, hidden: true });
 function showFacts(): void {
   if (!print) return;
   showBrief();
@@ -928,9 +930,26 @@ function showFacts(): void {
   const s = design();
   const pieces = built.pieces.reduce((n, p) => n + p.count, 0);
   const many = cardShown ? 1 : s.copies;
+  const toNotes = button(
+    icon("warning"),
+    () => {
+      notes.scrollIntoView({ block: "center" });
+      notes.focus({ preventScroll: true });
+    },
+    {
+      "aria-label": t("Notes: {0}", built.notes.length),
+      title: t("Notes: {0}", built.notes.length),
+    },
+  );
+  toNotes.append(String(built.notes.length));
   facts.replaceChildren(
     h("b", {}, `${built.size.map((v) => Math.round(v * 10) / 10).join(" × ")} mm`),
-    h("span", {}, t("Parts: {0}. Plates: {1}.", pieces * many, layout.plates)),
+    h(
+      "div",
+      { class: "parts" },
+      h("span", {}, t("Parts: {0}. Plates: {1}.", pieces * many, layout.plates)),
+      ...(built.notes.length > 0 ? [toNotes] : []),
+    ),
     h(
       "table",
       {},
@@ -943,21 +962,12 @@ function showFacts(): void {
         ),
       ),
     ),
-    ...(built.notes.length > 0
-      ? [
-          h(
-            "ul",
-            {},
-            ...built.notes.map((n) =>
-              h(
-                "li",
-                {},
-                t(n.text, ...n.values.map((v) => (typeof v === "string" ? pieceName(v) : v))),
-              ),
-            ),
-          ),
-        ]
-      : []),
+  );
+  notes.hidden = built.notes.length === 0;
+  notes.replaceChildren(
+    ...built.notes.map((n) =>
+      h("li", {}, t(n.text, ...n.values.map((v) => (typeof v === "string" ? pieceName(v) : v)))),
+    ),
   );
 }
 
@@ -966,7 +976,7 @@ const panels: Record<Step, HTMLElement> = {
   relief: reliefPanel(actions),
   colours: coloursPanel(actions, legend),
   object: objectPanel(),
-  print: printPanel(facts, actions),
+  print: printPanel(facts, notes, actions),
 };
 settings.setAttribute("aria-label", t("Settings"));
 settings.append(...Object.values(panels));

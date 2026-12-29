@@ -588,6 +588,55 @@ test("the reset is in the header on the narrowest phone, and its message can be 
   await context.close();
 });
 
+test("a lithophane gives back the thickness that was set before", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "object");
+  const base = page.getByRole("textbox", { name: "Thickness of the base" });
+  await base.fill("3.5");
+  await base.press("Enter");
+  await go(page, "colours");
+  await page.getByRole("button", { name: "Lithophane" }).click();
+  await expect(page.locator("#toast")).toHaveText(
+    "Thickness of the base: 0.8 mm · Depth of the relief: 2.4 mm",
+  );
+  expect((await project(page)).design.base).toBe(0.8);
+  await page.getByRole("button", { name: "Coloured areas" }).click();
+  await expect(page.locator("#toast")).toHaveText(
+    "Thickness of the base: 3.5 mm · Depth of the relief: 7 mm",
+  );
+  const { base: again, depth } = (await project(page)).design;
+  expect([again, depth]).toEqual([3.5, 7]);
+  expect(errors).toEqual([]);
+});
+
+test("a set of filaments says that it replaced the changes made by hand", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "colours");
+  const sets = page.getByLabel("Start with a set");
+  await sets.selectOption("Rainbow spool");
+  await expect(page.locator("#toast")).toBeHidden();
+  await page.getByRole("button", { name: "Filament painting" }).click();
+  await idle(page);
+  await page.getByLabel("Find the best changes").uncheck();
+  await sets.selectOption("Black, grey, white");
+  await expect(page.locator("#toast")).toContainText("Your own filament changes were replaced.");
+  expect(errors).toEqual([]);
+});
+
+test("the warnings of a print are counted at the top and lie at the end", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "object");
+  await page.getByRole("radio", { name: "Keyhole for a screw" }).check();
+  await go(page, "print");
+  const notes = page.locator("#notes");
+  await expect(notes).toContainText("to hold the keyhole");
+  const count = page.getByRole("button", { name: "Notes: 1" });
+  await count.click();
+  await expect(notes).toBeFocused();
+  await expect(notes).toBeInViewport();
+  expect(errors).toEqual([]);
+});
+
 test("a reset keeps the picture, printer and filaments, and undo takes it back", async ({
   page,
 }) => {

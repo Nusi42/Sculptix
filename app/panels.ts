@@ -1,12 +1,5 @@
 // The settings, in the order the work goes: picture, relief, colours, object, print.
-import {
-  LIMITS,
-  DEFAULTS,
-  MOST_FILAMENTS,
-  MOST_LAYERS,
-  type Design,
-  type Layer,
-} from "../engine/design.ts";
+import { LIMITS, MOST_FILAMENTS, MOST_LAYERS, type Design, type Layer } from "../engine/design.ts";
 import { guessedDistance, isChanging, plain, SETS, type Filament } from "../engine/filaments.ts";
 import { plainLayer } from "../engine/relief.ts";
 import { readNumber, typed } from "../kit/ui/controls.ts";
@@ -213,6 +206,17 @@ export function reliefPanel(a: Actions): HTMLElement {
       "layers",
       t("Layers"),
       true,
+      h(
+        "div",
+        { class: "buttons", role: "group", "aria-label": t("Split by depth") },
+        icon("split"),
+        h("span", {}, t("Split by depth")),
+        ...[2, 3, 4].map((n) =>
+          button(String(n), () => {
+            a.splitByDepth(n);
+          }),
+        ),
+      ),
       list,
       share(t("Raise"), "lift", -1, 1.5, 1),
       share(t("Strength"), "strength", 0, 3, 2),
@@ -249,22 +253,12 @@ export function reliefPanel(a: Actions): HTMLElement {
           put({ filament: Number(v) });
         },
       ),
-      h(
-        "div",
-        { class: "buttons", role: "group", "aria-label": t("Split by depth") },
-        icon("split"),
-        h("span", {}, t("Split by depth")),
-        ...[2, 3, 4].map((n) =>
-          button(String(n), () => {
-            a.splitByDepth(n);
-          }),
-        ),
-      ),
     ),
     group(
       "shape",
       t("Shape"),
       true,
+      h("div", { class: "buttons" }, does("depthmap", t("Use a depth map…"), a.openDepth)),
       iconRow(
         t("Depth from"),
         [
@@ -309,12 +303,7 @@ export function reliefPanel(a: Actions): HTMLElement {
           set({ invert });
         },
       ),
-      h(
-        "div",
-        { class: "buttons" },
-        does("depthmap", t("Use a depth map…"), a.openDepth),
-        does("restore", t("Undo all sculpting"), a.clearEdits),
-      ),
+      h("div", { class: "buttons" }, does("restore", t("Undo all sculpting"), a.clearEdits)),
     ),
   );
 }
@@ -571,13 +560,21 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
         icon(STYLE_ICONS[style]),
         () => {
           const s = d();
-          const more: Partial<Design> =
-            style === "lithophane" && s.style !== "lithophane"
-              ? { base: 0.8, depth: 2.4 }
-              : s.style === "lithophane"
-                ? { base: DEFAULTS.base, depth: DEFAULTS.depth }
-                : {};
-          set({ style, ...more });
+          const [to, from] = [style === "lithophane", s.style === "lithophane"];
+          if (to === from) {
+            set({ style });
+            return;
+          }
+          // Light shines through thin prints only; the usual thickness comes back afterwards.
+          const thick = to
+            ? { base: 0.8, depth: 2.4, solidBase: s.base, solidDepth: s.depth }
+            : { base: s.solidBase, depth: s.solidDepth };
+          set({ style, ...thick });
+          const said = [
+            [t("Thickness of the base"), thick.base],
+            [t("Depth of the relief"), thick.depth],
+          ];
+          a.say(said.map(([name, v]) => `${name}: ${v} mm`).join(" · "));
         },
         { title: text },
       );
@@ -602,7 +599,9 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       const filaments = SETS[k]?.map((f) => ({ ...f, name: t(f.name) }));
       if (!filaments) return;
       const layers = d().layers.map((l) => ({ ...l, filament: -1 }));
+      const byHand = !d().autoBands && d().style === "bands";
       set({ filaments, bodyFilament: 0, frameFilament: -1, layers, bands: [], autoBands: true });
+      if (byHand) a.say(t("Your own filament changes were replaced. Undo brings them back."));
     },
   );
   const bands = h("div", { class: "bands" });
@@ -666,10 +665,27 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
     cards,
     about,
     group(
+      "my-filaments",
+      t("My filaments"),
+      true,
+      presets,
+      filaments,
+      h(
+        "div",
+        { class: "buttons" },
+        button(t("Add a filament"), () => {
+          if (d().filaments.length < MOST_FILAMENTS)
+            set({ filaments: [...d().filaments, plain(t("Filament"), "#8a8f98")] });
+        }),
+        button(t("Test card"), a.testCard),
+        hides.mark,
+      ),
+      hides.more,
+    ),
+    group(
       "how-it-is-made",
       t("How it is made"),
       true,
-      legend,
       setting("colours", t("Colours"), 1, {
         when: () => is("areas", "bands", "layers", "nozzle"),
         far: 24,
@@ -730,6 +746,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
         },
         { when: () => !is("bands") },
       ),
+      wish,
       setting("cutOff", t("Cut off before the print"), 0.05, {
         when: changing,
         far: 20,
@@ -738,25 +755,8 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           "The colour on the spool's end decides what comes where. So much of it goes before you start.",
         ),
       }),
-      wish,
-    ),
-    group(
-      "my-filaments",
-      t("My filaments"),
-      true,
-      presets,
-      filaments,
-      h(
-        "div",
-        { class: "buttons" },
-        button(t("Add a filament"), () => {
-          if (d().filaments.length < MOST_FILAMENTS)
-            set({ filaments: [...d().filaments, plain(t("Filament"), "#8a8f98")] });
-        }),
-        button(t("Test card"), a.testCard),
-        hides.mark,
-      ),
-      hides.more,
+      // Its height follows the preview, so nothing lies below it.
+      legend,
     ),
   );
 }
@@ -857,6 +857,17 @@ export function objectPanel(): HTMLElement {
       "hang-it-or-stand-it",
       t("Hang it or stand it"),
       true,
+      // First, as it rules out what follows.
+      setting("bend", t("Bend around"), 5, {
+        unit: "°",
+        help: t(
+          "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.",
+        ),
+      }),
+      rows.shownWhen(
+        h("p", { class: "help" }, t("Bent objects are not split and have no pieces of their own.")),
+        () => !thick() && !flat(),
+      ),
       iconRow(
         t("To hang it"),
         [
@@ -886,16 +897,6 @@ export function objectPanel(): HTMLElement {
           set({ stand });
         },
         { when: flat },
-      ),
-      setting("bend", t("Bend around"), 5, {
-        unit: "°",
-        help: t(
-          "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.",
-        ),
-      }),
-      rows.shownWhen(
-        h("p", { class: "help" }, t("Bent objects are not split and have no pieces of their own.")),
-        () => !thick() && !flat(),
       ),
     ),
   );
@@ -933,7 +934,7 @@ export function printerRows(): HTMLElement {
   );
 }
 
-export function printPanel(facts: HTMLElement, a: Actions): HTMLElement {
+export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): HTMLElement {
   // It says which printer all this is for, and leads to it in the menu.
   const which = button("", a.toPrinter, { class: "to-printer" });
   const toPrinter = rows.row(
@@ -985,6 +986,17 @@ export function printPanel(facts: HTMLElement, a: Actions): HTMLElement {
           set({ apart });
         },
       ),
+      rows.onOff(
+        t("Print it upright"),
+        () => d().upright,
+        (upright) => {
+          set({ upright });
+        },
+        {
+          when: () => d().bend === 0,
+          help: t("Slower, but slopes get smoother. Best for lithophanes."),
+        },
+      ),
       rows.list(
         t("Split into tiles"),
         () => [
@@ -1033,17 +1045,8 @@ export function printPanel(facts: HTMLElement, a: Actions): HTMLElement {
         },
         { when: () => flat() && d().split !== "none" && !d().upright },
       ),
-      rows.onOff(
-        t("Print it upright"),
-        () => d().upright,
-        (upright) => {
-          set({ upright });
-        },
-        {
-          when: () => d().bend === 0,
-          help: t("Slower, but slopes get smoother. Best for lithophanes."),
-        },
-      ),
     ),
+    // They come and go with what is computed, so nothing lies below them.
+    notes,
   );
 }

@@ -21,6 +21,7 @@ export const { icon, does } = iconSet({
   flatten: { d: "M3 18l4-6h10l4 6ZM5 6h14" },
   sharpen: { d: "M3 19L9 8l3 6 3-9 6 14Z" },
   restore: { d: "M4 5v5h5M4.600 10A8 8 0 1 1 4 13M12 8v5l3 2" },
+  warning: { d: "M12 4L22 20H2ZM12 10v5M12 17v.6" },
   ramp: { d: "M3 19h18V7Z" },
   box: { d: "M4 5h16v14H4Z", dash: true },
   ellipse: { d: "M12 5c5 0 9 3.100 9 7s-4 7-9 7-9-3.100-9-7 4-7 9-7Z", dash: true },

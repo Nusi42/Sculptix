@@ -298,6 +298,9 @@ input[type="color"] {
   border-radius: 4px;
 }
 #facts {
+  /* As high as with one filament, before it is known, too. */
+  min-height: 100px;
+  align-content: start;
   display: grid;
   gap: 8px;
   margin-bottom: 12px;
@@ -318,8 +321,20 @@ input[type="color"] {
   vertical-align: -3px;
   margin-inline-end: 7px;
 }
-#facts ul {
-  margin: 0;
+/* As high with the button as without. */
+#facts .parts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+}
+#facts .parts button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#notes {
+  margin: 0 0 12px;
   padding-inline-start: 18px;
 }
 #work {

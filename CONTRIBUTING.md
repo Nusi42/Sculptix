@@ -15,6 +15,13 @@ Thank you for helping.
   [Conventional Commit](https://www.conventionalcommits.org/) of at most 72
   characters, for example `fix(frame): close the corners of arches`.
 
+## The order of the settings
+
+A control changes only what lies below it. It never moves itself, nor adds, removes or
+changes anything above: the next click would hit something else. So what rules
+others out comes first, and what follows from the computing (the legend, the warnings) comes
+last. `tests/order.spec.ts` uses every control and finds what breaks this.
+
 ## Texts and languages
 
 The source is written in English, and the English text is the key of its

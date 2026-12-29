@@ -70,6 +70,9 @@ export interface Design {
   stand: boolean;
   /** Degrees; 0 is flat. */
   bend: number;
+  /** What a lithophane has put aside: the thickness of the base and the depth of the relief. */
+  solidBase: number;
+  solidDepth: number;
   // The colours
   style: Choice<"style">;
   filaments: Filament[];
@@ -136,6 +139,8 @@ export const DEFAULTS: Design = {
   magnetDepth: 2,
   stand: false,
   bend: 0,
+  solidBase: 2,
+  solidDepth: 7,
   style: "one",
   filaments: [plain("Stone", "#cfc8bb", 4), ...SETS["Black, grey, white"]],
   bodyFilament: 0,
@@ -186,6 +191,8 @@ export const LIMITS = {
   magnetWidth: [2, 30],
   magnetDepth: [0.6, 10],
   bend: [0, 350],
+  solidBase: [0.4, 20],
+  solidDepth: [0.4, 60],
   bodyFilament: [0, 15],
   colours: [2, 48],
   speck: [0, 20],
