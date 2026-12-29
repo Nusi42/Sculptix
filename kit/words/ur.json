@@ -1,0 +1,21 @@
+{
+  "Undo": "واپس لیں",
+  "Redo": "دوبارہ کریں",
+  "Open": "کھولیں",
+  "Save": "محفوظ کریں",
+  "Menu": "مینو",
+  "Close": "بند کریں",
+  "About": "تعارف",
+  "Settings": "ترتیبات",
+  "Language": "زبان",
+  "Colours: like the system": "رنگ: سسٹم کے مطابق",
+  "Colours: light": "رنگ: ہلکے",
+  "Colours: dark": "رنگ: گہرے",
+  "Version {0}": "ورژن {0}",
+  "Made by {0}": "تخلیق: {0}",
+  "Source code and help": "سورس کوڈ اور مدد",
+  "Help: {0}": "مدد: {0}",
+  "This was too much for the browser. A smaller or coarser print may work.": "یہ براؤزر کے لیے بہت زیادہ تھا۔ شاید چھوٹا یا موٹا پرنٹ چل جائے۔",
+  "This is not an STL file, or it is damaged.": "یہ STL فائل نہیں ہے، یا خراب ہے۔",
+  "This file is damaged or of another kind.": "یہ فائل خراب ہے یا کسی اور قسم کی ہے۔"
+}

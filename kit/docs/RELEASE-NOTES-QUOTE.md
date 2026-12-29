@@ -2,7 +2,7 @@
 
 Close the `v$TARGET_VERSION` entry of `HISTORY.md` with one movie quote: a small thank-you for whoever read the whole entry. This is a non-interactive automation run; do not ask for confirmation.
 
-The script that invokes you is `scripts/release/run-release-notes-catchup.ps1`. It runs you after the entry is written, so the bullets are final: read them, do not change them.
+The script that invokes you is `kit/tools/release/run-release-notes-catchup.ps1`. It runs you after the entry is written, so the bullets are final: read them, do not change them.
 
 ## Inputs (env vars)
 

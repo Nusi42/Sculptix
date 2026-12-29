@@ -1,0 +1,2 @@
+#!/bin/sh
+node kit/tools/check-clean.mjs --message "$1" && exec node kit/tools/check-commit-msg.mjs "$1"

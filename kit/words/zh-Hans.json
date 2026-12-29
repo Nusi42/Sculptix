@@ -1,0 +1,21 @@
+{
+  "Undo": "撤销",
+  "Redo": "重做",
+  "Open": "打开",
+  "Save": "保存",
+  "Menu": "菜单",
+  "Close": "关闭",
+  "About": "关于",
+  "Settings": "设置",
+  "Language": "语言",
+  "Colours: like the system": "配色：跟随系统",
+  "Colours: light": "配色：浅色",
+  "Colours: dark": "配色：深色",
+  "Version {0}": "版本 {0}",
+  "Made by {0}": "作者：{0}",
+  "Source code and help": "源代码与帮助",
+  "Help: {0}": "帮助：{0}",
+  "This was too much for the browser. A smaller or coarser print may work.": "超出了浏览器的处理能力。缩小尺寸或降低精细度或许可行。",
+  "This is not an STL file, or it is damaged.": "这不是 STL 文件，或文件已损坏。",
+  "This file is damaged or of another kind.": "文件已损坏或类型不对。"
+}

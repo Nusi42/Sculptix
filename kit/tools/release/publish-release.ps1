@@ -11,7 +11,7 @@
       2. pushes the branch with its tags to the GitHub remote,
       3. creates the `vX.Y.Z` GitHub release on that tag, with the version's
          HISTORY.md entry (as of the release commit) as its text and
-         the page attached as Sculptix.html,
+         the page attached as <name>.html,
       4. puts the website's folder on the branch GitHub Pages serves.
 
     Every step accepts work already done, so a re-run after a failure goes on
@@ -58,7 +58,6 @@ $ErrorActionPreference = "Stop"
 # with the console's code page and a quote's typographic marks turn to mojibake.
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-$root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . (Join-Path $PSScriptRoot "release-common.ps1")
 $releasesDir = Join-Path $root "releases"
 
@@ -85,7 +84,7 @@ function Publish-Website {
     }
     if ($LASTEXITCODE -ne 0) { throw "could not read $PagesBranch from $Remote" }
 
-    $work = Join-Path ([System.IO.Path]::GetTempPath()) ("Sculptix-website-" + [guid]::NewGuid())
+    $work = Join-Path ([System.IO.Path]::GetTempPath()) ("$AppName-website-" + [guid]::NewGuid())
     New-Item -ItemType Directory -Path $work | Out-Null
     $env:GIT_INDEX_FILE = Join-Path $work "index"
     try {
@@ -143,7 +142,8 @@ $Version = $manifest.version
 $tag = "v$Version"
 $commit = $manifest.commit
 $page = Join-Path $releasesDir $manifest.page
-$site = Join-Path $releasesDir $manifest.site
+# A release of before the website had a folder of its own has none.
+$site = if ($manifest.PSObject.Properties["site"]) { Join-Path $releasesDir $manifest.site } else { $null }
 
 # ---------------------------------------------------------------------------
 # Check everything before changing anything.
@@ -165,6 +165,7 @@ if (-not $notes) { throw "HISTORY.md has no '## $tag' entry in the release commi
 $repo = $null
 if (-not $NoGitHubRelease) {
     if (-not (Test-Path $page)) { throw "page not found: $page" }
+    if (-not $site) { throw "the build of v$Version has no website folder - build it again" }
     if (-not (Test-Path (Join-Path $site "index.html"))) { throw "website not found: $site" }
     if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw "gh (GitHub CLI) is not installed - or pass -NoGitHubRelease" }
     if (-not (Test-NativeSucceeds gh auth status)) { throw "gh is not logged in - run: gh auth login" }
@@ -177,11 +178,11 @@ if (-not $NoGitHubRelease) {
     # What is uploaded passes the privacy scan (docs/releasing.md, "The
     # privacy scan"): the page and the release text. release:win scanned the
     # page it built; this refuses a file put in releases/ by any other way, and notes that name this machine.
-    $scanDir = Join-Path ([System.IO.Path]::GetTempPath()) ("Sculptix-publish-" + [guid]::NewGuid())
+    $scanDir = Join-Path ([System.IO.Path]::GetTempPath()) ("$AppName-publish-" + [guid]::NewGuid())
     New-Item -ItemType Directory -Path $scanDir | Out-Null
     try {
         [System.IO.File]::WriteAllText((Join-Path $scanDir "release-notes.md"), $notes, (New-Object System.Text.UTF8Encoding($false)))
-        & node (Join-Path $root "scripts\check-shipped.mjs") $page $site (Join-Path $scanDir "release-notes.md")
+        & node (Join-Path $Tools "check-shipped.mjs") $page $site (Join-Path $scanDir "release-notes.md")
         if ($LASTEXITCODE -ne 0) { throw "the privacy scan found this machine's values in what would be published - nothing was published" }
     }
     finally { Remove-Item $scanDir -Recurse -Force -ErrorAction SilentlyContinue }
@@ -214,14 +215,14 @@ if (-not $Yes) {
 # ---------------------------------------------------------------------------
 
 if (-not $tagged) {
-    Invoke-GitChecked -C $root tag -a $tag $commit -m "Sculptix $Version"
+    Invoke-GitChecked -C $root tag -a $tag $commit -m "$AppName $Version"
     Write-Host "tagged $tag"
 }
 
 Invoke-GitChecked -C $root push $Remote $Branch --follow-tags
 
 if ($repo -and -not $releaseExists) {
-    $upload = Join-Path ([System.IO.Path]::GetTempPath()) ("Sculptix-upload-" + [guid]::NewGuid())
+    $upload = Join-Path ([System.IO.Path]::GetTempPath()) ("$AppName-upload-" + [guid]::NewGuid())
     New-Item -ItemType Directory -Path $upload | Out-Null
     $notesFile = Join-Path $upload "notes.md"
     $asset = Join-Path $upload $PublicPageName
@@ -229,7 +230,7 @@ if ($repo -and -not $releaseExists) {
         Copy-Item -LiteralPath $page -Destination $asset
         [System.IO.File]::WriteAllText($notesFile, $notes, (New-Object System.Text.UTF8Encoding($false)))
         # --verify-tag: the release is made on the pushed tag; gh never makes one of its own.
-        & gh release create $tag $asset -R $repo --verify-tag --title "Sculptix $Version" --notes-file $notesFile
+        & gh release create $tag $asset -R $repo --verify-tag --title "$AppName $Version" --notes-file $notesFile
         if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
     }
     finally { Remove-Item $upload -Recurse -Force -ErrorAction SilentlyContinue }

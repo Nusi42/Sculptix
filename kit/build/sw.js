@@ -1,5 +1,9 @@
 // Keeps the last page for visits without a network. With one, the newest page is used.
-const CACHE = "Sculptix";
+// oneFile() in one-file.ts fills in the two names. The cache is only this program's:
+// others share the address, so no other cache is touched.
+const CACHE = "{{name}}";
+/** Files below this folder never change: a new one has a new name. Empty for none. */
+const LASTING = "{{lasting}}";
 
 const keep = async (request, answer) => (await caches.open(CACHE)).put(request, answer);
 
@@ -13,10 +17,11 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(self.clients.claim());
 });
 
-/** An AI file is called `name.version.z`: the older versions of this one go. */
+/** A lasting file is called `name.version.z`: the older versions of this one go. */
 const dropOlder = async (url) => {
-  const name = /^.*\/ai\/[^./]+\./.exec(url)?.[0];
-  if (name === undefined) return;
+  const from = LASTING === "" ? -1 : url.lastIndexOf(LASTING);
+  if (from === -1) return;
+  const name = url.slice(0, url.indexOf(".", from) + 1);
   const cache = await caches.open(CACHE);
   for (const old of await cache.keys())
     if (old.url.startsWith(name) && old.url !== url) await cache.delete(old);
@@ -35,8 +40,7 @@ const fetched = (request) =>
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
-  // The AI's files are large, and a new one has a new name: once is enough.
-  if (url.pathname.includes("/ai/")) {
+  if (LASTING !== "" && url.pathname.includes(LASTING)) {
     e.respondWith(caches.match(e.request).then((kept) => kept ?? fetched(e.request)));
     return;
   }

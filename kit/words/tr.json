@@ -1,0 +1,21 @@
+{
+  "Undo": "Geri al",
+  "Redo": "Yinele",
+  "Open": "Aç",
+  "Save": "Kaydet",
+  "Menu": "Menü",
+  "Close": "Kapat",
+  "About": "Hakkında",
+  "Settings": "Ayarlar",
+  "Language": "Dil",
+  "Colours: like the system": "Renkler: sistemdeki gibi",
+  "Colours: light": "Renkler: açık",
+  "Colours: dark": "Renkler: koyu",
+  "Version {0}": "Sürüm {0}",
+  "Made by {0}": "Yapan: {0}",
+  "Source code and help": "Kaynak kodu ve yardım",
+  "Help: {0}": "Yardım: {0}",
+  "This was too much for the browser. A smaller or coarser print may work.": "Bu, tarayıcı için fazla geldi. Daha küçük veya daha kaba bir baskı olabilir.",
+  "This is not an STL file, or it is damaged.": "Bu bir STL dosyası değil ya da dosya bozuk.",
+  "This file is damaged or of another kind.": "Bu dosya hasarlı veya başka bir türde."
+}

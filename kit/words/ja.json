@@ -1,0 +1,21 @@
+{
+  "Undo": "元に戻す",
+  "Redo": "やり直す",
+  "Open": "開く",
+  "Save": "保存",
+  "Menu": "メニュー",
+  "Close": "閉じる",
+  "About": "このアプリについて",
+  "Settings": "設定",
+  "Language": "言語",
+  "Colours: like the system": "配色：システムに合わせる",
+  "Colours: light": "配色：ライト",
+  "Colours: dark": "配色：ダーク",
+  "Version {0}": "バージョン {0}",
+  "Made by {0}": "作者：{0}",
+  "Source code and help": "ソースコードとヘルプ",
+  "Help: {0}": "ヘルプ：{0}",
+  "This was too much for the browser. A smaller or coarser print may work.": "ブラウザーの処理能力を超えました。小さくするか粗くすれば印刷データを作れる可能性があります。",
+  "This is not an STL file, or it is damaged.": "STLファイルではないか、ファイルが壊れています。",
+  "This file is damaged or of another kind.": "ファイルが壊れているか、種類が違います。"
+}

@@ -1,7 +1,7 @@
 // The scenes of the README's animations, played on the built page.
 import { test, type Page } from "@playwright/test";
 import { pathToFileURL } from "node:url";
-import { Recorder } from "./recorder.ts";
+import { Recorder } from "../../kit/readme/recorder.ts";
 
 async function open(page: Page, file = "dist/site/index.html"): Promise<Recorder> {
   await page.goto(pathToFileURL(file).href);
@@ -10,7 +10,7 @@ async function open(page: Page, file = "dist/site/index.html"): Promise<Recorder
     undefined,
     { timeout: 40_000 },
   );
-  return new Recorder(page);
+  return new Recorder(page, { ready: "body:not([data-busy])", begins: 500, view: 860 });
 }
 const step = (page: Page, name: string) => page.locator(`[data-step=${name}]`);
 const tool = (page: Page, name: string) => page.locator(`[data-tool=${name}]`);

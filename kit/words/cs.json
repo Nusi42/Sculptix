@@ -1,0 +1,21 @@
+{
+  "Undo": "Zpět",
+  "Redo": "Znovu",
+  "Open": "Otevřít",
+  "Save": "Uložit",
+  "Menu": "Nabídka",
+  "Close": "Zavřít",
+  "About": "O programu",
+  "Settings": "Nastavení",
+  "Language": "Jazyk",
+  "Colours: like the system": "Barvy: podle systému",
+  "Colours: light": "Barvy: světlé",
+  "Colours: dark": "Barvy: tmavé",
+  "Version {0}": "Verze {0}",
+  "Made by {0}": "Autor: {0}",
+  "Source code and help": "Zdrojový kód a nápověda",
+  "Help: {0}": "Nápověda: {0}",
+  "This was too much for the browser. A smaller or coarser print may work.": "Na prohlížeč to bylo příliš. Menší nebo hrubší výtisk může fungovat.",
+  "This is not an STL file, or it is damaged.": "Toto není soubor STL, nebo je poškozený.",
+  "This file is damaged or of another kind.": "Tento soubor je poškozený nebo jiného druhu."
+}

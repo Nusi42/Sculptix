@@ -1,0 +1,21 @@
+{
+  "Undo": "Ångra",
+  "Redo": "Gör om",
+  "Open": "Öppna",
+  "Save": "Spara",
+  "Menu": "Meny",
+  "Close": "Stäng",
+  "About": "Om",
+  "Settings": "Inställningar",
+  "Language": "Språk",
+  "Colours: like the system": "Färger: som systemet",
+  "Colours: light": "Färger: ljusa",
+  "Colours: dark": "Färger: mörka",
+  "Version {0}": "Version {0}",
+  "Made by {0}": "Gjord av {0}",
+  "Source code and help": "Källkod och hjälp",
+  "Help: {0}": "Hjälp: {0}",
+  "This was too much for the browser. A smaller or coarser print may work.": "Det blev för mycket för webbläsaren. En mindre eller grövre utskrift kan fungera.",
+  "This is not an STL file, or it is damaged.": "Det här är ingen STL-fil, eller så är den skadad.",
+  "This file is damaged or of another kind.": "Den här filen är skadad eller av annat slag."
+}

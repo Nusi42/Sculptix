@@ -14,6 +14,18 @@
     `powershell`), so nothing here may use 7-only syntax.
 #>
 
+# kit/tools/release -> the repository's root.
+$root = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
+$Tools = Split-Path $PSScriptRoot -Parent
+
+# The settings of this repository, read and checked by lib/config.mjs.
+$KitConfig = & node (Join-Path $Tools "print-config.mjs")
+if ($LASTEXITCODE -ne 0) { throw "kit.config.json cannot be used" }
+$KitConfig = $KitConfig | ConvertFrom-Json
+if (-not $KitConfig.PSObject.Properties["release"]) { throw "kit.config.json has no 'release': say how this program is released (kit/tools/lib/config.mjs)" }
+$AppName = $KitConfig.name
+$ReleaseConfig = $KitConfig.release
+
 # git is native: a failure is an exit code, never an exception.
 function Invoke-GitChecked {
     & git @args
@@ -47,7 +59,7 @@ function Assert-TagFree([string]$Dir, [string]$Tag) {
 
 # The one spelling of the manifest's file name.
 function Get-ReleaseManifestName([string]$Version) {
-    return "Sculptix_${Version}.release.json"
+    return "${AppName}_${Version}.release.json"
 }
 function Get-ReleaseManifestPath([string]$ReleasesDir, [string]$Version) {
     return (Join-Path $ReleasesDir (Get-ReleaseManifestName $Version))
@@ -55,17 +67,17 @@ function Get-ReleaseManifestPath([string]$ReleasesDir, [string]$Version) {
 
 # The one spelling of the built page's file name in releases/.
 function Get-PageName([string]$Version) {
-    return "Sculptix_${Version}.html"
+    return "${AppName}_${Version}.html"
 }
 
 # The folder of the website of a version in releases/.
 function Get-SiteName([string]$Version) {
-    return "Sculptix_${Version}.site"
+    return "${AppName}_${Version}.site"
 }
 
 # The page's name on GitHub, the same for every release, so that
-# releases/latest/download/Sculptix.html always leads to the newest.
-$PublicPageName = "Sculptix.html"
+# releases/latest/download/<name>.html always leads to the newest.
+$PublicPageName = "$AppName.html"
 
 # The files in $Dir that carry a released version (x.y.z) in the name $Pattern
 # spells for the version '*' (`Get-PageName '*'`): each with its Version

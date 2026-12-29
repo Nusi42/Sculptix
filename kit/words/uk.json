@@ -1,0 +1,21 @@
+{
+  "Undo": "Скасувати",
+  "Redo": "Повторити",
+  "Open": "Відкрити",
+  "Save": "Зберегти",
+  "Menu": "Меню",
+  "Close": "Закрити",
+  "About": "Про програму",
+  "Settings": "Налаштування",
+  "Language": "Мова",
+  "Colours: like the system": "Кольори: як у системі",
+  "Colours: light": "Кольори: світлі",
+  "Colours: dark": "Кольори: темні",
+  "Version {0}": "Версія {0}",
+  "Made by {0}": "Автор: {0}",
+  "Source code and help": "Вихідний код і довідка",
+  "Help: {0}": "Довідка: {0}",
+  "This was too much for the browser. A smaller or coarser print may work.": "Для браузера це забагато. Може вийти менший або грубіший друк.",
+  "This is not an STL file, or it is damaged.": "Це не файл STL, або його пошкоджено.",
+  "This file is damaged or of another kind.": "Цей файл пошкоджений або іншого типу."
+}

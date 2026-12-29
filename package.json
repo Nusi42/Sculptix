@@ -13,16 +13,16 @@
     "check:static": "tsc --noEmit && eslint . && prettier --check .",
     "check:version": "node kit/tools/check-version.mjs",
     "check:clean": "node kit/tools/check-clean.mjs --all",
-    "check:shipped": "node scripts/check-shipped.mjs",
+    "check:shipped": "node kit/tools/check-shipped.mjs",
     "format": "prettier --write .",
     "test": "node --test \"{engine,tests}/*.test.ts\" \"scripts/test/*.test.mjs\"",
     "test:app": "vite build && playwright test",
     "models": "node scripts/models.mjs",
     "readme:media": "vite build && playwright test --config tests/readme/playwright.config.ts",
-    "release-notes:catchup": "powershell -ExecutionPolicy Bypass -File scripts/release/run-release-notes-catchup.ps1",
-    "release:win": "powershell -ExecutionPolicy Bypass -File scripts/release/release-win.ps1",
-    "release:win-dev": "powershell -ExecutionPolicy Bypass -File scripts/release/release-win-dev.ps1",
-    "release:publish": "powershell -ExecutionPolicy Bypass -File scripts/release/publish-release.ps1"
+    "release-notes:catchup": "powershell -ExecutionPolicy Bypass -File kit/tools/release/run-release-notes-catchup.ps1",
+    "release:win": "powershell -ExecutionPolicy Bypass -File kit/tools/release/release-win.ps1",
+    "release:win-dev": "powershell -ExecutionPolicy Bypass -File kit/tools/release/release-win-dev.ps1",
+    "release:publish": "powershell -ExecutionPolicy Bypass -File kit/tools/release/publish-release.ps1"
   },
   "dependencies": {
     "manifold-3d": "4.0.0",

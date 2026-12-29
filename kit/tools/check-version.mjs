@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 // Version guard: the version lives in package.json, and package-lock.json
 // must record the same one. In a program that uses the kit its copy must be as
-// it was made, too: a release runs this guard even where it leaves tests out.
+// it was made and fit the program (lib/fit.mjs): a release runs this guard even where it leaves tests out.
 //
 //   node kit/tools/check-version.mjs   (also `npm run check:version`)
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { MESSAGES } from "../messages.ts";
 import { faults } from "../sums.mjs";
+import { LANGUAGES } from "../ui/lang.ts";
 import { ROOT } from "./lib/config.mjs";
+import { misfits } from "./lib/fit.mjs";
 
 const read = (name) => JSON.parse(readFileSync(join(ROOT, name), "utf8"));
 const { version } = read("package.json");
@@ -26,9 +29,17 @@ if (recorded.some((v) => v !== version)) {
 const kit = join(import.meta.dirname, "..");
 // The kit's own repository has the files, but no list of them.
 if (existsSync(join(ROOT, "kit"))) {
-  const wrong = faults(kit);
+  const changed = faults(kit).map((line) => `the copy of the kit was changed: ${line}`);
+  const wrong = [
+    ...changed,
+    ...misfits(ROOT, {
+      gone: JSON.parse(readFileSync(join(kit, "names.json"), "utf8")).gone,
+      messages: MESSAGES,
+      languages: LANGUAGES.map(([code]) => code),
+    }),
+  ];
   if (wrong.length > 0) {
-    console.error(`version guard: the copy of the kit was changed:\n  ${wrong.join("\n  ")}`);
+    console.error(`version guard: the program and its kit do not fit:\n  ${wrong.join("\n  ")}`);
     process.exit(1);
   }
 }

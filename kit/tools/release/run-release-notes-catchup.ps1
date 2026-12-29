@@ -8,8 +8,8 @@
   the newest tagged release without a `## vX.Y.Z` entry (every one with
   -All), and for the version in package.json (the release to come), Claude
   reads the commits since the previous tag and writes the entry
-  (docs/CREATE-RELEASE-NOTES.md). A last pass ends each entry with one movie
-  quote that fits it (docs/RELEASE-NOTES-QUOTE.md); -NoQuote skips it.
+  (kit/docs/CREATE-RELEASE-NOTES.md). A last pass ends each entry with one movie
+  quote that fits it (kit/docs/RELEASE-NOTES-QUOTE.md); -NoQuote skips it.
 
   Claude never commits. Review HISTORY.md and commit it yourself.
 
@@ -33,7 +33,7 @@
   npm run release-notes:catchup
 
 .EXAMPLE
-  npm run release-notes:catchup -- -Note "Lead with the solid for printing."
+  npm run release-notes:catchup -- -Note "Lead with the new lids."
 #>
 
 [CmdletBinding()]
@@ -51,12 +51,13 @@ $ErrorActionPreference = 'Stop'
 # and every dash, quote mark and emoji of a prompt would arrive as '?'.
 $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
-$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 . (Join-Path $PSScriptRoot 'version.ps1')
 . (Join-Path $PSScriptRoot 'release-common.ps1')
+$RepoRoot = $root
+$Docs = Join-Path (Split-Path $Tools -Parent) 'docs'
 $HistoryPath = Join-Path $RepoRoot 'HISTORY.md'
-$PromptMain = Join-Path $RepoRoot 'docs\CREATE-RELEASE-NOTES.md'
-$PromptQuote = Join-Path $RepoRoot 'docs\RELEASE-NOTES-QUOTE.md'
+$PromptMain = Join-Path $Docs 'CREATE-RELEASE-NOTES.md'
+$PromptQuote = Join-Path $Docs 'RELEASE-NOTES-QUOTE.md'
 $Model = if ($null -ne $env:RELEASE_NOTES_MODEL) { $env:RELEASE_NOTES_MODEL } else { 'sonnet' }
 if ($env:RELEASE_NOTES_QUOTE -eq '0') { $NoQuote = $true }
 if (-not $Date) { $Date = (Get-Date).ToString('yyyy-MM-dd') }
@@ -74,7 +75,8 @@ function Test-HasEntry([string]$Version) {
 # prompt is past any command-line length limit). $EnvVars are set for the
 # child only.
 function Invoke-Claude([string]$PromptPath, [string]$Context, [hashtable]$EnvVars) {
-  $parts = @((Get-Content $PromptPath -Raw -Encoding UTF8), '', '---', 'Context for this run:', $Context)
+  $prompt = (Get-Content $PromptPath -Raw -Encoding UTF8).Replace('{{reader}}', $ReleaseConfig.notes.reader).Replace('{{words}}', $ReleaseConfig.notes.words)
+  $parts = @($prompt, '', '---', 'Context for this run:', $Context)
   if ($Note) { $parts += @('', '---', 'Additional instruction from the maintainer for this run:', $Note) }
   $claudeArgs = @('-p')
   if ($Model) { $claudeArgs += @('--model', $Model) }
@@ -97,7 +99,7 @@ function Invoke-Claude([string]$PromptPath, [string]$Context, [hashtable]$EnvVar
 function Write-Entry([string]$Version, [string]$Range, [string]$Status, [string]$EntryDate) {
   Write-Host "`n=== v$Version ($Status, $Range) ===" -ForegroundColor Cyan
   if (-not (Test-Path $HistoryPath)) {
-    $head = "# Sculptix Release History`nDISCLAIMER: These release notes are AI generated and might contain incorrect statements.`n"
+    $head = "# $AppName Release History`nDISCLAIMER: These release notes are AI generated and might contain incorrect statements.`n"
     [System.IO.File]::WriteAllText($HistoryPath, $head, (New-Object System.Text.UTF8Encoding($false)))
   }
   $context = @(

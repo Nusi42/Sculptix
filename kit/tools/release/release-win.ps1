@@ -3,9 +3,9 @@
     Cuts a release: version, gates, build, privacy scan, drop, bump.
 
 .DESCRIPTION
-    Produces the program, one HTML file with everything in it (the AI and the
-    licences too), and the website, a folder with the same page and the AI's
-    files beside it, and drops both into `releases/` under their version.
+    Produces the program, one HTML file with everything in it, and the website,
+    a folder with the page and what lies beside it there (`site` in
+    kit.config.json), and drops both into `releases/` under their version.
 
     A RELEASE BUILDS FROM ZERO: `dist/` is removed, then `npm ci`, so what ships
     is built from the commit and never from whatever an incremental tree was
@@ -44,8 +44,6 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-# scripts/release -> scripts -> repo root.
-$root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . (Join-Path $PSScriptRoot "version.ps1")
 . (Join-Path $PSScriptRoot "release-common.ps1")
 
@@ -119,7 +117,7 @@ else {
     $startCommit = [string](& git -C $root rev-parse HEAD)
 }
 
-Write-Host "Sculptix $(if ($DevBuild) { 'dev build' } else { 'release' }): $origVersion -> v$buildVersion" -ForegroundColor Green
+Write-Host "$AppName $(if ($DevBuild) { 'dev build' } else { 'release' }): $origVersion -> v$buildVersion" -ForegroundColor Green
 
 $runTests = $false
 if (-not $DevBuild -and -not $SkipTests) { $runTests = Read-RunTestsAnswer }
@@ -143,12 +141,12 @@ try {
         if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }
         Invoke-Gate "npm ci" { & npm ci }
     }
-    # Downloads what is missing, and holds every file to its sum.
-    Invoke-Gate "The AI's files" { & npm run models }
+    # What this program needs before it is built (`before` in kit.config.json).
+    foreach ($script in $ReleaseConfig.before) { Invoke-Gate "npm run $script" { & npm run $script } }
 
     # Phase 2: gates. Static first: a typo fails in seconds.
-    Invoke-Gate "Version guard (one version, from package.json)" { & node kit\tools\check-version.mjs }
-    Invoke-Gate "Commit guard (no foreign files, private data or secrets)" { & node kit\tools\check-clean.mjs --all }
+    Invoke-Gate "Version guard (one version, from package.json)" { & node (Join-Path $Tools "check-version.mjs") }
+    Invoke-Gate "Commit guard (no foreign files, private data or secrets)" { & node (Join-Path $Tools "check-clean.mjs") --all }
     # The one list of checks is `check` in package.json: a check added there
     # holds a release too.
     if ($runTests) { Invoke-Gate "npm run check" { & npm run check } }
@@ -157,11 +155,11 @@ try {
     Invoke-Gate "Building the page" { & npm run build }
     $page = Join-Path $root "dist\index.html"
     if (-not (Test-Path $page)) { throw "the built page is not at $page" }
-    $site = Join-Path $root "dist\site"
-    if (-not (Test-Path (Join-Path $site "ai"))) { throw "the built website is not at $site" }
+    $site = Join-Path $root $ReleaseConfig.site
+    if (-not (Test-Path (Join-Path $site "index.html"))) { throw "the built website is not at $site" }
 
     # Phase 4: the privacy scan of what ships. A finding stops the release.
-    Invoke-Gate "Privacy scan (nothing of this machine in what ships)" { & node scripts\check-shipped.mjs $page $site }
+    Invoke-Gate "Privacy scan (nothing of this machine in what ships)" { & node (Join-Path $Tools "check-shipped.mjs") $page $site }
 
     # The run takes minutes. What was edited or committed meanwhile may be in
     # the page or not, so no commit could stand for it.
@@ -207,7 +205,7 @@ if (-not $DevBuild) {
     Invoke-GitChecked -C $root add -u
     Invoke-GitChecked -C $root commit -q --allow-empty -m "chore(release): $buildVersion"
     $releaseCommit = [string](& git -C $root rev-parse HEAD)
-    Invoke-GitChecked -C $root tag -a "v$buildVersion" $releaseCommit -m "Sculptix $buildVersion"
+    Invoke-GitChecked -C $root tag -a "v$buildVersion" $releaseCommit -m "$AppName $buildVersion"
 
     # The hand-over to publish-release.ps1. Before the bump: the release is
     # whole here, and a bump that fails must not keep it from being published.
@@ -217,7 +215,7 @@ if (-not $DevBuild) {
     $next = Get-NextDevVersion -ReleaseVersion $buildVersion -Bump $Bump
     Write-Step "Next development version: $next"
     Set-AppVersion -Root $root -Version $next
-    & node (Join-Path $root "kit\tools\check-version.mjs")
+    & node (Join-Path $Tools "check-version.mjs")
     if ($LASTEXITCODE -ne 0) { throw "version guard failed after the bump - fix package.json by hand" }
     Invoke-GitChecked -C $root add -u
     Invoke-GitChecked -C $root commit -q -m "chore(release): start $next"

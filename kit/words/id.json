@@ -1,0 +1,21 @@
+{
+  "Undo": "Urungkan",
+  "Redo": "Ulangi",
+  "Open": "Buka",
+  "Save": "Simpan",
+  "Menu": "Menu",
+  "Close": "Tutup",
+  "About": "Tentang",
+  "Settings": "Pengaturan",
+  "Language": "Bahasa",
+  "Colours: like the system": "Warna: ikuti sistem",
+  "Colours: light": "Warna: terang",
+  "Colours: dark": "Warna: gelap",
+  "Version {0}": "Versi {0}",
+  "Made by {0}": "Dibuat oleh {0}",
+  "Source code and help": "Kode sumber dan bantuan",
+  "Help: {0}": "Bantuan: {0}",
+  "This was too much for the browser. A smaller or coarser print may work.": "Ini terlalu berat untuk browser. Cetakan lebih kecil atau lebih kasar mungkin bisa.",
+  "This is not an STL file, or it is damaged.": "Ini bukan file STL, atau filenya rusak.",
+  "This file is damaged or of another kind.": "File ini rusak atau jenisnya lain."
+}

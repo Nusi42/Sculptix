@@ -1,26 +1,28 @@
 // The release privacy scanner (docs/releasing.md, "The privacy scan"):
 // searches shipped files for this machine's own values (the home folder, the
 // Windows user name, the checkout, the temp and cloud-sync folders) and for
-// the private patterns (kit/tools/lib/private-patterns.mjs).
+// the private patterns (lib/private-patterns.mjs).
 //
 // Every file is read byte for byte and searched as UTF-8 and as UTF-16LE.
 // A zip is unpacked (nested too), and so is a base64 `data:` URI.
-// The AI's files (`*.z`, and packed in the page) are unpacked, too. In millions
-// of random letters a short pattern turns up by chance, so a file that is
-// byte for byte one of the public ones in scripts/models.json passes unread.
+// Packed files (`*.z`, and as `<script type="text/plain" data-…="name.z">` in the
+// page) are unpacked, too. In millions of random letters a short pattern turns
+// up by chance, so a file that is byte for byte a public one of the list
+// `pinned` in kit.config.json passes unread.
 //
 // A finding names the file, the byte offset and the KIND of value, never the
 // value. The public GitHub account and the creator's public name
-// (kit/tools/lib/identity.mjs) are allowed.
+// (lib/identity.mjs) are allowed.
 //
-// Tests: scripts/test/ship-scan.test.mjs.
+// Tests: ship-scan.test.mjs.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 
-import { MIN_PATH_LENGTH, spellings } from "../../kit/tools/lib/machine-paths.mjs";
-import { COMMIT_IDENTITY, CREATOR } from "../../kit/tools/lib/identity.mjs";
+import { CONFIG, ROOT } from "./config.mjs";
+import { MIN_PATH_LENGTH, spellings } from "./machine-paths.mjs";
+import { COMMIT_IDENTITY, CREATOR } from "./identity.mjs";
 
 /**
  * @typedef {{ kind: string, path: string, real?: string }} MachinePath
@@ -33,9 +35,11 @@ export const ALLOWED = Object.freeze([COMMIT_IDENTITY.email, COMMIT_IDENTITY.nam
 
 /** The hashes of the public files that need no scan. */
 const PINNED = new Set(
-  Object.values(
-    JSON.parse(fs.readFileSync(new URL("../models.json", import.meta.url), "utf8")),
-  ).map((m) => m.sha256),
+  CONFIG.release?.pinned === undefined
+    ? []
+    : Object.values(
+        JSON.parse(fs.readFileSync(path.join(ROOT, CONFIG.release.pinned), "utf8")),
+      ).map((m) => m.sha256),
 );
 
 /** ASCII lower case of every byte; other bytes stay. */
@@ -246,7 +250,7 @@ export function dataUris(buf) {
 }
 
 /**
- * The AI's files packed in a page, and the page without them. A block that is
+ * The files packed in a page, and the page without them. A block that is
  * not plain base64 stays in the page and is searched there.
  *
  * @param {Buffer} buf
@@ -255,17 +259,18 @@ export function dataUris(buf) {
 export function packedBlocks(buf) {
   const blocks = [];
   let rest = buf;
-  const START = Buffer.from('<script type="text/plain" data-ai="');
+  const START = Buffer.from('<script type="text/plain" data-');
   for (let at = buf.indexOf(START); at !== -1; at = buf.indexOf(START, at + 1)) {
-    const open = buf.indexOf('">', at + START.length);
+    const named = buf.indexOf('="', at + START.length) + 2;
+    const open = buf.indexOf('">', named);
     const close = buf.indexOf("</script>", at);
-    if (open === -1 || close < open) break;
+    if (named === 1 || open === -1 || close < open) break;
     const text = buf.toString("latin1", open + 2, close);
     const data = Buffer.from(text, "base64");
     if (data.toString("base64") !== text) continue;
     if (rest === buf) rest = Buffer.from(buf);
     rest.fill(0x20, open + 2, close);
-    blocks.push({ name: buf.toString("latin1", at + START.length, open), data });
+    blocks.push({ name: buf.toString("latin1", named, open), data });
   }
   return { rest, blocks };
 }

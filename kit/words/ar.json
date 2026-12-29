@@ -1,0 +1,21 @@
+{
+  "Undo": "تراجع",
+  "Redo": "إعادة",
+  "Open": "فتح",
+  "Save": "حفظ",
+  "Menu": "القائمة",
+  "Close": "إغلاق",
+  "About": "حول البرنامج",
+  "Settings": "الإعدادات",
+  "Language": "اللغة",
+  "Colours: like the system": "الألوان: حسب النظام",
+  "Colours: light": "الألوان: فاتحة",
+  "Colours: dark": "الألوان: داكنة",
+  "Version {0}": "الإصدار {0}",
+  "Made by {0}": "صنع: {0}",
+  "Source code and help": "الشيفرة المصدرية والمساعدة",
+  "Help: {0}": "مساعدة: {0}",
+  "This was too much for the browser. A smaller or coarser print may work.": "كان هذا أكثر مما يحتمله المتصفح. قد تنجح طباعة أصغر أو أقل دقة.",
+  "This is not an STL file, or it is damaged.": "هذا ليس ملف STL، أو أنه تالف.",
+  "This file is damaged or of another kind.": "هذا الملف تالف أو من نوع آخر."
+}

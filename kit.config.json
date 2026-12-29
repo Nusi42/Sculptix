@@ -1,5 +1,14 @@
 {
   "name": "Sculptix",
   "id": "sculptix",
-  "website": "https://nusi42.github.io/Sculptix/"
+  "website": "https://nusi42.github.io/Sculptix/",
+  "release": {
+    "site": "dist/site",
+    "before": ["models"],
+    "pinned": "scripts/models.json",
+    "notes": {
+      "reader": "someone who prints pictures",
+      "words": "Picture, Relief, Colours, Object, Print, Fine detail, Filament painting, Mixed colours, Export, Save, Open"
+    }
+  }
 }

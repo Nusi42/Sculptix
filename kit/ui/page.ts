@@ -1,0 +1,157 @@
+// What the page of every program does around its own work: say something, show that
+// it is busy, take files and the usual keys. Texts come translated from the app.
+import { h, typing } from "./dom.ts";
+
+/** Shows a message for a while in `line`; the next one takes its place. */
+export function announcer(line: HTMLElement, forMs: number): (text: string) => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return (text) => {
+    line.textContent = text;
+    line.hidden = false;
+    clearTimeout(timer);
+    timer = setTimeout(() => (line.hidden = true), forMs);
+  };
+}
+
+/**
+ * Says in `line` what is being done, once that takes longer than `after` ms; of
+ * several things the last one begun. What it returns begins one, with its text for
+ * the whole seconds it takes, and returns what ends it.
+ */
+export function busyLine(
+  line: HTMLElement,
+  { after }: { after: number },
+): (text: (seconds: number) => string) => () => void {
+  const jobs = new Map<symbol, { text: (seconds: number) => string; since: number }>();
+  let clock: ReturnType<typeof setInterval> | undefined;
+  const say = () => {
+    const now = performance.now();
+    const shown = [...jobs.values()].filter((j) => now - j.since >= after).at(-1);
+    line.hidden = shown === undefined;
+    const text = shown ? shown.text(Math.floor((now - shown.since) / 1000)) : "";
+    if (line.textContent !== text) line.textContent = text;
+  };
+  return (text) => {
+    const job = Symbol();
+    jobs.set(job, { text, since: performance.now() });
+    clock ??= setInterval(say, 250);
+    say();
+    return () => {
+      jobs.delete(job);
+      if (jobs.size === 0) {
+        clearInterval(clock);
+        clock = undefined;
+      }
+      say();
+    };
+  };
+}
+
+export type Theme = "auto" | "light" | "dark";
+export const THEMES = ["auto", "light", "dark"] as const;
+
+/**
+ * Lets the page follow the chosen colours, and the system's with "auto": it sets
+ * `data-theme` and tells `shown`. What it returns shows another choice.
+ */
+export function theming(chosen: Theme, shown: (dark: boolean) => void): (theme: Theme) => void {
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  let now = chosen;
+  const show = () => {
+    const dark = now === "auto" ? system.matches : now === "dark";
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    shown(dark);
+  };
+  system.addEventListener("change", show);
+  show();
+  return (theme) => {
+    now = theme;
+    show();
+  };
+}
+
+/** What one click after the other goes through. */
+export const nextTheme = (theme: Theme): Theme =>
+  THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length] ?? "auto";
+
+/** The entries of a list of languages, each by its own name. */
+export const languageEntries = (
+  languages: readonly (readonly [code: string, name: string])[],
+): HTMLOptionElement[] =>
+  languages.map(([code, name]) => h("option", { value: code, lang: code }, name));
+
+/** Whether a dialog lies over the page. Then nobody sees what a key or a file would change. */
+export const covered = (): boolean => document.querySelector("dialog[open]") !== null;
+
+/**
+ * Ctrl+S, Ctrl+O, Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, with Cmd on a Mac. The browser never
+ * saves or opens the page itself. Under a dialog nothing happens, and undo is left
+ * to a field while something is being typed there.
+ */
+export function shortcuts(on: {
+  save: () => void;
+  open: () => void;
+  undo: () => void;
+  redo: () => void;
+}): void {
+  const isTyping = typing();
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key === "s" || key === "o") {
+      e.preventDefault();
+      if (covered() || e.repeat) return;
+      // What is being typed counts, too.
+      if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+      (key === "s" ? on.save : on.open)();
+      return;
+    }
+    const act = key === "z" ? (e.shiftKey ? on.redo : on.undo) : key === "y" ? on.redo : undefined;
+    if (!act || covered() || isTyping(e.target)) return;
+    e.preventDefault();
+    act();
+  });
+}
+
+/**
+ * Takes a file that is dropped on the page or pasted. While one is held over it, the
+ * page's body has the class `over`. The page's own pictures and texts can be dragged,
+ * too, and are none; under a dialog nothing is taken.
+ */
+export function acceptFiles(take: (file: File) => void): void {
+  let ownDrag = false;
+  const over = (on: boolean) => {
+    document.body.classList.toggle("over", on);
+  };
+  const brings = (e: DragEvent) => !ownDrag && e.dataTransfer?.types.includes("Files") === true;
+  document.addEventListener("dragstart", () => (ownDrag = true));
+  document.addEventListener("dragend", () => (ownDrag = false));
+  document.addEventListener("dragover", (e) => {
+    if (!brings(e)) return;
+    // Else the browser would open the file in place of the page.
+    e.preventDefault();
+    over(!covered());
+  });
+  document.addEventListener("dragleave", (e) => {
+    if (!e.relatedTarget) over(false);
+  });
+  document.addEventListener("drop", (e) => {
+    over(false);
+    if (!brings(e)) return;
+    e.preventDefault();
+    const file = e.dataTransfer?.files[0];
+    if (file && !covered()) take(file);
+  });
+  document.addEventListener("paste", (e) => {
+    const file = e.clipboardData?.files[0];
+    if (!file || covered()) return;
+    e.preventDefault();
+    take(file);
+  });
+}
+
+/** Keeps a copy of a page from the web for visits without a network; it works without, too. */
+export function keepOffline(): void {
+  if ("serviceWorker" in navigator && isSecureContext && location.protocol.startsWith("http"))
+    navigator.serviceWorker.register("./sw.js").catch(() => undefined);
+}

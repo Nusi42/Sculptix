@@ -19,13 +19,13 @@ Thank you for helping.
 
 The source is written in English, and the English text is the key of its
 translation. In `app/` a text goes through `t("…")`, in `engine/` through `note("…")`. A new or
-changed one goes into every file in `app/lang/`, too. The tests find the texts in
+changed one goes into every file in `app/lang/`, too, unless `kit/words/` has it. The tests find the texts in
 the code and say which translations are missing.
 
 ## The shared kit
 
-`kit/` holds what several programs share: controls, colours, languages, printers
-and file formats. It is a copy with the sums of its files in `kit/kit.json`, and
+`kit/` holds what several programs share: controls, colours, languages, printers,
+file formats, the guards and the release scripts. It is a copy with the sums of its files in `kit/kit.json`, and
 the check refuses changes made here, as the next copy would undo them. Propose
 such a change in an issue; it is made at the source.
 

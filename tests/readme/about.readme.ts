@@ -10,7 +10,7 @@ test("about", async ({ page }) => {
   await page.locator("[data-step=colours]").click();
   await page.locator(".styles button").filter({ hasText: "Coloured areas" }).click();
   await page.locator("[data-step=object]").click();
-  await page.getByRole("button", { name: "Round", exact: true }).click();
+  await page.getByRole("radio", { name: "Round", exact: true }).click();
   await page.locator("[data-step=print]").click();
   await page.locator("#facts").getByText("Terracotta").waitFor();
   await page.waitForTimeout(4000);

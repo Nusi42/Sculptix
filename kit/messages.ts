@@ -1,6 +1,7 @@
-// What the parts of the kit say to the user when something fails, for the
-// translations of an app: only of the parts it uses.
+// What the parts of the kit say to the user, by the file that says it. All of it is
+// translated in words/, beside the words that the page of every program has.
 export const MESSAGES = {
   stl: ["This is not an STL file, or it is damaged."],
   zip: ["This file is damaged or of another kind."],
+  desk: ["This was too much for the browser. A smaller or coarser print may work."],
 } as const;

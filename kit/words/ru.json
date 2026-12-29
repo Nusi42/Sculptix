@@ -1,0 +1,21 @@
+{
+  "Undo": "Отменить",
+  "Redo": "Вернуть",
+  "Open": "Открыть",
+  "Save": "Сохранить",
+  "Menu": "Меню",
+  "Close": "Закрыть",
+  "About": "О программе",
+  "Settings": "Настройки",
+  "Language": "Язык",
+  "Colours: like the system": "Оформление: как в системе",
+  "Colours: light": "Оформление: светлое",
+  "Colours: dark": "Оформление: тёмное",
+  "Version {0}": "Версия {0}",
+  "Made by {0}": "Автор: {0}",
+  "Source code and help": "Исходный код и справка",
+  "Help: {0}": "Справка: {0}",
+  "This was too much for the browser. A smaller or coarser print may work.": "Для браузера это слишком много. Может получиться печать поменьше или погрубее.",
+  "This is not an STL file, or it is damaged.": "Это не файл STL, или он повреждён.",
+  "This file is damaged or of another kind.": "Этот файл повреждён или другого типа."
+}

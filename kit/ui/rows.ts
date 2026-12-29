@@ -1,0 +1,206 @@
+// The rows of settings: a name, a control and an explanation behind a mark. They know
+// nothing of the app's state: each gets how to read and to set its value, and shows it
+// again with `sync`.
+import * as fields from "./controls.ts";
+import { h } from "./dom.ts";
+
+export interface RowOptions {
+  /** An explanation, opened by a mark beside the name. */
+  help?: string;
+  /** Whether the row is there. */
+  when?: () => boolean;
+}
+export interface NumberRow extends RowOptions {
+  min: number;
+  max: number;
+  /** The end of the slider, where more can be typed. */
+  far?: number;
+  /** Of what is shown. */
+  step: number;
+  unit?: string;
+  /** What is shown is this many times what is kept: 100 for per cent. */
+  times?: number;
+}
+type Get<T> = () => T;
+type Put<T> = (v: T) => void;
+
+/** `helpFor` names the mark beside a setting: "Help: Width". */
+export class Rows {
+  private readonly syncs = new Map<HTMLElement, () => void>();
+  private readonly helpFor: (name: string) => string;
+  private count = 0;
+
+  constructor(helpFor: (name: string) => string) {
+    this.helpFor = helpFor;
+  }
+
+  /** Remembers how an element shows the state. */
+  follows<E extends HTMLElement>(e: E, sync: () => void): E {
+    this.syncs.set(e, sync);
+    return e;
+  }
+
+  /** Brings everything below an element up to date. */
+  sync(root: HTMLElement): void {
+    for (const [e, sync] of this.syncs) if (root.contains(e)) sync();
+  }
+
+  /** Forgets what is below an element that is made anew. */
+  forget(root: HTMLElement): void {
+    for (const e of [...this.syncs.keys()])
+      if (e !== root && root.contains(e)) this.syncs.delete(e);
+  }
+
+  shownWhen<E extends HTMLElement>(e: E, when: () => boolean): E {
+    return this.follows(e, () => (e.hidden = !when()));
+  }
+
+  /** A mark that opens an explanation, and the explanation. */
+  explained(name: string, text: string) {
+    return fields.explained(text, `help${this.count++}`, this.helpFor(name));
+  }
+
+  row(label: string, control: HTMLElement, o: RowOptions = {}): HTMLElement {
+    const many = control.matches("[role=radiogroup]");
+    const field = control.matches("input,select,button")
+      ? control
+      : (control.querySelector<HTMLElement>("input:not([type=range]),select") ?? control);
+    const id = `row${this.count++}`;
+    if (!many) field.id = id;
+    const help = o.help === undefined ? undefined : this.explained(label, o.help);
+    const e = h(
+      "div",
+      { class: "row" },
+      h(
+        "div",
+        { class: "name" },
+        // Several buttons say themselves what they are for.
+        many ? h("span", {}, label) : h("label", { for: id }, label),
+        ...(help ? [help.mark] : []),
+      ),
+      control,
+      ...(help ? [help.more] : []),
+    );
+    // The control has its own way to follow, so the row keeps another.
+    return o.when ? this.shownWhen(e, o.when) : e;
+  }
+
+  /** A slider with a field for the exact number. */
+  number(label: string, get: Get<number>, put: Put<number>, o: NumberRow): HTMLElement {
+    const times = o.times ?? 1;
+    const digits = (String(o.step).split(".")[1] ?? "").length;
+    const { element, show } = fields.number({
+      id: "",
+      label,
+      get,
+      put,
+      min: o.min,
+      max: o.max,
+      far: o.far ?? o.max,
+      step: o.step / times,
+      times,
+      text: (v) => String(Number((v * times).toFixed(digits))),
+      unit: () => o.unit ?? "",
+    });
+    return this.row(label, this.follows(element, show), o);
+  }
+
+  /** A list to choose from. A third text is the heading that an entry is listed under. */
+  list<T extends string>(
+    label: string,
+    options: () => readonly (readonly [value: T, text: string, group?: string])[],
+    get: Get<T>,
+    put: Put<T>,
+    o: RowOptions = {},
+  ): HTMLElement {
+    const select = h("select");
+    select.addEventListener("change", () => {
+      put(select.value as T);
+    });
+    let made = "";
+    const sync = () => {
+      const all = options();
+      const key = JSON.stringify(all);
+      if (key !== made) {
+        select.replaceChildren();
+        let into: HTMLElement = select;
+        for (const [value, text, group] of all) {
+          if (group === undefined) into = select;
+          else if (into.getAttribute("label") !== group)
+            select.append((into = h("optgroup", { label: group })));
+          into.append(h("option", { value }, text));
+        }
+        made = key;
+      }
+      select.value = get();
+    };
+    return this.row(label, this.follows(select, sync), o);
+  }
+
+  /** A choice of few, each with its words or with an icon. */
+  choice<T extends string>(
+    label: string,
+    options: readonly { value: T; label: string; inside: Node }[],
+    get: Get<T>,
+    put: Put<T>,
+    o: RowOptions = {},
+  ): HTMLElement {
+    const { element, show } = fields.segments(
+      { id: `choice${this.count++}`, label },
+      [...options],
+      put,
+    );
+    return this.row(
+      label,
+      this.follows(element, () => {
+        show(get());
+      }),
+      o,
+    );
+  }
+
+  /** Something that is on or off. */
+  onOff(label: string, get: Get<boolean>, put: Put<boolean>, o: RowOptions = {}): HTMLElement {
+    const input = h("input", { type: "checkbox" });
+    input.addEventListener("change", () => {
+      put(input.checked);
+    });
+    return this.row(
+      label,
+      this.follows(input, () => (input.checked = get())),
+      o,
+    );
+  }
+}
+
+/**
+ * A part of the settings that opens and closes. The browser remembers which under
+ * `storedAs`: a fixed name, never the translated title, and one of this app's own, as
+ * others share its storage.
+ */
+export function group(
+  o: { title: string; storedAs: string; open: boolean },
+  ...rows: HTMLElement[]
+): HTMLDetailsElement {
+  const e = h(
+    "details",
+    { class: "group" },
+    h("summary", {}, o.title),
+    h("div", { class: "rows" }, ...rows),
+  );
+  let was: string | null = null;
+  try {
+    was = localStorage.getItem(o.storedAs);
+  } catch {
+    // Without storage it is as at first.
+  }
+  e.open = was === null ? o.open : was === "true";
+  e.addEventListener("toggle", () => {
+    try {
+      localStorage.setItem(o.storedAs, String(e.open));
+    } catch {
+      // It holds until the page is closed.
+    }
+  });
+  return e;
+}

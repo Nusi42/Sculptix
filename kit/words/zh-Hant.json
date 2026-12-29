@@ -1,0 +1,21 @@
+{
+  "Undo": "復原",
+  "Redo": "重做",
+  "Open": "開啟",
+  "Save": "儲存",
+  "Menu": "選單",
+  "Close": "關閉",
+  "About": "關於",
+  "Settings": "設定",
+  "Language": "語言",
+  "Colours: like the system": "色彩：依系統設定",
+  "Colours: light": "色彩：淺色",
+  "Colours: dark": "色彩：深色",
+  "Version {0}": "版本 {0}",
+  "Made by {0}": "作者：{0}",
+  "Source code and help": "原始碼與說明",
+  "Help: {0}": "說明：{0}",
+  "This was too much for the browser. A smaller or coarser print may work.": "超出瀏覽器的負荷。縮小尺寸或降低精細度可能就行。",
+  "This is not an STL file, or it is damaged.": "這不是 STL 檔案，或檔案已損毀。",
+  "This file is damaged or of another kind.": "檔案已損壞或類型不符。"
+}

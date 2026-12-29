@@ -11,14 +11,25 @@ interface Point {
 }
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 
+interface Look {
+  /** A selector that finds something once the page has computed and drawn everything. */
+  ready: string;
+  /** How long the page may take to begin after it was asked; then only longer shots wait for it. */
+  begins?: number;
+  /** The middle of the 3D view, from the left. */
+  view: number;
+}
+
 export class Recorder {
   private readonly frames: Frame[] = [];
   private at: Point = { x: 860, y: 560 };
 
   private readonly page: Page;
+  private readonly look: Look;
 
-  constructor(page: Page) {
+  constructor(page: Page, look: Look) {
     this.page = page;
+    this.look = look;
   }
 
   async start(hold = HOLD): Promise<void> {
@@ -52,12 +63,10 @@ export class Recorder {
 
   /** Waits until the page has drawn, and with `work` until it has computed what it was asked for. */
   private async settle(work: boolean): Promise<void> {
-    if (work) {
-      // It begins a moment after what asks for it.
-      await this.page.waitForTimeout(500);
-      await this.page.waitForFunction(() => document.body.dataset.busy === undefined, undefined, {
-        timeout: 60_000,
-      });
+    const { ready, begins } = this.look;
+    if (work || begins === undefined) {
+      if (begins !== undefined) await this.page.waitForTimeout(begins);
+      await this.page.locator(ready).first().waitFor({ state: "attached", timeout: 60_000 });
     }
     await this.page.evaluate(
       () =>
@@ -180,7 +189,7 @@ export class Recorder {
 
   /** Turns the 3D view by dragging across it. */
   async turn(dx: number, dy = 0, steps = 12, hold = HOLD): Promise<void> {
-    const from = { x: 860 - dx / 2, y: 380 - dy / 2 };
+    const from = { x: this.look.view - dx / 2, y: 380 - dy / 2 };
     await this.drag(from, { x: from.x + dx, y: from.y + dy }, steps, hold);
   }
 

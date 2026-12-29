@@ -14,7 +14,10 @@ Set-StrictMode -Version Latest
 
 # Only the version line under this package's own name: package-lock.json is
 # full of other packages' versions.
-$VersionPattern = '("name":\s*"sculptix",\s*"version":\s*")([^"]+)(")'
+function Get-VersionPattern([string]$Root) {
+    $name = ([System.IO.File]::ReadAllText((Join-Path $Root 'package.json')) | ConvertFrom-Json).name
+    return '("name":\s*"' + [regex]::Escape($name) + '",\s*"version":\s*")([^"]+)(")'
+}
 
 function Get-VersionPaths([string]$Root) {
     return @((Join-Path $Root 'package.json'), (Join-Path $Root 'package-lock.json'))
@@ -23,7 +26,7 @@ function Get-VersionPaths([string]$Root) {
 function Get-AppVersion {
     param([Parameter(Mandatory)][string]$Root)
     $path = Join-Path $Root 'package.json'
-    $m = [regex]::Match([System.IO.File]::ReadAllText($path), $VersionPattern)
+    $m = [regex]::Match([System.IO.File]::ReadAllText($path), (Get-VersionPattern $Root))
     if (-not $m.Success) { throw "no version in $path" }
     return $m.Groups[2].Value
 }
@@ -34,11 +37,12 @@ function Set-AppVersion {
         [Parameter(Mandatory)][string]$Root,
         [Parameter(Mandatory)][string]$Version
     )
+    $pattern = Get-VersionPattern $Root
     foreach ($path in Get-VersionPaths $Root) {
         $raw = [System.IO.File]::ReadAllText($path)
         # A MatchEvaluator, never a '$1...$3' replacement STRING: "$1" followed
         # by a version starting with a digit reads as group $10.
-        $new = [regex]::Replace($raw, $VersionPattern, { param($m) $m.Groups[1].Value + $Version + $m.Groups[3].Value })
+        $new = [regex]::Replace($raw, $pattern, { param($m) $m.Groups[1].Value + $Version + $m.Groups[3].Value })
         if ($new -eq $raw) { throw "version rewrite changed nothing in $path" }
         [System.IO.File]::WriteAllText($path, $new, (New-Object System.Text.UTF8Encoding($false)))
     }

@@ -2,18 +2,17 @@
 // The release privacy scanner (docs/releasing.md, "The privacy scan"):
 // fails when a shipped file names this machine (its home folder, user name,
 // checkout, temp or cloud-sync folder) or matches a private pattern. The search itself is
-// scripts/lib/ship-scan.mjs.
+// lib/ship-scan.mjs.
 //
-//   node scripts/check-shipped.mjs <file or folder>...
+//   node kit/tools/check-shipped.mjs <file or folder>...
 //
 // release:win runs it on the built page, release:publish on what it uploads. A finding names the file,
 // the byte offset and the kind of value, never the value.
 import os from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-import { machinePaths } from "../kit/tools/lib/machine-paths.mjs";
-import { loadPatterns, patternsLabel, patternsPaths } from "../kit/tools/lib/private-patterns.mjs";
+import { ROOT } from "./lib/config.mjs";
+import { machinePaths } from "./lib/machine-paths.mjs";
+import { loadPatterns, patternsLabel, patternsPaths } from "./lib/private-patterns.mjs";
 import { needles, scanPaths, userNames } from "./lib/ship-scan.mjs";
 
 /** How many places of one kind in one file are listed before the rest are counted. */
@@ -21,11 +20,10 @@ const SHOWN_PER_KIND = 5;
 
 const targets = process.argv.slice(2);
 if (targets.length === 0) {
-  console.error("usage: node scripts/check-shipped.mjs <file or folder>...");
+  console.error("usage: node kit/tools/check-shipped.mjs <file or folder>...");
   process.exit(2);
 }
 
-const root = join(fileURLToPath(import.meta.url), "..", "..");
 // What ships is checked against the patterns, so they must be there.
 const sets = loadPatterns();
 if (sets === undefined) {
@@ -37,7 +35,7 @@ if (sets === undefined) {
 const patterns = sets.flatMap((s) => s.each);
 
 const list = needles({
-  paths: machinePaths({ repoRoot: root }),
+  paths: machinePaths({ repoRoot: ROOT }),
   userNames: userNames(process.env, os.homedir()),
 });
 const { files, found } = scanPaths(targets, list, patterns);

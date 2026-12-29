@@ -1,0 +1,21 @@
+{
+  "Undo": "실행 취소",
+  "Redo": "다시 실행",
+  "Open": "열기",
+  "Save": "저장",
+  "Menu": "메뉴",
+  "Close": "닫기",
+  "About": "정보",
+  "Settings": "설정",
+  "Language": "언어",
+  "Colours: like the system": "색상: 시스템 설정",
+  "Colours: light": "색상: 밝게",
+  "Colours: dark": "색상: 어둡게",
+  "Version {0}": "버전 {0}",
+  "Made by {0}": "만든이: {0}",
+  "Source code and help": "소스 코드 및 도움말",
+  "Help: {0}": "도움말: {0}",
+  "This was too much for the browser. A smaller or coarser print may work.": "브라우저가 감당하기에 너무 큽니다. 더 작거나 거칠게 하면 될 수 있습니다.",
+  "This is not an STL file, or it is damaged.": "STL 파일이 아니거나 파일이 손상되었습니다.",
+  "This file is damaged or of another kind.": "파일이 손상되었거나 다른 종류입니다."
+}

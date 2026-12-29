@@ -1,0 +1,21 @@
+{
+  "Undo": "আগের অবস্থায় ফিরুন",
+  "Redo": "আবার করুন",
+  "Open": "খুলুন",
+  "Save": "সংরক্ষণ",
+  "Menu": "মেনু",
+  "Close": "বন্ধ করুন",
+  "About": "পরিচিতি",
+  "Settings": "সেটিংস",
+  "Language": "ভাষা",
+  "Colours: like the system": "রং: সিস্টেমের মতো",
+  "Colours: light": "রং: হালকা",
+  "Colours: dark": "রং: গাঢ়",
+  "Version {0}": "সংস্করণ {0}",
+  "Made by {0}": "নির্মাণে: {0}",
+  "Source code and help": "সোর্স কোড ও সাহায্য",
+  "Help: {0}": "সাহায্য: {0}",
+  "This was too much for the browser. A smaller or coarser print may work.": "এটি ব্রাউজারের জন্য বেশি হয়ে গেছে। আরও ছোট বা মোটা দানার প্রিন্ট হয়তো চলবে।",
+  "This is not an STL file, or it is damaged.": "এটি STL ফাইল নয়, অথবা ফাইলটি নষ্ট।",
+  "This file is damaged or of another kind.": "এই ফাইলটি নষ্ট বা অন্য ধরনের।"
+}

@@ -1,21 +1,6 @@
 {
-  "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "allowImportingTsExtensions": true,
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "erasableSyntaxOnly": true,
-    "noEmit": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true,
-    "noUncheckedIndexedAccess": false,
-    "types": ["node"]
-  },
-  "include": ["engine", "kit", "app/**/*.ts", "tests", "vite.config.ts", "playwright.config.ts"]
+  "extends": "./kit/config/tsconfig.json",
+  // Millions of points are read from typed arrays here, by numbers that are in range.
+  "compilerOptions": { "noUncheckedIndexedAccess": false },
+  "include": ["engine", "kit", "app/**/*.ts", "tests", "*.config.ts"]
 }

@@ -1,8 +1,8 @@
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { deflateRawSync } from "node:zlib";
 import { defineConfig, type Plugin } from "vite";
+import { oneFile, pageBuild } from "./kit/build/one-file.ts";
 
-const { version } = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
 const models = JSON.parse(readFileSync("scripts/models.json", "utf8")) as Record<
   string,
   { file: string; sha256: string }
@@ -32,47 +32,6 @@ const packed = (from: string): Buffer => {
   }
 };
 
-/** Puts the scripts and styles into index.html. */
-function oneFile(): Plugin {
-  return {
-    name: "one-file",
-    enforce: "post",
-    apply: "build",
-    generateBundle(_, bundle) {
-      const page = bundle["index.html"];
-      if (page?.type !== "asset") throw new Error("the build made no index.html");
-      let html = String(page.source);
-      const put = (tag: RegExp, text: string, name: string) => {
-        if (!tag.test(html)) throw new Error(`index.html does not load ${name}`);
-        // A function, because `$&` in the text would mean something.
-        html = html.replace(tag, () => text);
-        delete bundle[name];
-      };
-      for (const [name, file] of Object.entries(bundle)) {
-        const at = name.replaceAll(".", "\\.");
-        if (file.type === "chunk" && file.isEntry) {
-          const code = file.code.replaceAll("</script", "<\\/script").replaceAll("<!--", "<\\!--");
-          put(
-            new RegExp(`<script[^>]*src="[^"]*${at}"[^>]*></script>`),
-            `<script type="module">${code}</script>`,
-            name,
-          );
-        } else if (name.endsWith(".css") && file.type === "asset") {
-          put(
-            new RegExp(`<link[^>]*href="[^"]*${at}"[^>]*>`),
-            `<style>${String(file.source)}</style>`,
-            name,
-          );
-        }
-      }
-      page.source = html.replace(
-        "</head>",
-        `<link rel="icon" href="data:image/svg+xml;base64,${readFileSync("app/public/icon.svg").toString("base64")}" /><link rel="manifest" href="./manifest.webmanifest" /></head>`,
-      );
-    },
-  };
-}
-
 /**
  * The AI's files. The website keeps them beside the page and loads them when
  * they are needed (dist/site/). The program for the disk holds them itself
@@ -92,6 +51,7 @@ function withAi(): Plugin {
       const html = readFileSync("dist/index.html", "utf8");
       mkdirSync("dist/site/ai", { recursive: true });
       cpSync("app/public", "dist/site", { recursive: true });
+      cpSync("dist/sw.js", "dist/site/sw.js");
       writeFileSync("dist/site/index.html", html);
       const inside = AI.map(({ from, name }) => {
         const bytes = packed(from);
@@ -124,25 +84,11 @@ function withoutRuntime(): Plugin {
   };
 }
 
-// The page lives in app/, its build in dist/.
 export default defineConfig({
-  root: "app",
-  base: "./",
-  clearScreen: false,
-  define: {
-    VERSION: JSON.stringify(version),
-    AI_FILES: JSON.stringify(Object.fromEntries(AI.map((a) => [a.key, a.name]))),
-  },
-  plugins: [oneFile(), withAi()],
+  ...pageBuild(
+    { AI_FILES: JSON.stringify(Object.fromEntries(AI.map((a) => [a.key, a.name]))) },
+    6000,
+  ),
+  plugins: [oneFile({ lasting: "/ai/" }), withAi()],
   worker: { format: "iife", plugins: () => [withoutRuntime()] },
-  build: {
-    outDir: "../dist",
-    emptyOutDir: true,
-    target: "es2022",
-    // Everything goes into the page, the geometry library too.
-    assetsInlineLimit: () => true,
-    modulePreload: false,
-    chunkSizeWarningLimit: 6000,
-    rolldownOptions: { output: { codeSplitting: false } },
-  },
 });

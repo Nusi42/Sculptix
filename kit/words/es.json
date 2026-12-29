@@ -1,0 +1,21 @@
+{
+  "Undo": "Deshacer",
+  "Redo": "Rehacer",
+  "Open": "Abrir",
+  "Save": "Guardar",
+  "Menu": "Menú",
+  "Close": "Cerrar",
+  "About": "Acerca de",
+  "Settings": "Ajustes",
+  "Language": "Idioma",
+  "Colours: like the system": "Colores: como el sistema",
+  "Colours: light": "Colores: claros",
+  "Colours: dark": "Colores: oscuros",
+  "Version {0}": "Versión {0}",
+  "Made by {0}": "Hecho por {0}",
+  "Source code and help": "Código fuente y ayuda",
+  "Help: {0}": "Ayuda: {0}",
+  "This was too much for the browser. A smaller or coarser print may work.": "Esto fue demasiado para el navegador. Quizá funcione una impresión más pequeña o menos detallada.",
+  "This is not an STL file, or it is damaged.": "Este archivo no es STL o está dañado.",
+  "This file is damaged or of another kind.": "Este archivo está dañado o es de otro tipo."
+}

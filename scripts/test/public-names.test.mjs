@@ -18,7 +18,7 @@ test("the website the guards allow is the one the README names", () => {
 });
 
 test("the publish script pushes the same remote and branches", () => {
-  const script = read("scripts/release/publish-release.ps1");
+  const script = read("kit/tools/release/publish-release.ps1");
   assert.equal(/\$Remote = "([^"]+)"/.exec(script)?.[1], PUBLIC_REMOTE);
   assert.equal(/\$Branch = "([^"]+)"/.exec(script)?.[1], PUBLISH_BRANCH);
   assert.equal(/\$PagesBranch = "([^"]+)"/.exec(script)?.[1], PAGES_BRANCH);

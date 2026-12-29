@@ -2,7 +2,7 @@
 
 Update `HISTORY.md` with the entry for `v$TARGET_VERSION`. This is a non-interactive automation run; do not ask for confirmation. If something is ambiguous, state your assumption in one line and proceed.
 
-The script that invokes you is `scripts/release/run-release-notes-catchup.ps1`.
+The script that invokes you is `kit/tools/release/run-release-notes-catchup.ps1`.
 
 ## Inputs (env vars)
 
@@ -35,7 +35,7 @@ The block may end with a line starting with `🎬 ` (a movie quote). A later ste
 ## Rules
 
 - **Never** stage, commit or amend.
-- Write for someone who prints pictures, not for a programmer: plain words, short sentences, the app's own button and field names (Picture, Relief, Colours, Object, Print, Fine detail, Filament painting, Mixed colours, Save as 3MF, Save, Open).
+- Write for {{reader}}, not for a programmer: plain words, short sentences, the app's own button and field names ({{words}}).
 - One bullet per distinct change, opened by **New:**, **Improved:** or **Fixed:** in bold.
 - Bug fixes: the symptom, not the mechanism.
 - Only what a user notices. No tests, scripts, guards, refactors, build or release tooling.

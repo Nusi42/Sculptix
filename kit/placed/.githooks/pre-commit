@@ -1,0 +1,2 @@
+#!/bin/sh
+exec node kit/tools/check-clean.mjs
