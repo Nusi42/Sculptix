@@ -1,0 +1,1067 @@
+// From heights and colours to solids that can be printed.
+import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
+import { usualColour } from "./filaments.ts";
+import type { Design } from "./design.ts";
+import { loadKernel } from "./kernel.ts";
+import { note, type Note } from "./note.ts";
+import { box, circle, figures, outlineOf } from "./outline.ts";
+import { layersIn, topOf, type Paint } from "./paint.ts";
+import { bedFor } from "./plates.ts";
+import { clamp, grid, lowest, sampleAt, type Grid } from "./raster.ts";
+import { inside, outlinesOf } from "./trace.ts";
+
+/** One body of one filament. */
+export interface PartMesh {
+  name: string;
+  /** The place of its filament in `Built.slots`. */
+  slot: number;
+  positions: Float32Array;
+  triangles: Uint32Array;
+}
+
+/** What is printed in one go: bodies that belong together, standing on z = 0 at 0, 0. */
+export interface Piece {
+  name: string;
+  parts: PartMesh[];
+  size: [number, number, number];
+  /** How often it is needed for one object. */
+  count: number;
+  /** The number of the tile it is part of. */
+  tile: number;
+  /** Where it belongs in the whole, for the view that puts all together; undefined for extras. */
+  at?: [number, number, number];
+}
+
+/** A filament of the print: one the user has, or one a mixing nozzle melts. */
+export interface Slot {
+  name: string;
+  colour: string;
+  /** The user's filament, -1 for a mixture. */
+  filament: number;
+  shares?: number[];
+}
+
+export interface Built {
+  pieces: Piece[];
+  slots: Slot[];
+  /** Solid volume for each slot, in mm³. */
+  volumes: number[];
+  notes: Note[];
+  /** Of all of it together, in mm. */
+  size: [number, number, number];
+}
+
+export interface Work {
+  design: Design;
+  /** In mm, base included. */
+  heights: Grid;
+  paint: Paint;
+  labels: Uint8Array;
+  /** Its texture steers where seams go. */
+  light: Grid;
+}
+
+/** The most points a surface is built from. */
+const MOST_POINTS = 420_000;
+/** How exact flat places are kept, in mm. */
+const EXACT = 0.015;
+/** A frame reaches this far over the picture's edge. */
+const LAP = 0.8;
+const KEYHOLE = { base: 3.6, wide: 4.4, head: 9, lip: 1.2, room: 1.8, long: 8 };
+const KEY = { neck: 7, head: 11, long: 6, every: 45, cover: 0.8 };
+/** Outlines that nowhere bend inwards. */
+const CONVEX = new Set(["rectangle", "rounded", "circle", "oval", "hexagon", "arch"]);
+const PIN = { width: 2, deep: 8, base: 3.4, every: 50 };
+const MARGIN = 4;
+
+/** What a design needs so that it works: a base thick enough for what goes into its back. */
+export function settled(s: Design): { design: Design; notes: Note[] } {
+  const notes: Note[] = [];
+  let base = s.base;
+  const need = (least: number, why: Note) => {
+    if (base >= least - 1e-6) return;
+    base = least;
+    notes.push(why);
+  };
+  if (s.style !== "lithophane" && s.bend === 0) {
+    if (s.hang === "keyhole")
+      need(KEYHOLE.base, note("The base is 3.6 mm thick to hold the keyhole."));
+    if (s.hang === "magnets")
+      need(s.magnetDepth + 0.8, note("The base is thicker than set to cover the magnets."));
+  }
+  // Thin colours lie on something that carries them.
+  if (s.style === "layers") base = Math.max(base, s.first + s.stack * s.layer);
+  return { design: base === s.base ? s : { ...s, base }, notes };
+}
+
+interface Window {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** Where the lines of a grid of heights are, in mm. */
+interface Net {
+  step: number;
+  x: number[];
+  y: number[];
+}
+
+/** Which cells of a net to use: 1 for yes, row by row. */
+type Cells = (net: Net) => Uint8Array;
+
+class Maker {
+  readonly k: ManifoldToplevel;
+  readonly s: Design;
+  readonly w: Work;
+  readonly notes: Note[];
+  readonly slots: Slot[] = [];
+  readonly wide: number;
+  readonly high: number;
+  /** mm per point of the picture. */
+  readonly scale: number;
+  readonly outline: CrossSection;
+  readonly loops: Vec2[][];
+  readonly bed: { width: number; depth: number };
+  highest = 0;
+  /** Whether the outline is the picture's own rectangle, which needs no cutting. */
+  readonly exact: boolean;
+  private trim: Manifold | undefined;
+
+  constructor(k: ManifoldToplevel, w: Work, notes: Note[]) {
+    this.k = k;
+    this.w = w;
+    this.s = w.design;
+    this.notes = notes;
+    this.bed = bedFor(this.s);
+    this.scale = this.s.width / w.heights.width;
+    this.wide = this.s.width;
+    this.high = w.heights.height * this.scale;
+    for (const v of w.heights.at) this.highest = Math.max(this.highest, v);
+    let loops = outlineOf(this.s, w.labels, w.heights);
+    if (loops.length === 0) {
+      notes.push(
+        note("The shape follows your layers, but there is none yet: select something first."),
+      );
+      loops = [box(0, 0, this.wide, this.high)];
+    }
+    this.loops = loops;
+    this.exact =
+      this.s.shape === "rectangle" || (this.s.shape === "subject" && loops[0].length === 4);
+    this.outline = k.CrossSection.nonZero(loops.map((l) => (turnsLeft(l) ? l : [...l].reverse())));
+  }
+
+  slot(filament: number): number {
+    const f = this.s.filaments[filament] ?? this.s.filaments[0];
+    const at = this.slots.findIndex((x) => x.filament === filament);
+    if (at >= 0) return at;
+    return this.slots.push({ name: f.name, colour: usualColour(f), filament }) - 1;
+  }
+
+  flat(polygons: Vec2[][]): CrossSection {
+    return this.k.CrossSection.evenOdd(polygons);
+  }
+
+  /** `shape` from one height to another. */
+  block(shape: CrossSection, z0: number, z1: number): Manifold {
+    return shape.extrude(z1 - z0).translate(0, 0, z0);
+  }
+
+  /** The grid that solids within a window are made of. On a rectangle it ends at the edges. */
+  private net(window: Window): Net {
+    let step = Math.max(this.s.fineness, this.scale * 0.5);
+    const points = ((window.x1 - window.x0) / step) * ((window.y1 - window.y0) / step);
+    if (points > MOST_POINTS) step *= Math.sqrt(points / MOST_POINTS);
+    const over = this.exact ? 0 : 1;
+    const axis = (from: number, to: number, end: number) => {
+      const out: number[] = [];
+      const last = Math.ceil(end / step - 1e-6) + over;
+      const [a, b] = [Math.floor(from / step), Math.ceil(to / step)];
+      for (let i = Math.max(-over, a); i <= Math.min(last, b); i++)
+        out.push(this.exact ? Math.min(end, i * step) : i * step);
+      return out;
+    };
+    return {
+      step,
+      x: axis(window.x0, window.x1, this.wide),
+      y: axis(window.y0, window.y1, this.high),
+    };
+  }
+
+  /**
+   * What is between a surface and another below it, or the floor. With `cells`
+   * only that part of it.
+   */
+  between(window: Window, top: Grid, bottom?: Grid, cells?: Cells): Manifold | undefined {
+    const net = this.net(window);
+    const [cols, rows] = [net.x.length, net.y.length];
+    if (cols < 2 || rows < 2) return undefined;
+    const n = cols * rows;
+    const heights = (from: Grid) => {
+      const z = new Float32Array(n);
+      for (let j = 0; j < rows; j++)
+        for (let i = 0; i < cols; i++)
+          z[j * cols + i] = sampleAt(
+            from,
+            net.x[i] / this.scale - 0.5,
+            (this.high - net.y[j]) / this.scale - 0.5,
+          );
+      return z;
+    };
+    const z = heights(top);
+    const low = bottom && heights(bottom);
+    const on = cells?.(net);
+    const has = (i: number, j: number) =>
+      i >= 0 && j >= 0 && i < cols - 1 && j < rows - 1 && (!on || on[j * (cols - 1) + i] === 1);
+    const place = new Int32Array(n).fill(-1);
+    const verts: number[] = [];
+    const tris: number[] = [];
+    let count = 0;
+    /** The point on the surface; the one below it has the next number. */
+    const vert = (i: number, j: number) => {
+      const at = j * cols + i;
+      if (place[at] < 0) {
+        place[at] = count;
+        count += 2;
+        verts.push(net.x[i], net.y[j], z[at], net.x[i], net.y[j], low ? low[at] : 0);
+      }
+      return place[at];
+    };
+    for (let j = 0; j < rows - 1; j++)
+      for (let i = 0; i < cols - 1; i++) {
+        if (!has(i, j)) continue;
+        const [a, b, c, d] = [vert(i, j), vert(i + 1, j), vert(i + 1, j + 1), vert(i, j + 1)];
+        const p = j * cols + i;
+        // Along the flatter diagonal, so that ridges stay whole.
+        if (Math.abs(z[p] - z[p + cols + 1]) > Math.abs(z[p + 1] - z[p + cols]))
+          tris.push(a, b, d, b, c, d);
+        else tris.push(a, b, c, a, c, d);
+        tris.push(a + 1, c + 1, b + 1, a + 1, d + 1, c + 1);
+        const wall = (q: number, r: number) => tris.push(q, q + 1, r + 1, q, r + 1, r);
+        if (!has(i, j - 1)) wall(a, b);
+        if (!has(i + 1, j)) wall(b, c);
+        if (!has(i, j + 1)) wall(c, d);
+        if (!has(i - 1, j)) wall(d, a);
+      }
+    if (count === 0) return undefined;
+    const mesh = new this.k.Mesh({
+      numProp: 3,
+      vertProperties: Float32Array.from(verts),
+      triVerts: Uint32Array.from(tris),
+    });
+    return new this.k.Manifold(mesh).simplify(EXACT);
+  }
+
+  /** The cells of a net around the places that have a tone. */
+  private around(tone: number): Cells {
+    const { map } = this.w.paint;
+    const { width, height } = this.w.heights;
+    const BLOCK = 8;
+    return ({ x, y, step }) => {
+      const [cols, rows] = [x.length - 1, y.length - 1];
+      const [bw, bh] = [Math.ceil(cols / BLOCK), Math.ceil(rows / BLOCK)];
+      const on = new Uint8Array(bw * bh);
+      const REACH = 3 * this.scale + step;
+      const point = (mm: number) => mm / this.scale;
+      for (let b = 0; b < bw * bh; b++) {
+        const [i, j] = [(b % bw) * BLOCK, Math.floor(b / bw) * BLOCK];
+        const u0 = Math.max(0, Math.floor(point(x[i] - REACH)));
+        const u1 = Math.min(width - 1, Math.ceil(point(x[Math.min(cols, i + BLOCK)] + REACH)));
+        const v0 = Math.max(0, Math.floor(point(this.high - y[Math.min(rows, j + BLOCK)] - REACH)));
+        const v1 = Math.min(height - 1, Math.ceil(point(this.high - y[j] + REACH)));
+        for (let v = v0; v <= v1 && !on[b]; v++)
+          for (let u = u0; u <= u1; u++)
+            if (map[v * width + u] === tone) {
+              on[b] = 1;
+              break;
+            }
+      }
+      // Blocks that meet only at a corner would share an edge: one more joins them.
+      for (let again = true; again;) {
+        again = false;
+        for (let j = 0; j < bh - 1; j++)
+          for (let i = 0; i < bw - 1; i++) {
+            const a = j * bw + i;
+            const [b, c, d] = [a + 1, a + bw, a + bw + 1];
+            if (on[a] && on[d] && !on[b] && !on[c]) on[b] = 1;
+            else if (on[b] && on[c] && !on[a] && !on[d]) on[a] = 1;
+            else continue;
+            again = true;
+          }
+      }
+      const out = new Uint8Array(cols * rows);
+      for (let j = 0; j < rows; j++)
+        for (let i = 0; i < cols; i++)
+          out[j * cols + i] = on[Math.floor(j / BLOCK) * bw + Math.floor(i / BLOCK)];
+      return out;
+    };
+  }
+
+  /** For each number of a map the places it has, side by side without gaps. */
+  regions(
+    map: Uint8Array,
+    width: number,
+    height: number,
+    scale: number,
+  ): Map<number, CrossSection> {
+    const count = new Map<number, number>();
+    for (const v of map) count.set(v, (count.get(v) ?? 0) + 1);
+    const order = [...count].sort((a, b) => b[1] - a[1]).map(([v]) => v);
+    const out = new Map<number, CrossSection>();
+    let covered: CrossSection | undefined;
+    // From the last to the first: each reaches under all that come after it.
+    for (let k = order.length - 1; k >= 0; k--) {
+      if (k === 0) {
+        out.set(order[0], covered ? this.everything().subtract(covered) : this.everything());
+        break;
+      }
+      const rest = new Set(order.slice(k));
+      const all = this.flat(
+        outlinesOf(
+          map.map((v) => (rest.has(v) ? 1 : 0)),
+          width,
+          height,
+          scale,
+        ),
+      );
+      out.set(order[k], covered ? all.subtract(covered) : all);
+      covered = covered ? all.add(covered) : all;
+    }
+    return out;
+  }
+
+  private everything(): CrossSection {
+    return this.flat([box(-2, -2, this.wide + 2, this.high + 2)]);
+  }
+
+  /** Cut to the outline, where the net does not end there by itself. */
+  private trimmed(m: Manifold | undefined): Manifold | undefined {
+    if (!m || this.exact) return m;
+    this.trim ??= this.block(this.outline, -1, this.highest + 1);
+    return m.intersect(this.trim);
+  }
+
+  /** Makes what draws the bodies of the picture, by slot, within a window. */
+  picture(): (window: Window) => Map<number, Manifold> {
+    const { s, w } = this;
+    const { width, height } = w.heights;
+    const collect = (all: readonly (readonly [number, Manifold | undefined])[]) => {
+      const out = new Map<number, Manifold>();
+      for (const [slot, part] of all) {
+        if (!part || part.isEmpty()) continue;
+        const same = out.get(slot);
+        out.set(slot, same ? same.add(part) : part);
+      }
+      return out;
+    };
+    if (s.style === "bands" && s.change === "printer") {
+      const { bands } = w.paint;
+      const slots = bands.map((b) => this.slot(b.filament));
+      return (window) => {
+        let above = this.trimmed(this.between(window, w.heights));
+        return collect(
+          bands.map((_, i) => {
+            const next = bands.at(i + 1);
+            if (!above) return [slots[i], undefined];
+            if (!next) return [slots[i], above];
+            const [upper, own] = above.splitByPlane([0, 0, 1], topOf(next.from - 1, s));
+            above = upper;
+            return [slots[i], own];
+          }),
+        );
+      };
+    }
+    const body = this.slot(
+      s.style === "bands" ? (w.paint.bands[0]?.filament ?? s.bodyFilament) : s.bodyFilament,
+    );
+    if (s.style === "areas" || s.style === "nozzle") {
+      const slots = w.paint.tones.map((t) => {
+        if (!t.shares) return this.slot(t.filament);
+        const name = t.shares
+          .flatMap((share, i) => (share > 0 ? `${share * 100} % ${s.filaments[i].name}` : []))
+          .join(" + ");
+        const { colour, shares } = t;
+        return this.slots.push({ name, colour, filament: -1, shares }) - 1;
+      });
+      // The colours lie on the body like a skin, thick enough on slopes, too.
+      const least = lowest(w.heights, Math.max(1, Math.round(0.9 / this.scale)));
+      const floor = grid(
+        width,
+        height,
+        least.at.map((v) => Math.max(s.first, v - s.skin)),
+      );
+      const regions = [...this.regions(w.paint.map, width, height, this.scale)].map(
+        ([tone, region]) => ({
+          tone,
+          prism: this.block(region.intersect(this.outline), -1, this.highest + 1),
+        }),
+      );
+      return (window) =>
+        collect([
+          [body, this.trimmed(this.between(window, floor))],
+          ...regions.map(({ tone, prism }) => {
+            const skin = this.between(window, w.heights, floor, this.around(tone));
+            return [slots[tone], skin?.intersect(prism)] as const;
+          }),
+        ]);
+    }
+    if (s.style === "layers") {
+      const sheets = this.sheets();
+      return (window) => {
+        const tile = this.flat([box(window.x0, window.y0, window.x1, window.y1)]);
+        const all = new Map<number, Manifold[]>();
+        for (const { slot, shape, z0, z1 } of sheets) {
+          const own = shape.intersect(tile);
+          if (!own.isEmpty()) all.set(slot, [...(all.get(slot) ?? []), this.block(own, z0, z1)]);
+        }
+        return collect(
+          [...all].map(([slot, blocks]) => [
+            slot,
+            blocks.length === 1 ? blocks[0] : this.k.Manifold.union(blocks),
+          ]),
+        );
+      };
+    }
+    return (window) => collect([[body, this.trimmed(this.between(window, w.heights))]]);
+  }
+
+  /** Colours made of thin layers: every layer of the print is drawn by itself. */
+  private sheets(): { slot: number; shape: CrossSection; z0: number; z1: number }[] {
+    const { s, w } = this;
+    const step = Math.max(s.fineness, this.scale);
+    const cols = Math.round(this.wide / step);
+    const rows = Math.round(this.high / step);
+    const scale = this.wide / cols;
+    const n = cols * rows;
+    const count = new Uint16Array(n);
+    const tone = new Uint8Array(n);
+    let most = 0;
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++) {
+        const x = Math.min(w.heights.width - 1, Math.floor(((i + 0.5) / cols) * w.heights.width));
+        const y = Math.min(w.heights.height - 1, Math.floor(((j + 0.5) / rows) * w.heights.height));
+        const at = y * w.heights.width + x;
+        count[j * cols + i] = layersIn(w.heights.at[at], s);
+        tone[j * cols + i] = w.paint.map[at];
+        most = Math.max(most, count[j * cols + i]);
+      }
+    const NOTHING = 255;
+    const out: { slot: number; shape: CrossSection; z0: number; z1: number }[] = [];
+    const draw = (map: Uint8Array, first: number, last: number) => {
+      const [z0, z1] = [first === 0 ? 0 : topOf(first - 1, s), topOf(last, s)];
+      for (const [filament, region] of this.regions(map, cols, rows, scale)) {
+        if (filament === NOTHING) continue;
+        const shape = region.intersect(this.outline);
+        if (!shape.isEmpty()) out.push({ slot: this.slot(filament), shape, z0, z1 });
+      }
+    };
+    let from = 0;
+    let before: Uint8Array | undefined;
+    for (let l = 0; l < most; l++) {
+      const map = new Uint8Array(n);
+      for (let i = 0; i < n; i++) {
+        const deep = count[i] - 1 - l;
+        const stack = w.paint.tones[tone[i]]?.stack ?? [];
+        map[i] =
+          deep < 0
+            ? NOTHING
+            : deep < stack.length
+              ? stack[stack.length - 1 - deep]
+              : s.bodyFilament;
+      }
+      // Layers that are alike become one block.
+      if (before && !map.every((v, i) => v === before?.[i])) {
+        draw(before, from, l - 1);
+        from = l;
+      }
+      before = map;
+    }
+    if (before) draw(before, from, most - 1);
+    return out;
+  }
+
+  /** A frame around the picture, or undefined. */
+  frame(): Manifold | undefined {
+    const { s } = this;
+    if (s.frame === "none") return undefined;
+    const [w, h] = [s.frameWidth, Math.max(s.frameHeight, 0.6)];
+    const ring = (out: number, inner: number) =>
+      this.outline.offset(w - out, "Round").subtract(this.outline.offset(inner - LAP, "Round"));
+    if (s.frame === "flat") return this.block(ring(0, 0), 0, h);
+    const whole = w + LAP;
+    // How far the sides have come in, as a share of the width, at a share of the height.
+    const profile = (t: number): [number, number] => {
+      if (s.frame === "bevel") return [Math.max(0, t - 0.35) * 0.35, Math.max(0, t - 0.35) * 0.7];
+      if (s.frame === "stepped") return [t > 0.75 ? 0.22 : 0, t > 0.45 ? 0.34 : 0];
+      const u = Math.max(0, (t - 0.3) / 0.7);
+      const inn = (1 - Math.sqrt(Math.max(0, 1 - u * u))) * 0.44;
+      return [inn, inn];
+    };
+    if (s.frame !== "stepped" && CONVEX.has(s.shape)) {
+      // Slopes between the heights; the hull of two outlines is one only where nothing goes inwards.
+      const levels = s.frame === "bevel" ? [0, 0.35, 1] : [0, 0.3, 0.5, 0.65, 0.78, 0.88, 0.95, 1];
+      const solid = (by: (t: number) => number, t0: number, t1: number) =>
+        this.k.Manifold.hull(
+          [t0, t1].flatMap((t) =>
+            this.outline
+              .offset(by(t), "Round")
+              .toPolygons()
+              .flatMap((loop) => loop.map(([x, y]): [number, number, number] => [x, y, t * h])),
+          ),
+        );
+      const parts = levels
+        .slice(1)
+        .map((t1, i) =>
+          solid((t) => w - profile(t)[0] * whole, levels[i], t1).subtract(
+            solid((t) => profile(t)[1] * whole - LAP, levels[i], t1),
+          ),
+        );
+      return this.k.Manifold.union(parts);
+    }
+    const bends = s.frame === "stepped" ? [0, 0.45, 0.75, 1] : undefined;
+    const steps = bends ? 3 : Math.min(32, Math.max(4, Math.round(h / Math.max(0.08, s.layer))));
+    const blocks = Array.from({ length: steps }, (_, i) => {
+      const [t0, t1] = bends ? [bends[i], bends[i + 1]] : [i / steps, (i + 1) / steps];
+      const [a, b] = profile((t0 + t1) / 2);
+      return this.block(ring(a * whole, b * whole), t0 * h, t1 * h);
+    });
+    return this.k.Manifold.union(blocks);
+  }
+
+  /** What is cut out of the back, and what is put on, so that the object can hang. */
+  hanging(): { cut?: Manifold; add?: Manifold } {
+    const { s } = this;
+    const across = this.wide / 2;
+    const top = this.topAt(across);
+    if (s.hang === "loop") {
+      const y = top + (s.frame === "none" ? 0 : s.frameWidth) + 1.6;
+      const ring = this.flat([circle(across, y, 5.2)]).subtract(
+        this.flat([circle(across, y, 2.4)]),
+      );
+      return {
+        add: this.block(ring, 0, Math.max(2, s.base)),
+        cut: this.block(this.flat([circle(across, y, 2.4)]), -1, this.highest + 50),
+      };
+    }
+    if (s.hang === "keyhole") {
+      const y = top - Math.min(22, this.high * 0.25);
+      const slot = (r: number) => [
+        ...circle(across, y + KEYHOLE.long, r).slice(0, 65),
+        ...circle(across, y, r).slice(64),
+      ];
+      const entry = this.flat([circle(across, y, KEYHOLE.head / 2)]);
+      return {
+        cut: this.k.Manifold.union([
+          this.block(entry, -1, KEYHOLE.lip + KEYHOLE.room),
+          this.block(this.flat([slot(KEYHOLE.wide / 2)]), -1, KEYHOLE.lip + 0.1),
+          this.block(this.flat([slot(KEYHOLE.head / 2)]), KEYHOLE.lip, KEYHOLE.lip + KEYHOLE.room),
+        ]),
+      };
+    }
+    if (s.hang === "magnets") {
+      const r = s.magnetWidth / 2 + 0.1;
+      const free = this.outline.offset(-(r + 2.5), "Round").toPolygons();
+      const middle: Vec2 = [this.wide / 2, this.high / 2];
+      const holes = [
+        [0, 0],
+        [this.wide, 0],
+        [this.wide, this.high],
+        [0, this.high],
+      ].flatMap(([x, y]) => {
+        for (let t = 0; t < 1; t += 0.02) {
+          const at: Vec2 = [x + (middle[0] - x) * t, y + (middle[1] - y) * t];
+          if (inside(free, at[0], at[1])) return [circle(at[0], at[1], r, r, 48)];
+        }
+        return [];
+      });
+      if (holes.length === 0) {
+        this.notes.push(note("There is no room for magnets."));
+        return {};
+      }
+      return { cut: this.block(this.k.CrossSection.nonZero(holes), -1, s.magnetDepth + 0.1) };
+    }
+    return {};
+  }
+
+  private topAt(x: number): number {
+    let top = 0;
+    for (let y = this.high; y > 0; y -= 0.25)
+      if (inside(this.loops, x, y)) {
+        top = y;
+        break;
+      }
+    return top || this.high;
+  }
+
+  /** The lines the object is cut along so that every tile fits the bed. */
+  cuts(size: Window): { x: number[]; y: number[] } {
+    const { s } = this;
+    const room = s.joint === "keys" ? KEY.long + 1 : 0;
+    const most = (bed: number) => bed - 2 * MARGIN - room;
+    const [w, h] = [size.x1 - size.x0, size.y1 - size.y0];
+    if (!s.split || this.fits(w, h)) return { x: [], y: [] };
+    const along = (low: number, long: number, bed: number, upright: boolean): number[] => {
+      const n = Math.ceil(long / most(bed) - 1e-6);
+      const each = long / n;
+      const slack = Math.min((most(bed) - each) / 2, each * 0.18);
+      return Array.from({ length: n - 1 }, (_, i) => {
+        const at = low + each * (i + 1);
+        if (!s.hideSeams || slack < 1) return at;
+        let [best, least] = [at, Infinity];
+        for (let d = -slack; d <= slack; d += 0.5) {
+          const cost = this.seen(at + d, upright) + Math.abs(d / slack) * 0.02;
+          if (cost < least) [best, least] = [at + d, cost];
+        }
+        return best;
+      });
+    };
+    const beds = [
+      [this.bed.width, this.bed.depth],
+      [this.bed.depth, this.bed.width],
+    ].map(([bw, bd]) => ({
+      bw,
+      bd,
+      n: Math.ceil(w / most(bw) - 1e-6) * Math.ceil(h / most(bd) - 1e-6),
+    }));
+    const { bw, bd } = beds[1].n < beds[0].n ? beds[1] : beds[0];
+    return { x: along(size.x0, w, bw, true), y: along(size.y0, h, bd, false) };
+  }
+
+  whole(): Window {
+    return { x0: -5, y0: -5, x1: this.wide + 5, y1: this.high + 5 };
+  }
+
+  fits(w: number, h: number): boolean {
+    const [a, b] = [this.bed.width - 2 * MARGIN, this.bed.depth - 2 * MARGIN];
+    return (w <= a && h <= b) || (h <= a && w <= b);
+  }
+
+  /** How much a seam along a line would catch the eye: across a layer more than beside it. */
+  private seen(at: number, upright: boolean): number {
+    const { labels, light } = this.w;
+    const { width, height } = light;
+    const long = upright ? height : width;
+    const line = upright ? at / this.scale : (this.high - at) / this.scale;
+    const l = clamp(Math.round(line), 1, (upright ? width : height) - 2);
+    let [on, rough] = [0, 0];
+    for (let i = 0; i < long; i += 2) {
+      const p = upright ? i * width + l : l * width + i;
+      if (labels[p] > 0) on++;
+      rough += Math.abs(light.at[p] - light.at[p + (upright ? 1 : width)]);
+    }
+    return (on * 2) / long + 0.1 - Math.min(0.1, (rough / long) * 2);
+  }
+
+  /** The space that tile number `wanted` takes, with the joints to its neighbours. */
+  tile(
+    cuts: { x: number[]; y: number[] },
+    size: Window,
+    top: number,
+    wanted: number,
+  ): { name: string; space: Manifold; window: Window } {
+    const { s, k } = this;
+    const xs = [size.x0 - 5, ...cuts.x, size.x1 + 5];
+    const ys = [size.y0 - 5, ...cuts.y, size.y1 + 5];
+    const deep = s.base - KEY.cover;
+    let joint = s.joint;
+    if (joint === "keys" && deep < 0.8) {
+      joint = "none";
+      this.notes.push(
+        note("The base is too thin for keys between the tiles: make it 1.6 mm or more."),
+      );
+    }
+    if (joint === "pins" && s.base < PIN.base) {
+      joint = "none";
+      this.notes.push(
+        note("The base is too thin for pins between the tiles: make it 3.4 mm or more."),
+      );
+    }
+    const solid = this.outline.offset(-3, "Round").toPolygons();
+    /** The places for joints on a cut, away from its ends and from the outline. */
+    const places = (at: number, from: number, to: number, upright: boolean, every: number) => {
+      const [a, b] = [Math.max(from, 0), Math.min(to, upright ? this.high : this.wide)];
+      const n = Math.max(1, Math.round((b - a) / every));
+      const reach = KEY.long + 2;
+      return Array.from({ length: n }, (_, i) => a + ((i + 0.5) / n) * (b - a)).filter((v) =>
+        [-reach, 0, reach].every((d) =>
+          [-KEY.head / 2, KEY.head / 2].every((e) =>
+            upright ? inside(solid, at + d, v + e) : inside(solid, v + e, at + d),
+          ),
+        ),
+      );
+    };
+    const key = (at: number, v: number, upright: boolean): Vec2[] => {
+      const shape: Vec2[] = [
+        [-0.5, -KEY.neck / 2],
+        [KEY.long, -KEY.head / 2],
+        [KEY.long, KEY.head / 2],
+        [-0.5, KEY.neck / 2],
+      ];
+      return upright
+        ? shape.map(([x, y]) => [at + x, v + y])
+        : shape.map(([x, y]) => [v - y, at + x]);
+    };
+    const cols = xs.length - 1;
+    const rows = ys.length - 1;
+    const [col, row] = [wanted % cols, Math.floor(wanted / cols)];
+    const [x0, x1, y0, y1] = [xs[col], xs[col + 1], ys[row], ys[row + 1]];
+    const own = this.flat([box(x0, y0, x1, y1)]);
+    let space: Manifold;
+    const right = col < cols - 1;
+    const up = row < rows - 1;
+    if (joint === "keys") {
+      const out = [
+        ...(right ? places(x1, y0, y1, true, KEY.every).map((v) => key(x1, v, true)) : []),
+        ...(up ? places(y1, x0, x1, false, KEY.every).map((v) => key(y1, v, false)) : []),
+      ];
+      const into = [
+        ...(col > 0 ? places(x0, y0, y1, true, KEY.every).map((v) => key(x0, v, true)) : []),
+        ...(row > 0 ? places(y0, x0, x1, false, KEY.every).map((v) => key(y0, v, false)) : []),
+      ];
+      const pockets =
+        into.length > 0 ? k.CrossSection.nonZero(into).offset(s.play, "Miter") : undefined;
+      const upper = pockets ? own.subtract(pockets) : own;
+      const lower = out.length > 0 ? upper.add(k.CrossSection.nonZero(out)) : upper;
+      space = k.Manifold.union([
+        this.block(lower, -1, deep),
+        this.block(upper, deep, deep + 0.2),
+        this.block(own, deep + 0.2, top + 1),
+      ]);
+    } else {
+      space = this.block(own, -1, top + 1);
+      if (joint === "pins") {
+        const pins: Manifold[] = [];
+        const pin = (x: number, y: number, upright: boolean) => {
+          const long = PIN.deep * 2;
+          const c = k.Manifold.cylinder(long, PIN.width / 2 + 0.05).translate(0, 0, -long / 2);
+          pins.push(
+            (upright ? c.rotate(0, 90, 0) : c.rotate(90, 0, 0)).translate(x, y, s.base / 2),
+          );
+        };
+        for (const [there, at] of [
+          [right, x1],
+          [col > 0, x0],
+        ] as const)
+          if (there) for (const v of places(at, y0, y1, true, PIN.every)) pin(at, v, true);
+        for (const [there, at] of [
+          [up, y1],
+          [row > 0, y0],
+        ] as const)
+          if (there) for (const v of places(at, x0, x1, false, PIN.every)) pin(v, at, false);
+        if (pins.length > 0) space = space.subtract(k.Manifold.union(pins));
+      }
+    }
+    const middle: Vec2 = [
+      (Math.max(x0, size.x0) + Math.min(x1, size.x1)) / 2,
+      (Math.max(y0, size.y0) + Math.min(y1, size.y1)) / 2,
+    ];
+    // Rows are counted from the top, as one reads.
+    const name = cols * rows > 1 ? `${rows - row}-${col + 1}` : "";
+    if (name !== "" && s.base >= 1.2) {
+      const marks = [
+        ...figures(name, 7, 1).map((l) => l.map(([x, y]): Vec2 => [x, y - 6])),
+        ...figures("^", 7, 1).map((l) => l.map(([x, y]): Vec2 => [x, y + 6])),
+      ].map((l) => l.map(([x, y]): Vec2 => [middle[0] - x, middle[1] + y]));
+      const flat = k.CrossSection.nonZero(marks.map((l) => (turnsLeft(l) ? l : l.reverse())));
+      space = space.subtract(this.block(flat, -2, 0.4));
+    }
+    const R = KEY.long + 2;
+    const window = { x0: x0 - R, y0: y0 - R, x1: x1 + R, y1: y1 + R };
+    return { name, space, window };
+  }
+
+  /** A foot with a slot that the object leans in. */
+  stand(): Manifold {
+    const { s, w } = this;
+    const { width, height, at } = w.heights;
+    // As thick as the object is where it stands in the slot.
+    const DEEP = 9;
+    let thick = s.frame === "none" ? 0 : s.frameHeight;
+    for (let y = Math.max(0, Math.floor(height - DEEP / this.scale)); y < height; y++)
+      for (let x = Math.floor(width * 0.2); x < width * 0.8; x++)
+        thick = Math.max(thick, at[y * width + x]);
+    const slot = thick + 0.5;
+    const lean = (14 * Math.PI) / 180;
+    const long = slot + 40;
+    const profile = this.flat([
+      [
+        [0, 0],
+        [long, 0],
+        [long, 5],
+        [slot + 22, 16],
+        [6, 16],
+        [0, 9],
+      ],
+    ]);
+    const [c, n] = [Math.cos(lean), Math.sin(lean)];
+    const turned = ([x, y]: Vec2): Vec2 => [10 + x * c + y * n, 5 + y * c - x * n * 0.5];
+    const cut = this.flat([
+      (
+        [
+          [0, 0],
+          [slot, 0],
+          [slot, 40],
+          [0, 40],
+        ] as Vec2[]
+      ).map(turned),
+    ]);
+    const across = clamp(this.wide * 0.5, 30, 140);
+    return profile.subtract(cut).extrude(across);
+  }
+}
+
+const turnsLeft = (loop: readonly Vec2[]) => {
+  let sum = 0;
+  for (let i = 0; i < loop.length; i++) {
+    const [a, b] = [loop[i], loop[(i + 1) % loop.length]];
+    sum += a[0] * b[1] - b[0] * a[1];
+  }
+  return sum > 0;
+};
+
+/** Rolls a flat object up around an axis behind it, `degrees` of a full turn. */
+function bent(m: Manifold, wide: number, degrees: number): Manifold {
+  const angle = (degrees * Math.PI) / 180;
+  const r = wide / angle;
+  return m.refineToLength(Math.max(1.2, r / 24)).warpBatch((v, count) => {
+    for (let i = 0; i < count; i++) {
+      const a = (v[i * 3] - wide / 2) / r;
+      const z = r + v[i * 3 + 2];
+      v[i * 3] = z * Math.sin(a);
+      v[i * 3 + 2] = z * Math.cos(a);
+    }
+  });
+}
+
+type Bodies = Map<number, Manifold>;
+
+/** What all tiles of a design have in common. */
+function planned(k: ManifoldToplevel, work: Work, notes: Note[]) {
+  const m = new Maker(k, work, notes);
+  const { s } = m;
+  const draw = m.picture();
+  // The first colour from below carries what is put on.
+  const base = m.slot(s.style === "bands" ? (work.paint.bands[0]?.filament ?? 0) : s.bodyFilament);
+  const frame = m.frame();
+  const framed = s.frameFilament < 0 ? base : m.slot(s.frameFilament);
+  const { cut, add }: { cut?: Manifold; add?: Manifold } = s.bend > 0 ? {} : m.hanging();
+
+  const size: Window = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  let top = m.highest;
+  const include = (min: readonly number[], max: readonly number[]) => {
+    size.x0 = Math.min(size.x0, min[0]);
+    size.y0 = Math.min(size.y0, min[1]);
+    size.x1 = Math.max(size.x1, max[0]);
+    size.y1 = Math.max(size.y1, max[1]);
+  };
+  const bounds = m.outline.bounds();
+  include(bounds.min, bounds.max);
+  for (const more of [frame, add]) {
+    if (!more) continue;
+    const { min, max } = more.boundingBox();
+    include(min, max);
+    top = Math.max(top, max[2]);
+  }
+
+  return { m, draw, base, frame, framed, cut, add, size, top };
+}
+type Plan = ReturnType<typeof planned>;
+
+const each = (from: Bodies, f: (body: Manifold) => Manifold): Bodies => {
+  const out: Bodies = new Map();
+  for (const [slot, body] of from) {
+    const part = f(body);
+    if (!part.isEmpty() && part.volume() > 0.05) out.set(slot, part);
+  }
+  return out;
+};
+const joined = (from: Bodies, slot: number, more: Manifold): Bodies => {
+  if (more.isEmpty()) return from;
+  const out = each(from, (body) => body.subtract(more));
+  const same = out.get(slot);
+  return out.set(slot, same ? same.add(more) : more);
+};
+
+/** The layers that are printed by themselves, and the pockets they leave. */
+function inlaysOf({ m, top }: Plan) {
+  const { s, w } = m;
+  if (s.bend !== 0 || s.style === "lithophane") return [];
+  return s.layers.flatMap((layer, i) => {
+    if (i === 0 || !layer.piece || !layer.shown) return [];
+    const mask = w.labels.map((l) => (l === i ? 1 : 0));
+    if (!mask.includes(1)) return [];
+    const region = m.flat(outlinesOf(mask, w.heights.width, w.heights.height, m.scale, 1.2));
+    const floor = Math.max(s.first * 2, s.base - 1.2);
+    const smaller = region.offset(-s.play, "Round").intersect(m.outline);
+    return [
+      {
+        name: layer.name,
+        own: layer.filament >= 0 && s.style === "one" ? m.slot(layer.filament) : undefined,
+        space: m.block(smaller, floor, top + 1),
+        pocket: m.block(region, floor, top + 1),
+      },
+    ];
+  });
+}
+
+/** The bodies of one tile: first those of the relief, then those of each layer printed by itself. */
+function drawn(
+  plan: Plan,
+  { name, space, window }: { name: string; space?: Manifold; window: Window },
+): { name: string; bodies: Bodies }[] {
+  const { draw, base, frame, framed, cut, add } = plan;
+  let rest = draw(window);
+  if (frame) rest = joined(rest, framed, space ? frame.intersect(space) : frame);
+  if (add) rest = joined(rest, base, add);
+  if (cut) rest = each(rest, (b) => b.subtract(cut));
+  if (space) rest = each(rest, (b) => b.intersect(space));
+  const inlaid: { name: string; bodies: Bodies }[] = [];
+  for (const { name: layer, own, space: inner, pocket } of inlaysOf(plan)) {
+    let bodies = each(rest, (b) => b.intersect(inner));
+    rest = each(rest, (b) => b.subtract(pocket));
+    if (own !== undefined) bodies = new Map([...bodies.values()].map((b) => [own, b]));
+    if (bodies.size > 0) inlaid.push({ name: `${layer} ${name}`.trim(), bodies });
+  }
+  return [...(rest.size > 0 ? [{ name: `Relief ${name}`.trim(), bodies: rest }] : []), ...inlaid];
+}
+
+/** Which tiles to build: every `of`-th, beginning with number `nth`. */
+export interface Share {
+  nth: number;
+  of: number;
+}
+
+export async function build(
+  wasm: Uint8Array,
+  work: Work,
+  { nth, of }: Share = { nth: 0, of: 1 },
+): Promise<Built> {
+  let k = await loadKernel(wasm);
+  const { notes } = settled(work.design);
+  let plan = planned(k, work, notes);
+  const { size, top } = plan;
+  const { s } = plan.m;
+  const flat = s.bend === 0 && s.style !== "lithophane";
+  const cuts = flat && !s.upright ? plan.m.cuts(size) : { x: [], y: [] };
+  const count = (cuts.x.length + 1) * (cuts.y.length + 1);
+  const slots: Slot[] = [];
+  const volumes: number[] = [];
+  const pieces: Piece[] = [];
+  for (let n = nth; n < count; n += of) {
+    // The kernel never gives memory back, so each tile gets a new one.
+    if (n > nth) {
+      k = await loadKernel(wasm);
+      plan = planned(k, work, notes);
+    }
+    const { m } = plan;
+    const tile = count > 1 ? m.tile(cuts, size, top, n) : { name: "", window: m.whole() };
+    for (const { name, bodies } of drawn(plan, tile)) {
+      let list = [...bodies];
+      if (s.bend > 0) list = list.map(([slot, b]) => [slot, bent(b, m.wide, s.bend)]);
+      const standing = s.upright || s.bend > 0;
+      if (standing) list = list.map(([slot, b]) => [slot, b.rotate(90, 0, 0)]);
+      pieces.push({ tile: n, ...piece(name, list, volumes, m.slots, slots, !standing) });
+    }
+    if (n === count - 1 && s.stand && s.bend === 0) {
+      const foot = m.stand().rotate(90, 0, 0);
+      const stand = piece("Stand", [[plan.base, foot]], volumes, m.slots, slots, false);
+      pieces.push({ tile: n, ...stand });
+    }
+  }
+  for (const p of pieces) {
+    if (!plan.m.fits(p.size[0], p.size[1]))
+      notes.push(
+        note(
+          "“{0}” is {1} × {2} mm, more than the bed holds.",
+          p.name,
+          Math.round(p.size[0]),
+          Math.round(p.size[1]),
+        ),
+      );
+  }
+  return {
+    pieces,
+    slots,
+    volumes: slots.map((_, i) => volumes[i] ?? 0),
+    notes: once(notes),
+    size: [size.x1 - size.x0, size.y1 - size.y0, top],
+  };
+}
+
+const once = (notes: readonly Note[]) =>
+  notes.filter((n, i) => notes.findIndex((o) => o.text === n.text) === i);
+
+/** A print whose tiles were built apart, as if it had been built in one go. */
+export function gathered(shares: readonly Built[]): Built {
+  const slots: Slot[] = [];
+  const volumes: number[] = [];
+  const pieces = shares
+    .flatMap((share) => share.pieces.map((p) => ({ p, share })))
+    .sort((a, b) => a.p.tile - b.p.tile)
+    .map(({ p, share }) => ({
+      ...p,
+      parts: p.parts.map((part) => ({ ...part, slot: slotIn(slots, share.slots[part.slot]) })),
+    }));
+  for (const share of shares)
+    share.slots.forEach((own, i) => {
+      const slot = slotIn(slots, own);
+      volumes[slot] = (volumes[slot] ?? 0) + share.volumes[i];
+    });
+  const notes = once(shares.flatMap((share) => share.notes));
+  return { pieces, slots, volumes, notes, size: shares[0].size };
+}
+
+/** The place of a filament among those of the print, at the end if it is new. */
+function slotIn(slots: Slot[], own: Slot): number {
+  const at = slots.findIndex((x) => x.name === own.name && x.filament === own.filament);
+  return at < 0 ? slots.push(own) - 1 : at;
+}
+
+function piece(
+  name: string,
+  bodies: readonly (readonly [number, Manifold])[],
+  volumes: number[],
+  own: readonly Slot[],
+  /** Those of the whole print, which grow as they are met. */
+  slots: Slot[],
+  placed: boolean,
+): Omit<Piece, "tile"> {
+  const low = [Infinity, Infinity, Infinity];
+  const high = [-Infinity, -Infinity, -Infinity];
+  for (const [, b] of bodies) {
+    const { min, max } = b.boundingBox();
+    for (let a = 0; a < 3; a++) {
+      low[a] = Math.min(low[a], min[a]);
+      high[a] = Math.max(high[a], max[a]);
+    }
+  }
+  const parts = [...bodies]
+    .sort((a, b) => a[0] - b[0])
+    .map(([n, body]): PartMesh => {
+      const slot = slotIn(slots, own[n]);
+      volumes[slot] = (volumes[slot] ?? 0) + body.volume();
+      const mesh = body.translate(-low[0], -low[1], -low[2]).getMesh();
+      const corners = mesh.vertProperties.length / mesh.numProp;
+      const positions = new Float32Array(corners * 3);
+      for (let i = 0; i < corners; i++)
+        for (let a = 0; a < 3; a++) {
+          // A thousandth of a mm is finer than any printer and keeps files small.
+          const v = mesh.vertProperties[i * mesh.numProp + a];
+          positions[i * 3 + a] = Math.round(v * 1000) / 1000;
+        }
+      return {
+        name: bodies.length > 1 ? `${name}, ${slots[slot]?.name ?? ""}` : name,
+        slot,
+        positions,
+        triangles: mesh.triVerts.slice(),
+      };
+    });
+  return {
+    name,
+    parts,
+    size: [high[0] - low[0], high[1] - low[1], high[2] - low[2]],
+    count: 1,
+    ...(placed && { at: [low[0], low[1], low[2]] as [number, number, number] }),
+  };
+}

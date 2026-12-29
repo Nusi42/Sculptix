@@ -1,0 +1,269 @@
+// A design: everything that is set, without the picture and what was drawn by hand.
+import { plain, SETS, type Filament } from "./filaments.ts";
+import { plainLayer } from "./relief.ts";
+
+export interface Layer {
+  name: string;
+  /** Added to its height, as a share of the depth. */
+  lift: number;
+  strength: number;
+  detail: number;
+  /** How much it bulges towards its middle. */
+  round: number;
+  shown: boolean;
+  /** Printed by itself and put into the pocket it leaves. */
+  piece: boolean;
+  /** The number of its filament, -1 for what the picture says. */
+  filament: number;
+}
+
+/** A colour band of a filament painting: from this layer of the print on. */
+export interface Band {
+  filament: number;
+  from: number;
+}
+
+export const CHOICES = {
+  source: ["ai", "brightness", "flat"],
+  shape: ["rectangle", "rounded", "circle", "oval", "hexagon", "heart", "arch", "subject"],
+  frame: ["none", "flat", "round", "bevel", "stepped"],
+  hang: ["none", "keyhole", "magnets", "loop"],
+  style: ["one", "areas", "bands", "layers", "nozzle", "lithophane"],
+  follow: ["picture", "relief"],
+  change: ["printer", "hand"],
+  joint: ["keys", "pins", "none"],
+} as const;
+
+export type Choice<K extends keyof typeof CHOICES> = (typeof CHOICES)[K][number];
+
+export interface Design {
+  // The picture
+  light: number;
+  contrast: number;
+  saturation: number;
+  // The relief
+  source: Choice<"source">;
+  invert: boolean;
+  depth: number;
+  /** How much height the front gives away, so that the ground does not take it all. */
+  lean: number;
+  squash: number;
+  detail: number;
+  smooth: number;
+  curve: number;
+  /** The first is the background. */
+  layers: Layer[];
+  // The object
+  width: number;
+  base: number;
+  shape: Choice<"shape">;
+  corner: number;
+  frame: Choice<"frame">;
+  frameWidth: number;
+  frameHeight: number;
+  /** -1: the filament of the base. */
+  frameFilament: number;
+  hang: Choice<"hang">;
+  magnetWidth: number;
+  magnetDepth: number;
+  stand: boolean;
+  /** Degrees; 0 is flat. */
+  bend: number;
+  // The colours
+  style: Choice<"style">;
+  filaments: Filament[];
+  bodyFilament: number;
+  /** How many colours an area or layer print may show. */
+  colours: number;
+  speck: number;
+  /** How thick coloured areas are, in mm. */
+  skin: number;
+  /** How many thin layers make a colour. */
+  stack: number;
+  follow: Choice<"follow">;
+  change: Choice<"change">;
+  autoBands: boolean;
+  bands: Band[];
+  /** Metres of a changing filament that are cut off before the print. */
+  cutOff: number;
+  // The print
+  layer: number;
+  first: number;
+  fineness: number;
+  printer: string;
+  bedWidth: number;
+  bedDepth: number;
+  split: boolean;
+  joint: Choice<"joint">;
+  play: number;
+  hideSeams: boolean;
+  upright: boolean;
+  /** Room at the back of the bed for the tower that a slicer adds for colour changes. */
+  tower: boolean;
+  copies: number;
+}
+
+export const DEFAULTS: Design = {
+  light: 0,
+  contrast: 0,
+  saturation: 0,
+  source: "ai",
+  invert: false,
+  depth: 7,
+  lean: 0.2,
+  squash: 0.6,
+  detail: 0.45,
+  smooth: 0.1,
+  curve: 0,
+  layers: [plainLayer("Background")],
+  width: 150,
+  base: 2,
+  shape: "rectangle",
+  corner: 8,
+  frame: "none",
+  frameWidth: 6,
+  frameHeight: 7,
+  frameFilament: -1,
+  hang: "none",
+  magnetWidth: 6,
+  magnetDepth: 2,
+  stand: false,
+  bend: 0,
+  style: "one",
+  filaments: [plain("Stone", "#cfc8bb", 4), ...SETS["Black, grey, white"]],
+  bodyFilament: 0,
+  colours: 6,
+  speck: 2,
+  skin: 0.8,
+  stack: 5,
+  follow: "picture",
+  change: "printer",
+  autoBands: true,
+  bands: [],
+  cutOff: 0,
+  layer: 0.12,
+  first: 0.2,
+  fineness: 0.4,
+  printer: "Bambu Lab A1",
+  bedWidth: 256,
+  bedDepth: 256,
+  split: true,
+  joint: "keys",
+  play: 0.12,
+  hideSeams: true,
+  upright: false,
+  tower: true,
+  copies: 1,
+};
+
+/** What a number may be. */
+export const LIMITS = {
+  light: [-1, 1],
+  contrast: [-1, 1],
+  saturation: [-1, 1],
+  depth: [0.4, 60],
+  lean: [0, 1],
+  squash: [0, 1],
+  detail: [0, 1.5],
+  smooth: [0, 1],
+  curve: [-2, 2],
+  width: [20, 2000],
+  base: [0.4, 20],
+  corner: [0, 200],
+  frameWidth: [1, 60],
+  frameHeight: [0.6, 80],
+  frameFilament: [-1, 15],
+  magnetWidth: [2, 30],
+  magnetDepth: [0.6, 10],
+  bend: [0, 350],
+  bodyFilament: [0, 15],
+  colours: [2, 48],
+  speck: [0, 20],
+  skin: [0.2, 5],
+  stack: [2, 8],
+  cutOff: [0, 100],
+  layer: [0.04, 0.6],
+  first: [0.08, 0.8],
+  fineness: [0.1, 2],
+  bedWidth: [60, 1000],
+  bedDepth: [60, 1000],
+  play: [0, 0.6],
+  copies: [1, 50],
+} as const satisfies Partial<Record<keyof Design, readonly [number, number]>>;
+
+export const MOST_LAYERS = 24;
+export const MOST_FILAMENTS = 16;
+
+const COLOUR = /^#[0-9a-f]{6}$/;
+type Loose = Record<string, unknown>;
+const isObject = (v: unknown): v is Loose => typeof v === "object" && v !== null;
+const list = (v: unknown): Loose[] => (Array.isArray(v) ? v.filter(isObject) : []);
+const text = (v: unknown, most: number, or: string) =>
+  typeof v === "string" && v.trim() !== "" ? v.slice(0, most) : or;
+const number = (v: unknown, low: number, high: number, or: number) =>
+  typeof v === "number" && Number.isFinite(v) ? Math.min(high, Math.max(low, v)) : or;
+
+/** A design from a file: what is missing or impossible gets its usual value. */
+export function readDesign(from: unknown): Design {
+  const given = isObject(from) ? from : {};
+  const out: Loose = { ...DEFAULTS };
+  for (const [key, usual] of Object.entries(DEFAULTS)) {
+    const v = given[key];
+    if (key in LIMITS) {
+      const [low, high] = LIMITS[key as keyof typeof LIMITS];
+      out[key] = number(v, low, high, usual as number);
+    } else if (key in CHOICES) {
+      out[key] = (CHOICES[key as keyof typeof CHOICES] as readonly unknown[]).includes(v)
+        ? v
+        : usual;
+    } else if (typeof usual === "boolean") out[key] = typeof v === "boolean" ? v : usual;
+  }
+  out.printer = typeof given.printer === "string" ? given.printer.slice(0, 80) : DEFAULTS.printer;
+  const whole = ["frameFilament", "bodyFilament", "colours", "speck", "stack", "copies"];
+  for (const key of whole) out[key] = Math.round(out[key] as number);
+
+  const filaments = list(given.filaments)
+    .slice(0, MOST_FILAMENTS)
+    .filter((f) => typeof f.colour === "string" && COLOUR.test(f.colour))
+    .map((f): Filament => {
+      const usual = plain(text(f.name, 60, "Filament"), f.colour as string);
+      const cycle = (Array.isArray(f.cycle) ? f.cycle : []).filter(
+        (c): c is string => typeof c === "string" && COLOUR.test(c),
+      );
+      return {
+        ...usual,
+        distance: number(f.distance, 0.1, 30, usual.distance),
+        cycle: cycle.length > 1 ? cycle.slice(0, 12) : [],
+        metres: number(f.metres, 0.05, 200, 1),
+      };
+    });
+  out.filaments = filaments.length > 0 ? filaments : DEFAULTS.filaments;
+  const most = (out.filaments as Filament[]).length - 1;
+  out.bodyFilament = Math.min(out.bodyFilament as number, most);
+  out.frameFilament = Math.min(out.frameFilament as number, most);
+
+  const layers = list(given.layers)
+    .slice(0, MOST_LAYERS)
+    .map((l, i): Layer => {
+      const usual = plainLayer(i === 0 ? "Background" : `Layer ${i}`);
+      return {
+        name: text(l.name, 60, usual.name),
+        lift: number(l.lift, -1, 1.5, 0),
+        strength: number(l.strength, 0, 3, 1),
+        detail: number(l.detail, 0, 3, 1),
+        round: number(l.round, 0, 1.5, 0),
+        shown: l.shown !== false,
+        piece: i > 0 && l.piece === true,
+        filament: Math.round(number(l.filament, -1, most, -1)),
+      };
+    });
+  out.layers = layers.length > 0 ? layers : DEFAULTS.layers;
+  out.bands = list(given.bands)
+    .slice(0, 40)
+    .map((b) => ({
+      filament: Math.round(number(b.filament, 0, most, 0)),
+      from: Math.round(number(b.from, 0, 2000, 0)),
+    }))
+    .sort((a, b) => a.from - b.from);
+  return out as unknown as Design;
+}

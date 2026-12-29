@@ -66,7 +66,7 @@ export function readStl(bytes: Uint8Array): Triangles {
     }
   }
   if (corners.length === 0 || corners.length % 9 !== 0 || !corners.every(Number.isFinite)) {
-    throw new Error("This is not an STL file, or it is damaged.");
+    throw new Error("not an STL file, or damaged");
   }
   const seen = new Map<string, number>();
   const positions: number[] = [];

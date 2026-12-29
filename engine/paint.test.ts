@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { oklab, over, rgbOf, squared } from "./colour.ts";
+import { changing, colourAlong, plain, PER_METRE, SETS } from "./filaments.ts";
+import { changingColours, cutFor, layersIn, mixtures, stacks, topOf } from "./paint.ts";
+import { grid } from "./raster.ts";
+import { design, made } from "./testing.ts";
+
+const CMYW = [...SETS["Cyan, magenta, yellow, white"]];
+
+test("layers and heights agree", () => {
+  const s = design({ first: 0.2, layer: 0.12 });
+  for (const n of [1, 2, 7, 50]) assert.equal(layersIn(topOf(n - 1, s), s), n);
+});
+
+test("a thick filament hides, a thin one lets through", () => {
+  const [white, black] = [rgbOf("#ffffff"), rgbOf("#000000")];
+  const seen = (thick: number) => over(white, black, thick, 2)[0];
+  assert.ok(seen(0) < 3 && seen(0.2) > seen(0.05) && seen(8) > 230, String(seen(8)));
+  // Yellow takes the blue out of cyan.
+  const [r, g, b] = over(rgbOf("#f4ee2a"), rgbOf("#0086d6"), 0.12, 5.5);
+  assert.ok(g > r && g > b * 1.5, `${r} ${g} ${b}`);
+});
+
+test("a changing spool goes round its colours", () => {
+  const f = changing("x", ["#ff0000", "#00ff00", "#0000ff"], 2);
+  const at = (m: number) => colourAlong(f, m).map(Math.round);
+  assert.deepEqual(at(0), [255, 0, 0]);
+  assert.deepEqual(at(2), [0, 255, 0]);
+  assert.deepEqual(at(12), [255, 0, 0]);
+});
+
+test("cutting off a piece brings the colour asked for to the top", () => {
+  const f = changing("x", ["#ff0000", "#00ff00", "#0000ff"], 3);
+  const s = design({ filaments: [f], bodyFilament: 0, layer: 0.2 });
+  const g = grid(50, 50, new Float32Array(2500).fill(6));
+  // 100 by 100 mm and 6 mm high is about 25 m; a band of 3 m takes some layers.
+  const area = 4;
+  assert.ok(10_000 * 6 > PER_METRE * 20);
+  const small = design({ ...s, filaments: [{ ...f, metres: 12 }] });
+  const cutOff = cutFor(small, g, area, "#0000ff");
+  const colours = changingColours({ ...small, cutOff }, g, area);
+  const upper = colours.slice(colours.length / 2);
+  const blue = upper.reduce((sum, c) => sum + c[2], 0) / upper.length;
+  assert.ok(blue > 130, String(blue));
+});
+
+test("four filaments make many colours, melted or in thin layers", () => {
+  const s = design({ filaments: CMYW, stack: 5, bodyFilament: 0 });
+  const all = stacks(s);
+  assert.equal(all.length, 1024);
+  assert.ok(all.every((t) => t.stack?.length === 5));
+  const green = oklab(rgbOf("#5c9a50"));
+  const best = (tones: { colour: string }[]) =>
+    Math.min(...tones.map((t) => squared(oklab(rgbOf(t.colour)), green)));
+  assert.ok(best(all) < best(CMYW) / 2);
+  const melted = mixtures(s);
+  assert.ok(best(melted) < best(CMYW) / 2);
+  for (const t of melted)
+    if (t.shares) assert.ok(Math.abs(t.shares.reduce((a, b) => a + b, 0) - 1) < 1e-6);
+});
+
+test("a painting starts at the bottom, stays in its colours and changes upwards", async () => {
+  for (const follow of ["picture", "relief"] as const) {
+    const { paint, s } = await made({
+      style: "bands",
+      follow,
+      colours: 4,
+      filaments: [
+        plain("k", "#111111", 0.6),
+        plain("b", "#3355aa", 1.5),
+        plain("r", "#c03020", 1.5),
+      ],
+    });
+    assert.equal(paint.bands[0].from, 0);
+    assert.ok(paint.bands.length <= s.colours);
+    for (let i = 1; i < paint.bands.length; i++) {
+      assert.ok(paint.bands[i].from > paint.bands[i - 1].from);
+      assert.notEqual(paint.bands[i].filament, paint.bands[i - 1].filament);
+    }
+  }
+});
+
+test("a layer keeps the filament it was given", async () => {
+  const { paint } = await made({
+    style: "areas",
+    filaments: [plain("w", "#ffffff"), plain("g", "#00aa00"), plain("r", "#cc3322")],
+    layers: design().layers.map((l, i) => ({ ...l, filament: i === 1 ? 1 : -1 })),
+  });
+  assert.equal(paint.tones[paint.map[30 * 80 + 40]].filament, 1);
+});

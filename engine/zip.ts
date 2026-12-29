@@ -81,3 +81,62 @@ function join(chunks: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
   }
   return out;
 }
+
+/** More than any file of this program holds; a crafted one must not fill the memory. */
+const MOST_UNPACKED = 512 * 1024 * 1024;
+
+/** The files in an archive, by name. */
+export async function unzip(
+  bytes: Uint8Array<ArrayBuffer>,
+): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
+  const damaged = () => new Error("This file is damaged or of another kind.");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = bytes.length - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw damaged();
+  const out = new Map<string, Uint8Array<ArrayBuffer>>();
+  let left = MOST_UNPACKED;
+  try {
+    let at = view.getUint32(end + 16, true);
+    for (let n = view.getUint16(end + 10, true); n > 0; n--) {
+      if (view.getUint32(at, true) !== 0x02014b50) throw damaged();
+      const method = view.getUint16(at + 10, true);
+      const packed = view.getUint32(at + 20, true);
+      const size = view.getUint32(at + 24, true);
+      const name = view.getUint16(at + 28, true);
+      const local = view.getUint32(at + 42, true);
+      const start =
+        local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+      left -= size;
+      if (left < 0 || start + packed > bytes.length) throw damaged();
+      const raw = bytes.slice(start, start + packed);
+      const file = method === 0 ? raw : await inflate(raw, size);
+      if (file.length !== size || crc32(file) !== view.getUint32(at + 16, true)) throw damaged();
+      out.set(new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + name)), file);
+      at += 46 + name + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+    }
+  } catch {
+    throw damaged();
+  }
+  return out;
+}
+
+/** Unpacks to exactly `size` bytes and stops as soon as there are more. */
+async function inflate(
+  bytes: Uint8Array<ArrayBuffer>,
+  size: number,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const out = new Uint8Array(size);
+  const from = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  const reader = from.getReader();
+  let at = 0;
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    if (at + part.value.length > size) {
+      await reader.cancel();
+      throw new Error("too long");
+    }
+    out.set(part.value, at);
+    at += part.value.length;
+  }
+  return out.subarray(0, at);
+}

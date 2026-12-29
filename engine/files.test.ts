@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DEFAULTS, readDesign, type Design } from "./design.ts";
+import { changesOf, platesAs, writeDepthPng } from "./files.ts";
+import { SETS } from "./filaments.ts";
+import { bedFor, layOut } from "./plates.ts";
+import { readProject, writeProject } from "./project.ts";
+import { grid } from "./raster.ts";
+import { sample } from "./sample.ts";
+import { readStl } from "./stl.ts";
+import { ball, design, made, volumeOf } from "./testing.ts";
+import { unzip, zip } from "./zip.ts";
+
+const text = (b: Uint8Array | undefined) => new TextDecoder().decode(b);
+const files = async (part: Partial<Design>, format: "3mf" | "stl" | "obj") => {
+  const { s, built, paint } = await made(part);
+  const layout = layOut(built.pieces, bedFor(s), s.copies);
+  return {
+    s,
+    built,
+    layout,
+    out: await platesAs(format, "Ball", built, layout, changesOf(s, built, paint.bands)),
+  };
+};
+
+test("an archive gives back what was put in", async () => {
+  const bytes = new TextEncoder().encode("Relief ".repeat(500));
+  const back = await unzip(await zip([{ name: "a/b.txt", bytes }]));
+  assert.deepEqual(back.get("a/b.txt"), bytes);
+  await assert.rejects(unzip(new Uint8Array(200)));
+});
+
+test("a 3MF has every body with its filament", async () => {
+  const { out, built } = await files(
+    { style: "areas", filaments: [...SETS["Red, yellow, blue, white"]] },
+    "3mf",
+  );
+  assert.equal(out.length, 1);
+  const parts = await unzip(out[0].bytes);
+  const model = [...parts]
+    .filter(([n]) => n.endsWith(".model"))
+    .map(([, b]) => text(b))
+    .join("");
+  assert.equal(model.match(/<mesh>/g)?.length, built.pieces[0].parts.length);
+  assert.match(model, /unit="millimeter"/);
+  assert.ok(parts.has("Metadata/model_settings.config"));
+});
+
+test("each plate is a file, and an STL has one for each filament", async () => {
+  const { out, layout } = await files({ bedWidth: 62, bedDepth: 62 }, "3mf");
+  assert.equal(out.length, layout.plates);
+  const stl = await files({ style: "bands", filaments: [...SETS["Black, grey, white"]] }, "stl");
+  assert.equal(stl.out.length, stl.built.slots.length);
+  for (const f of stl.out) assert.ok(volumeOf(readStl(f.bytes)) > 0 || f.bytes.length > 84);
+  const obj = await files({}, "obj");
+  assert.match(text(obj.out[0].bytes), /^# Sculptix.*\no Relief\nv /);
+});
+
+test("changes by hand are where the bands begin", async () => {
+  const { s, built, paint } = await made({
+    style: "bands",
+    change: "hand",
+    filaments: [...SETS["Black, grey, white"]],
+  });
+  const changes = changesOf(s, built, paint.bands);
+  assert.equal(changes.length, paint.bands.length - 1);
+  changes.forEach((c, i) => {
+    assert.ok(Math.abs(c.z - (s.first + (paint.bands[i + 1].from - 1) * s.layer)) < 1e-9);
+  });
+});
+
+test("a depth map is a grey PNG with 16 bits", async () => {
+  const png = await writeDepthPng(grid(3, 2, Float32Array.of(0, 1, 2, 3, 4, 5)));
+  assert.deepEqual([...png.subarray(1, 4)], [0x50, 0x4e, 0x47]);
+  assert.deepEqual([...png.subarray(16, 26)], [0, 0, 0, 3, 0, 0, 0, 2, 16, 0]);
+});
+
+test("a project comes back as it was", async () => {
+  const { depth, labels } = ball();
+  const edit = new Float32Array(labels.length);
+  edit[77] = -0.25;
+  const p = {
+    name: "Ball",
+    design: design({ depth: 9, style: "bands", bands: [{ filament: 1, from: 4 }] }),
+    picture: Uint8Array.of(1, 2, 3),
+    width: 80,
+    height: 60,
+    depth,
+    labels,
+    edit,
+  };
+  const back = await readProject(await writeProject(p));
+  assert.deepEqual(back.design, p.design);
+  assert.deepEqual(back.labels, labels);
+  assert.deepEqual(back.picture, p.picture);
+  assert.ok(Math.abs(back.edit[77] + 0.25) < 1e-4);
+  assert.ok(back.depth && Math.abs(back.depth.at[30 * 80 + 40] - depth.at[30 * 80 + 40]) < 1e-4);
+  await assert.rejects(readProject(await zip([{ name: "x", bytes: Uint8Array.of(1) }])));
+});
+
+test("a design from elsewhere is made possible", () => {
+  assert.deepEqual(readDesign(undefined), DEFAULTS);
+  const odd = readDesign({
+    width: 1e9,
+    depth: "7",
+    style: "glitter",
+    filaments: [
+      { name: "x", colour: "red" },
+      { colour: "#aabbcc", distance: -4 },
+    ],
+    bodyFilament: 12,
+    layers: [{ lift: 99, piece: true }],
+    bands: [{ filament: 5, from: 3.4 }, null],
+  });
+  assert.equal(odd.width, 2000);
+  assert.equal(odd.depth, DEFAULTS.depth);
+  assert.equal(odd.style, "one");
+  assert.equal(odd.filaments.length, 1);
+  assert.equal(odd.filaments[0].distance, 0.1);
+  assert.equal(odd.bodyFilament, 0);
+  assert.equal(odd.layers[0].piece, false);
+  assert.deepEqual(odd.bands, [{ filament: 0, from: 3 }]);
+});
+
+test("the sample has a picture and its depth", () => {
+  const { picture, depth } = sample(60, 45);
+  assert.equal(picture.data.length, 60 * 45 * 4);
+  assert.ok(depth.at.every((v) => v >= 0 && v <= 1));
+  assert.ok(depth.at[24 * 60 + 25] > depth.at[30]);
+});
