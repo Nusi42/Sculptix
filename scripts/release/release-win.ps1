@@ -3,8 +3,9 @@
     Cuts a release: version, gates, build, privacy scan, drop, bump.
 
 .DESCRIPTION
-    Produces the program, one HTML file with everything in it (the licences
-    too, under About), and drops it into `releases/` under its version.
+    Produces the program, one HTML file with everything in it (the AI and the
+    licences too), and the website, a folder with the same page and the AI's
+    files beside it, and drops both into `releases/` under their version.
 
     A RELEASE BUILDS FROM ZERO: `dist/` is removed, then `npm ci`, so what ships
     is built from the commit and never from whatever an incremental tree was
@@ -142,6 +143,8 @@ try {
         if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }
         Invoke-Gate "npm ci" { & npm ci }
     }
+    # Downloads what is missing, and holds every file to its sum.
+    Invoke-Gate "The AI's files" { & npm run models }
 
     # Phase 2: gates. Static first: a typo fails in seconds.
     Invoke-Gate "Version guard (one version, from package.json)" { & node scripts\check-version.mjs }
@@ -154,9 +157,11 @@ try {
     Invoke-Gate "Building the page" { & npm run build }
     $page = Join-Path $root "dist\index.html"
     if (-not (Test-Path $page)) { throw "the built page is not at $page" }
+    $site = Join-Path $root "dist\site"
+    if (-not (Test-Path (Join-Path $site "ai"))) { throw "the built website is not at $site" }
 
     # Phase 4: the privacy scan of what ships. A finding stops the release.
-    Invoke-Gate "Privacy scan (nothing of this machine in what ships)" { & node scripts\check-shipped.mjs $page }
+    Invoke-Gate "Privacy scan (nothing of this machine in what ships)" { & node scripts\check-shipped.mjs $page $site }
 
     # The run takes minutes. What was edited or committed meanwhile may be in
     # the page or not, so no commit could stand for it.
@@ -174,6 +179,11 @@ try {
     $pageName = Get-PageName $buildVersion
     $drop = Join-Path $releasesDir $pageName
     Copy-Item -LiteralPath $page -Destination $drop -Force
+    $siteName = Get-SiteName $buildVersion
+    $siteDrop = Join-Path $releasesDir $siteName
+    if (Test-Path -LiteralPath $siteDrop) { Remove-Item -LiteralPath $siteDrop -Recurse -Force }
+    Copy-Item -LiteralPath $site -Destination $siteDrop -Recurse
+    Write-Host "  $siteDrop" -ForegroundColor Green
     Write-Host ("  {0}  ({1:N1} MB)" -f $drop, ((Get-Item $drop).Length / 1MB)) -ForegroundColor Green
 }
 catch {
@@ -201,7 +211,7 @@ if (-not $DevBuild) {
 
     # The hand-over to publish-release.ps1. Before the bump: the release is
     # whole here, and a bump that fails must not keep it from being published.
-    [ordered]@{ version = $buildVersion; page = $pageName; commit = $releaseCommit } |
+    [ordered]@{ version = $buildVersion; page = $pageName; site = $siteName; commit = $releaseCommit } |
         ConvertTo-Json | Set-Content -Path (Get-ReleaseManifestPath $releasesDir $buildVersion) -Encoding ASCII
 
     $next = Get-NextDevVersion -ReleaseVersion $buildVersion -Bump $Bump

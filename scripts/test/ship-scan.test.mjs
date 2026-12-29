@@ -2,6 +2,7 @@
 // "The privacy scan"). Neutral made-up paths only.
 // Run: npm test
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -166,4 +167,25 @@ test("folders are walked", () => {
   assert.deepEqual(kinds(found), ["home"]);
   assert.equal(found[0].file, `${path.basename(dir)}/sub/a.js`);
   fs.rmSync(dir, { recursive: true });
+});
+
+test("the AI's files are searched unpacked, and only pinned ones pass unread", () => {
+  const leak = Buffer.from("models from C:\\Users\\dev\\models");
+  const packed = zlib.deflateRawSync(leak);
+  const page = (/** @type {string} */ text) =>
+    Buffer.from(`<p>a</p><script type="text/plain" data-ai="depth.z">${text}</script><p>b</p>`);
+  const inPage = page(packed.toString("base64"));
+  const pinned = new Set([createHash("sha256").update(leak).digest("hex")]);
+  assert.deepEqual(kinds(scanBytes(packed, "depth.z", LIST)), ["home"]);
+  assert.deepEqual(kinds(scanBytes(inPage, "index.html", LIST)), ["home"]);
+  assert.deepEqual(scanBytes(packed, "depth.z", LIST, [], pinned), []);
+  assert.deepEqual(scanBytes(inPage, "index.html", LIST, [], pinned), []);
+  // What is around it, what is no base64 and what hides behind the packed bytes is still found.
+  const around = Buffer.concat([inPage, Buffer.from(" /home/dev/x")]);
+  assert.deepEqual(kinds(scanBytes(around, "index.html", LIST, [], pinned)), ["home"]);
+  assert.deepEqual(kinds(scanBytes(page("see /home/dev/x"), "index.html", LIST)), ["home"]);
+  const longer = Buffer.concat([packed, Buffer.from("/home/dev/x")]);
+  assert.deepEqual(kinds(scanBytes(longer, "depth.z", LIST, [], pinned)), [
+    "unscannable-packed-file",
+  ]);
 });

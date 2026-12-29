@@ -35,7 +35,7 @@ The block may end with a line starting with `🎬 ` (a movie quote). A later ste
 ## Rules
 
 - **Never** stage, commit or amend.
-- Write for someone who prints boxes, not for a programmer: plain words, short sentences, the app's own button and field names (Width, Stacking lip, Base, Lid, Drawer plan, Templates, Export, Save, Open).
+- Write for someone who prints pictures, not for a programmer: plain words, short sentences, the app's own button and field names (Picture, Relief, Colours, Object, Print, Fine detail, Filament painting, Mixed colours, Save as 3MF, Save, Open).
 - One bullet per distinct change, opened by **New:**, **Improved:** or **Fixed:** in bold.
 - Bug fixes: the symptom, not the mechanism.
 - Only what a user notices. No tests, scripts, guards, refactors, build or release tooling.

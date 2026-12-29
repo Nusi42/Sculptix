@@ -12,8 +12,7 @@
       3. creates the `vX.Y.Z` GitHub release on that tag, with the version's
          HISTORY.md entry (as of the release commit) as its text and
          the page attached as Sculptix.html,
-      4. puts the same page on the website: the branch GitHub Pages serves,
-         with the files of app/public as of the release commit beside it.
+      4. puts the website's folder on the branch GitHub Pages serves.
 
     Every step accepts work already done, so a re-run after a failure goes on
     where the last one stopped. A tag that exists on a DIFFERENT commit is
@@ -68,7 +67,7 @@ $releasesDir = Join-Path $root "releases"
 # two together).
 $PagesBranch = "gh-pages"
 
-# Commits the page as the website on $PagesBranch and pushes it. It works in an
+# Commits the website's folder on $PagesBranch and pushes it. It works in an
 # index of its own, so the checkout is not touched. Skipped when the website
 # is this version already, or a newer one.
 function Publish-Website {
@@ -90,11 +89,15 @@ function Publish-Website {
     New-Item -ItemType Directory -Path $work | Out-Null
     $env:GIT_INDEX_FILE = Join-Path $work "index"
     try {
-        Invoke-GitChecked -C $root read-tree "${commit}:app/public"
+        Invoke-GitChecked -C $root read-tree --empty
         # Without it GitHub would run the files through Jekyll.
         $plain = Join-Path $work "nojekyll"
         [System.IO.File]::WriteAllText($plain, "")
-        foreach ($file in @(@("index.html", $page), @(".nojekyll", $plain))) {
+        $files = @(, @(".nojekyll", $plain))
+        foreach ($one in Get-ChildItem -LiteralPath $site -Recurse -File) {
+            $files += , @($one.FullName.Substring($site.Length + 1).Replace("\", "/"), $one.FullName)
+        }
+        foreach ($file in $files) {
             $blob = [string](& git -C $root hash-object -w --no-filters $file[1])
             if ($LASTEXITCODE -ne 0) { throw "git hash-object failed" }
             Invoke-GitChecked -C $root update-index --add --cacheinfo "100644,$blob,$($file[0])"
@@ -140,6 +143,7 @@ $Version = $manifest.version
 $tag = "v$Version"
 $commit = $manifest.commit
 $page = Join-Path $releasesDir $manifest.page
+$site = Join-Path $releasesDir $manifest.site
 
 # ---------------------------------------------------------------------------
 # Check everything before changing anything.
@@ -161,6 +165,7 @@ if (-not $notes) { throw "HISTORY.md has no '## $tag' entry in the release commi
 $repo = $null
 if (-not $NoGitHubRelease) {
     if (-not (Test-Path $page)) { throw "page not found: $page" }
+    if (-not (Test-Path (Join-Path $site "index.html"))) { throw "website not found: $site" }
     if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw "gh (GitHub CLI) is not installed - or pass -NoGitHubRelease" }
     if (-not (Test-NativeSucceeds gh auth status)) { throw "gh is not logged in - run: gh auth login" }
     # owner/repo from the remote's URL (https or ssh).
@@ -176,7 +181,7 @@ if (-not $NoGitHubRelease) {
     New-Item -ItemType Directory -Path $scanDir | Out-Null
     try {
         [System.IO.File]::WriteAllText((Join-Path $scanDir "release-notes.md"), $notes, (New-Object System.Text.UTF8Encoding($false)))
-        & node (Join-Path $root "scripts\check-shipped.mjs") $page (Join-Path $scanDir "release-notes.md")
+        & node (Join-Path $root "scripts\check-shipped.mjs") $page $site (Join-Path $scanDir "release-notes.md")
         if ($LASTEXITCODE -ne 0) { throw "the privacy scan found this machine's values in what would be published - nothing was published" }
     }
     finally { Remove-Item $scanDir -Recurse -Force -ErrorAction SilentlyContinue }
@@ -194,7 +199,7 @@ Write-Host "  Push:           $Remote $Branch + tags"
 if ($repo) {
     Write-Host "  GitHub release: $repo $(if ($releaseExists) { '(exists, left as it is)' } else { '(to create)' })"
     Write-Host "  Attached:       $page as $PublicPageName"
-    Write-Host "  Website:        the same page, on $Remote $PagesBranch"
+    Write-Host "  Website:        $site, on $Remote $PagesBranch"
 }
 Write-Host ""
 Write-Host $notes

@@ -58,7 +58,12 @@ function Get-PageName([string]$Version) {
     return "Sculptix_${Version}.html"
 }
 
-# Its name on GitHub, the same for every release, so that
+# The folder of the website of a version in releases/.
+function Get-SiteName([string]$Version) {
+    return "Sculptix_${Version}.site"
+}
+
+# The page's name on GitHub, the same for every release, so that
 # releases/latest/download/Sculptix.html always leads to the newest.
 $PublicPageName = "Sculptix.html"
 
