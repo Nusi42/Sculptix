@@ -2,9 +2,9 @@
 // repository (the maintainer's private details) live outside every repository, in files read together:
 //
 //   ~/.config/common/private-patterns.txt   shared by all the owner's repositories
-//   ~/.config/sculptix/private-patterns.txt  this repository's own
+//   ~/.config/<id>/private-patterns.txt     this repository's own (kit.config.json)
 //
-// or in the files `SCULPTIX_PRIVATE_PATTERNS` names (a list, separated like
+// or in the files `<ID>_PRIVATE_PATTERNS` names (a list, separated like
 // PATH). A missing file is skipped. The master and its work folders must
 // have at least one: without any the guards fail there instead of passing with
 // nothing checked. A plain clone (a contributor's) passes without one. One JavaScript regular expression per line, matched
@@ -15,12 +15,13 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { CONFIG, setting } from "./config.mjs";
 import { CREATOR, WEBSITE } from "./identity.mjs";
 
-export const PATTERNS_ENV = "SCULPTIX_PRIVATE_PATTERNS";
+export const PATTERNS_ENV = setting("PRIVATE_PATTERNS");
 export const PATTERN_FILES = Object.freeze([
   ["common", "private-patterns.txt"],
-  ["sculptix", "private-patterns.txt"],
+  [CONFIG.id, "private-patterns.txt"],
 ]);
 
 /** @param {NodeJS.ProcessEnv} [env] */
@@ -74,12 +75,12 @@ export function loadPatterns(env = process.env) {
  */
 export function maskPublic(text) {
   const blank = (m) => " ".repeat(m.length);
-  return text
+  const masked = text
     .replace(/\b([\w-]+) <\d+\+\1@users\.noreply\.github\.com>/g, blank)
     .replace(/\d+\+[\w-]+@users\.noreply\.github\.com/g, blank)
     .replace(/github\.com\/[\w./-]+/g, blank)
-    .replaceAll(WEBSITE, blank)
     .replaceAll(CREATOR, blank);
+  return WEBSITE === undefined ? masked : masked.replaceAll(WEBSITE, blank);
 }
 
 /**

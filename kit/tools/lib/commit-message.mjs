@@ -1,8 +1,8 @@
 // The commit message rule (CONTRIBUTING.md, "Commit messages"): Conventional
 // Commits, a subject of at most 72 characters, no session trailer, no
 // claude.ai link. Checked by the commit-msg hook and, for the commits a push
-// adds, by the pre-push hook (scripts/check-commit-msg.mjs). Tests in
-// scripts/test/commit-message.test.mjs.
+// adds, by the pre-push hook (check-commit-msg.mjs). Tests in
+// test/commit-message.test.mjs.
 
 /** The longest subject line, type and scope included. */
 export const MAX_SUBJECT = 72;

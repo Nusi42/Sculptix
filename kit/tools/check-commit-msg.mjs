@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// The commit message rule (scripts/lib/commit-message.mjs, CONTRIBUTING.md):
+// The commit message rule (lib/commit-message.mjs, CONTRIBUTING.md):
 //
-//   node scripts/check-commit-msg.mjs <message file>  the commit being made;
+//   node kit/tools/check-commit-msg.mjs <message file>  the commit being made;
 //       the commit-msg hook runs it in every checkout
-//   node scripts/check-commit-msg.mjs --push [--remote <name>]  the commits
+//   node kit/tools/check-commit-msg.mjs --push [--remote <name>]  the commits
 //       a push adds (git's pre-push ref lines on stdin): the rule, and the
-//       public identity (scripts/lib/identity.mjs) as author and committer.
+//       public identity (lib/identity.mjs) as author and committer.
 //       The pre-push hook runs it on pushes to and from the master.
 //
 // Runs on load, never behind an "is this the main module" test.
@@ -57,7 +57,7 @@ if (push) {
     remoteArg(argv),
   );
 } else if (file === undefined) {
-  console.error("usage: node scripts/check-commit-msg.mjs <message file> | --push");
+  console.error("usage: node kit/tools/check-commit-msg.mjs <message file> | --push");
   process.exit(1);
 } else {
   problems = commitMessageProblems(messageText(fs.readFileSync(file, "utf8")));

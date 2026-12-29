@@ -25,7 +25,7 @@ import { byDepth, depthSteps } from "../engine/select.ts";
 import { estimateDepth } from "./ai.ts";
 import { Crop } from "./crop.ts";
 import { syncAll } from "./controls.ts";
-import { button, h } from "../kit/ui/dom.ts";
+import { button, h, typing } from "../kit/ui/dom.ts";
 import { gramsOf, instructions, pieceName } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { Desk, Superseded } from "./jobs.ts";
@@ -1083,7 +1083,7 @@ languages.addEventListener("change", () => {
 });
 
 const about = find<HTMLDialogElement>("about");
-/** The guards let this spelling pass (scripts/lib/identity.mjs). */
+/** The guards let this spelling pass (kit/tools/lib/identity.mjs). */
 const CREATOR = "Nusi㊷";
 const licence = (name: string, text: string) =>
   h("details", {}, h("summary", {}, name), h("pre", {}, text));
@@ -1201,16 +1201,7 @@ find("head").append(
   ),
 );
 
-/** The boxes with something in them that is not taken over yet. */
-const typing = new WeakSet<HTMLInputElement>();
-document.addEventListener("input", (e) => {
-  if (e.target instanceof HTMLInputElement && e.target.type === "text") typing.add(e.target);
-});
-for (const done of ["change", "focusout"])
-  document.addEventListener(done, (e) => {
-    if (e.target instanceof HTMLInputElement) typing.delete(e.target);
-  });
-
+const isTyping = typing();
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && menu.open) {
     menu.open = false;
@@ -1235,7 +1226,7 @@ document.addEventListener("keydown", (e) => {
   }
   if (e.altKey) return;
   // A text box has its own undo while it is being typed in.
-  if (e.target instanceof HTMLInputElement && typing.has(e.target)) return;
+  if (isTyping(e.target)) return;
   const painting = shown === "relief" && step !== "object" && step !== "print";
   if (["a", "d", "j"].includes(key) && isWriting(e.target)) return;
   else if (key === "a") {

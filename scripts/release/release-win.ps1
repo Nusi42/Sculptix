@@ -147,9 +147,8 @@ try {
     Invoke-Gate "The AI's files" { & npm run models }
 
     # Phase 2: gates. Static first: a typo fails in seconds.
-    Invoke-Gate "Version guard (one version, from package.json)" { & node scripts\check-version.mjs }
-    Invoke-Gate "Shared kit (as it was copied)" { & node kit\check.mjs }
-    Invoke-Gate "Commit guard (no foreign files, private data or secrets)" { & node scripts\check-clean.mjs --all }
+    Invoke-Gate "Version guard (one version, from package.json)" { & node kit\tools\check-version.mjs }
+    Invoke-Gate "Commit guard (no foreign files, private data or secrets)" { & node kit\tools\check-clean.mjs --all }
     # The one list of checks is `check` in package.json: a check added there
     # holds a release too.
     if ($runTests) { Invoke-Gate "npm run check" { & npm run check } }
@@ -218,7 +217,7 @@ if (-not $DevBuild) {
     $next = Get-NextDevVersion -ReleaseVersion $buildVersion -Bump $Bump
     Write-Step "Next development version: $next"
     Set-AppVersion -Root $root -Version $next
-    & node (Join-Path $root "scripts\check-version.mjs")
+    & node (Join-Path $root "kit\tools\check-version.mjs")
     if ($LASTEXITCODE -ne 0) { throw "version guard failed after the bump - fix package.json by hand" }
     Invoke-GitChecked -C $root add -u
     Invoke-GitChecked -C $root commit -q -m "chore(release): start $next"

@@ -12,8 +12,8 @@ import os from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { machinePaths } from "./lib/machine-paths.mjs";
-import { loadPatterns, patternsLabel, patternsPaths } from "./lib/private-patterns.mjs";
+import { machinePaths } from "../kit/tools/lib/machine-paths.mjs";
+import { loadPatterns, patternsLabel, patternsPaths } from "../kit/tools/lib/private-patterns.mjs";
 import { needles, scanPaths, userNames } from "./lib/ship-scan.mjs";
 
 /** How many places of one kind in one file are listed before the rest are counted. */

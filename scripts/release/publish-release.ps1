@@ -26,7 +26,7 @@
 
 .PARAMETER Remote
     The git remote to push to. Default `github`, as PUBLIC_REMOTE in
-    scripts/lib/push-plan.mjs has it (its test holds the two together).
+    kit/tools/lib/push-plan.mjs has it (its test holds the two together).
 
 .PARAMETER Branch
     The branch the release commit must be on, and that is pushed. Default `main`.
@@ -63,7 +63,7 @@ $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $releasesDir = Join-Path $root "releases"
 
 # The branch GitHub Pages serves. It holds only the website, one commit for
-# each release (PAGES_BRANCH in scripts/lib/push-plan.mjs; its test holds the
+# each release (PAGES_BRANCH in kit/tools/lib/push-plan.mjs; its test holds the
 # two together).
 $PagesBranch = "gh-pages"
 

@@ -1,9 +1,9 @@
 // What the pre-push hook runs for a push (CONTRIBUTING.md, "Checkouts and
 // pushes"), decided in one function, `pushPlan`, from the pushing
-// checkout's role and the remote's URL. scripts/pre-push.mjs runs the plan;
-// tests in scripts/test/push-plan.test.mjs.
+// checkout's role and the remote's URL. pre-push.mjs runs the plan;
+// tests in test/push-plan.test.mjs.
 //
-// - The master (`SCULPTIX_CHECKOUT_ROLE=master`) is the only checkout that
+// - The master (`<ID>_CHECKOUT_ROLE=master`, kit.config.json) is the only checkout that
 //   publishes: it pushes `main`, the website's branch and release tags (`v<semver>`) to a network
 //   remote and runs only checks that build nothing: the public identity and
 //   the message rule on every pushed commit, no private data or secret in
@@ -20,7 +20,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { isMaster, originOf } from "./checkout-role.mjs";
+import { isMaster, originOf, saysWorkFolder } from "./checkout-role.mjs";
 
 /** The remote the master publishes to, the GitHub repository. */
 export const PUBLIC_REMOTE = "github";
@@ -112,7 +112,10 @@ export function isMasterUrl(root, url) {
  */
 export function checkoutRole(root, env = process.env) {
   if (isMaster(root, env)) return "master";
-  return masterOf(root) === undefined ? "plain" : "work";
+  if (masterOf(root) !== undefined) return "work";
+  if (saysWorkFolder(root))
+    throw new Error("this work folder's origin is no marked master: see `guard-master`");
+  return "plain";
 }
 
 /**
@@ -230,7 +233,7 @@ export function publishable(ref) {
 }
 
 /**
- * One check of a push: a script of this repository, run with node in the
+ * One check of a push: a script beside pre-push.mjs, run with node in the
  * pushing checkout. A step that reads the ref lines (`stdin`) is also told
  * the remote's name ({@link REMOTE_OPTION}) when it is a configured one.
  *
@@ -241,15 +244,15 @@ export function publishable(ref) {
 export const MESSAGES = {
   id: "messages",
   title: "Every pushed commit carries the public identity and a message by the rule",
-  args: ["scripts/check-commit-msg.mjs", "--push"],
+  args: ["check-commit-msg.mjs", "--push"],
   stdin: true,
 };
 
 /** @type {PushStep} */
 export const PRIVATE_PUSHED = {
   id: "private-push",
-  title: "No private data and no secret in the pushed commits (messages, identities, added lines)",
-  args: ["scripts/check-clean.mjs", "--push"],
+  title: "No private data and no secret in the pushed commits (messages, identities, tags, files)",
+  args: ["check-clean.mjs", "--push"],
   stdin: true,
 };
 
@@ -257,22 +260,22 @@ export const PRIVATE_PUSHED = {
 export const LINEAR = {
   id: "linear",
   title: "No merge commits in the pushed history",
-  args: ["scripts/check-linear.mjs"],
+  args: ["check-linear.mjs"],
   stdin: true,
 };
 
 /** @type {PushStep} */
 export const CLEAN_TREE = {
   id: "clean",
-  title: "Only code in the tracked files (scripts/check-clean.mjs --all)",
-  args: ["scripts/check-clean.mjs", "--all"],
+  title: "Only code in the tracked files (check-clean.mjs --all)",
+  args: ["check-clean.mjs", "--all"],
 };
 
 /** @type {PushStep} */
 export const FULL_CHECK = {
   id: "check",
   title: "npm run check",
-  args: ["scripts/run-check.mjs"],
+  args: ["run-check.mjs"],
 };
 
 /**

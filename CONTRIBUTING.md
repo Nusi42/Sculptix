@@ -36,8 +36,8 @@ of feat, fix, perf, refactor, test, docs, build, ci, chore, style or revert,
 an optional lower-case scope, an imperative summary, the whole subject at
 most 72 characters and without a closing period. A blank line, then a body
 that says what changed and why. No session trailer and no claude.ai link.
-The commit-msg hook (`scripts/check-commit-msg.mjs`, rule in
-`scripts/lib/commit-message.mjs`) checks it.
+The commit-msg hook (`kit/tools/check-commit-msg.mjs`, rule in
+`kit/tools/lib/commit-message.mjs`) checks it.
 
 ## Checkouts and pushes
 
@@ -54,7 +54,7 @@ private-data and no-merge checks and `npm run check`. The maintainer keeps more 
   `main`, release tags (`v<semver>`) and the website (`gh-pages`, by
   `npm run release:publish`) to its remote `github`:
   `git push github main`. It builds nothing then: every pushed commit must
-  carry the public identity (`scripts/lib/identity.mjs`), a message by the
+  carry the public identity (`kit/tools/lib/identity.mjs`), a message by the
   rule and no private data or secret, no merge commit, and every tracked file passes the content guard.
 - **A work folder**'s `origin` is the master's path, with a push URL that
   leads nowhere (`git remote set-url --push origin no-push-pull-from-the-master`),
@@ -64,14 +64,14 @@ private-data and no-merge checks and `npm run check`. The maintainer keeps more 
 Nothing pushes into the master, not even by its path: a push whose remote is
 a local path to a marked master is refused for every checkout.
 
-`node scripts/checkout-role.mjs role` prints a checkout's role. The pre-push
-hook (`scripts/pre-push.mjs`, decided in `scripts/lib/push-plan.mjs`) refuses
+`node kit/tools/checkout-role.mjs role` prints a checkout's role. The pre-push
+hook (`kit/tools/pre-push.mjs`, decided in `kit/tools/lib/push-plan.mjs`) refuses
 every other push and names the command to use. Never push with
 `--no-verify`: fix the finding.
 
 ## What the repository holds
 
-Code and text only. `scripts/check-clean.mjs` refuses binary files other than
+Code and text only. `kit/tools/check-clean.mjs` refuses binary files other than
 the README's pictures (`npm run readme:media` records them), and files over
 512 KiB. Pictures and models by others do not belong here: tests make what they
 need. The AI's files are not in the repository either: `npm run models` downloads
@@ -88,11 +88,13 @@ The program needs no secret, and none belongs here: no key, token, password
 or `.env` file. Publishing a release uses the login of the GitHub CLI, which
 keeps it outside the repository.
 
-`scripts/check-clean.mjs` holds every file, commit message, identity and
+`kit/tools/check-clean.mjs` holds every file, commit message, identity and
 pushed commit to this, in the hooks and in `npm run check`. It looks for:
 
+- **Files that cannot be read**: every text file has to be UTF-8, as nothing would
+  be found in another encoding. Windows PowerShell 5.1 writes UTF-16 with `>`.
 - **Secrets by their shape**: private keys and access tokens
-  (`scripts/lib/secrets.mjs`), in every checkout.
+  (`kit/tools/lib/secrets.mjs`), in every checkout.
 - **Private patterns**: the maintainer's private details, as regular
   expressions, one per line, in files outside every repository
   (`~/.config/common/private-patterns.txt` and
@@ -100,7 +102,7 @@ pushed commit to this, in the hooks and in `npm run check`. It looks for:
   `SCULPTIX_PRIVATE_PATTERNS` names). The master and its work
   folders fail without any; a plain clone passes. Never copy a value from
   them anywhere. The GitHub account, the website's address and the creator's
-  name as the about box shows it (`scripts/lib/identity.mjs`) are public and pass.
+  name as the about box shows it (`kit/tools/lib/identity.mjs`) are public and pass.
 
 A finding names the place and the kind, never the value. A push is read commit
 by commit, so what a later commit removed is still found. A secret that did

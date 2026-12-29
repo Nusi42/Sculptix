@@ -1,7 +1,7 @@
 // The release privacy scanner (docs/releasing.md, "The privacy scan"):
 // searches shipped files for this machine's own values (the home folder, the
 // Windows user name, the checkout, the temp and cloud-sync folders) and for
-// the private patterns (scripts/lib/private-patterns.mjs).
+// the private patterns (kit/tools/lib/private-patterns.mjs).
 //
 // Every file is read byte for byte and searched as UTF-8 and as UTF-16LE.
 // A zip is unpacked (nested too), and so is a base64 `data:` URI.
@@ -11,7 +11,7 @@
 //
 // A finding names the file, the byte offset and the KIND of value, never the
 // value. The public GitHub account and the creator's public name
-// (scripts/lib/identity.mjs) are allowed.
+// (kit/tools/lib/identity.mjs) are allowed.
 //
 // Tests: scripts/test/ship-scan.test.mjs.
 import crypto from "node:crypto";
@@ -19,8 +19,8 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 
-import { MIN_PATH_LENGTH, spellings } from "./machine-paths.mjs";
-import { COMMIT_IDENTITY, CREATOR } from "./identity.mjs";
+import { MIN_PATH_LENGTH, spellings } from "../../kit/tools/lib/machine-paths.mjs";
+import { COMMIT_IDENTITY, CREATOR } from "../../kit/tools/lib/identity.mjs";
 
 /**
  * @typedef {{ kind: string, path: string, real?: string }} MachinePath

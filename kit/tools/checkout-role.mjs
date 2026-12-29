@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 // Sets up a checkout's role and hooks (CONTRIBUTING.md, "Checkouts and pushes"):
 //
-//   node scripts/checkout-role.mjs guard-master [dir]  mark the master
-//       (SCULPTIX_CHECKOUT_ROLE=master in its .env.local) and turn its hooks on
-//   node scripts/checkout-role.mjs hooks [dir]         turn the tracked hooks on
+//   node kit/tools/checkout-role.mjs guard-master [dir]  mark the master
+//       (SCHICHTARBEIT_CHECKOUT_ROLE=master in its .env.local) and turn its hooks on
+//   node kit/tools/checkout-role.mjs hooks [dir]         turn the tracked hooks on
 //       (core.hooksPath = .githooks); `npm ci` / `npm install` run it
-//   node scripts/checkout-role.mjs role [dir]          print master, work or plain
+//   node kit/tools/checkout-role.mjs role [dir]          print master, work or plain
 //
 // `dir` defaults to the current directory.
 import { checkoutRoot, guardMaster, installHooks } from "./lib/checkout-role.mjs";
 import { checkoutRole } from "./lib/push-plan.mjs";
 
-const USAGE = "usage: node scripts/checkout-role.mjs guard-master|hooks|role [dir]";
+const USAGE = "usage: node kit/tools/checkout-role.mjs guard-master|hooks|role [dir]";
 
 const [command, dir = process.cwd()] = process.argv.slice(2);
 try {

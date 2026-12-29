@@ -2,7 +2,7 @@
 // No merge commits in what a push adds (CONTRIBUTING.md): branches are
 // combined by rebasing onto the target and a fast-forward, so `main` stays a
 // straight line (GitHub's ruleset on `main` requires it too). Run by the
-// pre-push hook (scripts/lib/push-plan.mjs); reads git's ref lines on stdin
+// pre-push hook (lib/push-plan.mjs); reads git's ref lines on stdin
 // and checks the pushing checkout.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

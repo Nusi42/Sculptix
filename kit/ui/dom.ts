@@ -129,3 +129,24 @@ export function toggles(
   });
   return shape;
 }
+
+/**
+ * Tells whether a field holds text that was not taken yet. Then Ctrl+Z belongs to
+ * the field; in any other the app's own undo is meant, though it has the focus.
+ */
+export function typing(
+  root: Document | HTMLElement = document,
+): (field: EventTarget | null) => boolean {
+  const unfinished = new WeakSet<EventTarget>();
+  root.addEventListener("input", (e) => {
+    const field = e.target;
+    const text =
+      field instanceof HTMLInputElement && ["text", "number", "search"].includes(field.type);
+    if (text || field instanceof HTMLTextAreaElement) unfinished.add(field);
+  });
+  for (const done of ["change", "focusout"])
+    root.addEventListener(done, (e) => {
+      if (e.target) unfinished.delete(e.target);
+    });
+  return (field) => field !== null && unfinished.has(field);
+}

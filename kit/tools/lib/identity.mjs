@@ -1,6 +1,7 @@
 // The one identity every commit of the maintainer's checkouts carries:
 // GitHub's no-reply address, so no personal address or machine account name
 // reaches the history.
+import { CONFIG } from "./config.mjs";
 
 /** GitHub's no-reply address of the maintainer's account. */
 const NO_REPLY = "167581605+Nusi42@users.noreply.github.com";
@@ -17,8 +18,8 @@ export const COMMIT_IDENTITY = Object.freeze({
  */
 export const CREATOR = "Nusi㊷";
 
-/** The program's website on GitHub Pages: its address holds the login, and is public. */
-export const WEBSITE = `https://${COMMIT_IDENTITY.name.toLowerCase()}.github.io/Sculptix/`;
+/** The program's website, if it has one: its address may hold the login, and is public. */
+export const WEBSITE = CONFIG.website;
 
 /** The same as git writes it. */
 export const PUBLIC = `${COMMIT_IDENTITY.name} <${COMMIT_IDENTITY.email}>`;

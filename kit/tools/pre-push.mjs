@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The pre-push hook (.githooks/pre-push, CONTRIBUTING.md): decides from
 // the checkout's role and the remote's URL what the push runs
-// (scripts/lib/push-plan.mjs) and runs it in the pushing checkout. A refusal
+// (lib/push-plan.mjs) and runs it in the pushing checkout. A refusal
 // names the command to use instead. git passes the remote's name and URL as
 // arguments and the ref lines on stdin.
 //
@@ -25,8 +25,8 @@ import {
   pushPlan,
 } from "./lib/push-plan.mjs";
 
-/** The checkout these scripts belong to (the hook's own). */
-const scriptsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+/** The folder of these scripts, in the checkout the hook belongs to. */
+const tools = path.dirname(fileURLToPath(import.meta.url));
 
 /**
  * @param {string[]} argv `<remote name> <remote URL>`
@@ -54,7 +54,7 @@ function main(argv) {
     // The script is this checkout's; it checks the pushing one.
     const [script, ...args] = step.args;
     if (step.stdin === true) args.push(...named);
-    const result = spawnSync(process.execPath, [path.join(scriptsRoot, script), ...args], {
+    const result = spawnSync(process.execPath, [path.join(tools, script), ...args], {
       cwd: root,
       input: step.stdin === true ? input : "",
       stdio: ["pipe", "inherit", "inherit"],

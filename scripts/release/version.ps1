@@ -5,7 +5,7 @@
 .DESCRIPTION
   The version lives in package.json; the page shows it under About.
   package-lock.json records it twice, so Set-AppVersion writes all three
-  places. `scripts/check-version.mjs` fails when they differ.
+  places. `kit/tools/check-version.mjs` fails when they differ.
 
   Dot-source it:  . (Join-Path $PSScriptRoot 'version.ps1')
 #>

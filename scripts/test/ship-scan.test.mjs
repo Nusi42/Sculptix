@@ -10,8 +10,8 @@ import path from "node:path";
 import { test } from "node:test";
 import zlib from "node:zlib";
 
-import { COMMIT_IDENTITY, CREATOR } from "../lib/identity.mjs";
-import { PATTERNS_ENV } from "../lib/private-patterns.mjs";
+import { COMMIT_IDENTITY, CREATOR } from "../../kit/tools/lib/identity.mjs";
+import { PATTERNS_ENV } from "../../kit/tools/lib/private-patterns.mjs";
 import { needles, scanBytes, scanPaths, userNames, zipEntries } from "../lib/ship-scan.mjs";
 
 const LIST = needles({

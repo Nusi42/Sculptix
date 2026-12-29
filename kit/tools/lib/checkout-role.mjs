@@ -1,21 +1,23 @@
 // Which checkout this is: the master, a work folder of the master, or a plain
 // clone (CONTRIBUTING.md, "Checkouts and pushes"). The role is explicit
-// configuration, never a path test: `SCULPTIX_CHECKOUT_ROLE=master` in the
+// configuration, never a path test: `<ID>_CHECKOUT_ROLE=master` (kit.config.json) in the
 // checkout's gitignored `.env.local` (or in the environment, which wins)
 // marks the master. A work folder is a checkout whose `origin` is a local
 // path to a marked master. Without any configuration a clone is plain.
 //
-// The CLI is scripts/checkout-role.mjs; tests in scripts/test/push-plan.test.mjs.
+// The CLI is checkout-role.mjs; tests in test/push-plan.test.mjs.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { parseEnv } from "node:util";
 
+import { setting } from "./config.mjs";
+
 /** The checkout's local settings file (gitignored, never committed). */
 export const LOCAL_ENV = ".env.local";
 
 /** The setting that names the checkout's role. */
-export const ROLE_KEY = "SCULPTIX_CHECKOUT_ROLE";
+export const ROLE_KEY = setting("CHECKOUT_ROLE");
 
 /** The role that makes a checkout the master. */
 export const MASTER_ROLE = "master";
@@ -44,7 +46,13 @@ export function localSettings(root, env = process.env) {
  * @returns {boolean}
  */
 export function isMaster(root, env = process.env) {
-  return localSettings(root, env)[ROLE_KEY] === MASTER_ROLE;
+  const own = localSettings(root, {});
+  // Left from another repository, or from this one under another name: then
+  // nobody can say what this checkout is, and guessing "plain" checks less.
+  const other = Object.keys(own).find((key) => key.endsWith("_CHECKOUT_ROLE") && key !== ROLE_KEY);
+  if (other !== undefined && own[ROLE_KEY] === undefined)
+    throw new Error(`${LOCAL_ENV} has ${other}, but this repository's setting is ${ROLE_KEY}`);
+  return { ...own, ...env }[ROLE_KEY] === MASTER_ROLE;
 }
 
 /**
@@ -75,6 +83,28 @@ export function originOf(root) {
     return url === "" ? undefined : url;
   } catch {
     return undefined;
+  }
+}
+
+/** The push URL a work folder's `origin` has, so that nothing is pushed into the master. */
+export const NO_PUSH = "no-push-pull-from-the-master";
+
+/**
+ * Whether the checkout is set up as a work folder, wherever its master is now.
+ *
+ * @param {string} root
+ * @returns {boolean}
+ */
+export function saysWorkFolder(root) {
+  try {
+    const url = execFileSync("git", ["config", "remote.origin.pushurl"], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    return url.trim() === NO_PUSH;
+  } catch {
+    return false;
   }
 }
 

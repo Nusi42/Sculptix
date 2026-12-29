@@ -1,5 +1,5 @@
 // The folders of this machine that must never be named in what a release
-// ships (scripts/lib/ship-scan.mjs searches for them, docs/releasing.md).
+// ships (lib/ship-scan.mjs searches for them, docs/releasing.md).
 // Read from the live environment, never written down.
 import fs from "node:fs";
 import os from "node:os";
