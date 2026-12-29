@@ -3,7 +3,7 @@ import apache from "../node_modules/manifold-3d/LICENSE?raw";
 import aboutPicture from "../docs/media/about.png?inline";
 import appIcon from "./public/icon.svg?inline";
 import ownLicence from "../LICENSE?raw";
-import { rgbOf } from "../engine/colour.ts";
+import { rgbOf } from "../kit/print/colour.ts";
 import { gathered, settled } from "../engine/build.ts";
 import { bedFor, layOut } from "../engine/plates.ts";
 import { DEFAULTS, type Design } from "../engine/design.ts";
@@ -24,11 +24,13 @@ import { plainLayer } from "../engine/relief.ts";
 import { byDepth, depthSteps } from "../engine/select.ts";
 import { estimateDepth } from "./ai.ts";
 import { Crop } from "./crop.ts";
-import { syncAll } from "./controls.ts";
-import { button, h, typing } from "../kit/ui/dom.ts";
+import { rows } from "./controls.ts";
+import { button, h } from "../kit/ui/dom.ts";
+import * as page from "../kit/ui/page.ts";
 import { gramsOf, instructions, pieceName } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
-import { Desk, Superseded } from "./jobs.ts";
+import { Desk, Superseded } from "../kit/work/desk.ts";
+import EngineWorker from "./worker.ts?worker&inline";
 import { changeLanguage, language, LANGUAGES, setDirection, t } from "./lang.ts";
 import ortLicence from "./licences/onnxruntime.txt?raw";
 import { messageOf } from "./message.ts";
@@ -68,7 +70,7 @@ import {
 } from "./state.ts";
 import { isWriting, shownKey, Tools } from "./tools.ts";
 import { View, type Look } from "./view.ts";
-import type { Preview, Print, Source } from "./worker.ts";
+import type { Answers, Preview, Print, Request, Source } from "./worker.ts";
 
 const SOURCE = "https://github.com/Nusi42/Sculptix";
 
@@ -80,29 +82,22 @@ const settings = find("settings");
 
 // ---- What the page says ---------------------------------------------------------
 
-let toastTimer: ReturnType<typeof setTimeout> | undefined;
-function toast(text: string): void {
-  const line = find("toast");
-  line.textContent = text;
-  line.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (line.hidden = true), 6000);
-}
+const toast = page.announcer(find("toast"), 6000);
 
 const busyLine = h("div", { id: "busy", role: "status", hidden: true });
-const jobs = new Map<symbol, string>();
+const beginJob = page.busyLine(busyLine, { after: 0 });
+let jobs = 0;
+const countJobs = (by: number) => {
+  jobs += by;
+  document.body.toggleAttribute("data-busy", jobs > 0);
+};
+/** Says that something is being done, until what it returns is called. */
 function busy(text: string): () => void {
-  const job = Symbol();
-  jobs.set(job, text);
-  const say = () => {
-    busyLine.textContent = [...jobs.values()].at(-1) ?? "";
-    busyLine.hidden = jobs.size === 0;
-    document.body.toggleAttribute("data-busy", jobs.size > 0);
-  };
-  say();
+  const end = beginJob(() => text);
+  countJobs(1);
   return () => {
-    jobs.delete(job);
-    say();
+    end();
+    countJobs(-1);
   };
 }
 
@@ -223,12 +218,15 @@ const sourceOf = (w: Work): Source => ({
   design: w.design,
 });
 
-const quick = new Desk(false);
-const slow = new Desk(true);
+const deskThat = (answers: "newest" | "at once") =>
+  new Desk<Request, Answers>(() => new EngineWorker(), { answers });
+/** A preview is quick enough to finish; a print that nobody waits for any more is stopped. */
+const quick = deskThat("newest");
+const slow = deskThat("at once");
 /** More for tiles, which are built side by side. Each takes memory of its own, so there are few. */
 const helpers = Array.from(
   { length: Math.max(0, Math.min(3, Math.floor(navigator.hardwareConcurrency / 2) - 1)) },
-  () => new Desk(true),
+  () => deskThat("at once"),
 );
 const stopHelpers = (): void => {
   for (const desk of helpers) desk.stop();
@@ -295,6 +293,12 @@ function showPaint(): void {
   stage.classList.toggle("flat", view.flat && shown === "relief");
   view.setPaint(look === "picture" ? preview.picture : preview.seen);
 }
+
+view.lost = () => {
+  showPaint();
+  showMarks();
+  if (print) showScene();
+};
 
 let started = 0;
 async function makePrint(): Promise<void> {
@@ -791,7 +795,7 @@ const actions: Actions = {
   },
   selectLayer: (index) => {
     tools.flash(work().labels.map((l) => (l === index ? 1 : 0)));
-    syncAll(settings);
+    rows.sync(settings);
   },
   clearEdits: () => {
     if (!work().edit.some((v) => v !== 0)) return;
@@ -1031,38 +1035,33 @@ const storedTheme = (() => {
     return null;
   }
 })();
-const light = matchMedia("(prefers-color-scheme: light)");
-type Theme = "auto" | "light" | "dark";
-let theme: Theme = storedTheme === "light" || storedTheme === "dark" ? storedTheme : "auto";
-/** What one click after the other goes through. */
-const NEXT = { auto: "light", light: "dark", dark: "auto" } as const;
+let theme: page.Theme = storedTheme === "light" || storedTheme === "dark" ? storedTheme : "auto";
 const THEMES = {
   auto: t("Colours: like the system"),
   light: t("Colours: light"),
   dark: t("Colours: dark"),
 };
 const themeButton = does("auto", THEMES.auto, () => {
-  theme = NEXT[theme];
-  showTheme();
+  theme = page.nextTheme(theme);
+  showTheme(theme);
+  nameTheme();
   try {
     localStorage.setItem(THEME, theme);
   } catch {
     // It holds until the page is closed.
   }
 });
-function showTheme(): void {
-  document.documentElement.dataset.theme =
-    theme === "auto" ? (light.matches ? "light" : "dark") : theme;
+function nameTheme(): void {
   themeButton.replaceChildren(icon(theme));
   themeButton.title = THEMES[theme];
   themeButton.setAttribute("aria-label", THEMES[theme]);
 }
-light.addEventListener("change", showTheme);
-showTheme();
+const showTheme = page.theming(theme, () => undefined);
+nameTheme();
 const languages = h(
   "select",
   { id: "language", "aria-label": t("Language") },
-  ...LANGUAGES.map(([code, name]) => h("option", { value: code, lang: code }, name)),
+  ...page.languageEntries(LANGUAGES),
 );
 languages.value = language;
 /** Whether it was said that the work gets lost; then the language counts more. */
@@ -1201,42 +1200,37 @@ find("head").append(
   ),
 );
 
-const isTyping = typing();
+page.shortcuts({
+  save: () => {
+    if (isOpen()) saveButton.click();
+  },
+  open: () => {
+    if (isOpen()) actions.openPicture();
+  },
+  undo,
+  redo,
+});
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && menu.open) {
     menu.open = false;
     menu.querySelector("summary")?.focus();
     return;
   }
-  const key = e.key.toLowerCase();
-  const files = (e.ctrlKey || e.metaKey) && !e.altKey && (key === "o" || key === "s");
-  // The browser would open or save the page itself.
-  if (files) e.preventDefault();
-  if (about.open || keysBox.open || !isOpen()) return;
-  if (files) {
-    // What is being typed counts, too.
-    if (e.target instanceof HTMLInputElement) e.target.blur();
-    if (key === "o") actions.openPicture();
-    else saveButton.click();
-    return;
-  }
+  // The view has used it already.
+  if (e.defaultPrevented || page.covered() || !isOpen()) return;
+  if (e.altKey || isWriting(e.target)) return;
   if (!(e.ctrlKey || e.metaKey)) {
-    if (!e.altKey && !isWriting(e.target)) plainKey(e);
+    plainKey(e);
     return;
   }
-  if (e.altKey) return;
-  // A text box has its own undo while it is being typed in.
-  if (isTyping(e.target)) return;
   const painting = shown === "relief" && step !== "object" && step !== "print";
-  if (["a", "d", "j"].includes(key) && isWriting(e.target)) return;
-  else if (key === "a") {
+  const key = e.key.toLowerCase();
+  if (key === "a") {
     if (painting) tools.all();
   } else if (key === "d") tools.none();
   else if (key === "j") {
     if (painting) toLayer("new");
-  } else if (key === "z" && !e.shiftKey) undo();
-  else if (key === "y" || (key === "z" && e.shiftKey)) redo();
-  else return;
+  } else return;
   e.preventDefault();
 });
 
@@ -1264,35 +1258,8 @@ addEventListener("keyup", (e) => {
   before = undefined;
 });
 
-// ---- Files that are dropped or pasted --------------------------------------------------------
-
-/** Pictures of the page itself can be dragged, too; those are no files for it. */
-let ownDrag = false;
-addEventListener("dragstart", () => (ownDrag = true));
-addEventListener("dragend", () => (ownDrag = false));
-const bringsFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") === true;
-/** Under a dialog nobody sees what a file would replace. */
-const takesFiles = () => !ownDrag && !about.open && !keysBox.open;
-addEventListener("dragover", (e) => {
-  if (!bringsFiles(e)) return;
-  // The browser would open the file in place of the page.
-  e.preventDefault();
-  if (!takesFiles()) return;
-  stage.classList.add("over");
-});
-addEventListener("dragleave", (e) => {
-  if (!e.relatedTarget) stage.classList.remove("over");
-});
-addEventListener("drop", (e) => {
-  if (!bringsFiles(e)) return;
-  e.preventDefault();
-  stage.classList.remove("over");
-  const file = e.dataTransfer?.files[0];
-  if (file && takesFiles()) act(() => openAny(file));
-});
-addEventListener("paste", (e) => {
-  const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
-  if (file && takesFiles()) act(() => openAny(file));
+page.acceptFiles((file) => {
+  act(() => openAny(file));
 });
 
 // ---- After every change -----------------------------------------------------------------------
@@ -1313,7 +1280,7 @@ onChange((what) => {
   }
   lastPicture = w.picture;
   showBrief();
-  syncAll(settings);
+  rows.sync(settings);
   nameField.value = w.name;
   undoButton.disabled = !canUndo();
   redoButton.disabled = !canRedo();
@@ -1330,7 +1297,7 @@ onChange((what) => {
     keep().catch(() => undefined);
   }, 1500);
 });
-syncAll(settings);
+rows.sync(settings);
 undoButton.disabled = redoButton.disabled = true;
 go("picture");
 
@@ -1347,5 +1314,4 @@ act(async () => {
   await openSample();
 });
 
-if ("serviceWorker" in navigator && location.protocol === "https:")
-  navigator.serviceWorker.register("./sw.js").catch(() => undefined);
+page.keepOffline();

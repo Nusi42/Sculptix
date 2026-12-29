@@ -1,4 +1,5 @@
 // The tools that work on the relief in the 3D view: selecting, sculpting, turning.
+import { gestures } from "../kit/view/gestures.ts";
 import {
   boxMask,
   combined,
@@ -225,7 +226,6 @@ export class Tools {
   private readonly lines = [svg("path"), svg("path", { class: "ants" })];
   private readonly measure = svg("text");
   readonly sketch = svg("svg", { id: "sketch" }, ...this.lines, this.measure);
-  private readonly pointers = new Map<number, { x: number; y: number }>();
   private live: { edit: Float32Array; heights: Grid; stroke: Stroke; mirror: Stroke } | undefined;
   private line: [number, number, number, number] | undefined;
   private lastAt: { x: number; y: number } | undefined;
@@ -509,111 +509,65 @@ export class Tools {
 
   private listen(): void {
     const { canvas } = this.host.view;
-    canvas.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-    });
-    canvas.addEventListener("pointerdown", (e) => {
-      canvas.setPointerCapture(e.pointerId);
-      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this.pointers.size > 1) {
-        // A second finger: it was meant to be a view, not a stroke.
-        this.end(false);
-        return;
-      }
-      const looks = this.tool === "move" || this.tool === "crop";
-      // On a Mac, Ctrl with a click counts as the right button.
-      this.turning = e.ctrlKey || e.metaKey;
-      this.moving = this.space || (looks && this.host.view.flat);
-      if (e.button === 0 && !this.moving && !this.turning && !looks && this.canUse()) this.begin(e);
-    });
-    canvas.addEventListener("pointermove", (e) => {
-      const before = this.pointers.get(e.pointerId);
-      if (!before) {
-        this.hover(e);
-        return;
-      }
-      const now = { x: e.clientX, y: e.clientY };
-      const [dx, dy] = [now.x - before.x, now.y - before.y];
-      this.pointers.set(e.pointerId, now);
-      const { view } = this.host;
-      if (this.pointers.size > 1) {
-        const other = [...this.pointers].find(([id]) => id !== e.pointerId)?.[1];
-        if (!other) return;
-        const was = Math.hypot(before.x - other.x, before.y - other.y);
-        const is = Math.hypot(now.x - other.x, now.y - other.y);
-        view.zoom(
-          clamp(was / Math.max(1, is), 0.5, 2),
-          (now.x + other.x) / 2,
-          (now.y + other.y) / 2,
-        );
-        view.pan(dx / 2, dy / 2);
-        return;
-      }
-      if (this.working) {
-        this.hover(e);
-        // The browser bundles moves; a fast stroke needs them all.
-        const all = e.getCoalescedEvents();
-        for (const one of all.length > 0 ? all : [e]) this.go(one);
-      } else if (view.mode === "relief" && view.flat) {
-        if (this.moving || this.turning || e.shiftKey || e.buttons & 6) view.pan(dx, dy);
-      } else if (this.turning) view.orbit(dx, dy);
-      else if (this.moving || e.shiftKey || e.buttons & 6) view.pan(dx, dy);
-      else if (this.tool === "move" || view.mode === "pieces") view.orbit(dx, dy);
-    });
-    const up = (e: PointerEvent) => {
-      this.pointers.delete(e.pointerId);
-      if (this.working) this.end(e.type === "pointerup");
-    };
-    canvas.addEventListener("pointerup", up);
-    canvas.addEventListener("pointercancel", up);
-    canvas.addEventListener("pointerleave", () => {
-      this.host.view.brush = [0, 0, 0];
-      this.host.view.draw();
-    });
-    canvas.addEventListener(
-      "wheel",
-      (e) => {
-        e.preventDefault();
-        this.host.view.zoom(
-          Math.exp(clamp(e.deltaY * (e.deltaMode === 1 ? 33 : 1), -200, 200) * 0.0012),
-          e.clientX,
-          e.clientY,
-        );
+    const { view } = this.host;
+    gestures(canvas, {
+      take: (e) => {
+        this.takeFocus();
+        const looks = this.tool === "move" || this.tool === "crop";
+        // On a Mac, Ctrl with a click counts as the right button.
+        this.turning = e.ctrlKey || e.metaKey;
+        this.moving = this.space || (looks && view.flat);
+        if (e.button !== 0 || this.moving || this.turning || looks || !this.canUse())
+          return undefined;
+        this.begin(e);
+        if (!this.working) return undefined;
+        return {
+          move: (one) => {
+            this.hover(one);
+            // Escape may have ended it.
+            if (!this.working) return;
+            // The browser bundles moves; a fast stroke needs them all.
+            const all = one.getCoalescedEvents();
+            for (const each of all.length > 0 ? all : [one]) this.go(each);
+          },
+          end: (letGo) => {
+            if (this.working) this.end(letGo);
+          },
+        };
       },
-      { passive: false },
-    );
-    canvas.addEventListener("keydown", (e) => {
-      const { view } = this.host;
-      const step = 14;
-      const way: Record<string, () => void> = {
-        ArrowLeft: () => {
-          view.orbit(-step, 0);
-        },
-        ArrowRight: () => {
-          view.orbit(step, 0);
-        },
-        ArrowUp: () => {
-          view.orbit(0, step);
-        },
-        ArrowDown: () => {
-          view.orbit(0, -step);
-        },
-      };
-      const run = way[e.key];
-      if (!run || e.ctrlKey || e.metaKey) return;
-      e.preventDefault();
-      run();
-    });
-    canvas.addEventListener("pointerdown", () => {
-      this.takeFocus();
+      drag: (e) => {
+        const moves = this.moving || e.shiftKey || (e.buttons & 6) !== 0;
+        if (view.mode === "relief" && view.flat) return moves || this.turning ? "move" : "nothing";
+        if (this.turning) return "turn";
+        if (moves) return "move";
+        return this.tool === "move" || view.mode === "pieces" ? "turn" : "nothing";
+      },
+      turn: (dx, dy) => {
+        view.orbit(dx, dy);
+      },
+      move: (dx, dy) => {
+        view.pan(dx, dy);
+      },
+      closer: (times, at) => {
+        view.zoom(1 / times, at?.x, at?.y);
+      },
+      click: () => undefined,
+      hover: (e) => {
+        if (e) {
+          this.hover(e);
+          return;
+        }
+        view.brush = [0, 0, 0];
+        view.draw();
+      },
+      twice: () => {
+        if (this.draft?.kind === "lasso") this.close();
+        else if (view.mode === "pieces") view.aim("side");
+        else if (this.tool === "move") view.aim("front");
+      },
     });
     canvas.addEventListener("blur", () => {
       canvas.classList.remove("quiet");
-    });
-    canvas.addEventListener("dblclick", () => {
-      if (this.draft?.kind === "lasso") this.close();
-      else if (this.host.view.mode === "pieces") this.host.view.aim("side");
-      else if (this.tool === "move") this.host.view.aim("front");
     });
     this.host.view.drawn = () => {
       this.showDraft();

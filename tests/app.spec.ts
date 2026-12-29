@@ -428,6 +428,49 @@ test("everything, nothing and the rest are selected by key, and Escape lets go",
   expect(errors).toEqual([]);
 });
 
+test("plus zooms once, whether the view or the page has the keyboard", async ({ page }) => {
+  await open(page);
+  const nearness = async () => {
+    await page.keyboard.press("0");
+    await expect(page.locator("#fit")).toHaveText("100 %");
+    await page.keyboard.press("+");
+    await expect(page.locator("#fit")).not.toHaveText("100 %");
+    return Number.parseInt((await page.locator("#fit").textContent()) ?? "", 10);
+  };
+  await page.locator("#view").focus();
+  expect(await nearness()).toBeLessThan(130);
+  await page.locator("[data-step=relief]").focus();
+  expect(await nearness()).toBeLessThan(130);
+});
+
+test("the view comes back when the graphics card was taken away", async ({ page }) => {
+  const errors = await open(page);
+  await page.locator("[data-step=relief]").click();
+  const look = async () => {
+    await expect(page.locator("body")).not.toHaveAttribute("data-busy");
+    return page.locator("#view").screenshot();
+  };
+  const before = await look();
+  for (const way of ["loseContext", "restoreContext"] as const) {
+    await page.evaluate((way) => {
+      const canvas = document.querySelector<HTMLCanvasElement>("#view");
+      const gl = canvas?.getContext("webgl2");
+      const kept = window as { card?: WEBGL_lose_context | null };
+      kept.card ??= gl?.getExtension("WEBGL_lose_context");
+      return new Promise<void>((done) => {
+        const event = way === "loseContext" ? "webglcontextlost" : "webglcontextrestored";
+        canvas?.addEventListener(event, () => {
+          setTimeout(done, 100);
+        });
+        kept.card?.[way]();
+      });
+    }, way);
+    if (way === "loseContext") expect((await look()).equals(before)).toBe(false);
+  }
+  expect((await look()).equals(before)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("the wheel zooms to the pointer, and 0 shows all again", async ({ page }) => {
   const errors = await open(page);
   await page.mouse.move(...(await place(page, 0.3, 0.3)));
@@ -537,7 +580,7 @@ test("under a dialog no file is taken, and dragged text never is", async ({ page
       else dataTransfer.items.add(new File(["no picture"], "dropped.png", { type: "image/png" }));
       const e = new DragEvent("dragover", { dataTransfer, bubbles: true, cancelable: true });
       document.body.dispatchEvent(e);
-      const marked = document.querySelector("#stage")?.classList.contains("over");
+      const marked = document.body.classList.contains("over");
       document.body.dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true }));
       return [e.defaultPrevented, marked];
     }, text);
@@ -688,6 +731,8 @@ test("the website loads the AI from beside the page and asks nobody else", async
     await openDrawing(page);
     expect((await project(page)).depth).toBeDefined();
     expect(asked.some((u) => u.includes("/ai/depth."))).toBe(true);
+    // What keeps the page for visits without a network knows the folder that never changes.
+    expect(readFileSync("dist/site/sw.js", "utf8")).toContain('LASTING = "/ai/"');
     expect(asked.filter((u) => !/^(data|blob):/.test(u) && !u.startsWith(at))).toEqual([]);
     expect(errors).toEqual([]);
   } finally {

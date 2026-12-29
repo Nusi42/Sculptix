@@ -577,7 +577,11 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
     rotate: 1turn;
   }
 }
-#stage.over::after {
+/* The kit covers the whole page; here the view says enough. */
+body.over::after {
+  content: none;
+}
+body.over #stage::after {
   content: "";
   position: absolute;
   inset: 10px;

@@ -1,4 +1,5 @@
 // The 3D view: the relief as it is worked on, and the pieces as they are printed. WebGL 2.
+import { program, survivesLoss } from "../kit/view/program.ts";
 import { clamp, sampleAt, type Grid, type Pixels } from "../engine/raster.ts";
 import type { Placed } from "../engine/plates.ts";
 import type { Piece } from "../engine/build.ts";
@@ -168,12 +169,12 @@ export interface Scene {
 export class View {
   readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGL2RenderingContext;
-  private readonly reliefProgram: WebGLProgram;
-  private readonly meshProgram: WebGLProgram;
+  private reliefProgram!: WebGLProgram;
+  private meshProgram!: WebGLProgram;
   private readonly places = new Map<string, WebGLUniformLocation | null>();
-  private readonly textures: Record<"heights" | "paint" | "marks" | "along", WebGLTexture>;
-  private readonly empty: WebGLVertexArrayObject;
-  private readonly indices: WebGLBuffer;
+  private textures!: Record<"heights" | "paint" | "marks" | "along", WebGLTexture>;
+  private empty!: WebGLVertexArrayObject;
+  private indices!: WebGLBuffer;
   private net = { cols: 0, rows: 0, count: 0 };
   private batches: Batch[] = [];
   private lines: Batch | undefined;
@@ -185,6 +186,8 @@ export class View {
   flat = false;
   /** Runs after each time the view was drawn. */
   drawn: () => void = () => undefined;
+  /** Runs when the graphics card came back empty: the colours, marks and pieces are needed again. */
+  lost: () => void = () => undefined;
   look: Look = "clay";
   clay: Colour = [0.81, 0.78, 0.73];
   heights: Grid | undefined;
@@ -210,8 +213,31 @@ export class View {
     const gl = canvas.getContext("webgl2", { antialias: true, preserveDrawingBuffer: false });
     if (!gl) throw new Error("This browser cannot show 3D pictures (WebGL 2).");
     this.gl = gl;
-    this.reliefProgram = this.program(RELIEF_VERTEX, RELIEF_FRAGMENT);
-    this.meshProgram = this.program(MESH_VERTEX, MESH_FRAGMENT);
+    this.make();
+    survivesLoss(canvas, () => {
+      this.places.clear();
+      this.net = { cols: 0, rows: 0, count: 0 };
+      this.batches = [];
+      this.lines = this.scene = undefined;
+      this.make();
+      const { heights } = this;
+      if (heights) this.setHeights(heights);
+      this.lost();
+    });
+    new ResizeObserver(() => {
+      this.draw();
+    }).observe(canvas);
+    const ants = () => {
+      if (this.selecting && this.mode === "relief") this.draw();
+    };
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setInterval(ants, 160);
+  }
+
+  /** Everything that lies on the graphics card. */
+  private make(): void {
+    const { gl } = this;
+    this.reliefProgram = program(gl, RELIEF_VERTEX, RELIEF_FRAGMENT);
+    this.meshProgram = program(gl, MESH_VERTEX, MESH_FRAGMENT);
     const texture = () => {
       const t = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -234,34 +260,6 @@ export class View {
     }
     this.empty = gl.createVertexArray();
     this.indices = gl.createBuffer();
-    new ResizeObserver(() => {
-      this.draw();
-    }).observe(canvas);
-    const ants = () => {
-      if (this.selecting && this.mode === "relief") this.draw();
-    };
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setInterval(ants, 160);
-  }
-
-  private program(vertex: string, fragment: string): WebGLProgram {
-    const { gl } = this;
-    const p = gl.createProgram();
-    for (const [kind, text] of [
-      [gl.VERTEX_SHADER, vertex],
-      [gl.FRAGMENT_SHADER, fragment],
-    ] as const) {
-      const s = gl.createShader(kind);
-      if (!s) throw new Error("no shader");
-      gl.shaderSource(s, text);
-      gl.compileShader(s);
-      gl.attachShader(p, s);
-    }
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-      const [a, b] = gl.getAttachedShaders(p) ?? [];
-      throw new Error(`${gl.getShaderInfoLog(a) ?? ""}${gl.getShaderInfoLog(b) ?? ""}`);
-    }
-    return p;
   }
 
   private at(program: WebGLProgram, name: string): WebGLUniformLocation | null {

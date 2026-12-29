@@ -1,5 +1,5 @@
 // Selections: masks of 0 and 1, one for each point of the picture.
-import { oklab, squared, type Lab } from "./colour.ts";
+import { oklab, squared, type Lab } from "../kit/print/colour.ts";
 import {
   blur,
   evened,

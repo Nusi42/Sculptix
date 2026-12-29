@@ -2,7 +2,7 @@
 import wasmUrl from "manifold-3d/manifold.wasm?url";
 import { build, settled, type Built, type Share } from "../engine/build.ts";
 import { testCard } from "../engine/card.ts";
-import type { Rgb } from "../engine/colour.ts";
+import type { Rgb } from "../kit/print/colour.ts";
 import type { Band, Design } from "../engine/design.ts";
 import { changesOf, platesAs, together, writeDepthPng, type Format } from "../engine/files.ts";
 import type { Note } from "../engine/note.ts";
@@ -62,7 +62,7 @@ export type Request =
   | { do: "save"; format: Format; name: string; print: Print; design: Design }
   | { do: "depth"; heights: Grid; name: string };
 
-interface Answers {
+export interface Answers {
   sample: { picture: Pixels; depth: Grid };
   preview: Preview;
   print: Print;
@@ -71,7 +71,6 @@ interface Answers {
   save: ZipEntry;
   depth: ZipEntry;
 }
-export type AnswerTo<K extends Request["do"]> = Answers[K];
 
 const wasm = fetch(wasmUrl)
   .then((r) => r.arrayBuffer())

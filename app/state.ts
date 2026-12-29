@@ -2,6 +2,7 @@
 import { DEFAULTS, type Design, type Layer } from "../engine/design.ts";
 import { readProject, writeProject, type Project } from "../engine/project.ts";
 import type { Grid, Pixels } from "../engine/raster.ts";
+import { History } from "../kit/work/history.ts";
 
 export interface Work {
   name: string;
@@ -14,15 +15,10 @@ export interface Work {
   design: Design;
 }
 
-/** So many steps back; each may hold a few MB. */
-const STEPS = 40;
-/** Changes to the same setting within this time are one step. */
-const TOGETHER = 900;
+/** Each step may hold a few MB; changes to the same setting in quick succession are one. */
+const history = new History<Work>({ steps: 40, together: 900 });
 
 let now: Work | undefined;
-let back: Work[] = [];
-let forth: Work[] = [];
-let last = { tag: "", at: 0 };
 const listeners = new Set<(what: Changed) => void>();
 /** What has to be done again: `all` after opening something. */
 export type Changed = "all" | "work" | "design";
@@ -39,29 +35,17 @@ const tell = (what: Changed) => {
   for (const f of listeners) f(what);
 };
 
-function remember(w: Work): void {
-  back.push(w);
-  if (back.length > STEPS) back = back.slice(-STEPS);
-}
-
 /** Opens something else; what was open can be got back. */
 export function open(w: Work): void {
-  if (now) remember(now);
+  if (now) history.push(now, "");
   now = w;
-  forth = [];
-  last = { tag: "", at: 0 };
   tell("all");
 }
 
 /** One step. Changes with the same `tag` in quick succession count as one. */
 export function change(part: Partial<Work>, tag = "", quiet = false): void {
   if (!now) return;
-  const time = performance.now();
-  if (tag === "" || tag !== last.tag || time - last.at > TOGETHER) {
-    remember(now);
-    forth = [];
-  }
-  last = { tag, at: time };
+  history.push(now, tag);
   now = { ...now, ...part };
   if (!quiet) tell(Object.keys(part).every((k) => k === "design") ? "design" : "work");
 }
@@ -86,21 +70,19 @@ export const finished = (): void => {
   tell("work");
 };
 
-export const canUndo = (): boolean => back.length > 0;
-export const canRedo = (): boolean => forth.length > 0;
-function step(from: Work[], to: Work[]): void {
-  const next = from.pop();
-  if (!next || !now) return;
-  to.push(now);
+export const canUndo = (): boolean => history.canUndo;
+export const canRedo = (): boolean => history.canRedo;
+function step(way: "undo" | "redo"): void {
+  const next = now && history[way](now);
+  if (!next) return;
   now = next;
-  last = { tag: "", at: 0 };
   tell("all");
 }
 export const undo = (): void => {
-  step(back, forth);
+  step("undo");
 };
 export const redo = (): void => {
-  step(forth, back);
+  step("redo");
 };
 
 const projectOf = (w: Work): Project => ({

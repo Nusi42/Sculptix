@@ -1,6 +1,6 @@
 // A card to print once: it shows how much the filaments hide.
 import type { Built } from "./build.ts";
-import { rgbOf, oklab } from "./colour.ts";
+import { rgbOf, oklab } from "../kit/print/colour.ts";
 import type { Design } from "./design.ts";
 import { usualColour } from "./filaments.ts";
 import { loadKernel } from "../kit/print/kernel.ts";

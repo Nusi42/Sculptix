@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { oklab, over, rgbOf, squared } from "./colour.ts";
+import { oklab, rgbOf, squared } from "../kit/print/colour.ts";
+import { over } from "./colour.ts";
 import { changing, colourAlong, plain, PER_METRE, SETS } from "./filaments.ts";
 import { changingColours, cutFor, layersIn, mixtures, stacks, topOf } from "./paint.ts";
 import { grid } from "./raster.ts";

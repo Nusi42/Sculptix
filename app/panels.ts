@@ -11,21 +11,7 @@ import { guessedDistance, isChanging, plain, SETS, type Filament } from "../engi
 import { plainLayer } from "../engine/relief.ts";
 import { readNumber, typed } from "../kit/ui/controls.ts";
 import { button, h } from "../kit/ui/dom.ts";
-import {
-  choiceRow,
-  colourField,
-  explained,
-  follows,
-  forget,
-  group,
-  iconRow,
-  numberRow,
-  selectRow,
-  setting,
-  shownWhen,
-  switchRow,
-  syncAll,
-} from "./controls.ts";
+import { choiceRow, colourField, group, iconRow, rows, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { bedOf, printerOf, PRINTERS } from "../kit/print/printers.ts";
@@ -107,7 +93,7 @@ export const hasRelief = (s: Design = d()): boolean =>
 export function reliefPanel(a: Actions): HTMLElement {
   const list = h("div", { class: "layers" });
   let made = "";
-  follows(list, () => {
+  rows.follows(list, () => {
     const { layers } = d();
     const key = JSON.stringify([
       layers.map((l) => [l.name, l.shown, l.piece, l.filament]),
@@ -147,7 +133,7 @@ export function reliefPanel(a: Actions): HTMLElement {
             made = "";
             const text = field.value.trim();
             if (keep && text !== "" && text !== l.name) setLayer(i, { name: text });
-            else syncAll(list);
+            else rows.sync(list);
           };
           field.addEventListener("keydown", (e) => {
             if (e.key === "Escape") field.value = l.name;
@@ -200,7 +186,7 @@ export function reliefPanel(a: Actions): HTMLElement {
     far: number,
     help?: string,
   ) =>
-    numberRow(
+    rows.number(
       label,
       () => own(key),
       (v) => {
@@ -212,7 +198,7 @@ export function reliefPanel(a: Actions): HTMLElement {
   return h(
     "div",
     {},
-    shownWhen(
+    rows.shownWhen(
       h(
         "p",
         { class: "note" },
@@ -238,7 +224,7 @@ export function reliefPanel(a: Actions): HTMLElement {
         1,
         t("Lets it bulge like a cushion: good for drawings and logos."),
       ),
-      switchRow(
+      rows.onOff(
         t("Print as a piece of its own"),
         () => own("piece"),
         (piece) => {
@@ -251,7 +237,7 @@ export function reliefPanel(a: Actions): HTMLElement {
           ),
         },
       ),
-      selectRow(
+      rows.list(
         t("Filament"),
         () => [
           ["-1", t("as the picture says")],
@@ -315,7 +301,7 @@ export function reliefPanel(a: Actions): HTMLElement {
       }),
       setting("smooth", t("Smooth"), 1, PER_CENT),
       setting("curve", t("Middle heights"), 1, { ...PER_CENT, min: -1, max: 1 }),
-      switchRow(
+      rows.onOff(
         t("Turn inside out"),
         () => d().invert,
         (invert) => {
@@ -442,7 +428,7 @@ function filamentEditor(f: Filament, i: number): HTMLElement {
   );
   rest.append(
     colours,
-    numberRow(
+    rows.number(
       t("Hides below"),
       () => d().filaments[i]?.distance ?? 1,
       (distance) => {
@@ -453,7 +439,7 @@ function filamentEditor(f: Filament, i: number): HTMLElement {
   );
   if (isChanging(f))
     rest.append(
-      numberRow(
+      rows.number(
         t("Length of a colour"),
         () => d().filaments[i]?.metres ?? 1,
         (metres) => {
@@ -501,15 +487,15 @@ const STYLE_ICONS: Record<Design["style"], IconName> = {
 export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
   const filaments = h("div", { class: "filaments" });
   let made = "";
-  follows(filaments, () => {
+  rows.follows(filaments, () => {
     const all = d().filaments;
     // The sliders follow by themselves; only what changes the form makes it anew.
     const key = JSON.stringify(all.map((f) => [f.name, f.colour, f.cycle]));
     if (key === made) return;
     made = key;
-    forget(filaments);
+    rows.forget(filaments);
     filaments.replaceChildren(...all.map(filamentEditor));
-    syncAll(filaments);
+    rows.sync(filaments);
   });
   const names = () => d().filaments.map((f, i) => [String(i), f.name] as const);
   const is = (...styles: Design["style"][]) => styles.includes(d().style);
@@ -518,7 +504,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
     return is("one") && isChanging(f);
   };
   const wish = h("div", { class: "buttons" });
-  follows(wish, () => {
+  rows.follows(wish, () => {
     wish.hidden = !changing();
     if (wish.hidden) return;
     const { cycle } = d().filaments[d().bodyFilament];
@@ -595,19 +581,19 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
         { title: text },
       );
       b.append(h("span", {}, title));
-      return follows(b, () => {
+      return rows.follows(b, () => {
         b.setAttribute("aria-pressed", String(d().style === style));
         if (d().style === style) about.textContent = text;
       });
     }),
   );
-  const hides = explained(
+  const hides = rows.explained(
     t("Test card"),
     t(
       "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.",
     ),
   );
-  const presets = selectRow(
+  const presets = rows.list(
     t("Start with a set"),
     () => [["", t("Choose…")], ...Object.keys(SETS).map((k) => [k, t(k)] as const)],
     () => "",
@@ -620,12 +606,12 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
   );
   const bands = h("div", { class: "bands" });
   let bandsMade = "";
-  follows(bands, () => {
+  rows.follows(bands, () => {
     bands.hidden = !(is("bands") && !d().autoBands);
     const key = JSON.stringify([d().bands, d().filaments.map((f) => f.name)]);
     if (bands.hidden || key === bandsMade) return;
     bandsMade = key;
-    forget(bands);
+    rows.forget(bands);
     const put = (next: Design["bands"], tag = "bands") => {
       set({ bands: [...next].sort((x, y) => x.from - y.from) }, tag);
     };
@@ -725,7 +711,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
         },
         { when: () => is("bands") },
       ),
-      switchRow(
+      rows.onOff(
         t("Find the best changes"),
         () => d().autoBands,
         (autoBands) => {
@@ -734,7 +720,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
         { when: () => is("bands") },
       ),
       bands,
-      selectRow(
+      rows.list(
         t("Filament of the base"),
         names,
         () => String(d().bodyFilament),
@@ -791,7 +777,7 @@ export function objectPanel(): HTMLElement {
       t("Size"),
       true,
       setting("width", t("Width"), 1, { far: 600, unit: "mm" }),
-      numberRow(
+      rows.number(
         t("Height"),
         () => (isOpen() ? (d().width * work().picture.height) / work().picture.width : 100),
         (v) => {
@@ -853,7 +839,7 @@ export function objectPanel(): HTMLElement {
         far: 30,
         unit: "mm",
       }),
-      selectRow(
+      rows.list(
         t("Filament of the frame"),
         () => [
           ["-1", t("as the base")],
@@ -892,7 +878,7 @@ export function objectPanel(): HTMLElement {
         when: () => flat() && d().hang === "magnets",
         unit: "mm",
       }),
-      switchRow(
+      rows.onOff(
         t("Print a stand"),
         () => d().stand,
         (stand) => {
@@ -906,7 +892,7 @@ export function objectPanel(): HTMLElement {
           "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.",
         ),
       }),
-      shownWhen(
+      rows.shownWhen(
         h("p", { class: "help" }, t("Bent objects are not split and have no pieces of their own.")),
         () => !thick() && !flat(),
       ),
@@ -924,7 +910,7 @@ export function printPanel(facts: HTMLElement): HTMLElement {
       "printer",
       t("Printer"),
       true,
-      selectRow(
+      rows.list(
         t("Printer"),
         () => [
           ["", t("Not in the list")],
@@ -946,7 +932,7 @@ export function printPanel(facts: HTMLElement): HTMLElement {
         unit: "mm",
         help: t("Smaller values make larger files. Finer than half the nozzle is of no use."),
       }),
-      switchRow(
+      rows.onOff(
         t("Room for a prime tower"),
         () => d().tower,
         (tower) => {
@@ -963,14 +949,14 @@ export function printPanel(facts: HTMLElement): HTMLElement {
       t("Plates"),
       true,
       setting("copies", t("How many"), 1, { far: 12 }),
-      switchRow(
+      rows.onOff(
         t("Every part on a plate of its own"),
         () => d().apart,
         (apart) => {
           set({ apart });
         },
       ),
-      selectRow(
+      rows.list(
         t("Split into tiles"),
         () => [
           ["fit", t("Only if too large")],
@@ -1010,7 +996,7 @@ export function printPanel(facts: HTMLElement): HTMLElement {
         unit: "mm",
         help: t("Also around layers that are pieces of their own."),
       }),
-      switchRow(
+      rows.onOff(
         t("Seams keep off my layers"),
         () => d().hideSeams,
         (hideSeams) => {
@@ -1018,7 +1004,7 @@ export function printPanel(facts: HTMLElement): HTMLElement {
         },
         { when: () => flat() && d().split !== "none" && !d().upright },
       ),
-      switchRow(
+      rows.onOff(
         t("Print it upright"),
         () => d().upright,
         (upright) => {

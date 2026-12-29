@@ -1,5 +1,6 @@
 // Filaments: plain ones, and those that change their colour along the spool.
-import { hex, linear, rgbOf, unlinear, type Rgb } from "./colour.ts";
+import { hex, rgbOf, type Rgb } from "../kit/print/colour.ts";
+import { linear, unlinear } from "./colour.ts";
 
 export interface Filament {
   name: string;
