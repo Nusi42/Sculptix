@@ -1,7 +1,7 @@
 {
   "kit": "Schichtarbeit",
-  "version": "0.5.1",
-  "commit": "99e1c2e",
+  "version": "0.5.2",
+  "commit": "564e0ff",
   "files": {
     "build/one-file.ts": "1c488408d3412fcfb5f2c4b00d44053f4b162d0655ee9600742e6f95957e1099",
     "build/sw.js": "96fcd0677f7817b0ea95ec12778af0232fda1c29c24ee72fbec497971764036f",
@@ -59,8 +59,8 @@
     "ui/controls.ts": "620d41ef029fd23c30238ad0c3048fc799e3a2375e6369653969ab4f7ba372a2",
     "ui/dom.ts": "d72074a0021f50e64cc5326ad4a3ea3686f3a221a4091bc39d8f544ef8fdfdee",
     "ui/files.ts": "82d04faa07a53933a6dd8ac44e30a29c83f9f66e0d8ba90f21ac61fa6ed9f49d",
-    "ui/frame.css": "b32226762a23e6ac68b1e189fc8f2dc2ba7da67baeb30c82bdd5f17b32bf1f0d",
-    "ui/icons.ts": "eeca624f279f79eaa0ec0bc3b57a4d7fbcf7a6498dca0bb494dc9169d3bf3776",
+    "ui/frame.css": "bfeb9d0eadcff66de8192f1ad8ecd023d3670defde31ad267e407c00d3c13a1d",
+    "ui/icons.ts": "5bbf5e5144efcc4bbe9a759fa0e1a44d28ed6f856fe57fc357e3f90ff0b94ed9",
     "ui/lang.ts": "49ced4101f1ee51e8efc0aa969f9f3e16e46b1133345c5586f74d3af8d21f5f3",
     "ui/layout.css": "11ccd2ba7ea3aab24a26b81aab5e28e9e56f5f0c602009e3e391df716056e71f",
     "ui/page.ts": "78bf054a248c6058d6627b5a27dc246c3698f536a3304fe5de66f1893778385c",

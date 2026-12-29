@@ -67,7 +67,8 @@ body.over::after {
   padding: 9px 16px;
   border-radius: 8px;
   background: var(--text);
-  color: var(--back);
+  /* Not --back: behind a view it may be a middle grey. */
+  color: var(--panel);
 }
 header {
   position: relative;

@@ -609,8 +609,6 @@ kbd {
 }
 #toast {
   z-index: 9;
-  /* What lies behind the view is a middle grey here, too weak for a text. */
-  color: var(--panel);
 }
 @media (max-width: 760px) {
   header {

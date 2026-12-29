@@ -14,6 +14,7 @@ const CUBE = "M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9";
 export const COMMON = {
   undo: { d: "M9 14L4 9l5-5M4 9h10a5.5 5.5 0 0 1 0 11h-3" },
   redo: { d: "M15 14l5-5-5-5M20 9H10a5.5 5.5 0 0 0 0 11h3" },
+  reset: { d: "M4 4v6h6M4.6 10a8 8 0 1 1-.4 4" },
   menu: { fill: "M3 10h4v4H3ZM10 10h4v4h-4ZM17 10h4v4h-4Z" },
   open: { d: "M3 19V5h6l2 3h8v3M3 19l3-8h15l-3 8Z" },
   store: { d: "M4 4h12l4 4v12H4ZM8 4v5h7V4M8 20v-6h8v6" },
