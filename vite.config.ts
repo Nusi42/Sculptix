@@ -67,7 +67,7 @@ function oneFile(): Plugin {
       }
       page.source = html.replace(
         "</head>",
-        `<link rel="icon" href="./icon.svg" /><link rel="manifest" href="./manifest.webmanifest" /></head>`,
+        `<link rel="icon" href="data:image/svg+xml;base64,${readFileSync("app/public/icon.svg").toString("base64")}" /><link rel="manifest" href="./manifest.webmanifest" /></head>`,
       );
     },
   };

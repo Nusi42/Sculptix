@@ -109,8 +109,21 @@ header {
   border-bottom: 1px solid var(--line);
 }
 h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 18px;
   margin: 0;
+}
+h1 img {
+  width: 26px;
+  height: 26px;
+}
+.about-picture {
+  display: block;
+  width: min(100%, 460px);
+  margin: 0 auto;
+  border-radius: 8px;
 }
 #steps {
   display: flex;

@@ -35,6 +35,8 @@ export interface Preview {
   shape: Grid;
   /** In mm. */
   heights: Grid;
+  /** With its brightness, contrast and saturation set. */
+  picture: Pixels;
   seen: Pixels;
   bands: Band[];
   tones: Tone[];
@@ -118,7 +120,7 @@ function preview(from: Source): Preview {
       ? changingColours(design, heights, (design.width / picture.width) ** 2)
       : [];
   const { seen, bands, tones, error } = paint;
-  return { shape, heights, seen, bands, tones, counts, error, along };
+  return { shape, heights, picture, seen, bands, tones, counts, error, along };
 }
 
 const placed = (built: Built, s: Design): Layout =>

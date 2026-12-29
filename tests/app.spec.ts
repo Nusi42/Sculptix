@@ -327,6 +327,32 @@ test("every text goes through the translation", async ({ page }) => {
   expect(plain.filter((s) => !["STL", "OBJ"].includes(s))).toEqual([]);
 });
 
+test("brightness, contrast and colour strength show in the picture", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "picture");
+  const view = page.locator("#view");
+  let last = await view.screenshot();
+  for (const name of ["Brightness", "Contrast", "Colour strength"]) {
+    const field = page.getByRole("spinbutton", { name, exact: true });
+    await field.fill("60");
+    await field.press("Enter");
+    await idle(page);
+    const now = await view.screenshot();
+    expect(now.equals(last), name).toBe(false);
+    last = now;
+  }
+  expect(errors).toEqual([]);
+});
+
+test("the page has its icon and the about box its picture", async ({ page }) => {
+  await open(page);
+  expect(await page.locator("link[rel=icon]").getAttribute("href")).toMatch(/^data:image/);
+  await page.locator("header details summary").click();
+  await page.getByRole("button", { name: "About" }).click();
+  const wide = await page.locator("#about img").evaluate((i: HTMLImageElement) => i.naturalWidth);
+  expect(wide).toBeGreaterThan(500);
+});
+
 test("a phone has room for everything", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   const errors = await open(page);

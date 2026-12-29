@@ -1,5 +1,7 @@
 // The page: ties the settings, the view, the engine, the AI and the files together.
 import apache from "../node_modules/manifold-3d/LICENSE?raw";
+import aboutPicture from "../docs/media/about.png?inline";
+import appIcon from "./public/icon.svg?inline";
 import ownLicence from "../LICENSE?raw";
 import { rgbOf } from "../engine/colour.ts";
 import { gathered, settled } from "../engine/build.ts";
@@ -264,7 +266,7 @@ async function showPreview(): Promise<void> {
 function showPaint(): void {
   if (!preview) return;
   view.look = look;
-  view.setPaint(look === "picture" ? work().picture : preview.seen);
+  view.setPaint(look === "picture" ? preview.picture : preview.seen);
 }
 
 let started = 0;
@@ -966,6 +968,11 @@ const licence = (name: string, text: string) =>
 about.setAttribute("aria-labelledby", "about-title");
 about.append(
   h("h2", { id: "about-title" }, "Sculptix"),
+  h("img", {
+    src: aboutPicture,
+    class: "about-picture",
+    alt: t("The snail as a coloured relief in a round frame, made with this program"),
+  }),
   h("p", {}, t("Version {0}", VERSION), h("br"), t("Made by {0}", CREATOR)),
   h(
     "p",
@@ -1008,7 +1015,7 @@ document.addEventListener("click", (e) => {
   if (!e.composedPath().includes(menu)) menu.open = false;
 });
 find("head").append(
-  h("h1", {}, "Sculptix"),
+  h("h1", {}, h("img", { src: appIcon, alt: "" }), "Sculptix"),
   h("nav", { id: "steps", "aria-label": t("Steps") }, ...stepButtons),
   h(
     "div",

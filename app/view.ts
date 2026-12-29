@@ -70,6 +70,8 @@ void main() {
   vec3 v = normalize(eye - place);
   vec3 c = shaded(pow(own, vec3(2.2)), n, v, open, look == 1 ? 0.03 : 0.1);
   c = pow(c * 1.12, vec3(1.0 / 2.2));
+  // A picture has its own light; the lamp only hints at the shape, least of all on steep edges.
+  if (look == 1 && front) c = mix(own, min(c, own * 1.25), 0.45 * n.z);
   if (front) {
     vec2 px = 1.0 / points;
     float inside = texture(marks, uv).r; float shape = texture(marks, uv).g;
