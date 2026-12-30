@@ -29,5 +29,7 @@
   "Stencil (Saira Stencil One)": "镂空模板 (Saira Stencil One)",
   "This browser cannot show 3D (WebGL 2 is missing). Saving files still works.": "此浏览器无法显示 3D（缺少 WebGL 2），但仍可导出文件。",
   "This file is no picture the browser can read.": "此文件不是浏览器能读取的图片。",
-  "This file holds no design of this program.": "此文件中没有本程序的设计。"
+  "This file holds no design of this program.": "此文件中没有本程序的设计。",
+  "The browser cannot keep your work for the next visit. Use “Save”.": "浏览器无法把你的工作保留到下次访问。请使用“保存”。",
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "浏览器无法保留您的作品。请先将其保存为文件，然后重新选择语言。"
 }

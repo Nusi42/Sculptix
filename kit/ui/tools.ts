@@ -4,6 +4,7 @@ import { button, h } from "./dom.ts";
 import { LANGUAGES } from "./lang.ts";
 import { languageEntries, nextTheme, shortcuts, theming, type Theme } from "./page.ts";
 import { PRINTERS } from "../print/printers.ts";
+import type { OpenWork } from "../work/open.ts";
 import { keep, kept } from "../work/store.ts";
 
 /** The page's own icons, and `t` of its language. */
@@ -13,17 +14,12 @@ export interface Dress {
 }
 
 export interface Tools {
-  work: {
-    undo: () => void;
-    redo: () => void;
-    readonly canUndo: boolean;
-    readonly canRedo: boolean;
-  };
+  work: Pick<OpenWork<object>, "undo" | "redo" | "canUndo" | "canRedo" | "settled">;
   reset: () => void;
   /** `tip` says what is opened or saved, in the page's language and without the key. */
   open: { tip: string; run: () => void };
   save: { tip: string; run: () => void };
-  /** `change` gets the language that was chosen; to refuse it, set `language.value` back. */
+  /** `change` gets the language that was chosen, once the work is kept for the page to load anew. */
   language: { now: string; change: (to: string) => void };
   /** The choice of colours is kept under `storedAs`; `shown` runs whenever they changed. */
   theme: { storedAs: string; shown: () => void };
@@ -32,6 +28,8 @@ export interface Tools {
   /** The program's own buttons; they close the menu. */
   more: readonly HTMLButtonElement[];
   about: HTMLDialogElement;
+  /** Says something to the user, already in the page's language. */
+  say: (text: string) => void;
 }
 
 /**
@@ -59,7 +57,27 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
     o.work.redo();
   });
   const reset = t("Reset to standard settings");
-  const language = languageList(t, o.language.now, o.language.change);
+  /** Whether it was said that the work gets lost; then the language counts more. */
+  let warned = false;
+  const language = languageList(t, o.language.now, (to) => {
+    o.work.settled().then(
+      () => {
+        o.language.change(to);
+      },
+      () => {
+        if (warned) o.language.change(to);
+        else {
+          warned = true;
+          language.value = o.language.now;
+          o.say(
+            t(
+              "The browser cannot keep your work. Save it as a file, then choose the language again.",
+            ),
+          );
+        }
+      },
+    );
+  });
   const settings = h(
     "div",
     { class: "menu-settings" },
@@ -125,7 +143,6 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
   };
   sync();
   return {
-    language,
     openMenu,
     isMenuOpen,
     /** Greys out undo and redo when there is no step for them. */

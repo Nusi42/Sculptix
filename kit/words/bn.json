@@ -29,5 +29,7 @@
   "Stencil (Saira Stencil One)": "স্টেনসিল (Saira Stencil One)",
   "This browser cannot show 3D (WebGL 2 is missing). Saving files still works.": "এই ব্রাউজার 3D দেখাতে পারে না (WebGL 2 নেই)। ফাইল এক্সপোর্ট করা তবু যাবে।",
   "This file is no picture the browser can read.": "এটি ব্রাউজারের পড়ার মতো কোনো ছবির ফাইল নয়।",
-  "This file holds no design of this program.": "এই ফাইলে এই প্রোগ্রামের কোনো ডিজাইন নেই।"
+  "This file holds no design of this program.": "এই ফাইলে এই প্রোগ্রামের কোনো ডিজাইন নেই।",
+  "The browser cannot keep your work for the next visit. Use “Save”.": "ব্রাউজার পরের বারের জন্য আপনার কাজ রাখতে পারছে না। “সংরক্ষণ” ব্যবহার করুন।",
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "ব্রাউজার আপনার কাজ রাখতে পারছে না। এটি ফাইল হিসেবে সংরক্ষণ করুন, তারপর আবার ভাষা বেছে নিন।"
 }

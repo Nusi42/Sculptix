@@ -29,5 +29,7 @@
   "Stencil (Saira Stencil One)": "Şablon (Saira Stencil One)",
   "This browser cannot show 3D (WebGL 2 is missing). Saving files still works.": "Bu tarayıcı 3B gösteremiyor (WebGL 2 yok). Dosyalar yine de dışa aktarılabilir.",
   "This file is no picture the browser can read.": "Bu dosya, tarayıcının okuyabildiği bir resim değil.",
-  "This file holds no design of this program.": "Bu dosyada bu programa ait bir tasarım yok."
+  "This file holds no design of this program.": "Bu dosyada bu programa ait bir tasarım yok.",
+  "The browser cannot keep your work for the next visit. Use “Save”.": "Tarayıcı çalışmanızı sonraki ziyaret için tutamıyor. “Kaydet” seçeneğini kullanın.",
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "Tarayıcı çalışmanızı saklayamıyor. Dosya olarak kaydedin, sonra dili yeniden seçin."
 }

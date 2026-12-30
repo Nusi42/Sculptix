@@ -312,6 +312,28 @@ test("the test card, the depth map and the STL are saved", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("a picture that is dropped while the page begins is opened", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(LIGHT);
+  await page.evaluate(
+    async (data) => {
+      const file = new File([await (await fetch(data)).blob()], "disc.png", { type: "image/png" });
+      const all = new DataTransfer();
+      all.items.add(file);
+      for (const kind of ["dragover", "drop"])
+        document.body.dispatchEvent(
+          new DragEvent(kind, { dataTransfer: all, bubbles: true, cancelable: true }),
+        );
+    },
+    `data:image/png;base64,${await drawing(page)}`,
+  );
+  await expect(page.locator("#name")).toHaveValue("disc", { timeout: 30_000 });
+  await idle(page);
+  await expect(page.locator("#name")).toHaveValue("disc");
+  expect(errors).toEqual([]);
+});
+
 test("the work is there again after a reload, and a saved file opens", async ({ page }) => {
   const errors = await open(page);
   await openDrawingAsBrightness(page);
@@ -852,16 +874,14 @@ test("saving works from the name field, with the name that is in it", async ({ p
 test("a full disk does not keep anybody from another language", async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => {
-    const begin = Reflect.get<IDBDatabase, "transaction">(IDBDatabase.prototype, "transaction");
-    IDBDatabase.prototype.transaction = function (...given) {
-      const all = begin.apply(this, given);
-      if (all.mode === "readwrite")
-        setTimeout(() => {
-          all.abort();
-        });
-      return all;
+    IDBObjectStore.prototype.put = function () {
+      this.transaction.abort();
+      throw new DOMException("full", "QuotaExceededError");
     };
   });
+  await page.locator("#name").fill("Garden");
+  await page.locator("#name").press("Enter");
+  await expect(page.locator("#toast")).toContainText("for the next visit");
   await page.locator("#menu").click();
   await page.locator("#language").selectOption("de");
   await expect(page.locator("#toast")).toContainText("Save it as a file");

@@ -312,7 +312,6 @@
   "The base is too thin for keys between the tiles: make it 1.6 mm or more.": "土台が薄くタイル間のアリ継ぎができません。1.6 mm以上にしてください。",
   "The base is too thin for pins between the tiles: make it 3.4 mm or more.": "土台が薄くタイル間のピンが使えません。3.4 mm以上にしてください。",
   "The base is too thin for tabs between the tiles: make it 1.6 mm or more.": "土台が薄くタイル間にはめ込み式のツメを作れません。1.6 mm以上にしてください。",
-  "The browser cannot keep your work. Save it as a file, then choose the language again.": "ブラウザーが作品を保持できません。ファイルとして保存してから、もう一度言語を選んでください。",
   "The changing filament": "交換するフィラメント",
   "The colour on the spool's end decides what comes where. So much of it goes before you start.": "スプール端の色で各色の現れる位置が決まります。開始前にこの長さを切ります。",
   "The colours from the back to the front.": "後ろから手前への色。",

@@ -63,20 +63,16 @@ import {
 import { openFile, saveFile } from "../kit/ui/files.ts";
 import { pack, readPicture, unpack } from "./platform.ts";
 import {
-  canRedo,
-  canUndo,
   change,
   complete,
   design,
   isOpen,
-  keep,
-  kept,
   onChange,
   open,
   packedWork,
-  redo,
   set,
-  undo,
+  start,
+  steps,
   unpackedWork,
   work,
   type Work,
@@ -681,19 +677,19 @@ async function findDepth(): Promise<void> {
 }
 
 /** Something to work on, with the settings that belong to the printer and the user kept. */
-async function openPixels(
+async function workOn(
   picture: Pixels,
   name: string,
   depth?: Grid,
   more: Partial<Design> = {},
-): Promise<void> {
+): Promise<Work> {
   const n = picture.width * picture.height;
   const packed = await pack(picture);
   const now = isOpen()
     ? design()
     : { ...DEFAULTS, filaments: DEFAULTS.filaments.map((f) => ({ ...f, name: t(f.name) })) };
   if (depth) depths.set(picture, Promise.resolve(depth));
-  open({
+  return {
     name,
     picture,
     packed,
@@ -718,7 +714,7 @@ async function openPixels(
       shape: now.shape === "subject" ? "rectangle" : now.shape,
       ...more,
     },
-  });
+  };
 }
 
 /** Everything as at the start but the picture, the printer and the filaments; undo takes it back. */
@@ -759,7 +755,7 @@ async function openAny(file: File): Promise<void> {
   try {
     if (/\.sculptix$/i.test(file.name)) {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      open(await unpackedWork(bytes, unpack));
+      await open(await unpackedWork(bytes, unpack));
       return;
     }
     const name = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || t("Relief");
@@ -769,7 +765,7 @@ async function openAny(file: File): Promise<void> {
       else toast(t("There is no route in this file."));
       return;
     }
-    await openPixels(await readPicture(file), name);
+    await open(await workOn(await readPicture(file), name));
     go("picture");
   } finally {
     done();
@@ -825,7 +821,7 @@ async function openMap(gpx?: Route): Promise<void> {
   const { labels, layers } = mapLayers(piece.labels, map.sunk);
   const from = step;
   const look = lookOf(map, piece.labels, ball);
-  await openPixels(picture, name, piece.depth, { ...look, layers });
+  await open(await workOn(picture, name, piece.depth, { ...look, layers }));
   const depth = depthOfMap(map, look.width ?? MAP_WIDE, picture);
   complete({ labels, design: { ...design(), depth } });
   // In its colours it looks like the map that was chosen, unless somebody was quicker.
@@ -839,11 +835,11 @@ async function openMap(gpx?: Route): Promise<void> {
     );
 }
 
-async function openSample(): Promise<void> {
+async function sample(): Promise<Work> {
   const done = busy(t("Opening…"));
   try {
     const { picture, depth } = await quick.ask({ do: "sample" });
-    await openPixels(picture, t("Snail"), depth, {
+    return await workOn(picture, t("Snail"), depth, {
       lean: 0.55,
       squash: 0.8,
       // Those of somebody who has been here before are their own.
@@ -945,7 +941,9 @@ const actions: Actions = {
     });
   },
   sample: () => {
-    act(openSample);
+    act(async () => {
+      await open(await sample());
+    });
   },
   rearrange: (how) => {
     const turn = { do: "turn" } as const;
@@ -1306,22 +1304,11 @@ find("head").append(
   h("nav", { id: "steps", "aria-label": t("Steps") }, ...stepButtons),
   more,
 );
-/** Whether it was said that the work gets lost; then the language counts more. */
-let warned = false;
 const head = headTools(
   more,
   { icons: { icon, does }, t },
   {
-    work: {
-      undo,
-      redo,
-      get canUndo() {
-        return canUndo();
-      },
-      get canRedo() {
-        return canRedo();
-      },
-    },
+    work: steps,
     reset: () => {
       if (isOpen()) resetAll();
     },
@@ -1342,20 +1329,7 @@ const head = headTools(
     },
     language: {
       now: language,
-      change: (to) => {
-        act(async () => {
-          try {
-            if (isOpen() && !warned) await keep();
-          } catch {
-            warned = true;
-            head.language.value = language;
-            throw new Error(
-              "The browser cannot keep your work. Save it as a file, then choose the language again.",
-            );
-          }
-          changeLanguage(to);
-        });
-      },
+      change: changeLanguage,
     },
     theme: { storedAs: "Sculptix.theme", shown: () => undefined },
     settings: [printing],
@@ -1365,6 +1339,7 @@ const head = headTools(
       }),
     ],
     about,
+    say: toast,
   },
 );
 document.addEventListener("keydown", (e) => {
@@ -1418,14 +1393,13 @@ page.acceptFiles((file) => {
 
 let lastPicture: Pixels | undefined;
 let buildTimer: ReturnType<typeof setTimeout> | undefined;
-let keepTimer: ReturnType<typeof setTimeout> | undefined;
-onChange((what) => {
+onChange((another) => {
   if (cardShown) {
     cardShown = false;
     print = printed = undefined;
   }
   const w = work();
-  if (what === "all") {
+  if (another) {
     if (tools.tool === "crop") tools.choose("move");
     // Undo leaves the selection as long as it fits.
     if (w.picture !== lastPicture) tools.select(undefined);
@@ -1445,27 +1419,19 @@ onChange((what) => {
     buildTimer = setTimeout(() => {
       act(makePrint);
     }, 450);
-  clearTimeout(keepTimer);
-  keepTimer = setTimeout(() => {
-    // Private windows keep nothing; that is no reason to say anything.
-    keep().catch(() => undefined);
-  }, 1500);
 });
 rows.sync(settings);
 rows.sync(printing);
 go("picture");
 
 act(async () => {
-  const last = await kept().catch(() => undefined);
-  if (last) {
-    try {
-      open(await unpackedWork(last, unpack));
-      return;
-    } catch {
-      // What was kept cannot be read any more: begin anew.
-    }
-  }
-  await openSample();
+  await start({
+    first: sample,
+    decode: unpack,
+    lost: () => {
+      toast(t("The browser cannot keep your work for the next visit. Use “Save”."));
+    },
+  });
 });
 
 page.keepOffline();

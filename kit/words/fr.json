@@ -29,5 +29,7 @@
   "Stencil (Saira Stencil One)": "Pochoir (Saira Stencil One)",
   "This browser cannot show 3D (WebGL 2 is missing). Saving files still works.": "Ce navigateur ne peut pas afficher la 3D (WebGL 2 manque). L'export de fichiers fonctionne quand même.",
   "This file is no picture the browser can read.": "Ce fichier n'est pas une image lisible par le navigateur.",
-  "This file holds no design of this program.": "Ce fichier ne contient aucun projet de ce programme."
+  "This file holds no design of this program.": "Ce fichier ne contient aucun projet de ce programme.",
+  "The browser cannot keep your work for the next visit. Use “Save”.": "Le navigateur ne peut pas garder votre travail pour la prochaine visite. Utilisez « Enregistrer ».",
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "Le navigateur ne peut pas conserver votre travail. Enregistrez-le dans un fichier, puis choisissez à nouveau la langue."
 }

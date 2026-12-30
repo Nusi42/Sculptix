@@ -3,8 +3,9 @@ import { DEFAULTS, LIMITS, type Design, type Layer } from "../engine/design.ts";
 import { printerOf, type Bed } from "../kit/print/printers.ts";
 import { readProject, writeProject, type Project } from "../engine/project.ts";
 import type { Grid, Pixels } from "../engine/raster.ts";
-import { History } from "../kit/work/history.ts";
-import * as browser from "../kit/work/store.ts";
+import { browserStore } from "../kit/work/database.ts";
+import { OpenWork } from "../kit/work/open.ts";
+import { keep, keptJson } from "../kit/work/store.ts";
 
 export interface Work {
   name: string;
@@ -17,10 +18,8 @@ export interface Work {
   design: Design;
 }
 
-/** Each step may hold a few MB; changes to the same setting in quick succession are one. */
-const history = new History<Work>({ steps: 40, together: 900 });
-
-let now: Work | undefined;
+let opened: OpenWork<Work> | undefined;
+let starting: Promise<OpenWork<Work>> | undefined;
 
 // ---- The printer ---------------------------------------------------------------------
 // It belongs to the user, not to a piece of work: once chosen it holds for all that is
@@ -35,7 +34,7 @@ const printerOnly = ({ printer, bedWidth, bedDepth }: Printer): Printer => ({
 });
 function storedPrinter(): Printer | undefined {
   // It may be of another version, or something else.
-  const { printer, bedWidth, bedDepth } = (browser.keptJson(PRINTER) ?? {}) as Partial<Printer>;
+  const { printer, bedWidth, bedDepth } = (keptJson(PRINTER) ?? {}) as Partial<Printer>;
   const within = (v: unknown, [low, high]: readonly [number, number]): v is number =>
     typeof v === "number" && v >= low && v <= high;
   return typeof printer === "string" &&
@@ -65,42 +64,95 @@ function onBed(w: Work): Work {
 }
 export function chooseBed(part: Partial<Printer>): void {
   chosen = printerOnly({ ...bed(), ...part });
-  browser.keep(PRINTER, JSON.stringify(chosen));
-  if (!now) return;
-  now = onBed(now);
-  tell("design");
+  keep(PRINTER, JSON.stringify(chosen));
+  opened?.amend({});
 }
 
-const listeners = new Set<(what: Changed) => void>();
-/** What has to be done again: `all` after opening something. */
-export type Changed = "all" | "work" | "design";
-
 export const work = (): Work => {
-  if (!now) throw new Error("nothing is open");
-  return now;
+  if (!opened) throw new Error("nothing is open");
+  return opened.now;
 };
-export const isOpen = (): boolean => now !== undefined;
-export const design = (): Design => now?.design ?? DEFAULTS;
+export const isOpen = (): boolean => opened !== undefined;
+export const design = (): Design => opened?.now.design ?? DEFAULTS;
 
-export const onChange = (f: (what: Changed) => void) => listeners.add(f);
-const tell = (what: Changed) => {
-  for (const f of listeners) f(what);
+const listeners = new Set<(another: boolean) => void>();
+/** Runs after every change; `another` after opening something, undo and redo. */
+export const onChange = (f: (another: boolean) => void) => listeners.add(f);
+let another = false;
+const tell = () => {
+  for (const f of listeners) f(another);
+};
+const toAnother = (go: () => void): void => {
+  another = true;
+  try {
+    go();
+  } finally {
+    another = false;
+  }
 };
 
-/** Opens something else; what was open can be got back. */
-export function open(w: Work): void {
-  if (now) history.push(now, "");
-  now = onBed(w);
-  tell("all");
+/** Goes on with the work of the last visit, or begins with `first`. */
+export async function start(o: {
+  first: () => Promise<Work>;
+  decode: Decode;
+  /** Runs once, when the browser does not keep the work. */
+  lost: () => void;
+}): Promise<void> {
+  starting = OpenWork.start<Work>({
+    store: browserStore("Sculptix"),
+    key: "last",
+    earlier: undefined,
+    first: o.first,
+    pack: (w) => writeProject(projectOf(w)),
+    unpack: (packed) => {
+      if (!(packed instanceof Uint8Array)) throw new Error("no work");
+      return unpackedWork(packed as Uint8Array<ArrayBuffer>, o.decode);
+    },
+    fit: onBed,
+    changed: tell,
+    // Each step may hold a few MB.
+    steps: 40,
+    together: 900,
+    quiet: 1500,
+    lost: o.lost,
+  });
+  opened = await starting;
+  toAnother(tell);
+}
+
+/** Opens something else; what was open can be got back. A file may come while the page begins. */
+export async function open(w: Work): Promise<void> {
+  await starting;
+  toAnother(() => opened?.open(w));
 }
 
 /** One step. Changes with the same `tag` in quick succession count as one. */
-export function change(part: Partial<Work>, tag = "", quiet = false): void {
-  if (!now) return;
-  history.push(now, tag);
-  now = onBed({ ...now, ...part });
-  if (!quiet) tell(Object.keys(part).every((k) => k === "design") ? "design" : "work");
-}
+export const change = (part: Partial<Work>, tag = ""): void => {
+  opened?.change(part, tag);
+};
+/** Something that came later and is no step of its own, such as the depth from the AI. */
+export const complete = (part: Partial<Work>): void => {
+  opened?.amend(part);
+};
+
+/** The steps and the keeping, for the header: also before anything is open. */
+export const steps = {
+  undo: () => {
+    toAnother(() => opened?.undo());
+  },
+  redo: () => {
+    toAnother(() => opened?.redo());
+  },
+  get canUndo() {
+    return opened?.canUndo ?? false;
+  },
+  get canRedo() {
+    return opened?.canRedo ?? false;
+  },
+  settled: async () => {
+    await opened?.settled();
+  },
+};
 
 export const set = (part: Partial<Design>, tag = Object.keys(part).join()): void => {
   const s = design();
@@ -117,32 +169,6 @@ export function setLayer(index: number, part: Partial<Layer>): void {
   set({ layers }, `layer ${index} ${Object.keys(part).join()}`);
 }
 
-/** Something that came later and is no step of its own, such as the depth from the AI. */
-export function complete(part: Partial<Work>): void {
-  if (!now) return;
-  now = { ...now, ...part };
-  tell("work");
-}
-
-export const finished = (): void => {
-  tell("work");
-};
-
-export const canUndo = (): boolean => history.canUndo;
-export const canRedo = (): boolean => history.canRedo;
-function step(way: "undo" | "redo"): void {
-  const next = now && history[way](now);
-  if (!next) return;
-  now = onBed(next);
-  tell("all");
-}
-export const undo = (): void => {
-  step("undo");
-};
-export const redo = (): void => {
-  step("redo");
-};
-
 const projectOf = (w: Work): Project => ({
   name: w.name,
   design: w.design,
@@ -155,62 +181,10 @@ const projectOf = (w: Work): Project => ({
 });
 export const packedWork = (): Promise<Uint8Array<ArrayBuffer>> => writeProject(projectOf(work()));
 
-export async function unpackedWork(
-  bytes: Uint8Array<ArrayBuffer>,
-  decode: (picture: Uint8Array<ArrayBuffer>, w: number, h: number) => Promise<Pixels>,
-): Promise<Work> {
+type Decode = (picture: Uint8Array<ArrayBuffer>, w: number, h: number) => Promise<Pixels>;
+export async function unpackedWork(bytes: Uint8Array<ArrayBuffer>, decode: Decode): Promise<Work> {
   const p = await readProject(bytes);
   const picture = await decode(p.picture, p.width, p.height);
   const { name, design: d, depth, labels, edit } = p;
   return { name, picture, packed: p.picture, depth, labels, edit, design: d };
-}
-
-// The last work is kept in the browser for the next visit.
-const STORE = "work";
-const store = (): Promise<IDBDatabase> =>
-  new Promise((done, failed) => {
-    const ask = indexedDB.open("Sculptix", 1);
-    ask.onupgradeneeded = () => {
-      ask.result.createObjectStore(STORE);
-    };
-    ask.onsuccess = () => {
-      done(ask.result);
-    };
-    ask.onerror = () => {
-      failed(new Error("no storage"));
-    };
-  });
-
-export async function keep(): Promise<void> {
-  if (!now) return;
-  const bytes = await packedWork();
-  const db = await store();
-  await new Promise<void>((done, failed) => {
-    const t = db.transaction(STORE, "readwrite");
-    t.objectStore(STORE).put(bytes, "last");
-    t.oncomplete = () => {
-      done();
-    };
-    // A full disk shows only at the end, as an abort without an error before it.
-    t.onerror = t.onabort = () => {
-      failed(new Error("not kept"));
-    };
-  }).finally(() => {
-    db.close();
-  });
-}
-
-export async function kept(): Promise<Uint8Array<ArrayBuffer> | undefined> {
-  const db = await store();
-  const found = await new Promise<unknown>((done) => {
-    const ask = db.transaction(STORE).objectStore(STORE).get("last");
-    ask.onsuccess = () => {
-      done(ask.result);
-    };
-    ask.onerror = () => {
-      done(undefined);
-    };
-  });
-  db.close();
-  return found instanceof Uint8Array ? (found as Uint8Array<ArrayBuffer>) : undefined;
 }

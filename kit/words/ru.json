@@ -29,5 +29,7 @@
   "Stencil (Saira Stencil One)": "Трафарет (Saira Stencil One)",
   "This browser cannot show 3D (WebGL 2 is missing). Saving files still works.": "Этот браузер не показывает 3D (нет WebGL 2). Экспорт файлов всё равно работает.",
   "This file is no picture the browser can read.": "Браузер не может прочитать этот файл как картинку.",
-  "This file holds no design of this program.": "В этом файле нет проекта этой программы."
+  "This file holds no design of this program.": "В этом файле нет проекта этой программы.",
+  "The browser cannot keep your work for the next visit. Use “Save”.": "Браузер не может сохранить вашу работу до следующего визита. Нажмите «Сохранить».",
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "Браузер не может сохранить вашу работу у себя. Сохраните её в файл, затем выберите язык ещё раз."
 }
