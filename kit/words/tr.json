@@ -26,5 +26,6 @@
   "Handwriting (Caveat)": "El yazısı (Caveat)",
   "Stencil (Saira Stencil One)": "Şablon (Saira Stencil One)",
   "This browser cannot show 3D (WebGL 2 is missing). Saving files still works.": "Bu tarayıcı 3B gösteremiyor (WebGL 2 yok). Dosyalar yine de dışa aktarılabilir.",
-  "This file is no picture the browser can read.": "Bu dosya, tarayıcının okuyabildiği bir resim değil."
+  "This file is no picture the browser can read.": "Bu dosya, tarayıcının okuyabildiği bir resim değil.",
+  "This file holds no design of this program.": "Bu dosyada bu programa ait bir tasarım yok."
 }

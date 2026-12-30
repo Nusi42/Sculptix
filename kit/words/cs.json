@@ -26,5 +26,6 @@
   "Handwriting (Caveat)": "Psané rukou (Caveat)",
   "Stencil (Saira Stencil One)": "Šablona (Saira Stencil One)",
   "This browser cannot show 3D (WebGL 2 is missing). Saving files still works.": "Tento prohlížeč neumí zobrazit 3D (chybí WebGL 2). Export souborů přesto funguje.",
-  "This file is no picture the browser can read.": "Tento soubor prohlížeč neumí přečíst jako obrázek."
+  "This file is no picture the browser can read.": "Tento soubor prohlížeč neumí přečíst jako obrázek.",
+  "This file holds no design of this program.": "Tento soubor neobsahuje návrh z tohoto programu."
 }

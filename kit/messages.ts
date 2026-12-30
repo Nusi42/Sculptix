@@ -14,5 +14,6 @@ export const MESSAGES = {
   ],
   program: ["This browser cannot show 3D (WebGL 2 is missing). Saving files still works."],
   pictures: ["This file is no picture the browser can read."],
+  files: ["This file holds no design of this program."],
   desk: ["This was too much for the browser. A smaller or coarser print may work."],
 } as const;

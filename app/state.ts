@@ -4,6 +4,7 @@ import { printerOf, type Bed } from "../kit/print/printers.ts";
 import { readProject, writeProject, type Project } from "../engine/project.ts";
 import type { Grid, Pixels } from "../engine/raster.ts";
 import { History } from "../kit/work/history.ts";
+import * as browser from "../kit/work/store.ts";
 
 export interface Work {
   name: string;
@@ -33,21 +34,15 @@ const printerOnly = ({ printer, bedWidth, bedDepth }: Printer): Printer => ({
   bedDepth,
 });
 function storedPrinter(): Printer | undefined {
-  try {
-    const kept = JSON.parse(localStorage.getItem(PRINTER) ?? "null") as Partial<Printer> | null;
-    const { printer, bedWidth, bedDepth } = kept ?? {};
-    const within = (v: unknown, [low, high]: readonly [number, number]): v is number =>
-      typeof v === "number" && v >= low && v <= high;
-    if (
-      typeof printer === "string" &&
-      within(bedWidth, LIMITS.bedWidth) &&
-      within(bedDepth, LIMITS.bedDepth)
-    )
-      return { printer, bedWidth, bedDepth };
-  } catch {
-    // Without storage, or with something else in it, none was chosen.
-  }
-  return undefined;
+  // It may be of another version, or something else.
+  const { printer, bedWidth, bedDepth } = (browser.keptJson(PRINTER) ?? {}) as Partial<Printer>;
+  const within = (v: unknown, [low, high]: readonly [number, number]): v is number =>
+    typeof v === "number" && v >= low && v <= high;
+  return typeof printer === "string" &&
+    within(bedWidth, LIMITS.bedWidth) &&
+    within(bedDepth, LIMITS.bedDepth)
+    ? { printer, bedWidth, bedDepth }
+    : undefined;
 }
 let chosen = storedPrinter();
 
@@ -70,11 +65,7 @@ function onBed(w: Work): Work {
 }
 export function chooseBed(part: Partial<Printer>): void {
   chosen = printerOnly({ ...bed(), ...part });
-  try {
-    localStorage.setItem(PRINTER, JSON.stringify(chosen));
-  } catch {
-    // It holds until the page is closed.
-  }
+  browser.keep(PRINTER, JSON.stringify(chosen));
   if (!now) return;
   now = onBed(now);
   tell("design");

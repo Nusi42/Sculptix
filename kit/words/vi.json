@@ -26,5 +26,6 @@
   "Handwriting (Caveat)": "Viết tay (Caveat)",
   "Stencil (Saira Stencil One)": "Khuôn tô (Saira Stencil One)",
   "This browser cannot show 3D (WebGL 2 is missing). Saving files still works.": "Trình duyệt này không hiển thị được 3D (thiếu WebGL 2). Vẫn xuất tệp được.",
-  "This file is no picture the browser can read.": "Tệp này không phải hình ảnh mà trình duyệt đọc được."
+  "This file is no picture the browser can read.": "Tệp này không phải hình ảnh mà trình duyệt đọc được.",
+  "This file holds no design of this program.": "Tệp này không chứa thiết kế nào của chương trình này."
 }

@@ -26,5 +26,6 @@
   "Handwriting (Caveat)": "Odręczna (Caveat)",
   "Stencil (Saira Stencil One)": "Szablon (Saira Stencil One)",
   "This browser cannot show 3D (WebGL 2 is missing). Saving files still works.": "Ta przeglądarka nie wyświetla 3D (brak WebGL 2). Eksport plików mimo to działa.",
-  "This file is no picture the browser can read.": "Przeglądarka nie potrafi odczytać tego pliku jako obrazu."
+  "This file is no picture the browser can read.": "Przeglądarka nie potrafi odczytać tego pliku jako obrazu.",
+  "This file holds no design of this program.": "Ten plik nie zawiera projektu z tego programu."
 }

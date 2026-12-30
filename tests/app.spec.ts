@@ -508,7 +508,7 @@ test("the view comes back when the graphics card was taken away", async ({ page 
     return page.locator("#view").screenshot();
   };
   const before = await look();
-  await loseGraphics(page);
+  await loseGraphics(page.locator("#view"));
   await expect(async () => {
     expect(alike(await look(), before)).toBe(true);
   }).toPass({ timeout: 10_000 });

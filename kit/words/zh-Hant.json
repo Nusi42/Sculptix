@@ -26,5 +26,6 @@
   "Handwriting (Caveat)": "手寫 (Caveat)",
   "Stencil (Saira Stencil One)": "鏤空模板 (Saira Stencil One)",
   "This browser cannot show 3D (WebGL 2 is missing). Saving files still works.": "這個瀏覽器無法顯示 3D（缺少 WebGL 2），但仍可匯出檔案。",
-  "This file is no picture the browser can read.": "這個檔案不是瀏覽器能讀取的圖片。"
+  "This file is no picture the browser can read.": "這個檔案不是瀏覽器能讀取的圖片。",
+  "This file holds no design of this program.": "這個檔案裡沒有本程式的設計。"
 }

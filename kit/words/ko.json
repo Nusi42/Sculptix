@@ -26,5 +26,6 @@
   "Handwriting (Caveat)": "손글씨 (Caveat)",
   "Stencil (Saira Stencil One)": "스텐실 (Saira Stencil One)",
   "This browser cannot show 3D (WebGL 2 is missing). Saving files still works.": "이 브라우저는 3D를 표시할 수 없습니다(WebGL 2 없음). 파일 내보내기는 됩니다.",
-  "This file is no picture the browser can read.": "브라우저가 읽을 수 있는 그림 파일이 아닙니다."
+  "This file is no picture the browser can read.": "브라우저가 읽을 수 있는 그림 파일이 아닙니다.",
+  "This file holds no design of this program.": "이 파일에는 이 프로그램의 디자인이 없습니다."
 }

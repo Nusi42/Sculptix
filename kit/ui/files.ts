@@ -24,3 +24,17 @@ export function openFile(accept: string): Promise<File | undefined> {
     input.click();
   });
 }
+
+/** Saves a design, or whatever else, as a file one can read. */
+export const saveJson = (name: string, value: unknown): void => {
+  saveFile({ name, bytes: new TextEncoder().encode(JSON.stringify(value, null, 2)) });
+};
+
+/** What is in a file that `saveJson` wrote. It still has to be checked what it is. */
+export async function openJson(file: File): Promise<unknown> {
+  try {
+    return JSON.parse(await file.text()) as unknown;
+  } catch {
+    throw new Error("This file holds no design of this program.");
+  }
+}

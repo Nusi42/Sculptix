@@ -26,5 +26,6 @@
   "Handwriting (Caveat)": "Tulisan tangan (Caveat)",
   "Stencil (Saira Stencil One)": "Stensil (Saira Stencil One)",
   "This browser cannot show 3D (WebGL 2 is missing). Saving files still works.": "Browser ini tidak dapat menampilkan 3D (WebGL 2 tidak ada). File tetap bisa diekspor.",
-  "This file is no picture the browser can read.": "File ini bukan gambar yang dapat dibaca browser."
+  "This file is no picture the browser can read.": "File ini bukan gambar yang dapat dibaca browser.",
+  "This file holds no design of this program.": "File ini tidak berisi desain dari program ini."
 }

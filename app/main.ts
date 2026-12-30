@@ -38,7 +38,9 @@ import { does, icon, type IconName } from "./icons.ts";
 import { Desk, Superseded } from "../kit/work/desk.ts";
 import EngineWorker from "./worker.ts?worker&inline";
 import { foldable } from "./fold.ts";
-import { LANGUAGES, setDirection } from "../kit/ui/lang.ts";
+import { setDirection } from "../kit/ui/lang.ts";
+import { aboutBox, linkOut } from "../kit/ui/about.ts";
+import { languageList, themeButton } from "../kit/ui/tools.ts";
 import { CREATOR } from "../kit/ui/creator.ts";
 import { changeLanguage, language, t } from "./lang.ts";
 import ortLicence from "./licences/onnxruntime.txt?raw";
@@ -1268,46 +1270,11 @@ const saveButton = button(
 );
 saveButton.append(h("span", {}, t("Save")));
 
-const THEME = "Sculptix.theme";
-const storedTheme = (() => {
-  try {
-    return localStorage.getItem(THEME);
-  } catch {
-    return null;
-  }
-})();
-let theme: page.Theme = storedTheme === "light" || storedTheme === "dark" ? storedTheme : "auto";
-const THEMES = {
-  auto: t("Colours: like the system"),
-  light: t("Colours: light"),
-  dark: t("Colours: dark"),
-};
-const themeButton = does("auto", THEMES.auto, () => {
-  theme = page.nextTheme(theme);
-  showTheme(theme);
-  nameTheme();
-  try {
-    localStorage.setItem(THEME, theme);
-  } catch {
-    // It holds until the page is closed.
-  }
-});
-function nameTheme(): void {
-  themeButton.replaceChildren(icon(theme));
-  themeButton.title = THEMES[theme];
-  themeButton.setAttribute("aria-label", THEMES[theme]);
-}
-const showTheme = page.theming(theme, () => undefined);
-nameTheme();
-const languages = h(
-  "select",
-  { id: "language", "aria-label": t("Language") },
-  ...page.languageEntries(LANGUAGES),
-);
-languages.value = language;
+const dress = { icons: { icon, does }, t };
+const colourButton = themeButton(dress, "Sculptix.theme", () => undefined);
 /** Whether it was said that the work gets lost; then the language counts more. */
 let warned = false;
-languages.addEventListener("change", () => {
+const languages = languageList(t, language, (to) => {
   act(async () => {
     try {
       if (isOpen() && !warned) await keep();
@@ -1318,45 +1285,37 @@ languages.addEventListener("change", () => {
         "The browser cannot keep your work. Save it as a file, then choose the language again.",
       );
     }
-    changeLanguage(languages.value);
+    changeLanguage(to);
   });
 });
 
 const about = find<HTMLDialogElement>("about");
-const licence = (name: string, text: string) =>
-  h("details", {}, h("summary", {}, name), h("pre", {}, text));
-about.setAttribute("aria-labelledby", "about-title");
-about.append(
-  h("h2", { id: "about-title" }, "Sculptix"),
-  h("img", {
+aboutBox(about, {
+  name: "Sculptix",
+  picture: {
     src: aboutPicture,
-    class: "about-picture",
     alt: t("The snail as a coloured relief in a round frame, made with this program"),
-  }),
-  h("p", {}, t("Version {0}", VERSION), h("br"), t("Made by {0}", CREATOR)),
-  h(
-    "p",
-    {},
-    t(
-      "Turns pictures into reliefs to print. Everything is computed on this device; your pictures are never sent anywhere.",
-    ),
-    " ",
-    h("a", { href: SOURCE, target: "_blank", rel: "noopener" }, t("Source code and help")),
-  ),
-  h("p", {}, t("Map"), ": ", credits()),
-  licence("Sculptix (MIT)", ownLicence),
-  licence("Manifold (Apache 2.0)", apache),
-  licence("ONNX Runtime (MIT)", ortLicence),
-  licence("Depth Anything V2 Small (Apache 2.0)", apache),
-  licence("Segment Anything, SlimSAM (Apache 2.0)", apache),
-  button(
-    t("Close"),
-    () => {
-      about.close();
-    },
-    { class: "main" },
-  ),
-);
+  },
+  lines: [t("Version {0}", VERSION), t("Made by {0}", CREATOR)],
+  text: [
+    [
+      t(
+        "Turns pictures into reliefs to print. Everything is computed on this device; your pictures are never sent anywhere.",
+      ),
+      " ",
+      linkOut(SOURCE, t("Source code and help")),
+    ],
+    [t("Map"), ": ", credits()],
+  ],
+  licences: [
+    { name: "Sculptix (MIT)", text: ownLicence },
+    { name: "Manifold (Apache 2.0)", text: apache },
+    { name: "ONNX Runtime (MIT)", text: ortLicence },
+    { name: "Depth Anything V2 Small (Apache 2.0)", text: apache },
+    { name: "Segment Anything, SlimSAM (Apache 2.0)", text: apache },
+  ],
+  close: t("Close"),
+});
 const keysBox = h("dialog", { id: "keys", "aria-labelledby": "keys-title" });
 {
   const table = (...rows: (readonly [string, string])[]) =>
@@ -1437,7 +1396,7 @@ find("head").append(
     resetButton,
     openButton,
     saveButton,
-    themeButton,
+    colourButton,
     menu,
   ),
 );
