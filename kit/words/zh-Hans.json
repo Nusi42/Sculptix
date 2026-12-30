@@ -17,5 +17,12 @@
   "Help: {0}": "帮助：{0}",
   "This was too much for the browser. A smaller or coarser print may work.": "超出了浏览器的处理能力。缩小尺寸或降低精细度或许可行。",
   "This is not an STL file, or it is damaged.": "这不是 STL 文件，或文件已损坏。",
-  "This file is damaged or of another kind.": "文件已损坏或类型不对。"
+  "This file is damaged or of another kind.": "文件已损坏或类型不对。",
+  "Lines, for small text": "单线，适合小字",
+  "Rounded (Nunito)": "圆体 (Nunito)",
+  "Plain (Inter)": "普通 (Inter)",
+  "Narrow (Oswald)": "窄体 (Oswald)",
+  "With serifs (Roboto Slab)": "衬线 (Roboto Slab)",
+  "Handwriting (Caveat)": "手写 (Caveat)",
+  "Stencil (Saira Stencil One)": "镂空模板 (Saira Stencil One)"
 }

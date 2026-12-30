@@ -14,6 +14,9 @@ const CHECKS = [
   "node --test",
   "playwright test",
 ];
+/** The letters of fonts that others made, and what these ask to be shown with them. */
+const FONTS = "kit/print/fonts.ts";
+const LICENSES = "kit/print/font-licenses.ts";
 const slashes = (path) => path.replaceAll("\\", "/");
 
 /** What an npm script runs, with the scripts it calls written out. */
@@ -180,6 +183,8 @@ export function misfits(root, { gone, messages, languages }) {
   // What the kit says to the user, in every language: from its own words, or the app's.
   const code = tracked.filter((f) => /^(app|engine)\/.*\.ts$/.test(f) && !f.endsWith(".test.ts"));
   const used = usedParts(root, code);
+  if (used.has(FONTS) && !used.has(LICENSES))
+    out.push(`${LICENSES} is not used: a page that draws with the fonts shows their licences`);
   const said = Object.entries(messages).flatMap(([part, lines]) =>
     [...used].some((f) => f.endsWith(`/${part}.ts`)) ? lines : [],
   );

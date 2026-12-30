@@ -17,5 +17,12 @@
   "Help: {0}": "Ayuda: {0}",
   "This was too much for the browser. A smaller or coarser print may work.": "Esto fue demasiado para el navegador. Quizá funcione una impresión más pequeña o menos detallada.",
   "This is not an STL file, or it is damaged.": "Este archivo no es STL o está dañado.",
-  "This file is damaged or of another kind.": "Este archivo está dañado o es de otro tipo."
+  "This file is damaged or of another kind.": "Este archivo está dañado o es de otro tipo.",
+  "Lines, for small text": "Líneas, para texto pequeño",
+  "Rounded (Nunito)": "Redondeada (Nunito)",
+  "Plain (Inter)": "Sencilla (Inter)",
+  "Narrow (Oswald)": "Estrecha (Oswald)",
+  "With serifs (Roboto Slab)": "Con serifas (Roboto Slab)",
+  "Handwriting (Caveat)": "Manuscrita (Caveat)",
+  "Stencil (Saira Stencil One)": "Esténcil (Saira Stencil One)"
 }

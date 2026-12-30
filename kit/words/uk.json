@@ -17,5 +17,12 @@
   "Help: {0}": "Довідка: {0}",
   "This was too much for the browser. A smaller or coarser print may work.": "Для браузера це забагато. Може вийти менший або грубіший друк.",
   "This is not an STL file, or it is damaged.": "Це не файл STL, або його пошкоджено.",
-  "This file is damaged or of another kind.": "Цей файл пошкоджений або іншого типу."
+  "This file is damaged or of another kind.": "Цей файл пошкоджений або іншого типу.",
+  "Lines, for small text": "Лінії, для дрібного тексту",
+  "Rounded (Nunito)": "Округлий (Nunito)",
+  "Plain (Inter)": "Простий (Inter)",
+  "Narrow (Oswald)": "Вузький (Oswald)",
+  "With serifs (Roboto Slab)": "Із зарубками (Roboto Slab)",
+  "Handwriting (Caveat)": "Рукописний (Caveat)",
+  "Stencil (Saira Stencil One)": "Трафарет (Saira Stencil One)"
 }

@@ -17,5 +17,12 @@
   "Help: {0}": "مساعدة: {0}",
   "This was too much for the browser. A smaller or coarser print may work.": "كان هذا أكثر مما يحتمله المتصفح. قد تنجح طباعة أصغر أو أقل دقة.",
   "This is not an STL file, or it is damaged.": "هذا ليس ملف STL، أو أنه تالف.",
-  "This file is damaged or of another kind.": "هذا الملف تالف أو من نوع آخر."
+  "This file is damaged or of another kind.": "هذا الملف تالف أو من نوع آخر.",
+  "Lines, for small text": "خطوط مفردة، للنص الصغير",
+  "Rounded (Nunito)": "مدوّر (Nunito)",
+  "Plain (Inter)": "بسيط (Inter)",
+  "Narrow (Oswald)": "ضيق (Oswald)",
+  "With serifs (Roboto Slab)": "بزوائد (Roboto Slab)",
+  "Handwriting (Caveat)": "خط يد (Caveat)",
+  "Stencil (Saira Stencil One)": "استنسل (Saira Stencil One)"
 }

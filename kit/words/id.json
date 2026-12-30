@@ -17,5 +17,12 @@
   "Help: {0}": "Bantuan: {0}",
   "This was too much for the browser. A smaller or coarser print may work.": "Ini terlalu berat untuk browser. Cetakan lebih kecil atau lebih kasar mungkin bisa.",
   "This is not an STL file, or it is damaged.": "Ini bukan file STL, atau filenya rusak.",
-  "This file is damaged or of another kind.": "File ini rusak atau jenisnya lain."
+  "This file is damaged or of another kind.": "File ini rusak atau jenisnya lain.",
+  "Lines, for small text": "Garis, untuk teks kecil",
+  "Rounded (Nunito)": "Membulat (Nunito)",
+  "Plain (Inter)": "Polos (Inter)",
+  "Narrow (Oswald)": "Sempit (Oswald)",
+  "With serifs (Roboto Slab)": "Berkait (Roboto Slab)",
+  "Handwriting (Caveat)": "Tulisan tangan (Caveat)",
+  "Stencil (Saira Stencil One)": "Stensil (Saira Stencil One)"
 }

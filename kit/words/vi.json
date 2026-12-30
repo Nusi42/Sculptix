@@ -17,5 +17,12 @@
   "Help: {0}": "Trợ giúp: {0}",
   "This was too much for the browser. A smaller or coarser print may work.": "Quá sức của trình duyệt. In nhỏ hơn hoặc thô hơn có thể được.",
   "This is not an STL file, or it is damaged.": "Đây không phải tệp STL, hoặc tệp đã hỏng.",
-  "This file is damaged or of another kind.": "Tệp này bị hỏng hoặc thuộc loại khác."
+  "This file is damaged or of another kind.": "Tệp này bị hỏng hoặc thuộc loại khác.",
+  "Lines, for small text": "Nét đơn, cho chữ nhỏ",
+  "Rounded (Nunito)": "Bo tròn (Nunito)",
+  "Plain (Inter)": "Đơn giản (Inter)",
+  "Narrow (Oswald)": "Hẹp (Oswald)",
+  "With serifs (Roboto Slab)": "Có chân (Roboto Slab)",
+  "Handwriting (Caveat)": "Viết tay (Caveat)",
+  "Stencil (Saira Stencil One)": "Khuôn tô (Saira Stencil One)"
 }

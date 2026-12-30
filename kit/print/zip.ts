@@ -1,4 +1,5 @@
 // ZIP archives, for 3MF files and for several files in one download.
+import { joined } from "./bytes.ts";
 
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -69,17 +70,7 @@ export async function zip(entries: readonly ZipEntry[]): Promise<Uint8Array<Arra
   end.setUint16(10, entries.length, true);
   end.setUint32(12, size, true);
   end.setUint32(16, at, true);
-  return join([...files, ...directory, new Uint8Array(end.buffer)]);
-}
-
-function join(chunks: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
-  let at = 0;
-  for (const c of chunks) {
-    out.set(c, at);
-    at += c.length;
-  }
-  return out;
+  return joined([...files, ...directory, new Uint8Array(end.buffer)]);
 }
 
 /** More than any file of this program holds; a crafted one must not fill the memory. */

@@ -17,5 +17,12 @@
   "Help: {0}": "সাহায্য: {0}",
   "This was too much for the browser. A smaller or coarser print may work.": "এটি ব্রাউজারের জন্য বেশি হয়ে গেছে। আরও ছোট বা মোটা দানার প্রিন্ট হয়তো চলবে।",
   "This is not an STL file, or it is damaged.": "এটি STL ফাইল নয়, অথবা ফাইলটি নষ্ট।",
-  "This file is damaged or of another kind.": "এই ফাইলটি নষ্ট বা অন্য ধরনের।"
+  "This file is damaged or of another kind.": "এই ফাইলটি নষ্ট বা অন্য ধরনের।",
+  "Lines, for small text": "রেখা, ছোট লেখার জন্য",
+  "Rounded (Nunito)": "গোলাকার (Nunito)",
+  "Plain (Inter)": "সাধারণ (Inter)",
+  "Narrow (Oswald)": "সরু (Oswald)",
+  "With serifs (Roboto Slab)": "সেরিফসহ (Roboto Slab)",
+  "Handwriting (Caveat)": "হাতের লেখা (Caveat)",
+  "Stencil (Saira Stencil One)": "স্টেনসিল (Saira Stencil One)"
 }

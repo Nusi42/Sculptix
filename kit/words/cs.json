@@ -17,5 +17,12 @@
   "Help: {0}": "Nápověda: {0}",
   "This was too much for the browser. A smaller or coarser print may work.": "Na prohlížeč to bylo příliš. Menší nebo hrubší výtisk může fungovat.",
   "This is not an STL file, or it is damaged.": "Toto není soubor STL, nebo je poškozený.",
-  "This file is damaged or of another kind.": "Tento soubor je poškozený nebo jiného druhu."
+  "This file is damaged or of another kind.": "Tento soubor je poškozený nebo jiného druhu.",
+  "Lines, for small text": "Linky, pro malý text",
+  "Rounded (Nunito)": "Zaoblené (Nunito)",
+  "Plain (Inter)": "Prosté (Inter)",
+  "Narrow (Oswald)": "Úzké (Oswald)",
+  "With serifs (Roboto Slab)": "Patkové (Roboto Slab)",
+  "Handwriting (Caveat)": "Psané rukou (Caveat)",
+  "Stencil (Saira Stencil One)": "Šablona (Saira Stencil One)"
 }

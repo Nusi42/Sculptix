@@ -17,5 +17,12 @@
   "Help: {0}": "ヘルプ：{0}",
   "This was too much for the browser. A smaller or coarser print may work.": "ブラウザーの処理能力を超えました。小さくするか粗くすれば印刷データを作れる可能性があります。",
   "This is not an STL file, or it is damaged.": "STLファイルではないか、ファイルが壊れています。",
-  "This file is damaged or of another kind.": "ファイルが壊れているか、種類が違います。"
+  "This file is damaged or of another kind.": "ファイルが壊れているか、種類が違います。",
+  "Lines, for small text": "単線、小さな文字向け",
+  "Rounded (Nunito)": "丸み (Nunito)",
+  "Plain (Inter)": "標準 (Inter)",
+  "Narrow (Oswald)": "幅狭 (Oswald)",
+  "With serifs (Roboto Slab)": "セリフ (Roboto Slab)",
+  "Handwriting (Caveat)": "手書き (Caveat)",
+  "Stencil (Saira Stencil One)": "ステンシル (Saira Stencil One)"
 }

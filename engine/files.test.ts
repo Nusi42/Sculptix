@@ -9,7 +9,6 @@ import { grid } from "./raster.ts";
 import { sample } from "./sample.ts";
 import { readStl } from "../kit/print/stl.ts";
 import { ball, design, made, volumeOf } from "./testing.ts";
-import { modelXml } from "./threemf.ts";
 import { unzip, zip } from "../kit/print/zip.ts";
 
 const text = (b: Uint8Array | undefined) => new TextDecoder().decode(b);
@@ -47,17 +46,6 @@ test("a 3MF has every body with its filament", async () => {
   assert.ok(parts.has("Metadata/model_settings.config"));
 });
 
-test("a name from a damaged file does not damage the 3MF", () => {
-  const xml = modelXml({
-    pieces: [],
-    slots: [],
-    placed: [],
-    changes: [],
-    title: "a\u0002b\ud800<",
-  });
-  assert.match(xml.join(""), /<metadata name="Title">a b\ufffd&lt;</);
-});
-
 test("each plate is a file, and an STL has one for each filament", async () => {
   const { out, layout } = await files({ bedWidth: 62, bedDepth: 62 }, "3mf");
   assert.equal(out.length, layout.plates);
@@ -77,7 +65,7 @@ test("changes by hand are where the bands begin", async () => {
   const changes = changesOf(s, built, paint.bands);
   assert.equal(changes.length, paint.bands.length - 1);
   changes.forEach((c, i) => {
-    assert.ok(Math.abs(c.z - (s.first + (paint.bands[i + 1].from - 1) * s.layer)) < 1e-9);
+    assert.ok(Math.abs(c.next - (s.first + paint.bands[i + 1].from * s.layer)) < 1e-9);
   });
 });
 

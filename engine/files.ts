@@ -4,9 +4,12 @@ import type { Design } from "./design.ts";
 import { topOf } from "./paint.ts";
 import type { Layout, Placed } from "./plates.ts";
 import { crc32, zip, type ZipEntry } from "../kit/print/zip.ts";
+import { writeObj } from "../kit/print/obj.ts";
 import { writeStl, type Triangles } from "../kit/print/stl.ts";
-import { write3mf, type Change } from "./threemf.ts";
+import { write3mf, type Change } from "../kit/print/threemf.ts";
 import type { Grid } from "./raster.ts";
+
+const PROGRAM = "Sculptix";
 
 export const FORMATS = ["3mf", "stl", "obj"] as const;
 export type Format = (typeof FORMATS)[number];
@@ -15,12 +18,13 @@ export type Format = (typeof FORMATS)[number];
 export function changesOf(s: Design, built: Built, bands: Design["bands"]): Change[] {
   if (s.style !== "bands" || s.change !== "hand" || s.ball) return [];
   return bands.slice(1).map((b) => ({
-    z: topOf(b.from - 1, s),
     next: topOf(b.from, s),
-    slot: Math.max(
-      0,
-      built.slots.findIndex((slot) => slot.filament === b.filament),
-    ),
+    filament:
+      1 +
+      Math.max(
+        0,
+        built.slots.findIndex((slot) => slot.filament === b.filament),
+      ),
   }));
 }
 
@@ -38,23 +42,6 @@ function moved(mesh: Triangles, at: Placed, depth: number): Triangles {
 
 const safe = (name: string) => name.replace(/[^\p{L}\p{N} ._-]+/gu, "").trim() || "part";
 
-function writeObj(bodies: readonly (Triangles & { name: string })[]): Uint8Array<ArrayBuffer> {
-  const out: string[] = ["# Sculptix, millimetres\n"];
-  let first = 1;
-  for (const b of bodies) {
-    const lines = [`o ${safe(b.name)}`];
-    for (let i = 0; i < b.positions.length; i += 3)
-      lines.push(`v ${b.positions[i]} ${b.positions[i + 1]} ${b.positions[i + 2]}`);
-    for (let i = 0; i < b.triangles.length; i += 3)
-      lines.push(
-        `f ${b.triangles[i] + first} ${b.triangles[i + 1] + first} ${b.triangles[i + 2] + first}`,
-      );
-    first += b.positions.length / 3;
-    out.push(lines.join("\n") + "\n");
-  }
-  return new TextEncoder().encode(out.join(""));
-}
-
 /** Every plate as a file of its own, and for STL one for each filament on it. */
 export async function platesAs(
   format: Format,
@@ -64,14 +51,25 @@ export async function platesAs(
   changes: readonly Change[],
 ): Promise<ZipEntry[]> {
   const out: ZipEntry[] = [];
+  const things = built.pieces.map(({ name, parts }) => ({
+    name,
+    bodies: parts.map((part) => ({ ...part, filament: part.slot + 1 })),
+  }));
+  const filaments = built.slots.map(({ name, colour }, i) => ({ number: i + 1, name, colour }));
   for (let plate = 0; plate < layout.plates; plate++) {
     const placed = layout.placed.filter((p) => p.plate === plate);
     const title = layout.plates > 1 ? `${name} plate ${plate + 1}` : name;
     if (format === "3mf") {
-      const { pieces, slots } = built;
+      const items = placed.map(({ piece, turned, x, y }) => ({
+        thing: piece,
+        turned,
+        // Turned a quarter, the piece's depth is on the left of its corner.
+        x: turned ? x + built.pieces[piece].size[1] : x,
+        y,
+      }));
       out.push({
         name: `${title}.3mf`,
-        bytes: await write3mf({ pieces, slots, placed, title, changes }),
+        bytes: await write3mf({ program: PROGRAM, title, filaments, things, items, changes }),
       });
       continue;
     }
@@ -83,7 +81,7 @@ export async function platesAs(
       })),
     );
     if (format === "obj") {
-      out.push({ name: `${title}.obj`, bytes: writeObj(bodies) });
+      out.push({ name: `${title}.obj`, bytes: writeObj(PROGRAM, bodies) });
       continue;
     }
     const slots = [...new Set(bodies.map((b) => b.slot))].sort((a, b) => a - b);
@@ -94,7 +92,7 @@ export async function platesAs(
             ? `${title} ${slot + 1} ${safe(built.slots[slot].name)}.stl`
             : `${title}.stl`,
         bytes: writeStl(
-          "Sculptix",
+          PROGRAM,
           bodies.filter((b) => b.slot === slot),
         ),
       });

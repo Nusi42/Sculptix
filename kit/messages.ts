@@ -3,5 +3,14 @@
 export const MESSAGES = {
   stl: ["This is not an STL file, or it is damaged."],
   zip: ["This file is damaged or of another kind."],
+  text: [
+    "Lines, for small text",
+    "Rounded (Nunito)",
+    "Plain (Inter)",
+    "Narrow (Oswald)",
+    "With serifs (Roboto Slab)",
+    "Handwriting (Caveat)",
+    "Stencil (Saira Stencil One)",
+  ],
   desk: ["This was too much for the browser. A smaller or coarser print may work."],
 } as const;
