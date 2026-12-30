@@ -10,7 +10,6 @@ import {
   rearranged,
   resize,
   sizeAfter,
-  withoutSpecks,
 } from "./raster.ts";
 
 const noisy = (w: number, h: number) =>
@@ -74,12 +73,6 @@ test("distances are counted from the edge", () => {
 test("the lowest around a point", () => {
   const g = grid(5, 1, Float32Array.of(5, 4, 1, 4, 5));
   assert.deepEqual([...lowest(g, 1).at], [4, 1, 1, 1, 4]);
-});
-
-test("specks take what is around them", () => {
-  const labels = new Uint8Array(100);
-  labels[55] = 3;
-  assert.ok(withoutSpecks(labels, 10, 4).every((l) => l === 0));
 });
 
 test("pictures are cut, mirrored and turned", () => {

@@ -8,7 +8,8 @@ import { note, type Note } from "./note.ts";
 import { box, circle, figures, outlineOf } from "./outline.ts";
 import { layersIn, stackOf, topOf, type Paint } from "./paint.ts";
 import { clamp, grid, lowest, sampleAt, type Grid } from "./raster.ts";
-import { inside, outlinesOf } from "./trace.ts";
+import { outlinesOf } from "./trace.ts";
+import { inside } from "../kit/print/outline.ts";
 
 /** One body of one filament. */
 export interface PartMesh {

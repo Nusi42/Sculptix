@@ -1,15 +1,7 @@
 // Selections: masks of 0 and 1, one for each point of the picture.
 import { oklab, squared, type Lab } from "../kit/print/colour.ts";
-import {
-  blur,
-  evened,
-  grid,
-  guided,
-  resize,
-  withoutSpecks,
-  type Grid,
-  type Pixels,
-} from "./raster.ts";
+import { blur, grid, guided, resize, type Grid, type Pixels } from "./raster.ts";
+import { evened, withoutSpecks } from "../kit/print/labels.ts";
 import { under } from "./sculpt.ts";
 
 export type How = "new" | "add" | "remove" | "cross";

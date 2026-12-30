@@ -2,7 +2,8 @@
 import type { Vec2 } from "manifold-3d";
 import type { Design } from "./design.ts";
 import { distanceInside } from "./raster.ts";
-import { areaOf, outlinesOf } from "./trace.ts";
+import { outlinesOf } from "./trace.ts";
+import { signedArea } from "../kit/print/outline.ts";
 
 /** Points on a full circle. */
 const ROUND = 128;
@@ -78,11 +79,11 @@ function subject(
   const loops = outlinesOf(mask, width, height, scale, 1.5);
   // Holes run the other way round than outlines do.
   const largest = loops.reduce<Vec2[]>(
-    (a, b) => (Math.abs(areaOf(b)) > Math.abs(areaOf(a)) ? b : a),
+    (a, b) => (Math.abs(signedArea(b)) > Math.abs(signedArea(a)) ? b : a),
     [],
   );
-  const way = Math.sign(areaOf(largest));
-  return loops.filter((l) => Math.sign(areaOf(l)) === way && Math.abs(areaOf(l)) > 30);
+  const way = Math.sign(signedArea(largest));
+  return loops.filter((l) => Math.sign(signedArea(l)) === way && Math.abs(signedArea(l)) > 60);
 }
 
 /** Empty when the shape is the subject and there is none yet. */

@@ -1,5 +1,7 @@
 // From a picture to outlines: grey values first, then shapes that can be printed.
 import { bestOf, nearest, oklab, paletteOf, rgbOf, squared, type Lab, type Rgb } from "./colour.ts";
+import { contours, simplified } from "./contours.ts";
+import { evened, withoutSpecks } from "./labels.ts";
 import { boundsOf, signedArea, type Art, type Layer, type Vec2 } from "./outline.ts";
 
 /** A decoded picture: red, green, blue and opacity for each pixel, from the top left. */
@@ -190,109 +192,6 @@ function bestThreshold({ at }: Ink): number {
   return ((from + to) / 2 + 0.5) / 255;
 }
 
-/** For the corners inside (1 left below, 2 right below, 4 right above, 8 left above):
- *  the sides a line enters and leaves by, with the ink on its left. */
-const TURNS: Record<number, string[]> = {
-  1: ["BL"],
-  2: ["RB"],
-  3: ["RL"],
-  4: ["TR"],
-  6: ["TB"],
-  7: ["TL"],
-  8: ["LT"],
-  9: ["BT"],
-  11: ["RT"],
-  12: ["LR"],
-  13: ["BR"],
-  14: ["LB"],
-};
-
-/** The outlines of everything at least as dark as `threshold`, finer than the points. */
-export function contours(ink: Ink, threshold: number): Vec2[][] {
-  const { width, height } = ink;
-  const v = (x: number, y: number) =>
-    x < 0 || y < 0 || x >= width || y >= height ? 0 : (ink.at[y * width + x] ?? 0);
-  const next = new Map<number, number>();
-  const points = new Map<number, Vec2>();
-  // Every side of a cell has a number: twice the point it starts at, plus one when upright.
-  const side = (x: number, y: number, name: string): number => {
-    const upright = name === "L" || name === "R";
-    const [px, py] = [name === "R" ? x + 1 : x, name === "T" ? y + 1 : y];
-    const key = ((py + 1) * (width + 2) + px + 1) * 2 + (upright ? 1 : 0);
-    if (!points.has(key)) {
-      const a = v(px, py);
-      const b = upright ? v(px, py + 1) : v(px + 1, py);
-      const t = Math.min(0.999, Math.max(0.001, (threshold - a) / (b - a)));
-      points.set(key, upright ? [px + 0.5, py + 0.5 + t] : [px + 0.5 + t, py + 0.5]);
-    }
-    return key;
-  };
-  for (let y = -1; y < height; y++) {
-    for (let x = -1; x < width; x++) {
-      const corners = [v(x, y), v(x + 1, y), v(x + 1, y + 1), v(x, y + 1)];
-      const which = corners.reduce((n, c, i) => n + (c >= threshold ? 2 ** i : 0), 0);
-      const joined = corners.reduce((a, b) => a + b, 0) / 4 >= threshold;
-      const turns =
-        which === 5
-          ? joined
-            ? ["TL", "BR"]
-            : ["BL", "TR"]
-          : which === 10
-            ? joined
-              ? ["LB", "RT"]
-              : ["RB", "LT"]
-            : (TURNS[which] ?? []);
-      for (const [from = "", to = ""] of turns) next.set(side(x, y, from), side(x, y, to));
-    }
-  }
-  const loops: Vec2[][] = [];
-  while (next.size > 0) {
-    const loop: Vec2[] = [];
-    let at = next.keys().next().value;
-    while (at !== undefined) {
-      const point = points.get(at);
-      if (point) loop.push(point);
-      const to = next.get(at);
-      next.delete(at);
-      at = to !== undefined && next.has(to) ? to : undefined;
-    }
-    loops.push(loop);
-  }
-  return loops;
-}
-
-/** A closed line with fewer points, nowhere further than `by` from the old one. */
-export function simplified(loop: Vec2[], by: number): Vec2[] {
-  const keep = new Uint8Array(loop.length);
-  const p = (i: number): Vec2 => loop[i % loop.length] ?? [0, 0];
-  let far = 0;
-  const away = (i: number, [x, y]: Vec2) => Math.hypot(p(i)[0] - x, p(i)[1] - y);
-  loop.forEach((_, i) => {
-    if (away(i, p(0)) > away(far, p(0))) far = i;
-  });
-  keep[0] = keep[far] = 1;
-  const open: [number, number][] = [
-    [0, far],
-    [far, loop.length],
-  ];
-  for (let part = open.pop(); part; part = open.pop()) {
-    const [from, to] = part;
-    const [a, b] = [p(from), p(to)];
-    const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    let [most, at] = [by, -1];
-    for (let i = from + 1; i < to; i++) {
-      const q = p(i);
-      const off = Math.abs((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) / long;
-      if (off > most) [most, at] = [off, i];
-    }
-    if (at >= 0) {
-      keep[at] = 1;
-      open.push([from, at], [at, to]);
-    }
-  }
-  return loop.filter((_, i) => keep[i] === 1);
-}
-
 /** The picture as dots or lines that are thicker where it is darker. */
 function halftone(ink: Ink, o: PictureOptions): Vec2[][] {
   const cell = ink.width / o.dots;
@@ -333,42 +232,6 @@ function halftone(ink: Ink, o: PictureOptions): Vec2[][] {
         }),
       );
     });
-  }
-  return out;
-}
-
-/** Joins every patch smaller than `least` points to the neighbour it touches most. */
-function withoutSpecks(
-  labels: Int16Array<ArrayBuffer>,
-  width: number,
-  least: number,
-): Int16Array<ArrayBuffer> {
-  const seen = new Uint8Array(labels.length);
-  const out = labels.slice();
-  const beside = (i: number) => [
-    ...(i % width > 0 ? [i - 1] : []),
-    ...(i % width < width - 1 ? [i + 1] : []),
-    ...(i >= width ? [i - width] : []),
-    ...(i + width < labels.length ? [i + width] : []),
-  ];
-  for (let start = 0; start < labels.length; start++) {
-    if (seen[start]) continue;
-    const patch = [start];
-    seen[start] = 1;
-    const touches = new Map<number, number>();
-    for (let n = 0; n < patch.length; n++) {
-      for (const j of beside(patch[n] ?? 0)) {
-        const label = labels[j] ?? -1;
-        if (label !== labels[start]) touches.set(label, (touches.get(label) ?? 0) + 1);
-        else if (!seen[j]) {
-          seen[j] = 1;
-          patch.push(j);
-        }
-      }
-    }
-    if (patch.length >= least || touches.size === 0) continue;
-    const [[to]] = [...touches].sort((a, b) => b[1] - a[1]) as [[number, number]];
-    for (const i of patch) out[i] = to;
   }
   return out;
 }
@@ -424,19 +287,6 @@ function backgroundOf(labs: readonly Lab[], empty: Uint8Array, width: number): v
       empty[n] = 1;
       open.push(n);
     }
-}
-
-/** Each point gets the label most points around it have; its own wins a tie. */
-function evened(labels: Int16Array, width: number, reach: number): Int16Array<ArrayBuffer> {
-  return Int16Array.from(labels, (own, i) => {
-    if (reach < 1) return own;
-    const counts = new Map([[own, 1.5]]);
-    for (const n of around(i, width, labels.length, reach)) {
-      const label = labels[n] ?? -1;
-      counts.set(label, (counts.get(label) ?? 0) + 1);
-    }
-    return [...counts].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
-  });
 }
 
 /** The picture split into colours, the one with the most points first. */
@@ -497,7 +347,7 @@ function coloured(p: Pixels, o: PictureOptions, filaments: readonly string[]): A
   const layers = order.flatMap((k, i): Layer[] => {
     const rest = new Set(order.slice(i));
     const region = { width, height, at: Float64Array.from(labels, (l) => (rest.has(l) ? 1 : 0)) };
-    const polygons = contours(blurred(region, EVEN), 0.5).flatMap((loop) => {
+    const polygons = contours(blurred(region, EVEN), 0.5, "empty").flatMap((loop) => {
       const simple = simplified(loop, o.simplify);
       return simple.length < 3 || Math.abs(signedArea(loop)) < 1 ? [] : [simple];
     });
@@ -527,7 +377,7 @@ function outlined(p: Pixels, o: PictureOptions, filaments: readonly string[]): A
   if (!read) return undefined;
   const ink = blurred(adjusted(read, o), o.blur);
   const outlines = (from: Ink, threshold: number) =>
-    contours(from, threshold).flatMap((loop) => {
+    contours(from, threshold, "empty").flatMap((loop) => {
       const area = signedArea(loop) / 2;
       if (Math.abs(area) < Math.max(0.5, o.speck ** 2) || (area < 0 && o.fillHoles)) return [];
       const simple = simplified(loop, o.simplify);

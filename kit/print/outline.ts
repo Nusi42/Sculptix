@@ -23,11 +23,24 @@ export interface Art {
 }
 
 /** Twice the area inside a closed line: more than 0 when it goes anticlockwise. */
-export function signedArea(p: readonly Vec2[]): number {
+export function signedArea(p: readonly (readonly [x: number, y: number])[]): number {
   return p.reduce((sum, [x, y], i) => {
     const [nx, ny] = p[(i + 1) % p.length] ?? [0, 0];
     return sum + x * ny - nx * y;
   }, 0);
+}
+
+/** Whether a point is inside of closed lines; in a hole it is not. */
+export function inside(polygons: Iterable<readonly Vec2[]>, x: number, y: number): boolean {
+  let odd = false;
+  for (const line of polygons) {
+    let [bx, by] = line.at(-1) ?? [0, 0];
+    for (const [ax, ay] of line) {
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) odd = !odd;
+      [bx, by] = [ax, ay];
+    }
+  }
+  return odd;
 }
 
 /** The box around everything drawn. */

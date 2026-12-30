@@ -13,7 +13,8 @@ import {
 import { blended, over } from "./colour.ts";
 import type { Band, Design } from "./design.ts";
 import { colourAlong, isChanging, PER_METRE, usualColour } from "./filaments.ts";
-import { clamp, evened, grid, mix, withoutSpecks, type Grid, type Pixels } from "./raster.ts";
+import { evened, withoutSpecks } from "../kit/print/labels.ts";
+import { clamp, grid, mix, type Grid, type Pixels } from "./raster.ts";
 
 /** The picture with its brightness, contrast and saturation set. See-through becomes white. */
 export function adjusted(p: Pixels, s: Pick<Design, "light" | "contrast" | "saturation">): Pixels {
