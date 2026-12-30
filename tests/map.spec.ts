@@ -28,11 +28,15 @@ const town = (name: string, lon: number, lat: number, key = "place", state = "Up
 });
 
 /** Opens the page and the services' stand-in; gives what was asked of it. */
-async function open(
-  page: Page,
-): Promise<{ asked: string[]; errors: string[]; down: (is: boolean) => void }> {
+async function open(page: Page): Promise<{
+  asked: string[];
+  errors: string[];
+  down: (is: boolean) => void;
+  slow: (ms: number) => void;
+}> {
   const [asked, errors]: string[][] = [[], []];
   let broken = false;
+  let late = 0;
   page.on("pageerror", (e) => errors.push(e.message));
   const heights = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
@@ -46,7 +50,7 @@ async function open(
     }
     return canvas.toDataURL().split(",")[1];
   });
-  await page.route(/^https?:/, (route) => {
+  await page.route(/^https?:/, async (route) => {
     const url = route.request().url();
     asked.push(url);
     const headers = { "access-control-allow-origin": "*" };
@@ -56,6 +60,7 @@ async function open(
         headers,
         json: { tiles: ["https://tiles.openfreemap.org/t/{z}/{x}/{y}.pbf"] },
       });
+    if (url.endsWith(".pbf")) await page.waitForTimeout(late);
     if (url.endsWith(".pbf")) return route.fulfill({ headers, body: Buffer.from(TILE) });
     if (url.endsWith(".png"))
       return route.fulfill({
@@ -76,7 +81,7 @@ async function open(
   await page.goto(LIGHT);
   await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
   await idle(page);
-  return { asked, errors, down: (is) => (broken = is) };
+  return { asked, errors, down: (is) => (broken = is), slow: (ms) => (late = ms) };
 }
 async function idle(page: Page): Promise<void> {
   await page.waitForTimeout(550);
@@ -318,4 +323,20 @@ test("a route, the sea floor and what is left out are kept with the map", async 
   await map.getByRole("button", { name: "Remove the route" }).click();
   await expect(map.getByRole("button", { name: "Route from a GPX file…" })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("tiles that come late leave a message where it is", async ({ page }) => {
+  const { asked, slow } = await open(page);
+  slow(1500);
+  const { map, field } = await openMap(page);
+  await expect.poll(() => asked.some((u) => u.endsWith(".pbf"))).toBe(true);
+  await field.fill("nothing here");
+  await field.press("Enter");
+  const notice = map.locator(".notice");
+  await expect(notice).toHaveText("Nothing was found.");
+  await expect(map.locator(".loading")).not.toHaveClass(/on/);
+  await page.waitForTimeout(2000);
+  await expect(notice).toHaveText("Nothing was found.");
+  await map.getByRole("button", { name: "Zoom in" }).click();
+  await expect(notice).toBeHidden();
 });

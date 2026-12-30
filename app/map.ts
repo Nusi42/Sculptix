@@ -456,7 +456,10 @@ export function askMap(
     return { x: v.x, y: v.y, wide, tall: canvas.clientHeight / Math.max(1, canvas.clientWidth) };
   };
 
+  /** Whether the notice is about tiles that are missing; only then do tiles take it away. */
+  let missing = false;
   function say(text: string, again?: () => void, glyph?: "offline" | "warning"): void {
+    missing = false;
     notice.hidden = text === "";
     notice.replaceChildren(
       ...(glyph ? [icon(glyph)] : []),
@@ -538,8 +541,10 @@ export function askMap(
     if (turn !== asked) return;
     bar.classList.remove("on");
     if (fresh.tiles.length > 0 || empty) done();
-    if (failed.length > 0) unreachable(() => void draw());
-    else say("");
+    if (failed.length > 0) {
+      unreachable(() => void draw());
+      missing = true;
+    } else if (missing) say("");
   }
   const unreachable = (again: () => void) => {
     say(
@@ -557,6 +562,8 @@ export function askMap(
   let later = 0;
   const look = (next: Partial<MapView>, at = 0) => {
     if (making) return;
+    // Whoever goes on has read what was said.
+    if (!missing && !notice.hidden) say("");
     v = { ...v, ...next };
     v.wide = Math.min(farthest(), Math.max(NEAREST, v.wide));
     v.x -= Math.floor(v.x);
