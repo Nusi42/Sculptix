@@ -40,7 +40,7 @@ import EngineWorker from "./worker.ts?worker&inline";
 import { foldable } from "./fold.ts";
 import { setDirection } from "../kit/ui/lang.ts";
 import { aboutBox, linkOut } from "../kit/ui/about.ts";
-import { languageList, themeButton } from "../kit/ui/tools.ts";
+import { headTools } from "../kit/ui/tools.ts";
 import { CREATOR } from "../kit/ui/creator.ts";
 import { changeLanguage, language, t } from "./lang.ts";
 import ortLicence from "./licences/onnxruntime.txt?raw";
@@ -960,7 +960,7 @@ const actions: Actions = {
   },
   crop: toCrop,
   toPrinter: () => {
-    menu.open = true;
+    head.openMenu(true);
     printing.querySelector("select")?.focus();
   },
   say: toast,
@@ -1226,69 +1226,10 @@ function go(to: Step): void {
 
 // ---- The head ------------------------------------------------------------------------------
 
-const undoButton = button(icon("undo"), undo, {
-  id: "undo",
-  class: "square",
-  "aria-label": t("Undo"),
-  title: `${t("Undo")} (Ctrl+Z)`,
-});
-const redoButton = button(icon("redo"), redo, {
-  id: "redo",
-  class: "square",
-  "aria-label": t("Redo"),
-  title: `${t("Redo")} (Ctrl+Y)`,
-});
-const resetButton = button(
-  icon("reset"),
-  () => {
-    if (isOpen()) resetAll();
-  },
-  {
-    id: "reset",
-    class: "square",
-    "aria-label": t("Reset to standard settings"),
-    title: t("Reset to standard settings"),
-  },
-);
 const nameField = h("input", { type: "text", id: "name", maxlength: 60, "aria-label": t("Name") });
 nameField.addEventListener("change", () => {
   change({ name: nameField.value.trim() || t("Relief") }, "name");
 });
-const openButton = button(icon("open"), actions.openPicture, {
-  id: "open",
-  title: `${t("Open a picture or saved work")} (Ctrl+O)`,
-});
-openButton.append(h("span", {}, t("Open")));
-const saveButton = button(
-  icon("store"),
-  () => {
-    act(async () => {
-      saveFile({ name: `${work().name}.sculptix`, bytes: await packedWork() });
-    });
-  },
-  { id: "store", title: `${t("Keep the work as a file to open again")} (Ctrl+S)` },
-);
-saveButton.append(h("span", {}, t("Save")));
-
-const dress = { icons: { icon, does }, t };
-const colourButton = themeButton(dress, "Sculptix.theme", () => undefined);
-/** Whether it was said that the work gets lost; then the language counts more. */
-let warned = false;
-const languages = languageList(t, language, (to) => {
-  act(async () => {
-    try {
-      if (isOpen() && !warned) await keep();
-    } catch {
-      warned = true;
-      languages.value = language;
-      throw new Error(
-        "The browser cannot keep your work. Save it as a file, then choose the language again.",
-      );
-    }
-    changeLanguage(to);
-  });
-});
-
 const about = find<HTMLDialogElement>("about");
 aboutBox(about, {
   name: "Sculptix",
@@ -1359,64 +1300,74 @@ const keysBox = h("dialog", { id: "keys", "aria-labelledby": "keys-title" });
 }
 document.body.append(keysBox);
 const printing = printerRows();
-const menu = h(
-  "details",
-  { id: "menu" },
-  h("summary", { "aria-label": t("Menu") }, icon("menu")),
-  h(
-    "div",
-    {},
-    h("label", {}, icon("language"), languages),
-    printing,
-    button(t("Keyboard shortcuts"), () => {
-      menu.open = false;
-      keysBox.showModal();
-    }),
-    button(t("About"), () => {
-      menu.open = false;
-      about.showModal();
-    }),
-  ),
-);
-document.addEventListener("click", (e) => {
-  const way = e.composedPath();
-  // The button that leads to the menu has just opened it.
-  const leads = way.some((e) => e instanceof Element && e.matches(".to-printer"));
-  if (!way.includes(menu) && !leads) menu.open = false;
-});
+const more = h("div", { class: "bar", id: "more" }, nameField);
 find("head").append(
   h("h1", {}, h("img", { src: appIcon, alt: "" }), "Sculptix"),
   h("nav", { id: "steps", "aria-label": t("Steps") }, ...stepButtons),
-  h(
-    "div",
-    { class: "bar", id: "more" },
-    nameField,
-    undoButton,
-    redoButton,
-    resetButton,
-    openButton,
-    saveButton,
-    colourButton,
-    menu,
-  ),
+  more,
 );
-
-page.shortcuts({
-  save: () => {
-    if (isOpen()) saveButton.click();
+/** Whether it was said that the work gets lost; then the language counts more. */
+let warned = false;
+const head = headTools(
+  more,
+  { icons: { icon, does }, t },
+  {
+    work: {
+      undo,
+      redo,
+      get canUndo() {
+        return canUndo();
+      },
+      get canRedo() {
+        return canRedo();
+      },
+    },
+    reset: () => {
+      if (isOpen()) resetAll();
+    },
+    open: {
+      tip: t("Open a picture or saved work"),
+      run: () => {
+        if (isOpen()) actions.openPicture();
+      },
+    },
+    save: {
+      tip: t("Keep the work as a file to open again"),
+      run: () => {
+        if (!isOpen()) return;
+        act(async () => {
+          saveFile({ name: `${work().name}.sculptix`, bytes: await packedWork() });
+        });
+      },
+    },
+    language: {
+      now: language,
+      change: (to) => {
+        act(async () => {
+          try {
+            if (isOpen() && !warned) await keep();
+          } catch {
+            warned = true;
+            head.language.value = language;
+            throw new Error(
+              "The browser cannot keep your work. Save it as a file, then choose the language again.",
+            );
+          }
+          changeLanguage(to);
+        });
+      },
+    },
+    theme: { storedAs: "Sculptix.theme", shown: () => undefined },
+    settings: [printing],
+    more: [
+      button(t("Keyboard shortcuts"), () => {
+        keysBox.showModal();
+      }),
+    ],
+    about,
   },
-  open: () => {
-    if (isOpen()) actions.openPicture();
-  },
-  undo,
-  redo,
-});
+);
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && menu.open) {
-    menu.open = false;
-    menu.querySelector("summary")?.focus();
-    return;
-  }
   // The view has used it already.
   if (e.defaultPrevented || page.covered() || !isOpen()) return;
   if (e.altKey || isWriting(e.target)) return;
@@ -1486,8 +1437,7 @@ onChange((what) => {
   });
   rows.sync(printing);
   nameField.value = w.name;
-  undoButton.disabled = !canUndo();
-  redoButton.disabled = !canRedo();
+  head.sync();
   act(showPreview);
   if (w.design.source === "ai" && !w.depth) act(findDepth);
   clearTimeout(buildTimer);
@@ -1503,7 +1453,6 @@ onChange((what) => {
 });
 rows.sync(settings);
 rows.sync(printing);
-undoButton.disabled = redoButton.disabled = true;
 go("picture");
 
 act(async () => {

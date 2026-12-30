@@ -862,7 +862,7 @@ test("a full disk does not keep anybody from another language", async ({ page })
       return all;
     };
   });
-  await page.locator("#menu summary").click();
+  await page.locator("#menu").click();
   await page.locator("#language").selectOption("de");
   await expect(page.locator("#toast")).toContainText("Save it as a file");
   await expect(page.locator("#language")).toHaveValue("en");
@@ -931,7 +931,7 @@ test("brightness, contrast and colour strength show in the picture", async ({ pa
 test("the page has its icon and the about box its picture", async ({ page }) => {
   await open(page);
   expect(await page.locator("link[rel=icon]").getAttribute("href")).toMatch(/^data:image/);
-  await page.locator("header details summary").click();
+  await page.locator("#menu").click();
   await page.getByRole("button", { name: "About" }).click();
   const wide = await page.locator("#about img").evaluate((i: HTMLImageElement) => i.naturalWidth);
   expect(wide).toBeGreaterThan(500);

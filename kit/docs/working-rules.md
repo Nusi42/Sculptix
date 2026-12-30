@@ -13,6 +13,9 @@
   longer fits after a new copy.
 - **Look in `kit/` first**, before you build a control, script, check or tool. What a
   second program needs too belongs in Schichtarbeit, not in here: propose it there.
+- **A part of `kit/` that almost fits is changed in Schichtarbeit**, and every program
+  gets it. Never keep or build your own over a detail such as a tooltip, an id or a
+  place on the page: say what is missing, and use the part once it has it.
 - **What the kit says is not said again.** `CLAUDE.md`, `CONTRIBUTING.md` and
   `docs/releasing.md` hold only what is special to the program, and name the kit's file
   for the rest.

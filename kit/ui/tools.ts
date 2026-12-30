@@ -1,8 +1,9 @@
-// Buttons that the header of a page has, with their icons and words.
+// The tools in the header of a page and the menu beside them, the same in every program.
 import type { iconSet } from "./icons.ts";
-import { h } from "./dom.ts";
+import { button, h } from "./dom.ts";
 import { LANGUAGES } from "./lang.ts";
-import { languageEntries, nextTheme, theming, type Theme } from "./page.ts";
+import { languageEntries, nextTheme, shortcuts, theming, type Theme } from "./page.ts";
+import { PRINTERS } from "../print/printers.ts";
 import { keep, kept } from "../work/store.ts";
 
 /** The page's own icons, and `t` of its language. */
@@ -11,12 +12,150 @@ export interface Dress {
   t: (text: string) => string;
 }
 
+export interface Tools {
+  work: {
+    undo: () => void;
+    redo: () => void;
+    readonly canUndo: boolean;
+    readonly canRedo: boolean;
+  };
+  reset: () => void;
+  /** `tip` says what is opened or saved, in the page's language and without the key. */
+  open: { tip: string; run: () => void };
+  save: { tip: string; run: () => void };
+  /** `change` gets the language that was chosen; to refuse it, set `language.value` back. */
+  language: { now: string; change: (to: string) => void };
+  /** The choice of colours is kept under `storedAs`; `shown` runs whenever they changed. */
+  theme: { storedAs: string; shown: () => void };
+  /** The program's own settings; the menu stays open while they are changed. */
+  settings: readonly Node[];
+  /** The program's own buttons; they close the menu. */
+  more: readonly HTMLButtonElement[];
+  about: HTMLDialogElement;
+}
+
 /**
- * Goes through the colours: like the system, light, dark. The page follows at once, and
- * the choice is kept under `storedAs`. `shown` runs whenever the colours changed.
+ * Undo, redo, reset, open, save and the menu with the language, the colours, what else
+ * the program sets there, and the box about it. Puts them into `into` and takes their
+ * keys, so the program calls `shortcuts` no more.
  */
-export function themeButton(
-  { icons: { icon, does }, t }: Dress,
+export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
+  const { icons, t } = dress;
+  const square = (
+    id: "undo" | "redo" | "reset" | "menu",
+    name: string,
+    tip: string,
+    run: () => void,
+  ) => button(icons.icon(id), run, { id, class: "square", "aria-label": name, title: tip });
+  const file = (id: "open" | "store", name: string, tip: string, run: () => void) => {
+    const b = button(icons.icon(id), run, { id, class: "file", title: tip });
+    b.append(h("span", {}, name));
+    return b;
+  };
+  const undo = square("undo", t("Undo"), `${t("Undo")} (Ctrl+Z)`, () => {
+    o.work.undo();
+  });
+  const redo = square("redo", t("Redo"), `${t("Redo")} (Ctrl+Y)`, () => {
+    o.work.redo();
+  });
+  const reset = t("Reset to standard settings");
+  const language = languageList(t, o.language.now, o.language.change);
+  const settings = h(
+    "div",
+    { class: "menu-settings" },
+    h("div", { class: "language" }, icons.icon("language"), language),
+    themeButton(dress, o.theme.storedAs, o.theme.shown),
+    ...o.settings,
+  );
+  const box = h(
+    "div",
+    { id: "menu-box", hidden: true },
+    settings,
+    ...o.more,
+    button(t("About"), () => {
+      o.about.showModal();
+    }),
+  );
+  const isMenuOpen = () => box.hidden === false;
+  const openMenu = (open: boolean) => {
+    box.hidden = !open;
+    menu.setAttribute("aria-expanded", String(open));
+  };
+  const menu = square("menu", t("Menu"), t("Menu"), () => {
+    openMenu(!isMenuOpen());
+  });
+  menu.setAttribute("aria-controls", box.id);
+  openMenu(false);
+  // Before the click arrives, so that a button elsewhere on the page can open the menu.
+  document.addEventListener(
+    "click",
+    (e) => {
+      const way = e.composedPath();
+      if (!way.includes(menu) && !way.includes(settings)) openMenu(false);
+    },
+    { capture: true },
+  );
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !isMenuOpen()) return;
+    openMenu(false);
+    menu.focus();
+  });
+  shortcuts({
+    save: o.save.run,
+    open: o.open.run,
+    undo: () => {
+      o.work.undo();
+    },
+    redo: () => {
+      o.work.redo();
+    },
+  });
+  into.append(
+    undo,
+    redo,
+    square("reset", reset, reset, o.reset),
+    file("open", t("Open"), `${o.open.tip} (Ctrl+O)`, o.open.run),
+    file("store", t("Save"), `${o.save.tip} (Ctrl+S)`, o.save.run),
+    menu,
+    box,
+  );
+  const sync = () => {
+    undo.disabled = !o.work.canUndo;
+    redo.disabled = !o.work.canRedo;
+  };
+  sync();
+  return {
+    language,
+    openMenu,
+    isMenuOpen,
+    /** Greys out undo and redo when there is no step for them. */
+    sync,
+  };
+}
+
+/** The list of the printers with known beds; one that is not in it has the value "". */
+export function printerList(t: Dress["t"], change: (to: string) => void): HTMLSelectElement {
+  const list = h(
+    "select",
+    { id: "printer" },
+    h("option", { value: "" }, t("Not in the list")),
+    ...Object.entries(PRINTERS).map(([maker, all]) =>
+      h(
+        "optgroup",
+        { label: maker },
+        ...all.map((p) => h("option", { value: `${maker} ${p.name}` }, p.name)),
+      ),
+    ),
+  );
+  list.addEventListener("change", () => {
+    change(list.value);
+  });
+  return list;
+}
+
+/** Goes through the colours: like the system, light, dark. The page follows at once. */
+function themeButton(
+  { icons: { icon }, t }: Dress,
   storedAs: string,
   shown: () => void,
 ): HTMLButtonElement {
@@ -28,22 +167,24 @@ export function themeButton(
   const before = kept(storedAs);
   let theme: Theme = before === "light" || before === "dark" ? before : "auto";
   const say = () => {
-    button.replaceChildren(icon(theme));
-    button.title = names[theme];
-    button.setAttribute("aria-label", names[theme]);
+    choice.replaceChildren(icon(theme), names[theme]);
   };
-  const button = does(theme, names[theme], () => {
-    theme = nextTheme(theme);
-    keep(storedAs, theme);
-    follow(theme);
-    say();
-  });
+  const choice = button(
+    "",
+    () => {
+      theme = nextTheme(theme);
+      keep(storedAs, theme);
+      follow(theme);
+      say();
+    },
+    { id: "theme" },
+  );
   const follow = theming(theme, shown);
-  return button;
+  say();
+  return choice;
 }
 
-/** The list of all languages; `change` gets the one that was chosen. */
-export function languageList(
+function languageList(
   t: Dress["t"],
   language: string,
   change: (to: string) => void,
@@ -58,25 +199,4 @@ export function languageList(
     change(list.value);
   });
   return list;
-}
-
-/** Undo and redo; `sync` greys out what there is no step for. */
-export function undoButtons(
-  { icons: { does }, t }: Dress,
-  work: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean },
-): { undo: HTMLButtonElement; redo: HTMLButtonElement; sync: () => void } {
-  const undo = does("undo", t("Undo"), () => {
-    work.undo();
-  });
-  const redo = does("redo", t("Redo"), () => {
-    work.redo();
-  });
-  return {
-    undo,
-    redo,
-    sync: () => {
-      undo.disabled = !work.canUndo;
-      redo.disabled = !work.canRedo;
-    },
-  };
 }

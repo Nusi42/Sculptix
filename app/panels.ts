@@ -9,7 +9,8 @@ import { button, h } from "../kit/ui/dom.ts";
 import { choiceRow, colourField, group, iconRow, keyed, rows, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
-import { bedOf, PRINTERS } from "../kit/print/printers.ts";
+import { bedOf } from "../kit/print/printers.ts";
+import { printerList } from "../kit/ui/tools.ts";
 import { bed, change, chooseBed, design, isOpen, set, setLayer, work } from "./state.ts";
 
 export interface Actions {
@@ -1045,21 +1046,17 @@ export function printerRows(): HTMLElement {
       },
       { min: LIMITS[key][0], max: LIMITS[key][1], far: 500, step: 1, unit: "mm" },
     );
+  const list = printerList(t, (printer) => {
+    chooseBed({ printer, ...bedOf(printer) });
+  });
   return h(
     "div",
     { class: "rows", id: "printing" },
-    rows.list(
+    rows.row(
       t("Printer"),
-      () => [
-        ["", t("Not in the list")],
-        ...Object.entries(PRINTERS).flatMap(([maker, all]) =>
-          all.map((p) => [`${maker} ${p.name}`, p.name, maker] as const),
-        ),
-      ],
-      () => bed().printer,
-      (printer) => {
-        chooseBed({ printer, ...bedOf(printer) });
-      },
+      rows.follows(list, () => {
+        list.value = bed().printer;
+      }),
     ),
     size("bedWidth", t("Print bed width")),
     size("bedDepth", t("Print bed depth")),
