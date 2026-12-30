@@ -79,7 +79,8 @@ export interface Design {
   bodyFilament: number;
   /** How many colours an area or layer print may show. */
   colours: number;
-  speck: number;
+  /** Patches of a colour smaller than a square of so many mm are left out. */
+  smallest: number;
   /** How thick coloured areas are, in mm. */
   skin: number;
   /** How many thin layers make a colour. */
@@ -145,7 +146,7 @@ export const DEFAULTS: Design = {
   filaments: [plain("Stone", "#cfc8bb", 4), ...SETS["Black, grey, white"]],
   bodyFilament: 0,
   colours: 6,
-  speck: 2,
+  smallest: 0.8,
   skin: 0.8,
   stack: 5,
   follow: "picture",
@@ -195,7 +196,7 @@ export const LIMITS = {
   solidDepth: [0.4, 60],
   bodyFilament: [0, 15],
   colours: [2, 48],
-  speck: [0, 20],
+  smallest: [0, 20],
   skin: [0.2, 5],
   stack: [2, 8],
   cutOff: [0, 100],
@@ -238,16 +239,7 @@ export function readDesign(from: unknown): Design {
     } else if (typeof usual === "boolean") out[key] = typeof v === "boolean" ? v : usual;
   }
   out.printer = typeof given.printer === "string" ? given.printer.slice(0, 80) : DEFAULTS.printer;
-  const whole = [
-    "frameFilament",
-    "bodyFilament",
-    "colours",
-    "speck",
-    "stack",
-    "copies",
-    "across",
-    "down",
-  ];
+  const whole = ["frameFilament", "bodyFilament", "colours", "stack", "copies", "across", "down"];
   for (const key of whole) out[key] = Math.round(out[key] as number);
 
   const filaments = list(given.filaments)

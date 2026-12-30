@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fromSlopes } from "./poisson.ts";
-import { brightness, grid } from "./raster.ts";
-import { leaning, plainLayer, shapeOf, squashed } from "./relief.ts";
+import { brightness, grid, normalized, type Grid } from "./raster.ts";
+import { detailOf, gainOf, leaning, plainLayer, shapeOf, squashed } from "./relief.ts";
 import { dab, heightsOf, ramp, type Stroke } from "./sculpt.ts";
 import { byDepth, combined, depthSteps, grown, nearer, sharpMask, wand } from "./select.ts";
 import { ball, design } from "./testing.ts";
@@ -98,4 +98,29 @@ test("selections find the ball", () => {
   assert.ok(count(grown(labels, 80, 3)) > all && count(grown(labels, 80, -3)) < all);
   assert.equal(count(combined(labels, labels, "remove")), 0);
   assert.equal(count(combined(undefined, labels, "add")), all);
+});
+
+test("evening out starts gently and goes on to the end", () => {
+  const { depth } = ball();
+  const at = [0, 0.02, 0.25, 0.5, 0.75, 1].map(
+    (amount) => squashed(normalized(depth, 0.002), amount).at,
+  );
+  const steps = at
+    .slice(1)
+    .map((to, i) => to.reduce((sum, v, k) => sum + Math.abs(v - at[i][k]), 0) / to.length);
+  assert.ok(steps[0] < steps[1] / 2, String(steps));
+  for (const step of steps.slice(1)) assert.ok(step > 0.002, String(steps));
+});
+
+test("a pale picture gives as much detail as a strong one", () => {
+  const strong = grid(80, 60);
+  strong.at.forEach((_, i) => (strong.at[i] = (i % 80 < 40 ? 0.1 : 0.9) + ((i * 7) % 5) * 0.02));
+  const pale = grid(
+    80,
+    60,
+    strong.at.map((v) => 0.5 + (v - 0.5) * 0.3),
+  );
+  const much = (light: Grid) =>
+    detailOf(light, gainOf(light)).at.reduce((sum, v) => sum + Math.abs(v), 0);
+  assert.ok(much(pale) > much(strong) * 0.6, `${much(pale)} of ${much(strong)}`);
 });

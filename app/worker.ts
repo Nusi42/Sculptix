@@ -16,7 +16,7 @@ import {
 } from "../engine/paint.ts";
 import { bedFor, layOut, type Layout } from "../engine/plates.ts";
 import { brightness, grid, type Grid, type Pixels } from "../engine/raster.ts";
-import { shapeOf } from "../engine/relief.ts";
+import { gainOf, shapeOf } from "../engine/relief.ts";
 import { sample } from "../engine/sample.ts";
 import { heightsOf } from "../engine/sculpt.ts";
 import type { ZipEntry } from "../kit/print/zip.ts";
@@ -88,7 +88,7 @@ interface Ready {
 }
 
 /** The last picture with its adjustments: most changes are to something else. */
-let kept: { from: Pixels; key: string; picture: Pixels; light: Grid } | undefined;
+let kept: { from: Pixels; key: string; picture: Pixels; light: Grid; gain: number } | undefined;
 
 function prepared(from: Source): Ready {
   const { design, notes } = settled(from.design);
@@ -100,10 +100,11 @@ function prepared(from: Source): Ready {
     kept.from.data.every((v, i) => v === from.picture.data[i]);
   if (!kept || !same) {
     const picture = adjusted(from.picture, design);
-    kept = { from: from.picture, key, picture, light: brightness(picture) };
+    const gain = gainOf(brightness(from.picture));
+    kept = { from: from.picture, key, picture, light: brightness(picture), gain };
   }
-  const { picture, light } = kept;
-  const shape = shapeOf({ light, depth: from.depth, labels: from.labels }, design);
+  const { picture, light, gain } = kept;
+  const shape = shapeOf({ light, gain, depth: from.depth, labels: from.labels }, design);
   const relief = heightsOf(shape, from.edit);
   const { paint, heights } = paintOf(picture, light, relief, design, from.labels);
   return { design, notes, picture, light, shape, relief, paint, heights };

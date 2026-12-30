@@ -16,7 +16,7 @@ that matter. The code is in `engine/`; each part below names its file.
    (`engine/poisson.ts`), after Weyrich and others, “Digital Bas-Relief from 3D Scenes” (2007).
 4. **Sharp edges**: a guided filter makes the edges of the depth follow those of the picture.
 5. **Fine detail** (`detailOf`): what differs between the picture and two edge-keeping
-   blurs of it, added to the heights.
+   blurs of it, added to the heights. A pale or dark picture gives as much of it as others.
 6. **Layers** (`layered`): each has its own height, strength, detail and roundness.
    Roundness is a quarter circle over the distance to the layer's edge.
 7. **Sculpting** (`engine/sculpt.ts`): what the brushes do is kept apart from all of the above,

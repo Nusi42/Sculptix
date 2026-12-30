@@ -4,7 +4,7 @@ import { build, settled, type Built, type PartMesh, type Share } from "./build.t
 import { DEFAULTS, type Design } from "./design.ts";
 import { adjusted, paintOf, type Paint } from "./paint.ts";
 import { brightness, grid, type Grid } from "./raster.ts";
-import { plainLayer, shapeOf } from "./relief.ts";
+import { gainOf, plainLayer, shapeOf } from "./relief.ts";
 
 export const wasm = new Uint8Array(
   readFileSync(new URL("../node_modules/manifold-3d/manifold.wasm", import.meta.url)),
@@ -49,7 +49,7 @@ export async function made(part: Partial<Design> = {}, share?: Share): Promise<M
   const own = settled(s).design;
   const seen = adjusted(picture, own);
   const light = brightness(seen);
-  const relief = shapeOf({ light, depth, labels }, own);
+  const relief = shapeOf({ light, gain: gainOf(brightness(picture)), depth, labels }, own);
   const { paint, heights } = paintOf(seen, light, relief, own, labels);
   return {
     s,

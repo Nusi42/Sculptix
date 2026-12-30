@@ -34,7 +34,8 @@ export function squashed(depth: Grid, amount: number): Grid {
       sum += Math.hypot(gx[i], gy[i]);
     }
   const usual = sum / at.length || 1e-6;
-  const a = (0.02 + 1.6 * amount ** 2) / usual;
+  // What is seen of it goes with the logarithm, so this makes every part of the way count.
+  const a = (0.0027 * Math.expm1(9 * amount)) / usual;
   for (let i = 0; i < at.length; i++) {
     const slope = Math.hypot(gx[i], gy[i]);
     if (slope < 1e-9) continue;
@@ -60,8 +61,16 @@ export function leaning(depth: Grid, amount: number): Grid {
 }
 
 /** The fine structure of a picture, about -1 to 1, without the halos a plain blur leaves. */
-export function detailOf(light: Grid): Grid {
-  const { width, height } = light;
+export function detailOf(from: Grid, gain = 1): Grid {
+  const { width, height } = from;
+  const light =
+    gain === 1
+      ? from
+      : grid(
+          width,
+          height,
+          from.at.map((v) => v * gain),
+        );
   const r = Math.max(2, Math.round(Math.max(width, height) / 110));
   const fine = guided(light, light, r, 0.01);
   const wide = guided(light, light, r * 4, 0.04);
@@ -71,7 +80,18 @@ export function detailOf(light: Grid): Grid {
   return blur(out, 0.6);
 }
 
+/**
+ * How much stronger the detail of a pale or dark picture is taken. `light` is its brightness
+ * before the adjustments, which would have no effect on the detail otherwise.
+ */
+export function gainOf(light: Grid): number {
+  const spread = percentile(light.at, 0.95) - percentile(light.at, 0.05);
+  return clamp(0.6 / Math.max(spread, 0.01), 1, 4);
+}
+
 export interface Sources {
+  /** For the detail; 1 if left out. */
+  gain?: number;
   /** The brightness of the picture with its adjustments. */
   light: Grid;
   /** What the AI or a file says, 1 is near. Any size. */
@@ -151,7 +171,9 @@ export function shapeOf(from: Sources, s: ReliefSettings): Grid {
     );
   // Brightness is its own detail.
   const detail =
-    s.detail > 0 && s.source !== "brightness" ? detailOf(from.light) : grid(width, height);
+    s.detail > 0 && s.source !== "brightness"
+      ? detailOf(from.light, from.gain)
+      : grid(width, height);
   h = layered(h, detail, s, from.labels);
   if (s.smooth > 0) h = blur(h, s.smooth * 6 * soft);
   const bend = 2 ** -s.curve;

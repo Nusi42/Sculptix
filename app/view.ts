@@ -567,7 +567,11 @@ export class View {
     }
     const all = s.together
       ? s.pieces.flatMap((p, piece) =>
-          p.at ? [{ piece, stand: [...same.slice(0, 12), ...p.at, 1] }] : [],
+          p.at
+            ? [{ piece, stand: [...same.slice(0, 12), ...p.at, 1] }]
+            : p.pose
+              ? [{ piece, stand: p.pose }]
+              : [],
         )
       : s.placed.map((p) => {
           const [x, y] = this.plateAt(p.plate);

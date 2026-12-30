@@ -690,7 +690,9 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
         when: () => is("areas", "bands", "layers", "nozzle"),
         far: 24,
       }),
-      setting("speck", t("Leave out specks"), 1, {
+      setting("smallest", t("Leave out specks"), 0.1, {
+        far: 5,
+        unit: "mm",
         when: () => is("areas", "bands", "layers", "nozzle"),
       }),
       setting("skin", t("Thickness of the colours"), 0.1, {

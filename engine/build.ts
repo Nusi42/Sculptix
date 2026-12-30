@@ -30,6 +30,8 @@ export interface Piece {
   tile: number;
   /** Where it belongs in the whole, for the view that puts all together; undefined for extras. */
   at?: [number, number, number];
+  /** What an extra needs to be shown where it is used: a matrix, column by column. */
+  pose?: number[];
 }
 
 /** A filament of the print: one the user has, or one a mixing nozzle melts. */
@@ -830,8 +832,8 @@ class Maker {
     return { name, space, window };
   }
 
-  /** A foot with a slot that the object leans in. */
-  stand(): Manifold {
+  /** A foot with a slot that the object leans in, and how it is seen with the object in it. */
+  stand(low: number): { foot: Manifold; pose: number[] } {
     const { s, w } = this;
     const { width, height, at } = w.heights;
     // As thick as the object is where it stands in the slot.
@@ -866,7 +868,13 @@ class Maker {
       ).map(turned),
     ]);
     const across = clamp(this.wide * 0.5, 30, 140);
-    return profile.subtract(cut).extrude(across);
+    // The object lies on its back in the view, so the foot is turned instead of the object.
+    const middle = this.wide / 2 + across / 2;
+    const pose = [
+      ...[0, n, -c, 0, -1, 0, 0, 0, 0, c, n, 0],
+      ...[middle, low - 10 * n - 5 * c, slot + 10 * c - 5 * n, 1],
+    ];
+    return { foot: profile.subtract(cut).extrude(across), pose };
   }
 }
 
@@ -1022,9 +1030,10 @@ export async function build(
       pieces.push({ tile: n, ...piece(name, list, volumes, m.slots, slots, !standing) });
     }
     if (n === count - 1 && s.stand && s.bend === 0) {
-      const foot = m.stand().rotate(90, 0, 0);
-      const stand = piece("Stand", [[plan.base, foot]], volumes, m.slots, slots, false);
-      pieces.push({ tile: n, ...stand });
+      const { foot, pose } = m.stand(size.y0);
+      const lying = foot.rotate(90, 0, 0);
+      const stand = piece("Stand", [[plan.base, lying]], volumes, m.slots, slots, false);
+      pieces.push({ tile: n, ...stand, pose });
     }
   }
   for (const p of pieces) {

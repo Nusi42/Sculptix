@@ -167,6 +167,10 @@ export function stacks(s: Pick<Design, "filaments" | "stack" | "layer" | "bodyFi
   return all.map(({ rgb, stack }) => ({ colour: hex(rgb), filament: stack.at(-1) ?? 0, stack }));
 }
 
+/** How many points of the picture a patch of colour needs to stay, a few of them always. */
+const leastPoints = (width: number, s: Design): number =>
+  s.smallest > 0 ? Math.max(9, ((s.smallest * width) / s.width) ** 2) : 0;
+
 /** Prints in areas: with the filaments there are, melted ones, or stacks of thin layers. */
 function areas(p: Pixels, labs: Float32Array, s: Design, labels: Uint8Array): Paint {
   const points = sampled(p);
@@ -190,8 +194,8 @@ function areas(p: Pixels, labs: Float32Array, s: Design, labels: Uint8Array): Pa
     labs,
     tones.map((t) => oklab(rgbOf(t.colour))),
   );
-  map = evened(map, p.width, s.speck > 0 ? 1 : 0);
-  map = withoutSpecks(map, p.width, (s.speck * 2) ** 2);
+  map = evened(map, p.width, s.smallest > 0 ? 1 : 0);
+  map = withoutSpecks(map, p.width, leastPoints(p.width, s));
   // A layer with a filament of its own.
   s.layers.forEach((layer, k) => {
     if (layer.filament < 0 || layer.filament >= s.filaments.length) return;
@@ -352,7 +356,7 @@ function bandsPainting(p: Pixels, labs: Float32Array, s: Design, relief: Grid): 
   else {
     // Each point as high as the layer whose colour comes closest.
     const near = nearestMap(labs, colours.slice(lowest).map(oklab));
-    const map = withoutSpecks(evened(near, width, 1), width, (s.speck * 2) ** 2);
+    const map = withoutSpecks(evened(near, width, 1), width, leastPoints(width, s));
     layers = map.map((k) => Math.min(255, k + lowest));
   }
   for (let i = 0; i < layers.length; i++) {
