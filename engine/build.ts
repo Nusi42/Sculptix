@@ -5,7 +5,7 @@ import type { Design } from "./design.ts";
 import { loadKernel } from "../kit/print/kernel.ts";
 import { note, type Note } from "./note.ts";
 import { box, circle, figures, outlineOf } from "./outline.ts";
-import { layersIn, topOf, type Paint } from "./paint.ts";
+import { layersIn, stackOf, topOf, type Paint } from "./paint.ts";
 import { bedFor } from "./plates.ts";
 import { clamp, grid, lowest, sampleAt, type Grid } from "./raster.ts";
 import { inside, outlinesOf } from "./trace.ts";
@@ -113,7 +113,7 @@ export function settled(s: Design): { design: Design; notes: Note[] } {
       need(s.magnetDepth + 0.8, note("The base is thicker than set to cover the magnets."));
   }
   // Thin colours lie on something that carries them.
-  if (s.style === "layers") base = Math.max(base, s.first + s.stack * s.layer);
+  if (s.style === "layers") base = Math.max(base, s.first + stackOf(s) * s.layer);
   return { design: base === s.base ? s : { ...s, base }, notes };
 }
 

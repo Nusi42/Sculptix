@@ -1,5 +1,6 @@
 {
   "names": [
+    "#inset",
     "#settings",
     "#stage",
     "#toast",
@@ -20,9 +21,11 @@
     "--text",
     "--wrong",
     ".about-picture",
+    ".blocked",
     ".count",
     ".export",
     ".failed",
+    ".floating",
     ".group",
     ".help",
     ".icon",
@@ -41,6 +44,7 @@
     ".swatch",
     ".tools",
     ".unit",
+    ".used",
     ".wide",
     ".word",
     ".words"

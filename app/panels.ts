@@ -1,10 +1,12 @@
 // The settings, in the order the work goes: picture, relief, colours, object, print.
 import { LIMITS, MOST_FILAMENTS, MOST_LAYERS, type Design, type Layer } from "../engine/design.ts";
 import { guessedDistance, isChanging, plain, SETS, type Filament } from "../engine/filaments.ts";
+import { stackOf } from "../engine/paint.ts";
+import { inOnePiece } from "../engine/plates.ts";
 import { plainLayer } from "../engine/relief.ts";
 import { readNumber, typed } from "../kit/ui/controls.ts";
 import { button, h } from "../kit/ui/dom.ts";
-import { choiceRow, colourField, group, iconRow, rows, setting } from "./controls.ts";
+import { choiceRow, colourField, group, iconRow, keyed, rows, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { bedOf, PRINTERS } from "../kit/print/printers.ts";
@@ -79,6 +81,16 @@ export function picturePanel(a: Actions): HTMLElement {
     ),
   );
 }
+
+/** Why the settings of the relief do nothing, if so. */
+const fromColours = (): string | undefined =>
+  hasRelief()
+    ? undefined
+    : t(
+        "In this way of printing the heights come from the picture's colours, not from the relief.",
+      );
+const single = (): string | undefined =>
+  d().layers.length > 1 ? undefined : t("There is only one layer.");
 
 /** Whether the heights come from the relief, so that sculpting changes something. */
 export const hasRelief = (s: Design = d()): boolean =>
@@ -179,15 +191,18 @@ export function reliefPanel(a: Actions): HTMLElement {
     max: number,
     far: number,
     help?: string,
-  ) =>
-    rows.number(
+    blocked = fromColours,
+  ) => {
+    const row = rows.number(
       label,
       () => own(key),
       (v) => {
         put({ [key]: v });
       },
-      { min, max, far, ...PER_CENT, ...(help !== undefined && { help }) },
+      { min, max, far, ...PER_CENT, blocked, ...(help !== undefined && { help }) },
     );
+    return keyed(key === "detail" ? "layer-detail" : key, row);
+  };
   const ai = () => d().source === "ai";
   return h(
     "div",
@@ -218,9 +233,9 @@ export function reliefPanel(a: Actions): HTMLElement {
         ),
       ),
       list,
-      share(t("Raise"), "lift", -1, 1.5, 1),
+      share(t("Raise"), "lift", -1, 1.5, 1, undefined, () => fromColours() ?? single()),
       share(t("Strength"), "strength", 0, 3, 2),
-      share(t("Fine detail"), "detail", 0, 3, 2),
+      share(t("Fine detail"), "detail", 0, 3, 2, undefined, () => fromColours() ?? single()),
       share(
         t("Roundness"),
         "round",
@@ -237,6 +252,7 @@ export function reliefPanel(a: Actions): HTMLElement {
         },
         {
           when: () => currentLayer() > 0,
+          blocked: () => (d().style === "lithophane" ? fromColours() : undefined),
           help: t(
             "It is printed separately, in another colour if you like, and sits in a pocket. That gives two colours without a printer that changes them.",
           ),
@@ -272,6 +288,7 @@ export function reliefPanel(a: Actions): HTMLElement {
           if (source === "ai") a.askDepth();
         },
         {
+          blocked: fromColours,
           help: t(
             "The AI guesses how near everything is. Brightness makes light places high. With nothing you start from a flat plate.",
           ),
@@ -281,27 +298,36 @@ export function reliefPanel(a: Actions): HTMLElement {
       setting("lean", t("Lean back"), 1, {
         ...PER_CENT,
         when: ai,
+        blocked: fromColours,
         help: t("Takes height from the ground in front, so that what stands on it gets more."),
       }),
       setting("squash", t("Even out"), 1, {
         ...PER_CENT,
         when: ai,
+        blocked: fromColours,
         help: t("Takes height from the gaps between things and gives it to the things."),
       }),
       setting("detail", t("Fine detail"), 1, {
         ...PER_CENT,
         far: 1,
         when: () => d().source !== "brightness",
+        blocked: fromColours,
         help: t("Hair, fur, bark and wrinkles, taken from the picture."),
       }),
-      setting("smooth", t("Smooth"), 1, PER_CENT),
-      setting("curve", t("Middle heights"), 1, { ...PER_CENT, min: -1, max: 1 }),
+      setting("smooth", t("Smooth"), 1, { ...PER_CENT, blocked: fromColours }),
+      setting("curve", t("Middle heights"), 1, {
+        ...PER_CENT,
+        min: -1,
+        max: 1,
+        blocked: fromColours,
+      }),
       rows.onOff(
         t("Turn inside out"),
         () => d().invert,
         (invert) => {
           set({ invert });
         },
+        { blocked: fromColours },
       ),
       h("div", { class: "buttons" }, does("restore", t("Undo all sculpting"), a.clearEdits)),
     ),
@@ -689,6 +715,11 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       setting("colours", t("Colours"), 1, {
         when: () => is("areas", "bands", "layers", "nozzle"),
         far: 24,
+        // Of single or melted filaments there are only so many.
+        used: () => {
+          const most = is("areas") ? d().filaments.length : is("nozzle") ? 16 : Infinity;
+          return d().colours > most ? String(most) : undefined;
+        },
       }),
       setting("smallest", t("Leave out specks"), 0.1, {
         far: 5,
@@ -700,7 +731,10 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
         far: 3,
         unit: "mm",
       }),
-      setting("stack", t("Thin layers for a colour"), 1, { when: () => is("layers") }),
+      setting("stack", t("Thin layers for a colour"), 1, {
+        when: () => is("layers"),
+        used: () => (stackOf(d()) < d().stack ? String(stackOf(d())) : undefined),
+      }),
       choiceRow(
         t("Heights"),
         [
@@ -817,6 +851,12 @@ export function objectPanel(): HTMLElement {
         when: () => d().shape === "rounded",
         far: 60,
         unit: "mm",
+        used: () => {
+          if (!isOpen()) return undefined;
+          const { width, height } = work().picture;
+          const most = (d().width * Math.min(1, height / width)) / 2;
+          return d().corner > most ? `${Math.round(most * 10) / 10} mm` : undefined;
+        },
       }),
       iconRow(
         t("Frame"),
@@ -870,19 +910,22 @@ export function objectPanel(): HTMLElement {
         h("p", { class: "help" }, t("Bent objects are not split and have no pieces of their own.")),
         () => !thick() && !flat(),
       ),
-      iconRow(
-        t("To hang it"),
-        [
-          ["none", "none", t("Nothing")],
-          ["keyhole", "keyhole", t("Keyhole for a screw")],
-          ["magnets", "magnets", t("Holes for magnets")],
-          ["loop", "loop", t("Loop")],
-        ],
-        () => d().hang,
-        (hang) => {
-          set({ hang });
-        },
-        { when: flat },
+      keyed(
+        "hang",
+        iconRow(
+          t("To hang it"),
+          [
+            ["none", "none", t("Nothing")],
+            ["keyhole", "keyhole", t("Keyhole for a screw")],
+            ["magnets", "magnets", t("Holes for magnets")],
+            ["loop", "loop", t("Loop")],
+          ],
+          () => d().hang,
+          (hang) => {
+            set({ hang });
+          },
+          { when: flat },
+        ),
       ),
       setting("magnetWidth", t("Magnet, across"), 0.1, {
         when: () => flat() && d().hang === "magnets",
@@ -948,6 +991,13 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
     }),
   );
   const flat = () => d().bend === 0;
+  const whole = () => {
+    if (!isOpen()) return undefined;
+    const { width, height } = work().picture;
+    return inOnePiece(d(), (d().width * height) / width)
+      ? t("The print is in one piece.")
+      : undefined;
+  };
   // A lithophane is too thin for joints, and light would show them.
   const thick = () => flat() && d().style !== "lithophane";
   return h(
@@ -1019,10 +1069,12 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
         (joint) => {
           set({ joint });
         },
-        { when: () => thick() && d().split !== "none" },
+        { when: () => thick() && d().split !== "none", blocked: whole },
       ),
       setting("play", t("Play in the joints"), 0.01, {
         when: thick,
+        // Pieces of their own need it, too.
+        blocked: () => (d().layers.some((l) => l.piece) ? undefined : whole()),
         unit: "mm",
         help: t("Also around layers that are pieces of their own."),
       }),
@@ -1032,7 +1084,7 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
         (hideSeams) => {
           set({ hideSeams });
         },
-        { when: () => flat() && d().split !== "none" },
+        { when: () => flat() && d().split !== "none", blocked: whole },
       ),
       setting("copies", t("Copies"), 1, { far: 12 }),
       rows.onOff(

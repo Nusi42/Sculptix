@@ -9,6 +9,16 @@ export interface RowOptions {
   help?: string;
   /** Whether the row is there. */
   when?: () => boolean;
+  /**
+   * Why the setting has no effect now, if it has none: the row stays in its place, its
+   * controls are disabled, and the reason takes the place of the explanation.
+   */
+  blocked?: () => string | undefined;
+  /**
+   * What is really used, with its unit, where that is not what was entered: no more fits,
+   * say. Its line is kept free, so that nothing moves when it comes.
+   */
+  used?: () => string | undefined;
 }
 export interface NumberRow extends RowOptions {
   min: number;
@@ -23,6 +33,7 @@ export interface NumberRow extends RowOptions {
 }
 type Get<T> = () => T;
 type Put<T> = (v: T) => void;
+type Disabled = HTMLInputElement | HTMLSelectElement | HTMLButtonElement;
 
 /** `helpFor` names the mark beside a setting: "Help: Width". */
 export class Rows {
@@ -67,7 +78,9 @@ export class Rows {
       : (control.querySelector<HTMLElement>("input:not([type=range]),select") ?? control);
     const id = `row${this.count++}`;
     if (!many) field.id = id;
-    const help = o.help === undefined ? undefined : this.explained(label, o.help);
+    const { blocked, used, when } = o;
+    const help = o.help === undefined && !blocked ? undefined : this.explained(label, o.help ?? "");
+    const really = used && h("output", { class: "used" });
     const e = h(
       "div",
       { class: "row" },
@@ -79,10 +92,34 @@ export class Rows {
         ...(help ? [help.mark] : []),
       ),
       control,
+      ...(really ? [really] : []),
       ...(help ? [help.more] : []),
     );
+    const off = new Set<Disabled>();
+    const sync = () => {
+      if (when) e.hidden = !when();
+      if (e.hidden) return;
+      if (really) really.textContent = used?.() ?? "";
+      if (!blocked || !help) return;
+      const why = blocked();
+      const text = why ?? o.help ?? "";
+      help.more.textContent = help.mark.title = text;
+      help.mark.hidden = text === "";
+      if (text === "" && !help.more.hidden) help.mark.click();
+      e.classList.toggle("blocked", why !== undefined);
+      if (why === undefined) {
+        // Only what it disabled itself.
+        for (const c of off) c.disabled = false;
+        off.clear();
+      } else
+        for (const c of [control, ...control.querySelectorAll("*")])
+          if ("disabled" in c && !(c as Disabled).disabled) {
+            (c as Disabled).disabled = true;
+            off.add(c as Disabled);
+          }
+    };
     // The control has its own way to follow, so the row keeps another.
-    return o.when ? this.shownWhen(e, o.when) : e;
+    return when || blocked || used ? this.follows(e, sync) : e;
   }
 
   /** A slider with a field for the exact number. */

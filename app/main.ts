@@ -26,7 +26,9 @@ import { estimateDepth } from "./ai.ts";
 import { Crop } from "./crop.ts";
 import { rows } from "./controls.ts";
 import { button, h } from "../kit/ui/dom.ts";
+import { Inset } from "../kit/ui/inset.ts";
 import * as page from "../kit/ui/page.ts";
+import { Effect } from "./effect.ts";
 import { gramsOf, instructions, pieceName } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { Desk, Superseded } from "../kit/work/desk.ts";
@@ -281,6 +283,7 @@ async function showPreview(): Promise<void> {
     showPaint();
     showMarks();
     still(showLegend);
+    inset.show();
     if (print && printed === w) showScene();
   } finally {
     done();
@@ -300,6 +303,36 @@ view.lost = () => {
   showMarks();
   if (print) showScene();
 };
+
+/** What the setting in use does, over the view. */
+const effect = new Effect();
+/** These are at the back, so the object is turned while they are used. */
+const AT_BACK = new Set(["hang", "magnetWidth", "magnetDepth"]);
+let turnedFrom: object | undefined;
+let inUse: HTMLElement | undefined;
+const inset = new Inset({
+  panel: settings,
+  view: stage,
+  content: (row, first) => {
+    if (!isOpen()) return undefined;
+    if (first) inUse = row;
+    const back = ["keyhole", "magnets"].includes(design().hang);
+    if (row === inUse && AT_BACK.has(row.dataset.key ?? "") && back && shown === "object")
+      if (!turnedFrom) {
+        turnedFrom = view.stance;
+        view.aim("behind");
+      }
+    return effect.of(row, first, design(), preview);
+  },
+  gone: () => {
+    inUse = undefined;
+    if (turnedFrom) view.stance = turnedFrom;
+    turnedFrom = undefined;
+  },
+});
+// Who turns the object by hand looks at it as they like.
+stage.addEventListener("pointerdown", () => (turnedFrom = undefined), true);
+stage.append(inset.element);
 
 let started = 0;
 async function makePrint(): Promise<void> {

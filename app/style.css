@@ -1,6 +1,7 @@
 /* What Sculptix looks like beyond the kit's own style. */
 @import "../kit/ui/base.css";
 @import "../kit/ui/frame.css";
+@import "../kit/ui/inset.css";
 /* app/main.ts always sets one of the two; pale reliefs need a darker ground in the light. */
 :root[data-theme="dark"] {
   --glow: #2d323b;
@@ -768,4 +769,80 @@ kbd {
 }
 #options button {
   white-space: nowrap;
+}
+
+/* What the setting in use does. The stage is no grid here. */
+#inset {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+#inset.floating {
+  inset-inline-start: auto;
+}
+#inset figure {
+  margin: 0;
+}
+#inset figure > div {
+  display: flex;
+  gap: 2px;
+}
+#inset canvas,
+#inset svg {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  width: 0;
+}
+#inset figcaption {
+  display: flex;
+  justify-content: space-around;
+  padding: 3px;
+  font-size: 12px;
+}
+#inset svg {
+  width: 100%;
+}
+#inset .body {
+  fill: color-mix(in srgb, var(--soft) 45%, var(--panel));
+}
+#inset .other {
+  fill: color-mix(in srgb, var(--soft) 20%, var(--panel));
+}
+#inset .gap {
+  fill: var(--panel);
+}
+#inset .lit {
+  fill: var(--accent);
+}
+#inset .old,
+#inset .lit-line,
+#inset .dim {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+#inset .old {
+  stroke-dasharray: 4 3;
+}
+#inset .lit-line {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+#inset text {
+  fill: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 4px;
+}
+@media (max-width: 760px) {
+  /* Beside the buttons of the view. */
+  #inset {
+    width: min(190px, 100% - 228px);
+    margin: 6px;
+  }
 }

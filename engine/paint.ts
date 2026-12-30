@@ -148,14 +148,19 @@ export function mixtures(s: Pick<Design, "filaments">): Tone[] {
   return out;
 }
 
-/** Every way to lay `s.stack` thin layers of the filaments on the body, with what is seen of it. */
+/**
+ * How many thin layers really make a colour. More than about 9000 ways to lay them take long
+ * to compare and are hardly told apart, so many filaments get fewer layers.
+ */
+export const stackOf = (s: Pick<Design, "filaments" | "stack">): number =>
+  Math.max(1, Math.min(s.stack, Math.floor(Math.log(9000) / Math.log(s.filaments.length))));
+
+/** Every way to lay `stackOf` thin layers of the filaments on the body, with what is seen of it. */
 export function stacks(s: Pick<Design, "filaments" | "stack" | "layer" | "bodyFilament">): Tone[] {
   const f = s.filaments.map((one) => ({ rgb: rgbOf(usualColour(one)), distance: one.distance }));
-  // More than this many ways take long to compare and are hardly told apart.
-  const depth = Math.max(1, Math.min(s.stack, Math.floor(Math.log(9000) / Math.log(f.length))));
-  const under = Array.from({ length: s.stack - depth }, () => s.bodyFilament);
+  const depth = stackOf(s);
   let all: { rgb: Rgb; stack: number[] }[] = [
-    { rgb: f[s.bodyFilament]?.rgb ?? [255, 255, 255], stack: under },
+    { rgb: f[s.bodyFilament]?.rgb ?? [255, 255, 255], stack: [] },
   ];
   for (let l = 0; l < depth; l++)
     all = all.flatMap(({ rgb, stack }) =>
@@ -202,7 +207,7 @@ function areas(p: Pixels, labs: Float32Array, s: Design, labels: Uint8Array): Pa
     let to = tones.findIndex((t) => t.filament === layer.filament && !t.stack);
     if (to < 0) {
       const filament = layer.filament;
-      const stack = Array.from({ length: s.stack }, () => filament);
+      const stack = Array.from({ length: stackOf(s) }, () => filament);
       to =
         tones.push({
           colour: usualColour(s.filaments[filament]),

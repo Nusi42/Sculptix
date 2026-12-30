@@ -12,6 +12,12 @@ export const rows = new kit.Rows((name) => t("Help: {0}", name));
 
 type Numbers = keyof typeof LIMITS;
 
+/** Gives a row the name by which app/effect.ts knows what it does. */
+export const keyed = (key: string, row: HTMLElement): HTMLElement => {
+  row.dataset.key = key;
+  return row;
+};
+
 /** A number of the design. */
 export const setting = (
   key: Numbers,
@@ -20,7 +26,7 @@ export const setting = (
   o: Partial<kit.NumberRow> = {},
 ): HTMLElement => {
   const [min, max] = LIMITS[key];
-  return rows.number(
+  const row = rows.number(
     label,
     () => design()[key],
     (v) => {
@@ -28,6 +34,7 @@ export const setting = (
     },
     { min, max, step, ...o },
   );
+  return keyed(key, row);
 };
 
 let count = 0;

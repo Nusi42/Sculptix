@@ -644,6 +644,74 @@ test("the warnings of a print are counted at the top and lie at the end", async 
   expect(errors).toEqual([]);
 });
 
+test("a setting in use shows the print before and after", async ({ page }) => {
+  const errors = await open(page);
+  const inset = page.locator("#inset");
+  await expect(inset).toBeHidden();
+  // The picture is on screen, so the print is in the corner.
+  const contrast = page.getByRole("textbox", { name: "Contrast" });
+  await contrast.focus();
+  await expect(inset.locator("canvas")).toHaveCount(1);
+  await contrast.fill("60");
+  await contrast.press("Enter");
+  await expect(inset.locator("canvas")).toHaveCount(2);
+  await expect(inset.locator("figcaption span")).toHaveText(["0 %", "60 %"]);
+  await go(page, "relief");
+  const even = page.getByRole("textbox", { name: "Even out" });
+  await even.fill("10");
+  await even.press("Enter");
+  await expect(inset.locator("path.old")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(inset).toBeHidden();
+  await go(page, "print");
+  await page.getByRole("textbox", { name: "Layer height" }).focus();
+  await expect(inset).toHaveText("0.12 mm");
+  expect(errors).toEqual([]);
+});
+
+test("magnets are seen from behind while they are set", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "object");
+  await page.getByRole("radio", { name: "Holes for magnets" }).check();
+  await page.waitForTimeout(600);
+  await idle(page);
+  const look = async (name: string) => {
+    await page.getByRole("textbox", { name, exact: true }).focus();
+    await page.waitForTimeout(200);
+    return page.locator("#view").screenshot();
+  };
+  const [front, behind] = [await look("Width"), await look("Magnet, across")];
+  expect(alike(front, behind, 20)).toBe(false);
+  expect(alike(await look("Width"), front)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("what does nothing says why, and a number that is cut off says what is used", async ({
+  page,
+}) => {
+  const errors = await open(page);
+  await go(page, "relief");
+  const raise = page.locator("[data-key=lift]");
+  await expect(raise.getByRole("textbox")).toBeDisabled();
+  await raise.locator(".info").click();
+  await expect(raise).toContainText("There is only one layer.");
+  await page.getByRole("button", { name: "2", exact: true }).click();
+  await expect(raise.getByRole("textbox")).toBeEnabled();
+  await go(page, "colours");
+  await page.getByRole("button", { name: "Coloured areas" }).click();
+  const colours = page.locator("[data-key=colours]");
+  await expect(colours.locator(".used")).toHaveText("");
+  await colours.getByRole("textbox").fill("20");
+  await colours.getByRole("textbox").press("Enter");
+  await expect(colours.locator(".used")).toHaveText("6");
+  await page.getByRole("button", { name: "Lithophane" }).click();
+  await go(page, "relief");
+  await expect(page.getByRole("textbox", { name: "Lean back" })).toBeDisabled();
+  await expect(page.getByRole("textbox", { name: "Depth of the relief" })).toBeEnabled();
+  await go(page, "print");
+  expect(errors).toEqual([]);
+});
+
 test("a reset keeps the picture, printer and filaments, and undo takes it back", async ({
   page,
 }) => {

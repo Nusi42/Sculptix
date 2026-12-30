@@ -5,6 +5,8 @@
 - **The page stays one file** that works from disk without a network.
 - **A control changes only what lies below it.** What decides comes before what it
   decides; what it rules out above stays in its place, disabled, with the reason.
+- **No setting is silently without effect.** Disable it with the reason, or say which
+  value is really used.
 - **`kit/` is a copy** of Schichtarbeit: never change it here, change it there and copy
   it again. `npm run check` finds changes, and what no longer fits after a new copy.
 - **The repository is public, or will be.** Everything tracked, commit messages

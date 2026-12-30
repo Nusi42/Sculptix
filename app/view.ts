@@ -721,6 +721,15 @@ export class View {
   }
 
   /** Straight from the front or from above, a little from the side, or from below. */
+  /** How the object is looked at, to go back to. */
+  get stance(): object {
+    return { ...this.cam };
+  }
+  set stance(to: object) {
+    Object.assign(this.cam, to);
+    this.draw();
+  }
+
   aim(from: "front" | "side" | "behind"): void {
     const relief = this.mode === "relief";
     const c = this.cam;

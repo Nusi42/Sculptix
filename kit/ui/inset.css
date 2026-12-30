@@ -1,0 +1,19 @@
+/* The picture of the setting in use, over the upper corner of the view. */
+#inset {
+  grid-area: 2 / 1;
+  align-self: start;
+  justify-self: start;
+  z-index: 1;
+  width: 260px;
+  margin: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+/* The keyboard of a phone leaves only part of the page. */
+#inset.floating {
+  position: fixed;
+  inset-inline-end: 6px;
+  margin: 0;
+  z-index: 3;
+}

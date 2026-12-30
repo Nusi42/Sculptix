@@ -112,6 +112,22 @@ nav button[aria-pressed="true"] {
   color: var(--soft);
   font-size: 12px;
 }
+/* A setting without effect at the moment; its explanation says why. */
+.blocked > .name > :first-child,
+.blocked :disabled {
+  opacity: 0.5;
+}
+.blocked :disabled {
+  cursor: default;
+}
+/* What is really used of the number above it. Its line is always there. */
+.used {
+  grid-column: 2;
+  min-height: 1.4em;
+  text-align: end;
+  color: var(--soft);
+  font-size: 12px;
+}
 input[type="checkbox"] {
   justify-self: end;
   width: 24px;

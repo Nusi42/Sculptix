@@ -25,6 +25,14 @@ that matter. The code is in `engine/`; each part below names its file.
 The result runs from 0 to 1, by hand up to 1.6. Times the depth, plus the base, it is
 the height in mm. A picture has at most 1600 points on its longer side.
 
+## What a setting does
+
+While a setting is used, a small picture over the view shows its effect (`app/effect.ts`). Settings
+that change the look compare the print before and after, at the place that changes most. Settings
+that move heights show a cut along the line whose shape changes most, the old heights dashed. What is
+too small to see gets a drawing with its measure, and for magnets and keyholes the object is turned
+round. A setting without effect stays in its place, disabled, and its explanation says why.
+
 ## The selections
 
 A selection (`engine/select.ts`) is a mask of the picture's points. Rectangle, oval and lasso are drawn on

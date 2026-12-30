@@ -34,6 +34,16 @@ export interface Layout {
 const GAP = 5;
 const EDGE = 4;
 
+/** Whether a print of this height needs no tiles, as far as its picture tells; frames come on top. */
+export function inOnePiece(s: Design, high: number): boolean {
+  if (s.split !== "fit") return s.split === "none" || s.across * s.down === 1;
+  const { width, depth } = bedFor(s);
+  const frame = s.frame === "none" ? 0 : s.frameWidth * 2;
+  const [a, b] = [s.width + frame, high + frame];
+  const [w, d] = [width - 2 * EDGE, depth - 2 * EDGE];
+  return (a <= w && b <= d) || (b <= w && a <= d);
+}
+
 interface Space {
   x: number;
   y: number;
