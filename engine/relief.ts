@@ -102,7 +102,16 @@ export interface Sources {
 
 type ReliefSettings = Pick<
   Design,
-  "map" | "source" | "invert" | "lean" | "squash" | "detail" | "smooth" | "curve" | "layers"
+  | "map"
+  | "source"
+  | "invert"
+  | "lean"
+  | "squash"
+  | "detail"
+  | "smooth"
+  | "curve"
+  | "steps"
+  | "layers"
 >;
 
 /** Lifts, scales and rounds what belongs to each layer. */
@@ -178,10 +187,21 @@ export function shapeOf(from: Sources, s: ReliefSettings): Grid {
   h = layered(h, detail, s, from.labels);
   if (s.smooth > 0) h = blur(h, s.smooth * 6 * soft);
   const bend = 2 ** -s.curve;
+  const { steps } = s;
+  // A layer that is raised or let in stays so: its own steps are moved along with it.
+  const lifts = s.layers.map((l) => l.lift);
+  const stepped = (v: number, lift: number) =>
+    Math.max(0, Math.floor((v - lift) * (steps + 1) + 1e-4)) / steps + lift;
   return grid(
     width,
     height,
-    h.at.map((v) => (v <= 0 ? 0 : Math.min(MOST, v ** bend))),
+    h.at.map((v, i) => {
+      if (v <= 0) return 0;
+      const up = v ** bend;
+      // The highest point ends the last step and begins none.
+      const top = up - 1e-3;
+      return Math.min(MOST, steps > 0 ? Math.max(0, stepped(top, lifts[from.labels[i]] ?? 0)) : up);
+    }),
   );
 }
 

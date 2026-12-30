@@ -1,5 +1,5 @@
 // A piece of the world: from map tiles and measured heights to a picture, its depth and layers.
-import type { MapOrigin } from "./design.ts";
+import { MAP_SHOW, ROUTE_POINTS, type MapOrigin, type MapShow } from "./design.ts";
 import { blur, grid, sampleAt, type Grid, type Pixels } from "./raster.ts";
 
 /** A place on the square world of web maps, 0 to 1 from the west and from the north. */
@@ -184,6 +184,7 @@ export const WATER = 2;
 export const ROAD = 3;
 export const BUILDING = 4;
 export const ICE = 5;
+export const ROUTE = 6;
 export const MAP_COLOURS = [
   "#cfc8bb",
   "#5a9136",
@@ -191,6 +192,7 @@ export const MAP_COLOURS = [
   "#f4f4f0",
   "#c4622d",
   "#e6eef4",
+  "#1b1b1f",
 ] as const;
 export const MAP_LAYERS = new Set([
   ...["landcover", "landuse", "park", "water", "waterway", "transportation", "building"],
@@ -200,6 +202,8 @@ export const MAP_LAYERS = new Set([
 const GREENS = new Set(["wood", "grass", "wetland", "cemetery", "pitch", "park"]);
 export const isGreen = (layer: string, f: Feature): boolean =>
   layer === "park" ? false : GREENS.has(String(f.is.class));
+
+export const isSea = (f: Feature): boolean => f.is.class === "ocean";
 
 /** How wide a road or river is, in m, and whether it stays when it is thinner than the print. */
 export function widthOf(layer: string, f: Feature): { wide: number; main: boolean } | undefined {
@@ -304,20 +308,35 @@ function stroke(
   }
 }
 
-/** Takes the steps of the measurements out of water, which may still run downhill. */
-function levelled(ground: Grid, labels: Uint8Array, reach: number): void {
+const [LAKE, SEA] = [1, 2];
+/**
+ * Takes the steps of the measurements out of water, which may still run downhill. The sea is
+ * at 0, or keeps its bottom.
+ */
+function levelled(ground: Grid, wet: Uint8Array, reach: number, bottom: boolean): void {
   const { width, height, at } = ground;
-  if (!labels.includes(WATER)) return;
+  if (wet.includes(SEA)) {
+    const sea = grid(
+      width,
+      height,
+      Float32Array.from(wet, (w) => (w === SEA ? 1 : 0)),
+    );
+    // Measurements are coarser than the coast: next to it, land is not under water.
+    const near = blur(sea, 6).at;
+    for (let i = 0; i < at.length; i++)
+      if (wet[i] === SEA) at[i] = bottom ? Math.min(0, at[i]) : 0;
+      else if (near[i] > 1e-4) at[i] = Math.max(0, at[i]);
+  }
+  if (!wet.includes(LAKE)) return;
   const share = grid(width, height);
-  const wet = grid(width, height);
+  const level = grid(width, height);
   for (let i = 0; i < at.length; i++)
-    if (labels[i] === WATER) {
+    if (wet[i] === LAKE) {
       share.at[i] = 1;
-      // The bottom of the sea is measured, too, but not wanted.
-      wet.at[i] = Math.max(0, at[i]);
+      level.at[i] = at[i];
     }
   const by = Math.min(60, Math.max(4, reach));
-  const [sum, count] = [blur(wet, by), blur(share, by)];
+  const [sum, count] = [blur(level, by), blur(share, by)];
   for (let i = 0; i < at.length; i++)
     if (share.at[i] > 0) at[i] = sum.at[i] / Math.max(1e-6, count.at[i]);
 }
@@ -356,7 +375,14 @@ export function labelsOf({ width, height, data }: Pixels): Uint8Array {
 const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 
 /** Draws a view `points` wide for a print that is `mm` wide. */
-export function drawMap(v: MapView, from: MapSource, points: number, mm: number): MapPiece {
+export function drawMap(
+  v: MapView,
+  from: MapSource,
+  points: number,
+  mm: number,
+  show: MapShow = MAP_SHOW,
+  route: number[][] = [],
+): MapPiece {
   const long = Math.max(1, v.tall);
   const width = Math.round(points / long);
   const height = Math.round((points / long) * v.tall);
@@ -364,6 +390,7 @@ export function drawMap(v: MapView, from: MapSource, points: number, mm: number)
   const [left, top] = [v.x - v.wide / 2, v.y - (v.wide * v.tall) / 2];
   const each = v.wide / width;
   const labels = new Uint8Array(width * height);
+  const wet = new Uint8Array(width * height);
   const ground = grid(width, height);
   for (const { name, at } of from.heights) {
     const size = 1 / 2 ** name.z;
@@ -396,11 +423,14 @@ export function drawMap(v: MapView, from: MapSource, points: number, mm: number)
   };
   for (const layer of ["landcover", "landuse"])
     all(layer, (f, lines) => {
-      if (f.kind === 3 && isGreen(layer, f)) area(GREEN, lines);
-      else if (f.kind === 3 && f.is.class === "ice") area(ICE, lines);
+      if (f.kind === 3 && show.green && isGreen(layer, f)) area(GREEN, lines);
+      else if (f.kind === 3 && show.water && f.is.class === "ice") area(ICE, lines);
     });
   all("water", (f, lines) => {
-    if (f.is.brunnel !== "tunnel") area(WATER, lines);
+    if (f.is.brunnel === "tunnel") return;
+    if (show.water) area(WATER, lines);
+    const kind = isSea(f) ? SEA : LAKE;
+    fill(lines, width, height, (a, b) => wet.fill(kind, a, b));
   });
   // What is thinner than a nozzle's line is not printed; main roads are made as wide.
   const thin = (0.9 * metres * width) / mm;
@@ -409,17 +439,19 @@ export function drawMap(v: MapView, from: MapSource, points: number, mm: number)
     ["transportation", ROAD],
   ] as const)
     all(layer, (f, lines) => {
+      if (label === ROAD ? !show.roads : !show.water) return;
       const w = widthOf(layer, f);
       if (!w || (w.wide < thin * 0.6 && !w.main)) return;
       for (const l of lines)
         stroke(l, Math.max(w.wide, thin) / metres, width, height, (at) => {
           labels[at] = label;
+          if (label === WATER) wet[at] ||= LAKE;
         });
     });
-  levelled(ground, labels, 40 / metres);
+  levelled(ground, wet, 40 / metres, show.sea);
   const high = grid(width, height, ground.at.slice());
   all("building", (f, lines) => {
-    if (f.kind !== 3 || f.is.hide_3d === true) return;
+    if (!show.buildings || f.kind !== 3 || f.is.hide_3d === true) return;
     const tall = Number(f.is.render_height ?? 6);
     // One of them may be a whole quarter: every house in it has a level roof of its own.
     for (const house of housesIn(lines)) {
@@ -435,6 +467,17 @@ export function drawMap(v: MapView, from: MapSource, points: number, mm: number)
       });
     }
   });
+  // The world goes round: a route may be on the other side of its seam.
+  for (const line of route)
+    for (const turn of [-1, 0, 1])
+      stroke(
+        Float32Array.from(line, (c, i) => (i % 2 === 0 ? c + turn - left : c - top) / each),
+        (1.4 * width) / mm,
+        ...([width, height] as const),
+        (at) => {
+          labels[at] = ROUTE;
+        },
+      );
   let [low, most] = [Infinity, -Infinity];
   for (const h of high.at) {
     low = Math.min(low, h);
@@ -443,10 +486,12 @@ export function drawMap(v: MapView, from: MapSource, points: number, mm: number)
   const scale = mm / (metres * width);
   const range = Math.max(1, most - low);
   // To scale if that can be felt and printed; flat land is made higher, high mountains lower.
+  // The more land there is, the flatter it is to scale: a country needs more than a town.
   const exact = range * scale;
+  const more = 5 * Math.max(1, (metres * width) / 50_000) ** 0.7;
   const real = Math.max(
     1.5,
-    exact < LOWEST ? Math.min(LOWEST, exact * 5) : Math.min(HIGHEST, exact),
+    exact < LOWEST ? Math.min(LOWEST, exact * more) : Math.min(HIGHEST, exact),
   );
   // Water lies a little lower, so that it can be felt, even where it is the lowest.
   const sunk = 0.6;
@@ -464,7 +509,7 @@ export function drawMap(v: MapView, from: MapSource, points: number, mm: number)
     picture: { width, height, data },
     depth,
     labels,
-    map: { ...v, rise: (deep * width) / mm, sunk: sunk / deep },
+    map: { ...v, rise: (deep * width) / mm, sunk: sunk / deep, show, route },
     times: real / exact,
   };
 }
@@ -511,4 +556,97 @@ export function placeIn(text: string): (Spot & { wide?: number }) | undefined {
     if (/[EWO]/.test(signs[0])) [lat, lon] = [lon, lat];
   }
   return place(lat, lon);
+}
+
+// ---- Routes ----------------------------------------------------------------------------
+
+export interface Route {
+  name: string;
+  /** Its stretches, x and y in turn as shares of the world. */
+  lines: number[][];
+}
+
+/** The way that was recorded or planned in a GPX file; undefined if there is none. */
+export function routeIn(text: string): Route | undefined {
+  const lines: number[][] = [];
+  const number = (tag: string, key: string) => {
+    const found = new RegExp(`\\s${key}\\s*=\\s*["']\\s*([-+.\\deE]+)`).exec(tag);
+    return found ? Number(found[1]) : NaN;
+  };
+  // Every beginning of a stretch, and every point. Points without a stretch are only places.
+  for (const [tag, what] of text.matchAll(/<(?:[\w-]+:)?(trkseg|rte|trkpt|rtept)\b[^<>]*>/g)) {
+    if (what === "trkseg" || what === "rte") {
+      lines.push([]);
+      continue;
+    }
+    const [lat, lon] = [number(tag, "lat"), number(tag, "lon")];
+    if (!(Math.abs(lat) <= 85 && Math.abs(lon) <= 180)) continue;
+    const { x, y } = spotOf(lon, lat);
+    lines.at(-1)?.push(x, y);
+  }
+  const good = lines.filter((l) => l.length >= 4);
+  if (good.length === 0) return undefined;
+  const called =
+    /<(?:trk|rte|metadata)>\s*<name>\s*(?:<!\[CDATA\[)?([^<\]]+)/.exec(text)?.[1] ?? "";
+  const signs: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+  const name = called.replace(/&(amp|lt|gt|quot|apos);/g, (_, k: string) => signs[k]).trim();
+  return { name: name.slice(0, 60), lines: thinned(good) };
+}
+
+/** Leaves out points that hardly change the way, until few enough are left. */
+function thinned(lines: number[][]): number[][] {
+  const b = boundsOf(lines);
+  const wide = Math.max(b.right - b.left, b.bottom - b.top, 1e-7);
+  const count = (all: number[][]) => all.reduce((n, l) => n + l.length / 2, 0);
+  for (let near = wide / 4000; ; near *= 1.6) {
+    let out = lines.map((l) => straightened(l, near));
+    // A recorder that was often switched off leaves many short stretches.
+    if (near > wide / 20) out = out.sort((p, q) => q.length - p.length).slice(0, ROUTE_POINTS / 2);
+    if (count(out) <= ROUTE_POINTS || near > wide)
+      return out.map((l) => l.map((v) => Math.round(v * 1e9) / 1e9));
+  }
+}
+
+/** Douglas and Peucker's way to say a line with fewer points. */
+function straightened(l: number[], near: number): number[] {
+  const n = l.length / 2;
+  const keep = new Uint8Array(n);
+  keep[0] = keep[n - 1] = 1;
+  const todo: [number, number][] = [[0, n - 1]];
+  for (let part = todo.pop(); part; part = todo.pop()) {
+    const [a, b] = part;
+    const [ax, ay] = [l[a * 2], l[a * 2 + 1]];
+    const [dx, dy] = [l[b * 2] - ax, l[b * 2 + 1] - ay];
+    const long = dx * dx + dy * dy;
+    let [far, at] = [near * near, -1];
+    for (let i = a + 1; i < b; i++) {
+      const [px, py] = [l[i * 2] - ax, l[i * 2 + 1] - ay];
+      const t = long > 0 ? Math.max(0, Math.min(1, (px * dx + py * dy) / long)) : 0;
+      const d = (px - t * dx) ** 2 + (py - t * dy) ** 2;
+      if (d > far) [far, at] = [d, i];
+    }
+    if (at < 0) continue;
+    keep[at] = 1;
+    todo.push([a, at], [at, b]);
+  }
+  return l.filter((_, i) => keep[i >> 1] === 1);
+}
+
+function boundsOf(lines: readonly number[][]) {
+  const out = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+  for (const l of lines)
+    for (let i = 0; i < l.length; i += 2) {
+      out.left = Math.min(out.left, l[i]);
+      out.right = Math.max(out.right, l[i]);
+      out.top = Math.min(out.top, l[i + 1]);
+      out.bottom = Math.max(out.bottom, l[i + 1]);
+    }
+  return out;
+}
+
+/** The view that shows all of a route with some land around it. */
+export function viewOf(lines: readonly number[][], tall: number): MapView {
+  const { left, right, top, bottom } = boundsOf(lines);
+  const wide = Math.max(right - left, (bottom - top) / tall) * 1.25;
+  return { x: (left + right) / 2, y: (top + bottom) / 2, wide, tall };
 }

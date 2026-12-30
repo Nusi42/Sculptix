@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { DEFAULTS } from "./design.ts";
 import { fromSlopes } from "./poisson.ts";
 import { brightness, grid, normalized, type Grid } from "./raster.ts";
 import { detailOf, gainOf, leaning, plainLayer, shapeOf, squashed } from "./relief.ts";
@@ -123,4 +124,20 @@ test("a pale picture gives as much detail as a strong one", () => {
   const much = (light: Grid) =>
     detailOf(light, gainOf(light)).at.reduce((sum, v) => sum + Math.abs(v), 0);
   assert.ok(much(pale) > much(strong) * 0.6, `${much(pale)} of ${much(strong)}`);
+});
+
+test("height steps are level, and a raised layer stays raised", () => {
+  const ramp = grid(100, 20);
+  ramp.at.forEach((_, i) => (ramp.at[i] = (i % 100) / 99));
+  const labels = new Uint8Array(2000).map((_, i) => (i < 1000 ? 0 : 1));
+  const layers = [plainLayer("a"), { ...plainLayer("b"), lift: 0.05 }];
+  const s = { ...DEFAULTS, source: "brightness" as const, smooth: 0, layers };
+  const { at } = shapeOf({ light: ramp, depth: undefined, labels }, { ...s, steps: 4 });
+  const heights = (row: number) => [
+    ...new Set(
+      Array.from(at.subarray(row * 100, row * 100 + 100), (v) => Math.round(v * 1000) / 1000),
+    ),
+  ];
+  assert.deepEqual(heights(5), [0, 0.25, 0.5, 0.75, 1]);
+  assert.deepEqual(heights(15), [0.05, 0.3, 0.55, 0.8, 1.05]);
 });

@@ -7,7 +7,7 @@ const LIGHT = pathToFileURL("dist/site/index.html").href;
 
 const TILE = tile({
   landcover: [{ kind: 3, is: { class: "wood" }, lines: [square(0, 0, 1500)] }],
-  water: [{ kind: 3, is: { class: "lake" }, lines: [square(2200, 200, 1400)] }],
+  water: [{ kind: 3, is: { class: "ocean" }, lines: [square(2200, 200, 1400)] }],
   transportation: [
     {
       kind: 2,
@@ -114,9 +114,11 @@ test("a piece of the map becomes a relief with a layer for each kind of thing", 
   await expect(map.locator("output")).toHaveText("3 km × 2.3 km → 180 × 135 mm");
   await take.click();
   await expect(map).toHaveCount(0);
+  // Whoever goes on at once is not taken elsewhere.
+  await page.locator("[data-step=relief]").click();
   await idle(page);
   await expect(page.locator("#name")).toHaveValue("Newtown");
-  await page.locator("[data-step=relief]").click();
+  await expect(page.locator("[data-step=relief]")).toHaveAttribute("aria-current", "step");
   await expect(page.locator("#settings")).toContainText("Buildings");
   await expect(page.getByRole("textbox", { name: "Lean back" })).toHaveValue("0");
   await page.locator("[data-step=object]").click();
@@ -249,4 +251,71 @@ test("the scale stands clear of the buttons where one reads from the right", asy
   if (!scale || !buttons) throw new Error("not shown");
   expect(buttons.x + buttons.width).toBeLessThan(scale.x);
   await context.close();
+});
+
+test("the map goes out to the whole world, and what is not there cannot be chosen", async ({
+  page,
+}) => {
+  const { errors } = await open(page);
+  const { map, take } = await openMap(page);
+  const roads = map.getByRole("button", { name: "Roads" });
+  await expect(roads).toHaveAttribute("aria-disabled", "false");
+  await map.getByRole("button", { name: "Landscape format" }).click();
+  for (let i = 0; i < 17; i++) await map.getByRole("button", { name: "Zoom out" }).click();
+  await expect(map.locator("output")).toHaveText(/^\d\d,\d00 km × .* → 180 × 135 mm$/);
+  await expect(roads).toHaveAttribute("aria-disabled", "true");
+  await expect(roads).toHaveAttribute("title", "Roads: There is none here.");
+  await roads.click({ force: true });
+  await expect(map.locator(".notice")).toHaveText("Roads: There is none here.");
+  await take.click();
+  await expect(map).toHaveCount(0);
+  await expect(page.locator("#name")).toHaveValue("Map");
+  expect(errors).toEqual([]);
+});
+
+const GPX = `<gpx><trk><name>Round the lake</name><trkseg>${[
+  [50, 10],
+  [50.02, 10.03],
+  [50.01, 10.05],
+]
+  .map(([lat, lon]) => `<trkpt lat="${lat}" lon="${lon}"/>`)
+  .join("")}</trkseg></trk></gpx>`;
+
+test("a route, the sea floor and what is left out are kept with the map", async ({ page }) => {
+  const { errors } = await open(page);
+  const { map, take } = await openMap(page);
+  const pick = async (name: string, text: string) => {
+    const chooser = page.waitForEvent("filechooser");
+    await map.getByRole("button", { name: "Route from a GPX file…" }).click();
+    await (await chooser).setFiles({ name, mimeType: "", buffer: Buffer.from(text) });
+  };
+  await pick("empty.gpx", "<gpx/>");
+  await expect(map.locator(".notice")).toHaveText("There is no route in this file.");
+  await pick("way.gpx", GPX);
+  await expect(map.getByRole("button", { name: "Remove the route" })).toBeVisible();
+  await map.getByRole("button", { name: "Buildings" }).click();
+  await map.getByRole("button", { name: "Sea floor" }).click();
+  await take.click();
+  await expect(map).toHaveCount(0);
+  await idle(page);
+  await expect(page.locator("#name")).toHaveValue("Round the lake");
+  await page.locator("[data-step=relief]").click();
+  const settings = page.locator("#settings");
+  await expect(settings).toContainText("Route");
+  await expect(settings).not.toContainText("Buildings");
+  await page.locator("#reset").click();
+  await expect(settings).toContainText("Route");
+  await openMap(page);
+  await expect(map.getByRole("button", { name: "Remove the route" })).toBeVisible();
+  await expect(map.getByRole("button", { name: "Buildings" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(map.getByRole("button", { name: "Sea floor" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await map.getByRole("button", { name: "Remove the route" }).click();
+  await expect(map.getByRole("button", { name: "Route from a GPX file…" })).toBeVisible();
+  expect(errors).toEqual([]);
 });

@@ -37,6 +37,23 @@ export const CHOICES = {
 
 export type Choice<K extends keyof typeof CHOICES> = (typeof CHOICES)[K][number];
 
+/** What of the world is printed; without a kind of thing there is land in its place. */
+export interface MapShow {
+  green: boolean;
+  /** Ice, too. */
+  water: boolean;
+  roads: boolean;
+  buildings: boolean;
+  /** The bottom of the sea instead of its level. */
+  sea: boolean;
+}
+export const MAP_SHOW: MapShow = {
+  ...{ green: true, water: true, roads: true, buildings: true },
+  sea: false,
+};
+/** The most points of a route that are kept. */
+export const ROUTE_POINTS = 4000;
+
 /** The piece of the world that the picture is, if it is one. */
 export interface MapOrigin {
   /** Its middle and its width as shares of the world, and its height as a share of its width. */
@@ -48,6 +65,9 @@ export interface MapOrigin {
   rise: number;
   /** How far water is let in, as a share of the depth. */
   sunk: number;
+  show: MapShow;
+  /** The stretches of a route, x and y in turn as shares of the world. */
+  route: number[][];
 }
 
 export interface Design {
@@ -66,6 +86,8 @@ export interface Design {
   detail: number;
   smooth: number;
   curve: number;
+  /** Level steps from the lowest to the highest; 0 is none. */
+  steps: number;
   /** The first is the background. */
   layers: Layer[];
   // The object
@@ -141,6 +163,7 @@ export const DEFAULTS: Design = {
   detail: 0.45,
   smooth: 0.1,
   curve: 0,
+  steps: 0,
   layers: [plainLayer("Background")],
   width: 150,
   base: 2,
@@ -198,6 +221,7 @@ export const LIMITS = {
   detail: [0, 1.5],
   smooth: [0, 1],
   curve: [-2, 2],
+  steps: [0, 60],
   width: [20, 3000],
   base: [0.4, 20],
   corner: [0, 200],
@@ -254,6 +278,7 @@ export function readDesign(from: unknown): Design {
     } else if (typeof usual === "boolean") out[key] = typeof v === "boolean" ? v : usual;
   }
   out.printer = typeof given.printer === "string" ? given.printer.slice(0, 80) : DEFAULTS.printer;
+  let left = ROUTE_POINTS * 2;
   const m = isObject(given.map) ? given.map : undefined;
   out.map = m && {
     x: number(m.x, 0, 1, 0.5),
@@ -262,9 +287,30 @@ export function readDesign(from: unknown): Design {
     tall: number(m.tall, 0.01, 100, 0.75),
     rise: number(m.rise, 0, 1000, 0.05),
     sunk: number(m.sunk, 0, 1, 0.05),
+    show: Object.fromEntries(
+      Object.entries(MAP_SHOW).map(([key, usual]) => {
+        const v = isObject(m.show) ? m.show[key] : undefined;
+        return [key, typeof v === "boolean" ? v : usual];
+      }),
+    ),
+    route: (Array.isArray(m.route) ? m.route : []).flatMap((line: unknown) => {
+      if (!Array.isArray(line) || line.length < 4 || line.length % 2 !== 0) return [];
+      left -= line.length;
+      const good = line.every((v) => typeof v === "number" && v >= 0 && v <= 1);
+      return good && left >= 0 ? [line as number[]] : [];
+    }),
   };
   out.map ??= null;
-  const whole = ["frameFilament", "bodyFilament", "colours", "stack", "copies", "across", "down"];
+  const whole = [
+    "frameFilament",
+    "bodyFilament",
+    "colours",
+    "stack",
+    "copies",
+    "across",
+    "down",
+    "steps",
+  ];
   for (const key of whole) out[key] = Math.round(out[key] as number);
 
   const filaments = list(given.filaments)

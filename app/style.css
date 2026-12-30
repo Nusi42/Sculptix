@@ -1060,9 +1060,17 @@ kbd {
   min-height: 44px;
   padding-inline: 20px;
 }
+#map .formats button[aria-disabled="true"] {
+  opacity: 0.4;
+}
 #map .main[aria-disabled] {
   opacity: 0.6;
   cursor: progress;
+}
+@media (max-width: 900px) {
+  #map .foot {
+    flex-wrap: wrap;
+  }
 }
 @media (max-width: 760px), (max-height: 500px) {
   #map {
@@ -1092,10 +1100,13 @@ kbd {
 /* A phone held sideways: the map beside everything else. */
 @media (max-height: 500px) and (min-width: 600px) {
   #map[open] {
-    grid-template: auto 1fr auto / minmax(0, 1fr) 270px;
+    grid-template: auto 1fr auto / minmax(0, 1fr) 286px;
   }
   #map .sheet {
     grid-area: 1 / 1 / 4 / 2;
+  }
+  #map .formats {
+    gap: 4px;
   }
   #map .foot {
     flex-wrap: wrap;

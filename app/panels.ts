@@ -346,6 +346,11 @@ export function reliefPanel(a: Actions): HTMLElement {
         max: 1,
         blocked: fromColours,
       }),
+      setting("steps", t("Height steps"), 1, {
+        far: 20,
+        blocked: fromColours,
+        help: t("Makes level steps, as if glued from sheets. 0 makes none."),
+      }),
       rows.onOff(
         t("Turn inside out"),
         () => d().invert,

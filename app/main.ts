@@ -31,7 +31,7 @@ import { Inset } from "../kit/ui/inset.ts";
 import * as page from "../kit/ui/page.ts";
 import { Effect } from "./effect.ts";
 import { askMap, credits } from "./map.ts";
-import { labelsOf, partOf, WATER } from "../engine/map.ts";
+import { labelsOf, partOf, ROUTE, routeIn, WATER, type Route } from "../engine/map.ts";
 import { Rulers } from "./rulers.ts";
 import { gramsOf, instructions, pieceName } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
@@ -661,6 +661,7 @@ async function openPixels(
       squash: DEFAULTS.squash,
       detail: DEFAULTS.detail,
       smooth: DEFAULTS.smooth,
+      steps: DEFAULTS.steps,
       curve: DEFAULTS.curve,
       map: null,
       shape: now.shape === "subject" ? "rectangle" : now.shape,
@@ -708,6 +709,12 @@ async function openAny(file: File): Promise<void> {
       return;
     }
     const name = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || t("Relief");
+    if (/\.gpx$/i.test(file.name)) {
+      const route = file.size < 60e6 ? routeIn(await file.text()) : undefined;
+      if (route) act(() => openMap({ ...route, name: route.name || name }));
+      else toast(t("There is no route in this file."));
+      return;
+    }
     await openPixels(await readPicture(file), name);
     go("picture");
   } finally {
@@ -723,28 +730,49 @@ const depthOfMap = (m: MapOrigin, width: number, picture: Pixels): number =>
   Math.round(clamp((m.rise * width) / picture.width, ...LIMITS.depth) * 10) / 10;
 /** A layer for each kind of thing that is on a map. */
 function mapLayers(on: Uint8Array, sunk: number): { labels: Uint8Array; layers: Layer[] } {
-  const names = [t("Land"), t("Green"), t("Water"), t("Roads"), t("Buildings"), t("Ice")];
+  const names = [
+    t("Land"),
+    t("Green"),
+    t("Water"),
+    t("Roads"),
+    t("Buildings"),
+    t("Ice"),
+    t("Route"),
+  ];
   const used = names.flatMap((_, k) => (k === 0 || on.includes(k) ? [k] : []));
   return {
     labels: on.map((k) => used.indexOf(k)),
-    layers: used.map((k) => ({ ...plainLayer(names[k]), lift: k === WATER ? -sunk : 0 })),
+    layers: used.map((k) => ({
+      ...plainLayer(names[k]),
+      lift: k === WATER ? -sunk : k === ROUTE ? 1.5 * sunk : 0,
+    })),
   };
 }
 
 /** A piece of the map, true to scale. */
-async function openMap(): Promise<void> {
+async function openMap(gpx?: Route): Promise<void> {
   const { map: before } = design();
-  const chosen = await askMap(MAP_WIDE, before ? { name: work().name, map: before } : undefined);
+  const chosen = await askMap(
+    MAP_WIDE,
+    before ? { name: work().name, map: before } : undefined,
+    gpx,
+  );
   if (!chosen) return;
   const { name, piece } = chosen;
   const { map, picture, times } = piece;
   const { labels, layers } = mapLayers(piece.labels, map.sunk);
+  const from = step;
   await openPixels(picture, name, piece.depth, { ...MAP_LOOK, width: MAP_WIDE, map, layers });
   complete({ labels, design: { ...design(), depth: depthOfMap(map, MAP_WIDE, picture) } });
-  // In its colours it looks like the map that was chosen.
-  go("colours");
+  // In its colours it looks like the map that was chosen, unless somebody was quicker.
+  if (step === from) go("colours");
   if (Math.abs(times - 1) > 0.05)
-    toast(t("The heights are {0} times what they would be to scale.", times.toFixed(1)));
+    toast(
+      t(
+        "The heights are {0} times what they would be to scale.",
+        times.toFixed(times < 10 ? 1 : 0),
+      ),
+    );
 }
 
 async function openSample(): Promise<void> {
@@ -844,7 +872,7 @@ function smallPicture(): string {
 
 const actions: Actions = {
   openMap: () => {
-    act(openMap);
+    act(() => openMap());
   },
   openPicture: () => {
     act(async () => {

@@ -24,7 +24,17 @@ const COMPARED = new Set([
 /** and among them those whose step shows the picture and not the print. */
 const ALWAYS = new Set(["light", "contrast", "saturation"]);
 /** Those that move heights, */
-const CUT = new Set(["depth", "lean", "squash", "curve", "smooth", "lift", "strength", "round"]);
+const CUT = new Set([
+  "depth",
+  "lean",
+  "squash",
+  "curve",
+  "smooth",
+  "steps",
+  "lift",
+  "strength",
+  "round",
+]);
 /** and those that cannot be seen on the print at all. */
 const DRAWN: Record<string, (s: Design) => SVGSVGElement> = {
   play: ({ play }) => playDrawing(play),

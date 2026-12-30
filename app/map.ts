@@ -1,30 +1,36 @@
 // Choosing a piece of the map. Only this loads anything from elsewhere, and only once
 // somebody asks for it.
-import type { MapOrigin } from "../engine/design.ts";
+import { MAP_SHOW, type MapOrigin, type MapShow } from "../engine/design.ts";
 import {
   BUILDING,
   drawMap,
   GREEN,
   ICE,
   isGreen,
+  isSea,
   MAP_COLOURS,
   MAP_LAYERS,
   metresAcross,
   placeIn,
   readTile,
   ROAD,
+  ROUTE,
+  routeIn,
   spotOf,
   tilesFor,
+  viewOf,
   WATER,
   widthOf,
   type Feature,
   type MapPiece,
   type MapView,
+  type Route,
   type TileName,
   type VectorTile,
 } from "../engine/map.ts";
 import { grid, type Grid } from "../engine/raster.ts";
 import { button, h } from "../kit/ui/dom.ts";
+import { openFile } from "../kit/ui/files.ts";
 import { does, icon } from "./icons.ts";
 import { language, t } from "./lang.ts";
 
@@ -101,19 +107,31 @@ const heights = ({ z, x, y }: TileName): Promise<Grid> =>
     return out;
   });
 
+/** Tiles of the whole world hold every name in it and are large: few of them do. */
+const FAR = 0.2;
+const drawn = (v: MapView, most: number) => tilesFor(v, v.wide > FAR ? 2 : most, 14);
 /** The tiles for the print. */
-async function pieceOf(v: MapView, mm: number): Promise<MapPiece> {
+async function pieceOf(
+  v: MapView,
+  mm: number,
+  show: MapShow,
+  route: number[][],
+): Promise<MapPiece> {
   const names = tilesFor(v, 4, 14);
   const [tiles, high] = await Promise.all([
-    Promise.all(names.map(async (name) => ({ name, tile: await vectors(name) }))),
+    Promise.all(drawn(v, 4).map(async (name) => ({ name, tile: await vectors(name) }))),
     Promise.all(names.map(async (name) => ({ name, at: await heights(name) }))),
   ]);
-  return drawMap(v, { tiles, heights: high }, 1100, mm);
+  return drawMap(v, { tiles, heights: high }, 1100, mm, show, route);
 }
 
-const shades = new WeakMap<Grid, HTMLCanvasElement>();
+const [DRY, DEEP] = [
+  new WeakMap<Grid, HTMLCanvasElement>(),
+  new WeakMap<Grid, HTMLCanvasElement>(),
+];
 /** Light from the upper left on the heights of a tile, to lie over the map. */
-function shadeOf(high: Grid, { z, y }: TileName): HTMLCanvasElement | undefined {
+function shadeOf(high: Grid, { z, y }: TileName, sea: boolean): HTMLCanvasElement | undefined {
+  const shades = sea ? DEEP : DRY;
   const known = shades.get(high);
   if (known) return known;
   const { width, height, at } = high;
@@ -126,7 +144,7 @@ function shadeOf(high: Grid, { z, y }: TileName): HTMLCanvasElement | undefined 
   const out = to.createImageData(width, height);
   const h0 = (x: number, y: number) =>
     Math.max(
-      0,
+      sea ? -Infinity : 0,
       at[Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x))],
     );
   for (let j = 0; j < height; j++)
@@ -214,7 +232,7 @@ const FRAMES = [
   [0.75, "wide", () => t("Landscape format")],
   [4 / 3, "tall", () => t("Portrait format")],
 ] as const;
-const [NEAREST, FARTHEST] = [0.4 * KM, 0.5];
+const NEAREST = 0.4 * KM;
 const length = (m: number): string => {
   const [v, unit] = m < 1000 ? [m, "m"] : [m / 1000, "km"];
   return `${new Intl.NumberFormat(language, { maximumSignificantDigits: v < 100 ? 2 : 3 }).format(v)} ${unit}`;
@@ -226,7 +244,14 @@ interface Tiles {
 }
 
 /** Draws what lies around the frame; `each` is the world's share of a point. */
-function paintMap(to: CanvasRenderingContext2D, v: MapView, have: Tiles, dense: number): void {
+function paintMap(
+  to: CanvasRenderingContext2D,
+  v: MapView,
+  have: Tiles,
+  dense: number,
+  show: MapShow,
+  route: readonly number[][],
+): void {
   const { width: w, height: high } = to.canvas;
   const each = v.wide / w;
   const [x0, y0] = [v.x - v.wide / 2, v.y - (high * each) / 2];
@@ -235,8 +260,11 @@ function paintMap(to: CanvasRenderingContext2D, v: MapView, have: Tiles, dense: 
     const n = 2 ** one.z;
     return [((one.x + x) / n - x0) / each, ((one.y + y) / n - y0) / each];
   };
-  to.fillStyle = MAP_COLOURS[0];
+  // Beyond the poles there is nothing.
+  to.fillStyle = "#3a3e45";
   to.fillRect(0, 0, w, high);
+  to.fillStyle = MAP_COLOURS[0];
+  to.fillRect(0, -y0 / each, w, 1 / each);
   const path = (one: TileName, lines: readonly Float32Array[]) => {
     to.beginPath();
     for (const l of lines)
@@ -259,22 +287,30 @@ function paintMap(to: CanvasRenderingContext2D, v: MapView, have: Tiles, dense: 
     });
   };
   for (const layer of ["landcover", "landuse"])
-    areas(layer, (f) => (isGreen(layer, f) ? GREEN : f.is.class === "ice" ? ICE : undefined));
+    areas(layer, (f) => {
+      if (isGreen(layer, f)) return show.green ? GREEN : undefined;
+      return show.water && f.is.class === "ice" ? ICE : undefined;
+    });
+  const water = () => {
+    if (show.water) areas("water", (f) => (f.is.brunnel === "tunnel" ? undefined : WATER));
+  };
+  // The bottom of the sea is seen through it.
+  if (show.sea) water();
   for (const { name, at } of have.heights) {
-    const shade = shadeOf(at, name);
+    const shade = shadeOf(at, name, show.sea);
     const [x, y] = place(name, 0, 0);
     const [right, below] = place(name, 1, 1);
     // Whole points, or a line would be left between the tiles.
     const [a, b] = [Math.round(x), Math.round(y)];
     if (shade) to.drawImage(shade, a, b, Math.round(right) - a, Math.round(below) - b);
   }
-  areas("water", (f) => (f.is.brunnel === "tunnel" ? undefined : WATER));
-  for (const [layer, c] of [
-    ["waterway", WATER],
-    ["transportation", ROAD],
+  if (!show.sea) water();
+  for (const [layer, c, shown] of [
+    ["waterway", WATER, show.water],
+    ["transportation", ROAD, show.roads],
   ] as const)
     all(layer, (f, one) => {
-      const wide = widthOf(layer, f);
+      const wide = shown && widthOf(layer, f);
       if (!wide) return;
       to.strokeStyle = MAP_COLOURS[c];
       to.lineWidth = Math.max(wide.wide * metre, (wide.main ? 1.5 : 0.6) * dense);
@@ -282,7 +318,24 @@ function paintMap(to: CanvasRenderingContext2D, v: MapView, have: Tiles, dense: 
       path(one, f.lines);
       to.stroke();
     });
-  areas("building", () => BUILDING);
+  if (show.buildings) areas("building", () => BUILDING);
+  to.beginPath();
+  for (const l of route)
+    for (const turn of [-1, 0, 1])
+      for (let i = 0; i < l.length; i += 2) {
+        const [x, y] = [(l[i] + turn - x0) / each, (l[i + 1] - y0) / each];
+        if (i === 0) to.moveTo(x, y);
+        else to.lineTo(x, y);
+      }
+  to.lineJoin = "round";
+  for (const [colour, wide] of [
+    ["#ffffff", 6.5],
+    [MAP_COLOURS[ROUTE], 3.5],
+  ] as const) {
+    to.strokeStyle = colour;
+    to.lineWidth = wide * dense;
+    to.stroke();
+  }
 
   // Names, the important ones first, and none over another.
   const names: {
@@ -364,6 +417,7 @@ export interface ChosenMap {
 export function askMap(
   mm: number,
   last?: { name: string; map: MapOrigin },
+  gpx?: Route,
 ): Promise<ChosenMap | undefined> {
   const canvas = h("canvas", { tabindex: 0, role: "application", "aria-label": t("Map") });
   const field = h("input", {
@@ -385,6 +439,8 @@ export function askMap(
   };
   /** The place that gave the name; far from it, the name is no longer right. */
   let home = { x: v.x, y: v.y };
+  const show: MapShow = { ...(last?.map.show ?? MAP_SHOW) };
+  let route: number[][] = last?.map.route ?? [];
   let making = false;
   let closed = false;
 
@@ -424,7 +480,7 @@ export function askMap(
       if (canvas.width !== w || canvas.height !== high)
         Object.assign(canvas, { width: w, height: high });
       const to = canvas.getContext("2d");
-      if (to) paintMap(to, seen(), have, dense);
+      if (to) paintMap(to, seen(), have, dense, show, route);
       const f = framed();
       Object.assign(frame.style, { width: `${f.w}px`, height: `${f.h}px` });
       const m = metresAcross(v);
@@ -439,22 +495,33 @@ export function askMap(
   async function draw(): Promise<void> {
     const turn = ++asked;
     paint();
-    const names = tilesFor(seen(), 3, 14);
-    const same = (a: TileName, b: TileName) => a.z === b.z && a.x === b.x && a.y === b.y;
+    const names = tilesFor(seen(), v.wide > FAR ? 6 : 3, 14);
+    const drawings = drawn(seen(), 3);
     const failed: unknown[] = [];
-    // What was drawn before stays until the new is there.
+    // What was drawn before stays until the new is there; at a new place there is nothing yet,
+    // and each tile shows as it comes.
+    const s = seen();
+    const empty = !have.tiles.some(({ name: { z, x, y } }) => {
+      const n = 2 ** z;
+      return (
+        Math.abs((x + 0.5) / n - s.x) < (s.wide + 1 / n) / 2 &&
+        Math.abs((y + 0.5) / n - s.y) < (s.wide * s.tall + 1 / n) / 2
+      );
+    });
     const fresh: Tiles = { tiles: [], heights: [] };
     const done = () => {
       if (turn !== asked) return;
       have.tiles = fresh.tiles;
       have.heights = fresh.heights;
+      offer();
       paint();
     };
     bar.classList.add("on");
     await Promise.all([
-      ...names.map(async (one) => {
+      ...drawings.map(async (one) => {
         try {
           fresh.tiles.push({ name: one, tile: await vectors(one) });
+          if (empty) done();
         } catch (e) {
           failed.push(e);
         }
@@ -462,6 +529,7 @@ export function askMap(
       ...names.map(async (one) => {
         try {
           fresh.heights.push({ name: one, at: await heights(one) });
+          if (empty) done();
         } catch (e) {
           failed.push(e);
         }
@@ -469,8 +537,7 @@ export function askMap(
     ]);
     if (turn !== asked) return;
     bar.classList.remove("on");
-    if (fresh.tiles.length > 0 || !have.tiles.some(({ name: n }) => names.some((o) => same(n, o))))
-      done();
+    if (fresh.tiles.length > 0 || empty) done();
     if (failed.length > 0) unreachable(() => void draw());
     else say("");
   }
@@ -485,13 +552,17 @@ export function askMap(
     );
   };
 
+  /** All the world, once around and from pole to pole. */
+  const farthest = () => Math.min(1, 1 / v.tall);
   let later = 0;
   const look = (next: Partial<MapView>, at = 0) => {
     if (making) return;
     v = { ...v, ...next };
-    v.wide = Math.min(FARTHEST, Math.max(NEAREST, v.wide));
+    v.wide = Math.min(farthest(), Math.max(NEAREST, v.wide));
     v.x -= Math.floor(v.x);
-    v.y = Math.min(0.97, Math.max(0.03, v.y));
+    // The frame stays between the poles.
+    const half = (v.wide * v.tall) / 2;
+    v.y = Math.min(1 - half, Math.max(half, v.y));
     paint();
     clearTimeout(later);
     later = window.setTimeout(() => void draw(), at);
@@ -502,7 +573,7 @@ export function askMap(
     const [cx, cy] = e
       ? [e.clientX - box.x - box.width / 2, e.clientY - box.y - box.height / 2]
       : [0, 0];
-    const wide = Math.min(FARTHEST, Math.max(NEAREST, v.wide * by));
+    const wide = Math.min(farthest(), Math.max(NEAREST, v.wide * by));
     const less = (v.wide - wide) / framed().w;
     look({ wide, x: v.x + cx * less, y: v.y + cy * less }, 120);
   };
@@ -684,10 +755,82 @@ export function askMap(
     });
     return { tall, b };
   });
+  // ---- What is printed
+  const kinds = (
+    [
+      ["green", "tree", t("Green")],
+      ["water", "water", t("Water")],
+      ["roads", "road", t("Roads")],
+      ["buildings", "town", t("Buildings")],
+      ["sea", "seafloor", t("Sea floor")],
+    ] as const
+  ).map(([kind, glyph, called]) => {
+    const b = does(glyph, called, () => {
+      if (making) return;
+      if (b.ariaDisabled === "true") {
+        say(`${called}: ${t("There is none here.")}`);
+        return;
+      }
+      show[kind] = !show[kind];
+      offer();
+      paint();
+    });
+    return { kind, called, b };
+  });
+  /** What there is none of cannot be chosen, but stays as it was for the next place. */
+  function offer(): void {
+    const some = (layer: string, is: (f: Feature) => boolean) =>
+      have.tiles.some(({ tile }) => (tile[layer] ?? []).some(is));
+    // The print is made of finer tiles than what is seen here; these begin with such things.
+    const finest = drawn(v, 4)[0].z;
+    const there: Record<keyof MapShow, boolean> = {
+      green: finest >= 7,
+      water:
+        some("water", () => true) ||
+        some("waterway", () => true) ||
+        some("landcover", (f) => f.is.class === "ice"),
+      roads: finest >= 5,
+      buildings: finest >= 13,
+      sea: some("water", isSea),
+    };
+    for (const { kind, called, b } of kinds) {
+      const here = have.tiles.length === 0 || there[kind];
+      b.ariaPressed = String(show[kind] && here);
+      b.ariaDisabled = String(!here);
+      b.title = here ? called : `${called}: ${t("There is none here.")}`;
+    }
+  }
+  const way = does("route", t("Route from a GPX file…"), () => {
+    if (making) return;
+    if (route.length > 0) {
+      route = [];
+      press();
+      paint();
+      return;
+    }
+    // Android knows no GPX files and would grey them out.
+    void openFile("").then(async (file) => {
+      if (!file || closed) return;
+      const found = file.size < 60e6 ? routeIn(await file.text()) : undefined;
+      if (found) follow(found, file.name.replace(/\.[^.]+$/, ""));
+      else say(t("There is no route in this file."), undefined, "warning");
+    });
+  });
+  const follow = (found: Route, called: string) => {
+    route = found.lines;
+    press();
+    const { x, y, wide } = viewOf(route, v.tall);
+    goTo({ x, y }, wide, found.name || called || t("Route"));
+  };
   const press = () => {
+    const name = route.length > 0 ? t("Remove the route") : t("Route from a GPX file…");
+    way.setAttribute("aria-label", name);
+    way.title = name;
+    way.ariaPressed = String(route.length > 0);
     for (const { tall, b } of formats) b.setAttribute("aria-pressed", String(tall === v.tall));
   };
   press();
+  offer();
 
   const dialog = h("dialog", { id: "map", "aria-label": t("Map") });
   return new Promise((done) => {
@@ -701,7 +844,7 @@ export function askMap(
       say("");
       bar.classList.add("on");
       try {
-        const piece = await pieceOf(v, mm);
+        const piece = await pieceOf(v, mm, show, route);
         const strayed = Math.hypot(v.x - home.x, v.y - home.y) > v.wide;
         out = { name: strayed ? t("Map") : name, piece };
         if (!closed) dialog.close();
@@ -760,6 +903,12 @@ export function askMap(
           ...formats.map((f) => f.b),
         ),
         size,
+        h(
+          "div",
+          { class: "formats", role: "group", "aria-label": t("What is printed") },
+          ...kinds.map((k) => k.b),
+          way,
+        ),
         take,
       ),
     );
@@ -786,5 +935,6 @@ export function askMap(
     // On a phone the keyboard would cover the map at once.
     if (matchMedia("(pointer: coarse)").matches) canvas.focus();
     resized.observe(canvas);
+    if (gpx) follow(gpx, "");
   });
 }

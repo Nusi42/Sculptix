@@ -35,11 +35,18 @@ the height in mm. A picture has at most 1600 points on its longer side.
   picture shows them in plain colours, from which a reset finds the layers again.
 - Roads are as wide as they are, but main ones at least 0.9 mm on a print of the first size, and small
   ones are left out where they would be much thinner.
-- Water is levelled, as the measurements have steps, and lies 0.6 mm lower. The sea has no depth.
+- Water is levelled, as the measurements have steps, and lies 0.6 mm lower. The sea is at 0 or, with "Sea
+  floor", as deep as measured; how deep lakes are is not in the data. Land beside the sea never lies under it.
+- What is left out leaves land behind. Ice goes with the water.
+- A route from a GPX file is thinned to 4000 points at most (Douglas-Peucker), is 1.4 mm wide and lies 0.9 mm
+  higher. It is kept in the project and sent nowhere, but the map around it is asked for.
 - Each building stands on the mean height of its own ground and has a level roof. Tiles hold many
   buildings as one feature, so each outer outline with its holes counts by itself.
-- Heights are to scale if that makes 8 to 40 mm. Flatter land is made up to 5 times higher, higher
-  mountains lower, and the page says how much.
+- Heights are to scale if that makes 8 to 40 mm. Flatter land is made up to 5 times higher, and
+  more from 50 km across, as a continent is flat to scale: `5 · (km / 50)^0.7` times at most. Higher
+  mountains are made lower, and the page says how much.
+- Web maps (Mercator) show land the larger, the nearer it is to a pole. Beyond 85° there is nothing. The
+  size that is said holds for the middle.
 
 Heights that were measured are not smoothed along the edges of the picture as guessed ones are, and
 "Lean back", "Even out", "Fine detail" and "Smooth" begin at 0. The design keeps where the piece is from

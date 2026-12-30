@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULTS, readDesign } from "./design.ts";
+import { DEFAULTS, MAP_SHOW, readDesign, ROUTE_POINTS } from "./design.ts";
 import {
   BUILDING,
   drawMap,
@@ -13,8 +13,11 @@ import {
   placeIn,
   readTile,
   ROAD,
+  ROUTE,
+  routeIn,
   spotOf,
   tilesFor,
+  viewOf,
   WATER,
   type MapSource,
   type MapView,
@@ -226,4 +229,111 @@ test("places are understood however they are written", () => {
     "https://maps.app.goo.gl/abc",
   ])
     assert.equal(placeIn(no), undefined, no);
+});
+
+test("the sea keeps its bottom if that is wanted, and land beside it stays dry", () => {
+  const water = [{ kind: 3, is: { class: "ocean" }, lines: [square(0, 0, 2048)] }];
+  let i = 0;
+  const ground = () => (i++ % 64 < 40 ? -400 : 100);
+  const make = (sea: boolean) => {
+    i = 0;
+    const piece = drawMap(VIEW, from({ water }, ground), 256, 180, { ...MAP_SHOW, sea });
+    const metres = (piece.map.rise * 180) / 256 / piece.times / (180 / metresAcross(VIEW));
+    return (x: number, y: number) => piece.depth.at[at(x, y)] * metres;
+  };
+  const [level, deep] = [make(false), make(true)];
+  assert.ok(Math.abs(level(3500, 500) - level(500, 500) - 100) < 1);
+  assert.ok(Math.abs(level(500, 500) - level(1500, 1500)) < 1e-3);
+  assert.ok(Math.abs(deep(3500, 500) - deep(500, 500) - 500) < 1);
+  // Measured under water, but land on the map.
+  assert.ok(Math.abs(deep(2100, 500) - deep(500, 500) - 400) < 1);
+});
+
+test("what is not wanted leaves land behind", () => {
+  const layers = {
+    landcover: [
+      { kind: 3, is: { class: "wood" }, lines: [square(0, 0, 900)] },
+      { kind: 3, is: { class: "ice" }, lines: [square(1000, 0, 900)] },
+    ],
+    water: [{ kind: 3, is: { class: "lake" }, lines: [square(2000, 0, 900)] }],
+    building: [{ kind: 3, is: { render_height: 40 }, lines: [square(3000, 0, 900)] }],
+  };
+  const none = { green: false, water: false, roads: false, buildings: false, sea: false };
+  const bare = drawMap(VIEW, from(layers), 256, 180, none);
+  assert.deepEqual([...new Set(bare.labels)], [LAND]);
+  assert.ok(Math.max(...bare.depth.at) - Math.min(...bare.depth.at) < 1e-3);
+  const green = drawMap(VIEW, from(layers), 256, 180, { ...none, green: true });
+  assert.deepEqual(new Set(green.labels), new Set([LAND, GREEN]));
+});
+
+test("the whole world can be felt", () => {
+  const all = { x: 0.5, y: 0.5, wide: 1, tall: 1 };
+  let i = 0;
+  const heights = [
+    {
+      name: { z: 0, x: 0, y: 0 },
+      at: grid(
+        64,
+        64,
+        new Float32Array(4096).map(() => i++ % 6000),
+      ),
+    },
+  ];
+  const { map, times } = drawMap(all, { tiles: [], heights }, 256, 180);
+  assert.ok((map.rise * 180) / 256 > 8);
+  assert.ok(times > 100);
+});
+
+const gpx = (points: readonly (readonly [number, number])[], head = "") =>
+  `<?xml version="1.0"?><gpx>${head}<wpt lat="1" lon="1"/><trk><trkseg>${points
+    .map(([lat, lon]) => `<trkpt lon='${lon}' lat='${lat}'><ele>3</ele></trkpt>`)
+    .join("\n")}</trkseg></trk></gpx>`;
+
+test("a route is read from its file, however long, and nothing else is one", () => {
+  const long = Array.from({ length: 60_000 }, (_, i) => {
+    const a = i / 900;
+    return [47 + 0.1 * Math.sin(a) + 1e-4 * Math.sin(i), 11 + i / 60_000] as const;
+  });
+  const found = routeIn(gpx(long, "<metadata><name>Up &amp; down</name></metadata>"));
+  assert.ok(found);
+  assert.equal(found.name, "Up & down");
+  assert.equal(found.lines.length, 1);
+  assert.ok(found.lines[0].length / 2 <= ROUTE_POINTS && found.lines[0].length > 200);
+  const [start, end] = [spotOf(11, 47), spotOf(long[59_999][1], long[59_999][0])];
+  assert.ok(Math.hypot(found.lines[0][0] - start.x, found.lines[0][1] - start.y) < 1e-6);
+  assert.ok(Math.abs((found.lines[0].at(-1) ?? 0) - end.y) < 1e-6);
+  const v = viewOf(found.lines, 0.75);
+  for (const line of found.lines)
+    for (let i = 0; i < line.length; i += 2) {
+      assert.ok(Math.abs(line[i] - v.x) < v.wide / 2);
+      assert.ok(Math.abs(line[i + 1] - v.y) < (v.wide * v.tall) / 2);
+    }
+  for (const no of [
+    "",
+    "<gpx><wpt lat='1' lon='2'/></gpx>",
+    gpx([[1, 2]]),
+    gpx([
+      [99, 2],
+      [98, 3],
+    ]),
+  ])
+    assert.equal(routeIn(no), undefined, no);
+});
+
+test("a route is a layer of its own that is found again in the picture and in a file", () => {
+  const { x, y, wide } = VIEW;
+  const route = [[x - wide / 4, y, x + wide / 4, y]];
+  const piece = drawMap(VIEW, from({}), 256, 180, MAP_SHOW, route);
+  assert.equal(piece.labels[at(2048, 2048)], ROUTE);
+  assert.equal(piece.labels[at(200, 2048)], LAND);
+  assert.deepEqual(labelsOf(piece.picture), piece.labels);
+  const read = readDesign(JSON.parse(JSON.stringify({ map: piece.map })));
+  assert.deepEqual(read.map, piece.map);
+  const broken = {
+    ...piece.map,
+    show: { green: 3 },
+    route: [[1, 2], ["a", 1, 1, 1], [0, 0, 0, 5], 7],
+  };
+  assert.deepEqual(readDesign({ map: broken }).map?.route, []);
+  assert.deepEqual(readDesign({ map: broken }).map?.show, MAP_SHOW);
 });

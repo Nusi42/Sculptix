@@ -53,7 +53,9 @@ programs; `?` lists them.
 ### Or take a piece of the world
 
 Choose a town or a mountain on the map. Land, water, roads, houses and ice become layers in
-their own colours, with measured heights, and the houses as high as the map knows them. Everything else works as with a picture.
+their own colours, with measured heights, and the houses as high as the map knows them. From one street to the
+whole world, with the sea level or down to its floor. Leave out what you do not want, or lay your own hike over
+it. Everything else works as with a picture.
 
 ### Sculpt
 
@@ -99,6 +101,9 @@ possible, or every part on its own; every plate is a file.
   - evens out the gaps between things, so that the few millimetres go where they count
   - fine detail from the picture: fur, hair, bark, wrinkles
 - **Maps** of any place, by its name, its coordinates or the address of a web map, from [OpenStreetMap](https://www.openstreetmap.org/copyright)
+  - buildings, roads, green and water as you like, the sea level or with its floor
+  - your own route from a GPX file, which is read on your device
+- **Height steps** for any relief, as if glued from sheets
 - **Selections**: rectangle, oval, lasso, by a click with the AI, by colour, by depth, or painted; up to 24 layers, also split by depth in one step
 - **Brushes** for raising, lowering, smoothing, flattening, sharpening and restoring, that can keep to the
   selection or work on both sides alike, and 40 steps of undo

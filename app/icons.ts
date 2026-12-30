@@ -74,6 +74,11 @@ export const { icon, does } = iconSet({
   road: { d: "M8 3L4 21M16 3l4 18M12 4v3M12 11v3M12 18v3" },
   town: { d: "M3 21V11h7v10M10 21V4h8v17M2 21h20M13 8h2M13 12h2M13 16h2M6 15h1" },
   house: { d: "M3 12L12 4l9 8M6 10v10h12V10M10 20v-6h4v6" },
+  tree: { d: "M12 3a5 5 0 0 0-4 8 4 4 0 0 0 1 6h6a4 4 0 0 0 1-6 5 5 0 0 0-4-8ZM12 11v10" },
+  seafloor: { d: "M2 6c3-3 6 3 10 0s7 3 10 0M2 12c4 0 4 7 8 7s4-4 7-4 3 3 5 3" },
+  route: {
+    d: "M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 19h7a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h7",
+  },
   square: { d: "M5 5h14v14H5Z" },
   wide: { d: "M3 6.500h18v11H3Z" },
   tall: { d: "M6.500 3h11v18h-11Z" },
