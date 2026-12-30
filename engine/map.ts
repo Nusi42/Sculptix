@@ -27,9 +27,8 @@ export const latitudeOf = (y: number): number => Math.atan(Math.sinh((0.5 - y) *
 export const metresAcross = (v: MapView): number =>
   (v.wide * AROUND) / stretchAt(v.projection ?? "web", v.y);
 export const isWhole = (v: MapView): boolean =>
-  v.projection !== undefined &&
-  v.projection !== "web" &&
-  v.wide >= extentOf(v.projection).wide * 0.999;
+  v.wide >= extentOf(v.projection ?? "web").wide * 0.999 &&
+  v.wide * v.tall >= extentOf(v.projection ?? "web").high * 0.999;
 
 /** The part of the web's map that has all that a view shows. */
 export function coverOf(v: MapView): MapView {

@@ -596,13 +596,9 @@ export function askMap(
       v.wide = long / metresAcross({ ...v, wide: 1 });
     }
     const all = extentOf(want);
-    if (want === "web") {
-      v.tall = format;
-      v.wide = Math.min(1, 1 / format, Math.max(NEAREST, v.wide));
-    } else {
-      v.wide = laid === "ball" ? all.wide : Math.min(all.wide, v.wide);
-      v.tall = isWhole(v) ? all.high / all.wide : Math.min(format, all.high / v.wide);
-    }
+    v.wide = laid === "ball" ? all.wide : Math.min(all.wide, Math.max(NEAREST, v.wide));
+    // From farthest away all of the world is in the frame, whatever format was chosen.
+    v.tall = v.wide >= all.wide * 0.999 ? all.high / all.wide : Math.min(format, all.high / v.wide);
     v.x -= Math.floor(v.x);
     v.y = held(want, v.y, v.wide * v.tall);
   }
@@ -775,9 +771,8 @@ export function askMap(
     const [cx, cy] = e
       ? [e.clientX - box.x - box.width / 2, e.clientY - box.y - box.height / 2]
       : [0, 0];
-    const p = v.projection ?? "web";
-    const most = p === "web" ? Math.min(1, 1 / format) : extentOf(p).wide;
-    const wide = Math.min(most, Math.max(p === "web" ? NEAREST : 0, v.wide * by));
+    const most = extentOf(v.projection ?? "web").wide;
+    const wide = Math.min(most, Math.max(NEAREST, v.wide * by));
     const less = (v.wide - wide) / framed().w;
     look({ wide, by: [cx * less, cy * less] }, 120);
   };
@@ -980,7 +975,7 @@ export function askMap(
       // From near by nothing would change: whoever wants a globe wants all of it.
       const all = isWhole(v) || (way !== "web" && metresAcross(v) < BROAD);
       laid = way;
-      if (all && way !== "web") {
+      if (all) {
         const projection = way === "ball" ? "globe" : way;
         v = { ...v, projection, wide: extentOf(projection).wide };
       }

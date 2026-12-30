@@ -1001,3 +1001,122 @@ test("the website loads the AI from beside the page and asks nobody else", async
     server.close();
   }
 });
+
+const PARTS = 3;
+for (const [name, viewport, part] of [0, 1, 2].flatMap(
+  (nth) =>
+    [
+      ["phone", { width: 360, height: 740 }, nth],
+      ["computer", { width: 1024, height: 768 }, nth],
+    ] as const,
+))
+  test(`nothing moves while a print is made, in any language, on a ${name}: ${part + 1} of ${PARTS}`, async ({
+    browser,
+  }) => {
+    test.setTimeout(90_000);
+    const context = await browser.newContext({ viewport });
+    const page = await context.newPage();
+    await page.goto(LIGHT);
+    const all = await page
+      .locator("#language option")
+      .evaluateAll((o) => o.map((e) => (e as HTMLOptionElement).value));
+    expect(all.length).toBeGreaterThan(21);
+    for (const language of all.filter((_, i) => i % PARTS === part)) {
+      await page.evaluate((l) => {
+        localStorage.setItem("Sculptix.language", l);
+      }, language);
+      await page.reload();
+      await expect(page.locator("#steps button").first()).toBeVisible();
+      await page.locator("[data-step=object]").click();
+      // Every place a control has had while it is worked on, and whether the text stays in its own.
+      const seen = await page.evaluate(async () => {
+        const places = new Map<Element, Set<string>>();
+        const over: string[] = [];
+        let busy = 0;
+        const from = performance.now();
+        while (performance.now() - from < 20_000) {
+          for (const e of document.querySelectorAll("header button, #status :is(button, select)")) {
+            const { x, y, width, height } = e.getBoundingClientRect();
+            const was = places.get(e) ?? new Set();
+            places.set(e, was.add([x, y, width, height].map(Math.round).join(" ")));
+          }
+          const clock = document.querySelector("#busy .clock");
+          const next = document.querySelector("#corner");
+          const said = document.querySelector("#busy [role]");
+          const box = document.querySelector("#busy")?.getBoundingClientRect();
+          if (document.body.hasAttribute("data-busy") && clock && next && said && box) {
+            busy++;
+            // As long as it may ever get.
+            clock.textContent = "888 s";
+            const b = next.getBoundingClientRect();
+            if (box.left < b.right && b.left < box.right) over.push(`${box.right} ${b.left}`);
+            if (
+              said.scrollHeight > said.clientHeight + 1 ||
+              said.scrollWidth > said.clientWidth + 1
+            )
+              over.push(said.textContent);
+          } else if (busy > 0) break;
+          await new Promise(requestAnimationFrame);
+        }
+        return {
+          busy,
+          over,
+          moved: [...places.values()].filter((p) => p.size > 1).map((p) => [...p]),
+        };
+      });
+      expect(seen.busy, language).toBeGreaterThan(0);
+      expect(seen.over, language).toEqual([]);
+      expect(seen.moved, language).toEqual([]);
+    }
+    await context.close();
+  });
+
+test("on a phone the settings fold away and take the size they are dragged to", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    ...{ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
+  });
+  const page = await context.newPage();
+  await open(page);
+  const fold = page.locator("#fold");
+  const high = async () => (await page.locator("#stage").boundingBox())?.height ?? 0;
+  const before = await high();
+  await fold.tap();
+  await expect(page.locator("#settings")).toBeHidden();
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  expect(await high()).toBeGreaterThan(before * 1.5);
+  // Who asks for a step wants its settings.
+  await page.locator("[data-step=object]").tap();
+  await expect(page.locator("#settings")).toBeVisible();
+  const drag = async (by: number) => {
+    const box = await fold.boundingBox();
+    if (!box) throw new Error("not shown");
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + by, { steps: 5 });
+    await page.mouse.up();
+    return y + by;
+  };
+  const start = await high();
+  const at = await drag(120);
+  expect(Math.abs((await high()) - start - 120)).toBeLessThan(4);
+  const now = await fold.boundingBox();
+  expect(Math.abs((now?.y ?? 0) + (now?.height ?? 0) / 2 - at)).toBeLessThan(4);
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
+  // All the way down folds it, and a tap brings back the size it had.
+  await drag(250);
+  await expect(page.locator("#settings")).toBeHidden();
+  await fold.tap();
+  expect(Math.abs((await high()) - start - 120)).toBeLessThan(80);
+  await page.setViewportSize({ width: 800, height: 360 });
+  const wide = async () => (await page.locator("#stage").boundingBox())?.width ?? 0;
+  const narrow = await wide();
+  await fold.tap();
+  expect(await wide()).toBeGreaterThan(narrow + 200);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(fold).toBeHidden();
+  await expect(page.locator("#settings")).toBeVisible();
+  await context.close();
+});

@@ -201,3 +201,8 @@ downloads them for the build, held to the sums in `scripts/models.json`:
 
 The program for the disk holds them as compressed text. The website loads them from its own
 folder `ai/` when they are first needed.
+
+## On a small screen
+
+The button below the view folds the settings away; dragged, it gives them another size. A tap on a step
+brings them back. What is being computed is said in the free corner of the view, so that no control moves for it.

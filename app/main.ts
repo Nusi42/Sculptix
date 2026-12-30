@@ -37,6 +37,7 @@ import { gramsOf, instructions, pieceName } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { Desk, Superseded } from "../kit/work/desk.ts";
 import EngineWorker from "./worker.ts?worker&inline";
+import { foldable } from "./fold.ts";
 import { changeLanguage, language, LANGUAGES, setDirection, t } from "./lang.ts";
 import ortLicence from "./licences/onnxruntime.txt?raw";
 import { messageOf } from "./message.ts";
@@ -92,7 +93,10 @@ const settings = find("settings");
 
 const toast = page.announcer(find("toast"), 6000);
 
-const busyLine = h("div", { id: "busy", role: "status", hidden: true });
+const busyLine = h("span", { role: "status", hidden: true });
+/** Apart from the text: it changes all the time, which nobody wants read out. */
+const clock = h("span", { class: "clock", "aria-hidden": "true" });
+const busyBox = h("div", { id: "busy" }, busyLine, clock);
 const beginJob = page.busyLine(busyLine, { after: 0 });
 let jobs = 0;
 const countJobs = (by: number) => {
@@ -345,7 +349,7 @@ const inset = new Inset({
 });
 // Who turns the object by hand looks at it as they like.
 stage.addEventListener("pointerdown", () => (turnedFrom = undefined), true);
-stage.append(inset.element);
+stage.append(inset.element, busyBox);
 
 let started = 0;
 async function makePrint(): Promise<void> {
@@ -355,20 +359,21 @@ async function makePrint(): Promise<void> {
     return;
   }
   started = performance.now();
-  const text = t("Making the parts…");
-  let done = busy(text);
+  const done = busy(t("Making the parts…"));
   // Large prints take a while, and it helps to see that something goes on.
-  const clock = setInterval(() => {
-    done();
-    done = busy(`${text} ${Math.round((performance.now() - started) / 1000)} s`);
-  }, 2000);
+  const own = started;
+  const tick = setInterval(() => {
+    // Another print may have begun, which counts for itself.
+    if (own === started) clock.textContent = `${Math.round((performance.now() - own) / 1000)} s`;
+  }, 1000);
   try {
     print = await printOf(sourceOf(w));
     printed = w;
     showScene();
     still(showFacts);
   } finally {
-    clearInterval(clock);
+    clearInterval(tick);
+    if (own === started) clock.textContent = "";
     done();
   }
 }
@@ -549,6 +554,7 @@ stage.append(
   h("div", { id: "corner" }, zoomBox, lamp),
 );
 type Kind = Format | "depth" | "instructions";
+const folding = foldable(document.querySelector("main") ?? document.body);
 const formats = h(
   "select",
   { id: "format", "aria-label": t("What to export") },
@@ -573,7 +579,7 @@ exportButton.append(h("span", {}, t("Export")));
 const brief = h("span", { id: "brief", class: "unit" });
 find("options-bar").append(tools.options, cutBox);
 find("tool-column").append(tools.bar);
-find("status").append(tools.hint, busyLine, brief, formats, exportButton);
+find("status").append(folding.button, tools.hint, brief, formats, exportButton);
 aimLamp(view.lamp.turn, view.lamp.tilt);
 
 function show(what: Shown): void {
@@ -1137,6 +1143,8 @@ const stepButtons = STEPS.map(([value, name], i) => {
   const b = button(
     h("b", {}, String(i + 1)),
     () => {
+      // Who asks for a step wants its settings.
+      folding.open();
       go(value);
     },
     { "data-step": value },

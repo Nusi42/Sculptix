@@ -370,6 +370,22 @@ test("the world is laid flat in several ways, which are kept with the map", asyn
   await expect(square).toHaveAttribute("aria-disabled", "true");
   await square.click({ force: true });
   await expect(map.locator(".notice")).toHaveText("The whole world is in the frame.");
+  // The web's map is square, whatever format was chosen before.
+  await ways.click();
+  await way("Mercator").click();
+  await expect(output).toContainText("180 × 180 mm");
+  await expect(output).toContainText("40,100 km × 40,100 km");
+  await map.getByRole("button", { name: "Zoom in" }).click();
+  for (const format of ["Landscape format", "Portrait format"]) {
+    await map.getByRole("button", { name: format }).click();
+    await expect(output).not.toContainText("180 × 180 mm");
+    await map.getByRole("button", { name: "Zoom out" }).click();
+    await expect(output).toContainText("40,100 km × 40,100 km");
+    await map.getByRole("button", { name: "Zoom in" }).click();
+  }
+  await ways.click();
+  await way("Globe").click();
+  for (let i = 0; i < 4; i++) await map.getByRole("button", { name: "Zoom out" }).click();
   // Nearer, a part of it; near enough, all look alike.
   await map.getByRole("button", { name: "Zoom in" }).click();
   await expect(square).toHaveAttribute("aria-disabled", "false");
