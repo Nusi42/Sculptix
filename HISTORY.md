@@ -1,6 +1,16 @@
 # Sculptix Release History
 DISCLAIMER: These release notes are AI generated and might contain incorrect statements.
 
+## v1.2.0 — 2026-12-30
+
+- **New: Printed pins hold the halves of a ball in place.** Three pins are printed along with the ball and grow with its size. The halves fit together in one way only. **Play in the joints** sets how loose the pins sit.
+- **New: Choose how a ball is joined.** Under Print, set **Joints** to printed pins, holes for bits of filament as before, or none, just glue. A lithophane ball has no such choice.
+- **Improved: The instructions say how to put a ball together.**
+- **Fixed: The instructions for a ball named its halves in English** in other languages. They now use your language.
+- **Fixed: The instructions for a ball told you to glue layers into pockets,** though a ball has no such pieces. That line is gone.
+
+🎬 "You complete me." — Jerry Maguire (1996)
+
 ## v1.1.1 — 2026-12-30
 
 - **Fixed: A slow or stalled connection could leave the website stuck on the browser's start page.** After your first visit it now opens at once from the copy your browser keeps. A newer version is fetched meanwhile and shows on your next visit.
