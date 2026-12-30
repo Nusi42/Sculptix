@@ -1,4 +1,5 @@
 // What to do at the printer, as a page to print or keep beside it.
+import { credits } from "./map.ts";
 import { DENSITY, isChanging, PER_METRE } from "../engine/filaments.ts";
 import type { Design } from "../engine/design.ts";
 import { layersIn, topOf } from "../engine/paint.ts";
@@ -224,6 +225,8 @@ export function instructions(name: string, s: Design, print: Print, picture: str
     ...(layersIn(built.size[2], s) > 0
       ? [h("p", {}, t("The object has about {0} layers.", layersIn(built.size[2], s)))]
       : []),
+    // Whoever shows a map has to say whose data it is.
+    ...(s.map ? [h("p", {}, t("Map"), ": ", credits())] : []),
   );
   const dir = document.documentElement.dir;
   const page = h(

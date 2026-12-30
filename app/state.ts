@@ -112,7 +112,13 @@ export function change(part: Partial<Work>, tag = "", quiet = false): void {
 }
 
 export const set = (part: Partial<Design>, tag = Object.keys(part).join()): void => {
-  change({ design: { ...design(), ...part } }, tag);
+  const s = design();
+  // A map made larger is made higher, too: it stays as steep as it was.
+  const depth =
+    s.map && part.width !== undefined && part.depth === undefined
+      ? { depth: Math.min(LIMITS.depth[1], (s.depth * part.width) / s.width) }
+      : {};
+  change({ design: { ...s, ...depth, ...part } }, tag);
 };
 
 export function setLayer(index: number, part: Partial<Layer>): void {

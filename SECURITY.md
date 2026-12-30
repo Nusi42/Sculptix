@@ -29,5 +29,9 @@ elsewhere: the projects (`kit/print/zip.ts`, `engine/project.ts`,
 error, never a crash or worse.
 
 Sculptix computes everything on your own computer, the AI too. Pictures and
-projects are never sent anywhere. The program for the disk loads nothing from the
-network; the website loads only its own AI files, from beside the page. Please test only on your own computer.
+projects are never sent anywhere. The program for the disk and the website load
+map data from the services the README names, but only after **Map…** is pressed. These see which part
+is looked at and what is searched for; `app/map.ts` asks them and `engine/map.ts` reads their tiles. The
+website also loads its own AI files, from beside the page. Nothing else is loaded.
+
+Please test only on your own computer, and not on the map's services.

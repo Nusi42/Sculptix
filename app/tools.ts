@@ -573,7 +573,8 @@ export class Tools {
       this.showDraft();
     };
     addEventListener("keydown", (e) => {
-      if (isWriting(e.target) || !this.canUse()) return;
+      // An open dialog has its own keys, Escape above all.
+      if (isWriting(e.target) || !this.canUse() || document.querySelector("dialog[open]")) return;
       // Some keyboards need the third level for brackets.
       const third = e.getModifierState("AltGraph");
       if (!third && (e.ctrlKey || e.metaKey || e.altKey)) return;

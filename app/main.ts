@@ -6,13 +6,14 @@ import ownLicence from "../LICENSE?raw";
 import { rgbOf } from "../kit/print/colour.ts";
 import { gathered, settled } from "../engine/build.ts";
 import { bedFor, layOut } from "../engine/plates.ts";
-import { DEFAULTS, type Design } from "../engine/design.ts";
+import { DEFAULTS, LIMITS, type Design, type Layer, type MapOrigin } from "../engine/design.ts";
 import { plain } from "../engine/filaments.ts";
 import type { Format } from "../engine/files.ts";
 import { outlineOf } from "../engine/outline.ts";
 import { layersIn, topOf } from "../engine/paint.ts";
 import {
   brightness,
+  clamp,
   rearranged,
   resize,
   sizeAfter,
@@ -29,6 +30,8 @@ import { button, h } from "../kit/ui/dom.ts";
 import { Inset } from "../kit/ui/inset.ts";
 import * as page from "../kit/ui/page.ts";
 import { Effect } from "./effect.ts";
+import { askMap, credits } from "./map.ts";
+import { labelsOf, partOf, WATER } from "../engine/map.ts";
 import { Rulers } from "./rulers.ts";
 import { gramsOf, instructions, pieceName } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
@@ -659,6 +662,7 @@ async function openPixels(
       detail: DEFAULTS.detail,
       smooth: DEFAULTS.smooth,
       curve: DEFAULTS.curve,
+      map: null,
       shape: now.shape === "subject" ? "rectangle" : now.shape,
       ...more,
     },
@@ -672,18 +676,28 @@ function resetAll(): void {
   const { filaments, layer, first, fineness, tower, printer, bedWidth, bedDepth } = s;
   chooseLayer(0);
   tools.select(undefined);
+  // A map begins with its layers and true to scale.
+  const { labels, layers } = s.map
+    ? mapLayers(labelsOf(w.picture), s.map.sunk)
+    : { labels: new Uint8Array(w.labels.length), layers: [plainLayer(t("Background"))] };
   change({
-    labels: new Uint8Array(w.labels.length),
+    labels,
     edit: new Float32Array(w.edit.length),
     design: {
       ...DEFAULTS,
-      layers: [plainLayer(t("Background"))],
+      ...(s.map && {
+        ...{ ...MAP_LOOK, map: s.map, width: MAP_WIDE },
+        depth: depthOfMap(s.map, MAP_WIDE, w.picture),
+      }),
+      layers,
       ...{ filaments, printer, bedWidth, bedDepth, layer, first, fineness, tower },
     },
   });
   view.fit();
   toast(t("Undo brings it back."));
 }
+
+const MAP_WIDE = 180;
 
 async function openAny(file: File): Promise<void> {
   const done = busy(t("Opening…"));
@@ -699,6 +713,38 @@ async function openAny(file: File): Promise<void> {
   } finally {
     done();
   }
+}
+
+const MAP_LOOK: Partial<Design> = {
+  ...{ source: "ai" as const, style: "areas" as const, shape: "rectangle" as const },
+  ...{ lean: 0, squash: 0, detail: 0, smooth: 0 },
+};
+const depthOfMap = (m: MapOrigin, width: number, picture: Pixels): number =>
+  Math.round(clamp((m.rise * width) / picture.width, ...LIMITS.depth) * 10) / 10;
+/** A layer for each kind of thing that is on a map. */
+function mapLayers(on: Uint8Array, sunk: number): { labels: Uint8Array; layers: Layer[] } {
+  const names = [t("Land"), t("Green"), t("Water"), t("Roads"), t("Buildings"), t("Ice")];
+  const used = names.flatMap((_, k) => (k === 0 || on.includes(k) ? [k] : []));
+  return {
+    labels: on.map((k) => used.indexOf(k)),
+    layers: used.map((k) => ({ ...plainLayer(names[k]), lift: k === WATER ? -sunk : 0 })),
+  };
+}
+
+/** A piece of the map, true to scale. */
+async function openMap(): Promise<void> {
+  const { map: before } = design();
+  const chosen = await askMap(MAP_WIDE, before ? { name: work().name, map: before } : undefined);
+  if (!chosen) return;
+  const { name, piece } = chosen;
+  const { map, picture, times } = piece;
+  const { labels, layers } = mapLayers(piece.labels, map.sunk);
+  await openPixels(picture, name, piece.depth, { ...MAP_LOOK, width: MAP_WIDE, map, layers });
+  complete({ labels, design: { ...design(), depth: depthOfMap(map, MAP_WIDE, picture) } });
+  // In its colours it looks like the map that was chosen.
+  go("colours");
+  if (Math.abs(times - 1) > 0.05)
+    toast(t("The heights are {0} times what they would be to scale.", times.toFixed(1)));
 }
 
 async function openSample(): Promise<void> {
@@ -761,7 +807,16 @@ function moved(w: Work, how: Rearrange): Work | undefined {
     depth,
     labels: rearranged(w.labels, width, height, how),
     edit: rearranged(w.edit, width, height, how),
-    design: how.do === "turn" ? { ...s, width: (s.width * height) / width } : s,
+    design:
+      how.do === "turn"
+        ? { ...s, width: (s.width * height) / width }
+        : how.do === "crop" && s.map
+          ? {
+              ...s,
+              depth: clamp((s.depth * width) / size.width, ...LIMITS.depth),
+              map: { ...s.map, ...partOf(s.map, how, width, height) },
+            }
+          : s,
   };
 }
 
@@ -788,6 +843,9 @@ function smallPicture(): string {
 }
 
 const actions: Actions = {
+  openMap: () => {
+    act(openMap);
+  },
   openPicture: () => {
     act(async () => {
       const file = await openFile("image/*,.sculptix");
@@ -1175,11 +1233,12 @@ about.append(
     "p",
     {},
     t(
-      "Turns pictures into reliefs to print. Everything is computed on this device; nothing is sent anywhere.",
+      "Turns pictures into reliefs to print. Everything is computed on this device; your pictures are never sent anywhere.",
     ),
     " ",
     h("a", { href: SOURCE, target: "_blank", rel: "noopener" }, t("Source code and help")),
   ),
+  h("p", {}, t("Map"), ": ", credits()),
   licence("Sculptix (MIT)", ownLicence),
   licence("Manifold (Apache 2.0)", apache),
   licence("ONNX Runtime (MIT)", ortLicence),

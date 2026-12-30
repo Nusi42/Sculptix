@@ -50,6 +50,11 @@ programs; `?` lists them.
 
 <img src="docs/media/select.gif" alt="The picture is cropped with a frame; a rectangle and an oval are selected together, turned into the rest of the picture and made a layer." width="100%">
 
+### Or take a piece of the world
+
+Choose a town or a mountain on the map. Land, water, roads, houses and ice become layers in
+their own colours, with measured heights, and the houses as high as the map knows them. Everything else works as with a picture.
+
 ### Sculpt
 
 Raise, lower, smooth, flatten, sharpen, restore. Draw a ramp. Move the lamp to see what light
@@ -93,6 +98,7 @@ possible, or every part on its own; every plate is a file.
 - **Heights** from an AI depth estimate, a depth map of your own, the brightness, or a flat plate
   - evens out the gaps between things, so that the few millimetres go where they count
   - fine detail from the picture: fur, hair, bark, wrinkles
+- **Maps** of any place, by its name, its coordinates or the address of a web map, from [OpenStreetMap](https://www.openstreetmap.org/copyright)
 - **Selections**: rectangle, oval, lasso, by a click with the AI, by colour, by depth, or painted; up to 24 layers, also split by depth in one step
 - **Brushes** for raising, lowering, smoothing, flattening, sharpening and restoring, that can keep to the
   selection or work on both sides alike, and 40 steps of undo
@@ -132,8 +138,9 @@ Or keep it as a file:
    from the latest release. It is about 54 MB, because the AI is inside.
 2. Open it in a browser with WebGL 2, which all current ones have.
 
-Everything is computed on your device, the AI too. Your pictures are never sent anywhere. What changed in
-each version is in [HISTORY.md](HISTORY.md).
+Everything is computed on your device, the AI too. Your pictures are never sent anywhere. Only the
+map comes from the internet, once you open it: its services see which part you look at and what you search for.
+What changed in each version is in [HISTORY.md](HISTORY.md).
 
 The colours on the screen are a prediction. How a filament covers differs from brand to brand, so print
 the test card before a large print.
@@ -186,6 +193,10 @@ The animations on this page are recorded from the program itself with
 [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2) (Small, Apache-2.0) estimates the depth,
 [SlimSAM](https://github.com/czg1225/SlimSAM) (Apache-2.0) finds outlines, and
 [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) runs both.
+Maps are made of data from [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), served by
+[OpenFreeMap](https://openfreemap.org) in the schema of [OpenMapTiles](https://www.openmaptiles.org/); heights come from the
+[Terrain Tiles](https://registry.opendata.aws/terrain-tiles) ([sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)), places from
+[Photon](https://photon.komoot.io/). Whoever publishes such a print has to name OpenStreetMap.
 [Manifold](https://github.com/elalish/manifold) (Apache-2.0) computes the solids. **About** shows the licences.
 [HueForge](https://shop.thehueforge.com/) made painting with filament known; Sculptix is independent of it.
 

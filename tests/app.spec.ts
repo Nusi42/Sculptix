@@ -918,7 +918,9 @@ test("every text goes through the translation", async ({ page }) => {
     }
     return out;
   }, makers);
-  expect(plain.filter((s) => !["3MF", "STL", "OBJ"].includes(s))).toEqual([]);
+  const formats = ["3MF", "STL", "OBJ"];
+  const sources = ["OpenStreetMap", "OpenMapTiles", "OpenFreeMap", "Terrain Tiles"];
+  expect(plain.filter((s) => ![...formats, ...sources].includes(s))).toEqual([]);
 });
 
 test("brightness, contrast and colour strength show in the picture", async ({ page }) => {

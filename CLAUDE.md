@@ -7,6 +7,8 @@ of the page; `app/` is the page. What is computed and how is described in
 
 - **The AI files are the exception**: only the website loads them, from beside
   the page. `npm run models` fetches them once for the build.
+- **The map is the other exception**: `app/map.ts` loads tiles, heights and places from
+  the services named there, only after somebody opens it. Pictures are never sent.
 
 The rules shared with sister programs:
 

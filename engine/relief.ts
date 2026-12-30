@@ -102,7 +102,7 @@ export interface Sources {
 
 type ReliefSettings = Pick<
   Design,
-  "source" | "invert" | "lean" | "squash" | "detail" | "smooth" | "curve" | "layers"
+  "map" | "source" | "invert" | "lean" | "squash" | "detail" | "smooth" | "curve" | "layers"
 >;
 
 /** Lifts, scales and rounds what belongs to each layer. */
@@ -161,7 +161,8 @@ export function shapeOf(from: Sources, s: ReliefSettings): Grid {
   else if (s.source === "brightness" || !from.depth) h = from.light;
   else {
     const up = resize(squashed(leaning(from.depth, s.lean), s.squash), width, height);
-    h = guided(up, from.light, Math.max(2, Math.round(3 * soft)), 0.002);
+    // What was measured is right as it is; what was guessed is made to end where things end.
+    h = s.map ? up : guided(up, from.light, Math.max(2, Math.round(3 * soft)), 0.002);
   }
   if (s.invert)
     h = grid(

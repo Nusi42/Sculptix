@@ -15,6 +15,7 @@ import { bed, change, chooseBed, design, isOpen, set, setLayer, work } from "./s
 export interface Actions {
   openPicture: () => void;
   sample: () => void;
+  openMap: () => void;
   rearrange: (how: "right" | "left" | "mirror" | "upside") => void;
   crop: () => void;
   toPrinter: () => void;
@@ -38,6 +39,16 @@ export const chooseLayer = (index: number): void => {
 const PER_CENT = { times: 100, step: 1, unit: "%" };
 const d = design;
 
+/** Mountains are higher than what comes from a picture. */
+const depthRows = () => [
+  setting("depth", t("Depth of the relief"), 0.1, { far: 20, unit: "mm", when: () => !d().map }),
+  setting("depth", t("Depth of the relief"), 0.1, {
+    far: 60,
+    unit: "mm",
+    when: () => d().map !== null,
+  }),
+];
+
 export function picturePanel(a: Actions): HTMLElement {
   const turn = (glyph: IconName, name: string, how: Parameters<Actions["rearrange"]>[0]) =>
     does(glyph, name, () => {
@@ -50,6 +61,7 @@ export function picturePanel(a: Actions): HTMLElement {
       "div",
       { class: "buttons" },
       button(t("Open a picture…"), a.openPicture),
+      button(`${t("Map")}…`, a.openMap),
       button(t("Try the snail"), a.sample),
     ),
     h(
@@ -288,13 +300,26 @@ export function reliefPanel(a: Actions): HTMLElement {
           if (source === "ai") a.askDepth();
         },
         {
+          when: () => !d().map,
           blocked: fromColours,
           help: t(
             "The AI guesses how near everything is. Brightness makes light places high. With nothing you start from a flat plate.",
           ),
         },
       ),
-      setting("depth", t("Depth of the relief"), 0.1, { far: 20, unit: "mm" }),
+      iconRow(
+        t("Depth from"),
+        [
+          ["ai", "map", t("Map")],
+          ["flat", "flat", t("Nothing")],
+        ],
+        () => d().source,
+        (source) => {
+          set({ source });
+        },
+        { when: () => d().map !== null },
+      ),
+      ...depthRows(),
       setting("lean", t("Lean back"), 1, {
         ...PER_CENT,
         when: ai,
@@ -824,7 +849,7 @@ export function objectPanel(): HTMLElement {
         { min: 20, max: LIMITS.width[1], far: 600, step: 1, unit: "mm" },
       ),
       setting("base", t("Thickness of the base"), 0.1, { far: 8, unit: "mm" }),
-      setting("depth", t("Depth of the relief"), 0.1, { far: 20, unit: "mm" }),
+      ...depthRows(),
     ),
     group(
       "outline",

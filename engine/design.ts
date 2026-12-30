@@ -37,7 +37,21 @@ export const CHOICES = {
 
 export type Choice<K extends keyof typeof CHOICES> = (typeof CHOICES)[K][number];
 
+/** The piece of the world that the picture is, if it is one. */
+export interface MapOrigin {
+  /** Its middle and its width as shares of the world, and its height as a share of its width. */
+  x: number;
+  y: number;
+  wide: number;
+  tall: number;
+  /** How deep the relief is true to scale, for each point of the picture's width. */
+  rise: number;
+  /** How far water is let in, as a share of the depth. */
+  sunk: number;
+}
+
 export interface Design {
+  map: MapOrigin | null;
   // The picture
   light: number;
   contrast: number;
@@ -115,6 +129,7 @@ export interface Design {
 }
 
 export const DEFAULTS: Design = {
+  map: null,
   light: 0,
   contrast: 0,
   saturation: 0,
@@ -177,7 +192,7 @@ export const LIMITS = {
   light: [-1, 1],
   contrast: [-1, 1],
   saturation: [-1, 1],
-  depth: [0.4, 60],
+  depth: [0.4, 300],
   lean: [0, 1],
   squash: [0, 1],
   detail: [0, 1.5],
@@ -239,6 +254,16 @@ export function readDesign(from: unknown): Design {
     } else if (typeof usual === "boolean") out[key] = typeof v === "boolean" ? v : usual;
   }
   out.printer = typeof given.printer === "string" ? given.printer.slice(0, 80) : DEFAULTS.printer;
+  const m = isObject(given.map) ? given.map : undefined;
+  out.map = m && {
+    x: number(m.x, 0, 1, 0.5),
+    y: number(m.y, 0, 1, 0.5),
+    wide: number(m.wide, 1e-6, 1, 1e-4),
+    tall: number(m.tall, 0.01, 100, 0.75),
+    rise: number(m.rise, 0, 1000, 0.05),
+    sunk: number(m.sunk, 0, 1, 0.05),
+  };
+  out.map ??= null;
   const whole = ["frameFilament", "bodyFilament", "colours", "stack", "copies", "across", "down"];
   for (const key of whole) out[key] = Math.round(out[key] as number);
 

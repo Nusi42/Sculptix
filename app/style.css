@@ -867,3 +867,250 @@ kbd {
     margin: 6px;
   }
 }
+#map {
+  width: min(980px, 96vw);
+  max-width: none;
+  height: min(820px, 94vh);
+  padding: 12px;
+}
+#map[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 8px;
+}
+#map :is(.head, .search, .foot, .formats, .credit) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#map .search {
+  position: relative;
+  flex: 1;
+}
+#map .search svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  pointer-events: none;
+}
+#map .search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline-start: 40px;
+}
+#map .sheet {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+}
+#map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+#map canvas:active {
+  cursor: grabbing;
+}
+#map.making canvas {
+  cursor: progress;
+}
+#map .frame {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 2000px rgb(20 22 26 / 45%);
+  pointer-events: none;
+}
+#map canvas:focus-visible {
+  outline: none;
+}
+#map canvas:focus-visible + .frame {
+  outline: 3px solid var(--accent);
+}
+#map .loading {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 4px;
+  overflow: hidden;
+  opacity: 0;
+}
+#map .loading.on {
+  opacity: 1;
+  transition: opacity 0s 0.25s;
+}
+#map .loading::after {
+  content: "";
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: var(--accent);
+  animation: along 1.1s linear infinite;
+}
+@keyframes along {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+#map .places {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 1;
+  display: grid;
+  width: min(440px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#map :is(.places, .notice)[hidden] {
+  display: none;
+}
+#map .places button {
+  min-height: 48px;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+#map .places button:is(:hover, :focus-visible) {
+  background: rgb(128 128 128 / 18%);
+}
+#map .places button > span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#map .places :is(b, small) {
+  display: block;
+}
+#map .places svg {
+  flex: none;
+}
+#map .notice {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: calc(100% - 40px);
+  height: fit-content;
+  margin: auto;
+  padding: 10px 14px;
+  background: var(--panel);
+  border-radius: 8px;
+}
+#map .notice svg {
+  flex: none;
+}
+#map .near {
+  position: absolute;
+  inset-block-end: 12px;
+  inset-inline-end: 12px;
+  display: grid;
+  gap: 4px;
+}
+#map :is(.near, .formats) button,
+#map .head > button {
+  min-width: 44px;
+  min-height: 44px;
+}
+#map .scale {
+  position: absolute;
+  inset-block-end: 12px;
+  inset-inline-start: 12px;
+  border: solid #ffffff;
+  border-width: 0 2px 2px;
+  color: #ffffff;
+  font-size: 12px;
+  text-align: center;
+  text-shadow:
+    0 0 3px #000000,
+    0 0 3px #000000;
+  pointer-events: none;
+}
+/* It reads from the left in every language, but stands across from the buttons. */
+[dir="rtl"] #map .scale {
+  inset-inline: auto 12px;
+}
+#map .credit {
+  margin: 0;
+  font-size: 12px;
+}
+#map .credit svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+#map output {
+  flex: 1;
+}
+#map .foot .main {
+  min-height: 44px;
+  padding-inline: 20px;
+}
+#map .main[aria-disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+@media (max-width: 760px), (max-height: 500px) {
+  #map {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 8px;
+    border: 0;
+    border-radius: 0;
+  }
+}
+@media (max-width: 760px) {
+  #map .near {
+    grid-auto-flow: column;
+  }
+  #map .foot {
+    flex-wrap: wrap;
+  }
+  #map output {
+    text-align: end;
+  }
+  #map .foot .main {
+    flex: 1 0 100%;
+  }
+}
+/* A phone held sideways: the map beside everything else. */
+@media (max-height: 500px) and (min-width: 600px) {
+  #map[open] {
+    grid-template: auto 1fr auto / minmax(0, 1fr) 270px;
+  }
+  #map .sheet {
+    grid-area: 1 / 1 / 4 / 2;
+  }
+  #map .foot {
+    flex-wrap: wrap;
+  }
+  #map output {
+    flex: 1 0 100%;
+    text-align: start;
+  }
+  #map .foot .main {
+    flex: 1 0 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #map .loading::after {
+    width: 100%;
+    animation: none;
+  }
+}

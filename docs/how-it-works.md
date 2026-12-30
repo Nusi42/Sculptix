@@ -25,6 +25,31 @@ that matter. The code is in `engine/`; each part below names its file.
 The result runs from 0 to 1, by hand up to 1.6. Times the depth, plus the base, it is
 the height in mm. A picture has at most 1600 points on its longer side.
 
+## A piece of the map
+
+`app/map.ts` lets somebody choose a square, wide or tall piece of the world and loads the vector tiles
+(Mapbox Vector Tile 2, OpenMapTiles schema, zoom 14 at most) and heights (Terrarium PNG) that cover it.
+`engine/map.ts` draws them, 1100 points on the longer side:
+
+- Every point belongs to land, green, water, roads, buildings or ice. These become the layers, and the
+  picture shows them in plain colours, from which a reset finds the layers again.
+- Roads are as wide as they are, but main ones at least 0.9 mm on a print of the first size, and small
+  ones are left out where they would be much thinner.
+- Water is levelled, as the measurements have steps, and lies 0.6 mm lower. The sea has no depth.
+- Each building stands on the mean height of its own ground and has a level roof. Tiles hold many
+  buildings as one feature, so each outer outline with its holes counts by itself.
+- Heights are to scale if that makes 8 to 40 mm. Flatter land is made up to 5 times higher, higher
+  mountains lower, and the page says how much.
+
+Heights that were measured are not smoothed along the edges of the picture as guessed ones are, and
+"Lean back", "Even out", "Fine detail" and "Smooth" begin at 0. The design keeps where the piece is from
+(`map`), so that the map opens there again; cropping keeps it and the scale, and another width takes the
+depth along.
+
+The search asks Photon. It lists one place several times, as a town and as its border for example; of
+those with the same name nearby the first is kept. Coordinates and the addresses of web maps are read here
+and sent nowhere.
+
 ## What a setting does
 
 While a setting is used, a small picture over the view shows its effect (`app/effect.ts`). Settings
