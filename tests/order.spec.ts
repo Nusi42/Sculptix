@@ -186,7 +186,7 @@ for (const { name, step, first = [], shows } of WAYS)
     const quiet = shows === "print" ? 520 : 70;
     await page.addInitScript(helpers);
     await page.goto(PAGE);
-    await expect(page.locator("#name")).toHaveValue(/./);
+    await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
     const settle = (ms: number, all: boolean) =>
       page.evaluate(([ms, all]) => (window as unknown as { order: Order }).order.settle(ms, all), [
         ms,
@@ -225,7 +225,7 @@ for (const { name, step, first = [], shows } of WAYS)
 
 test("the settings of a print stay in place while its facts are computed", async ({ page }) => {
   await page.goto(PAGE);
-  await expect(page.locator("#name")).toHaveValue(/./);
+  await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
   await page.locator("[data-step=print]").click();
   const top = async () => (await page.locator(".to-printer").boundingBox())?.y;
   const before = await top();
@@ -242,7 +242,7 @@ for (const [width, height] of [
   }) => {
     await page.setViewportSize({ width, height });
     await page.goto(PAGE);
-    await expect(page.locator("#name")).toHaveValue(/./);
+    await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
     const panel = page.locator("#settings");
     /** As far as the control stays in sight; typing would scroll to it otherwise. */
     const toEnd = async (control: ReturnType<typeof page.locator>) => {

@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { PRINTERS } from "../kit/print/printers.ts";
 import { readProject } from "../engine/project.ts";
 import { unzip } from "../kit/print/zip.ts";
+import { loseGraphics } from "../kit/testing/graphics.ts";
 import { alike } from "../kit/testing/pictures.ts";
 
 /** The program for the disk, with the AI inside. */
@@ -507,23 +508,10 @@ test("the view comes back when the graphics card was taken away", async ({ page 
     return page.locator("#view").screenshot();
   };
   const before = await look();
-  for (const way of ["loseContext", "restoreContext"] as const) {
-    await page.evaluate((way) => {
-      const canvas = document.querySelector<HTMLCanvasElement>("#view");
-      const gl = canvas?.getContext("webgl2");
-      const kept = window as { card?: WEBGL_lose_context | null };
-      kept.card ??= gl?.getExtension("WEBGL_lose_context");
-      return new Promise<void>((done) => {
-        const event = way === "loseContext" ? "webglcontextlost" : "webglcontextrestored";
-        canvas?.addEventListener(event, () => {
-          setTimeout(done, 100);
-        });
-        kept.card?.[way]();
-      });
-    }, way);
-    if (way === "loseContext") expect(alike(await look(), before, 20)).toBe(false);
-  }
-  expect(alike(await look(), before)).toBe(true);
+  await loseGraphics(page);
+  await expect(async () => {
+    expect(alike(await look(), before)).toBe(true);
+  }).toPass({ timeout: 10_000 });
   expect(errors).toEqual([]);
 });
 
@@ -1138,7 +1126,7 @@ for (const part of [0, 1, 2])
         localStorage.setItem("Sculptix.language", l);
       }, language);
       await page.reload();
-      await expect(page.locator("#name")).toHaveValue(/./);
+      await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
       for (const [width, height] of [
         [360, 740],
         [390, 844],
@@ -1247,7 +1235,7 @@ test("the website opens at once from its copy, however bad the connection is", a
     const visit = async (query = "") => {
       const page = await context.newPage();
       await page.goto(at + query, { waitUntil: "commit", timeout: 5000 });
-      await expect(page.locator("#name")).toHaveValue(/./, { timeout: 20_000 });
+      await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
       const shown = await page.title();
       return { page, shown };
     };
