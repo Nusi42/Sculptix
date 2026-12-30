@@ -542,7 +542,15 @@ test("the mouse turns and moves the view, with a brush in hand, too", async ({ p
   await go(page, "relief");
   const view = page.locator("#view");
   const look = async () => (await view.screenshot()).toString("base64");
-  const start = await look();
+  // The view may still be drawing what came with the step.
+  let start = "";
+  await expect
+    .poll(async () => {
+      const before = start;
+      start = await look();
+      return start === before;
+    })
+    .toBe(true);
   // The right button moves: the view is the same again when it is dragged back.
   const right = async (to: [number, number], from: [number, number]) => {
     await page.mouse.move(...(await place(page, ...from)));
@@ -555,7 +563,7 @@ test("the mouse turns and moves the view, with a brush in hand, too", async ({ p
   expect(moved).not.toBe(start);
   await page.keyboard.press("0");
   await page.mouse.move(...(await place(page, 0.4, 0.4)));
-  expect(await look()).toBe(start);
+  await expect.poll(async () => (await look()) === start).toBe(true);
   await page.keyboard.press("b");
   await page.keyboard.down("Control");
   await drag(page, [0.4, 0.4], [0.6, 0.5]);
