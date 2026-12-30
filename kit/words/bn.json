@@ -24,5 +24,7 @@
   "Narrow (Oswald)": "সরু (Oswald)",
   "With serifs (Roboto Slab)": "সেরিফসহ (Roboto Slab)",
   "Handwriting (Caveat)": "হাতের লেখা (Caveat)",
-  "Stencil (Saira Stencil One)": "স্টেনসিল (Saira Stencil One)"
+  "Stencil (Saira Stencil One)": "স্টেনসিল (Saira Stencil One)",
+  "This browser cannot show 3D (WebGL 2 is missing). Saving files still works.": "এই ব্রাউজার 3D দেখাতে পারে না (WebGL 2 নেই)। ফাইল এক্সপোর্ট করা তবু যাবে।",
+  "This file is no picture the browser can read.": "এটি ব্রাউজারের পড়ার মতো কোনো ছবির ফাইল নয়।"
 }

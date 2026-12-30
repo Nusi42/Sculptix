@@ -1,0 +1,67 @@
+// Pictures between a file, an address that can be kept, and pixels.
+
+/** An empty canvas of this size and what draws on it. */
+export function canvasOf(width: number, height: number) {
+  const canvas = document.createElement("canvas");
+  Object.assign(canvas, { width, height });
+  const to = canvas.getContext("2d", { willReadFrequently: true });
+  if (!to) throw new Error("no canvas");
+  to.imageSmoothingQuality = "high";
+  return { canvas, to };
+}
+
+/** The picture in a file, ready to be drawn. */
+export async function imageOf(file: Blob): Promise<HTMLImageElement> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    return image;
+  } catch {
+    throw new Error("This file is no picture the browser can read.");
+  } finally {
+    // Some browsers read a drawing again when it is drawn, which is soon after this.
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 10_000);
+  }
+}
+
+export const isDrawing = (file: Blob): boolean => file.type === "image/svg+xml";
+
+/** A PNG larger than this is a photo rather than a drawing, as characters of its address. */
+const LARGE = 150_000;
+
+/**
+ * A picture file as a small `data:` address that a design can keep, its longer side at most
+ * `side` pixels. Drawings are always as large as that, as they are sharp at any size.
+ */
+export async function keptPicture(file: Blob, side: number): Promise<string> {
+  const image = await imageOf(file);
+  // A drawing may name no size.
+  const [wide, high] = [image.naturalWidth || side, image.naturalHeight || side];
+  const scale = side / Math.max(wide, high);
+  const by = isDrawing(file) ? scale : Math.min(1, scale);
+  const [width, height] = [wide, high].map((n) => Math.max(1, Math.round(n * by))) as [
+    number,
+    number,
+  ];
+  const { canvas, to } = canvasOf(width, height);
+  to.drawImage(image, 0, 0, width, height);
+  const png = canvas.toDataURL("image/png");
+  // A photo is many times smaller as WebP, where the browser can write it.
+  const webp = canvas.toDataURL("image/webp", 0.9);
+  return png.length > LARGE && webp.startsWith("data:image/webp") ? webp : png;
+}
+
+/** The pixels of a kept picture. Works in a worker, too. */
+export async function pixelsOf(address: string): Promise<ImageData> {
+  const image = await createImageBitmap(await (await fetch(address)).blob());
+  const { width, height } = image;
+  const to = new OffscreenCanvas(width, height).getContext("2d");
+  if (!to) throw new Error("no canvas");
+  to.drawImage(image, 0, 0);
+  image.close();
+  return to.getImageData(0, 0, width, height);
+}

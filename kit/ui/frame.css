@@ -76,3 +76,13 @@ header {
 #stage {
   position: relative;
 }
+/* The canvas of a 3D view: `gestures` does what the browser would do with a finger. */
+#view {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#view:active {
+  cursor: grabbing;
+}

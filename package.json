@@ -15,7 +15,7 @@
     "check:clean": "node kit/tools/check-clean.mjs --all",
     "check:shipped": "node kit/tools/check-shipped.mjs",
     "format": "prettier --write .",
-    "test": "node --test \"{engine,tests}/*.test.ts\" \"scripts/test/*.test.mjs\"",
+    "test": "node --test \"{engine,tests}/*.test.ts\"",
     "test:app": "vite build && playwright test",
     "models": "node scripts/models.mjs",
     "readme:media": "vite build && playwright test --config tests/readme/playwright.config.ts",

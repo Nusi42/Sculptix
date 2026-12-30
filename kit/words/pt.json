@@ -24,5 +24,7 @@
   "Narrow (Oswald)": "Estreita (Oswald)",
   "With serifs (Roboto Slab)": "Com serifas (Roboto Slab)",
   "Handwriting (Caveat)": "Manuscrita (Caveat)",
-  "Stencil (Saira Stencil One)": "Estêncil (Saira Stencil One)"
+  "Stencil (Saira Stencil One)": "Estêncil (Saira Stencil One)",
+  "This browser cannot show 3D (WebGL 2 is missing). Saving files still works.": "Este navegador não consegue mostrar 3D (falta o WebGL 2). Mesmo assim, é possível exportar arquivos.",
+  "This file is no picture the browser can read.": "Este arquivo não é uma imagem que o navegador consiga ler."
 }

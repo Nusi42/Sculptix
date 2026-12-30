@@ -1,6 +1,8 @@
 // The 3D view: the relief as it is worked on, and the pieces as they are printed. WebGL 2.
 import type { Cuts } from "../engine/cuts.ts";
-import { program, survivesLoss } from "../kit/view/program.ts";
+import { cleared, discard, upload, type Mesh } from "../kit/view/meshes.ts";
+import { program, survivesLoss, webgl } from "../kit/view/program.ts";
+import { lens, multiply, onCanvas } from "../kit/view/space.ts";
 import { clamp, sampleAt, type Grid, type Pixels } from "../engine/raster.ts";
 import type { Placed } from "../engine/plates.ts";
 import type { Piece } from "../engine/build.ts";
@@ -149,22 +151,10 @@ void main() {
   pixel = vec4(seamed(pow(c * 1.12, vec3(1.0 / 2.2)), place.xy), 1.0);
 }`;
 
-const multiply = (a: number[], b: number[]): number[] =>
-  Array.from({ length: 16 }, (_, i) => {
-    const row = i % 4;
-    const col = i - row;
-    let sum = 0;
-    for (let k = 0; k < 4; k++) sum += a[row + k * 4] * b[col + k];
-    return sum;
-  });
-
 const FIELD_OF_VIEW = (30 * Math.PI) / 180;
 
 /** Meshes in the order they are drawn. */
-interface Batch {
-  array: WebGLVertexArrayObject;
-  buffers: WebGLBuffer[];
-  count: number;
+interface Batch extends Mesh {
   colour: Colour;
   stand: number[];
   piece: number;
@@ -229,9 +219,7 @@ export class View {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    const gl = canvas.getContext("webgl2", { antialias: true, preserveDrawingBuffer: false });
-    if (!gl) throw new Error("This browser cannot show 3D pictures (WebGL 2).");
-    this.gl = gl;
+    this.gl = webgl(canvas);
     this.make();
     survivesLoss(canvas, () => {
       this.places.clear();
@@ -256,7 +244,7 @@ export class View {
   private make(): void {
     const { gl } = this;
     this.reliefProgram = program(gl, RELIEF_VERTEX, RELIEF_FRAGMENT);
-    this.meshProgram = program(gl, MESH_VERTEX, MESH_FRAGMENT);
+    this.meshProgram = program(gl, MESH_VERTEX, MESH_FRAGMENT, ["at"]);
     const texture = () => {
       const t = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -354,45 +342,24 @@ export class View {
     this.draw();
   }
 
-  private batch(positions: Float32Array, triangles: Uint32Array): Omit<Batch, "colour" | "stand"> {
-    const { gl } = this;
-    const array = gl.createVertexArray();
-    gl.bindVertexArray(array);
-    const [points, faces] = [gl.createBuffer(), gl.createBuffer()];
-    gl.bindBuffer(gl.ARRAY_BUFFER, points);
-    gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
-    const at = gl.getAttribLocation(this.meshProgram, "at");
-    gl.enableVertexAttribArray(at);
-    gl.vertexAttribPointer(at, 3, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, faces);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, triangles, gl.STATIC_DRAW);
-    gl.bindVertexArray(null);
-    return { array, buffers: [points, faces], count: triangles.length, piece: -1 };
-  }
-
-  private forget(b: Batch): void {
-    this.gl.deleteVertexArray(b.array);
-    for (const buffer of b.buffers) this.gl.deleteBuffer(buffer);
-  }
-
   setScene(scene: Scene): void {
     const { gl } = this;
     const same = this.scene?.pieces === scene.pieces;
     this.scene = scene;
     if (!same) {
       this.batches.forEach((b) => {
-        this.forget(b);
+        discard(gl, b);
       });
       this.batches = scene.pieces.flatMap((p, piece) =>
         p.parts.map((part) => ({
-          ...this.batch(part.positions, part.triangles),
+          ...upload(gl, part.positions, part.triangles),
           colour: scene.colours[part.slot] ?? [1, 1, 1],
           stand: [],
           piece,
         })),
       );
     }
-    if (this.lines) this.forget(this.lines);
+    if (this.lines) discard(gl, this.lines);
     const lines: number[] = [];
     if (!scene.together)
       for (let n = 0; n < scene.plates; n++) {
@@ -403,11 +370,12 @@ export class View {
         for (let i = 0; i <= d + 0.01; i += d / Math.round(d / 20))
           lines.push(x, y + i, 0, x + w, y + i, 0);
       }
-    const made = this.batch(
+    const made = upload(
+      gl,
       Float32Array.from(lines),
       Uint32Array.from({ length: lines.length / 3 }, (_, i) => i),
     );
-    this.lines = { ...made, colour: [0.5, 0.5, 0.5], stand: [] };
+    this.lines = { ...made, colour: [0.5, 0.5, 0.5], stand: [], piece: -1 };
     if (scene.along) {
       const { colours } = scene.along;
       const data = Uint8Array.from(colours.flatMap(([r, g, b]) => [r, g, b, 255]));
@@ -473,12 +441,8 @@ export class View {
 
   /** Turns places on the ground of the object into places on the page, from the corner of the view. */
   onPage(): (x: number, y: number) => [number, number] {
-    const { view: v } = this.camera();
-    const { clientWidth, clientHeight } = this.canvas;
-    return (x, y) => {
-      const [a, b, , w] = [0, 1, 2, 3].map((i) => v[i] * x + v[4 + i] * y + v[12 + i]);
-      return [((a / w + 1) / 2) * clientWidth, ((1 - b / w) / 2) * clientHeight];
-    };
+    const { view } = this.camera();
+    return (x, y) => onCanvas(view, [x, y, 0], this.canvas);
   }
 
   private camera(): { view: number[]; eye: V3; turn: number[] } {
@@ -509,30 +473,13 @@ export class View {
     const move = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -middle[0], -middle[1], -middle[2], 1];
     const back = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, c.x * fit, c.y * fit, -away, 1];
     const [near, far] = [Math.max(away * 0.02, 0.5), away + (wide + high) * 2];
-    const lens = [
-      f / aspect,
-      0,
-      0,
-      0,
-      0,
-      f,
-      0,
-      0,
-      0,
-      0,
-      (far + near) / (near - far),
-      -1,
-      0,
-      0,
-      (2 * far * near) / (near - far),
-      0,
-    ];
+    const seen = lens(FIELD_OF_VIEW, aspect, near, far);
     // The eye is where the turned space has its 0.
     const e = [-c.x * fit, -c.y * fit, away];
     const eye = [0, 1, 2].map(
       (a) => turn[a * 4] * e[0] + turn[a * 4 + 1] * e[1] + turn[a * 4 + 2] * e[2] + middle[a],
     ) as V3;
-    return { view: multiply(lens, multiply(back, multiply(turn, move))), eye, turn };
+    return { view: multiply(seen, multiply(back, multiply(turn, move))), eye, turn };
   }
 
   draw(): void {
@@ -547,17 +494,7 @@ export class View {
 
   private paint(): void {
     const { gl, canvas } = this;
-    const dense = Math.min(2, devicePixelRatio);
-    const [w, h] = [
-      Math.round(canvas.clientWidth * dense),
-      Math.round(canvas.clientHeight * dense),
-    ];
-    if (w === 0 || h === 0) return;
-    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
-    gl.viewport(0, 0, w, h);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.DEPTH_TEST);
+    if (!cleared(gl, canvas)) return;
     const { view, eye, turn } = this.camera();
     // The lamp stays where it is while the object turns.
     const { turn: a, tilt: b } = this.lamp;
@@ -659,18 +596,8 @@ export class View {
     const g = this.heights;
     if (!g) return [0, 0];
     const scale = this.width / g.width;
-    const at = [
-      (x + 0.5 - g.width / 2) * scale,
-      (g.height / 2 - y - 0.5) * scale,
-      this.highAt(x, y),
-      1,
-    ];
-    const { view } = this.camera();
-    const [px, py, , w] = [0, 1, 2, 3].map((r) =>
-      at.reduce((sum, v, k) => sum + view[r + k * 4] * v, 0),
-    );
-    const { clientWidth, clientHeight } = this.canvas;
-    return [((px / w + 1) / 2) * clientWidth, ((1 - py / w) / 2) * clientHeight];
+    const [px, py] = [(x + 0.5 - g.width / 2) * scale, (g.height / 2 - y - 0.5) * scale];
+    return onCanvas(this.camera().view, [px, py, this.highAt(x, y)], this.canvas);
   }
 
   /** Like `pick`, but beside the relief it goes on at the relief's middle height. */
@@ -782,7 +709,6 @@ export class View {
     this.draw();
   }
 
-  /** Straight from the front or from above, a little from the side, or from below. */
   /** How the object is looked at, to go back to. */
   get stance(): object {
     return { ...this.cam };
@@ -792,6 +718,7 @@ export class View {
     this.draw();
   }
 
+  /** Straight from the front or from above, a little from the side, or from below. */
   aim(from: "front" | "side" | "behind"): void {
     const relief = this.mode === "relief";
     const c = this.cam;

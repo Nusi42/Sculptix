@@ -2,7 +2,7 @@
 // what belongs to the thing clicked on (SlimSAM). Everything stays on this device.
 import * as ort from "onnxruntime-web/wasm";
 import { grid, normalized, type Grid, type Pixels } from "../engine/raster.ts";
-import { messageOf } from "./message.ts";
+import { messageOf } from "../kit/work/message.ts";
 
 type Name = keyof typeof AI_FILES;
 export type AiRequest =

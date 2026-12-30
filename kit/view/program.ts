@@ -1,5 +1,13 @@
 // Helpers for a view drawn with WebGL 2.
 
+/** Draws on a canvas in 3D; an error for the user where the browser cannot. */
+export function webgl(canvas: HTMLCanvasElement): WebGL2RenderingContext {
+  const gl = canvas.getContext("webgl2", { antialias: true });
+  if (!gl)
+    throw new Error("This browser cannot show 3D (WebGL 2 is missing). Saving files still works.");
+  return gl;
+}
+
 /** Compiles two shaders into a program; `places` fixes the numbers of its attributes. */
 export function program(
   gl: WebGL2RenderingContext,

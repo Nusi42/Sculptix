@@ -21,7 +21,7 @@ import { gainOf, shapeOf } from "../engine/relief.ts";
 import { sample } from "../engine/sample.ts";
 import { heightsOf } from "../engine/sculpt.ts";
 import type { ZipEntry } from "../kit/print/zip.ts";
-import { messageOf } from "./message.ts";
+import { messageOf } from "../kit/work/message.ts";
 
 export interface Source {
   picture: Pixels;

@@ -404,10 +404,6 @@ input[type="color"] {
 #view {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  touch-action: none;
-  cursor: grab;
 }
 #view:focus-visible {
   outline-offset: -3px;
@@ -415,9 +411,6 @@ input[type="color"] {
 /* Where the pointer put the focus, everybody knows it is. */
 #view.quiet {
   outline: none;
-}
-#view:active {
-  cursor: grabbing;
 }
 body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving]) {
   cursor: crosshair;

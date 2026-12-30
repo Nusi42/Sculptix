@@ -152,6 +152,13 @@ export function misfits(root, { gone, messages, languages }) {
   }
   out.push(...looseDocuments(root));
 
+  // The guards let this address through because it is public: the README says which it is.
+  const { website } = tracked.includes("kit.config.json")
+    ? JSON.parse(read("kit.config.json"))
+    : {};
+  if (website && !(tracked.includes("README.md") && read("README.md").includes(website)))
+    out.push(`README.md does not name the website of kit.config.json, ${website}`);
+
   const { scripts = {} } = JSON.parse(read("package.json"));
   const all = spelledOut(scripts, "check");
   for (const check of CHECKS)
@@ -188,7 +195,8 @@ export function misfits(root, { gone, messages, languages }) {
   const said = Object.entries(messages).flatMap(([part, lines]) =>
     [...used].some((f) => f.endsWith(`/${part}.ts`)) ? lines : [],
   );
-  if (used.has("kit/ui/lang.ts") && !code.some((f) => read(f).includes("kit/words/")))
+  const withWords = used.has("kit/ui/words.ts") || code.some((f) => read(f).includes("kit/words/"));
+  if (used.has("kit/ui/lang.ts") && !withWords)
     for (const language of languages) {
       if (language === "en") continue;
       const file = `app/lang/${language}.json`;

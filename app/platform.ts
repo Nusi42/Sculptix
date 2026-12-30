@@ -1,35 +1,10 @@
 // Reading and packing pictures.
 import { MOST_SIDE } from "../engine/project.ts";
 import type { Pixels } from "../engine/raster.ts";
-import { h } from "../kit/ui/dom.ts";
+import { canvasOf, imageOf, isDrawing } from "../kit/ui/pictures.ts";
 
 /** Pictures are worked on no larger than this: finer than a nozzle draws on most prints. */
 const USUAL_SIDE = 1100;
-
-const canvasOf = (width: number, height: number) => {
-  const canvas = h("canvas", { width, height });
-  const to = canvas.getContext("2d", { willReadFrequently: true });
-  if (!to) throw new Error("no canvas");
-  to.imageSmoothingQuality = "high";
-  return { canvas, to };
-};
-
-async function imageOf(blob: Blob): Promise<HTMLImageElement> {
-  const url = URL.createObjectURL(blob);
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    return image;
-  } catch {
-    throw new Error("This file is no picture the browser can read.");
-  } finally {
-    // The image is decoded and drawn at once.
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-    }, 10_000);
-  }
-}
 
 /** A picture file in the size it is worked on. */
 export async function readPicture(file: Blob): Promise<Pixels> {
@@ -38,9 +13,7 @@ export async function readPicture(file: Blob): Promise<Pixels> {
   // Drawings are as sharp as one likes; photos are never made larger, tiny ones aside.
   const longest = Math.max(wide, high);
   const scale =
-    file.type === "image/svg+xml" || longest < 300
-      ? USUAL_SIDE / longest
-      : Math.min(1, USUAL_SIDE / longest);
+    isDrawing(file) || longest < 300 ? USUAL_SIDE / longest : Math.min(1, USUAL_SIDE / longest);
   const [width, height] = [
     Math.max(8, Math.round(wide * scale)),
     Math.max(8, Math.round(high * scale)),

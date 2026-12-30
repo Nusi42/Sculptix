@@ -38,9 +38,11 @@ import { does, icon, type IconName } from "./icons.ts";
 import { Desk, Superseded } from "../kit/work/desk.ts";
 import EngineWorker from "./worker.ts?worker&inline";
 import { foldable } from "./fold.ts";
-import { changeLanguage, language, LANGUAGES, setDirection, t } from "./lang.ts";
+import { LANGUAGES, setDirection } from "../kit/ui/lang.ts";
+import { CREATOR } from "../kit/ui/creator.ts";
+import { changeLanguage, language, t } from "./lang.ts";
 import ortLicence from "./licences/onnxruntime.txt?raw";
-import { messageOf } from "./message.ts";
+import { messageOf } from "../kit/work/message.ts";
 import {
   addLayer,
   chooseLayer,
@@ -83,7 +85,7 @@ import type { Answers, Preview, Print, Request, Source } from "./worker.ts";
 
 const SOURCE = "https://github.com/Nusi42/Sculptix";
 
-setDirection();
+setDirection(language);
 const find = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = find("stage");
 const canvas = find<HTMLCanvasElement>("view");
@@ -1321,8 +1323,6 @@ languages.addEventListener("change", () => {
 });
 
 const about = find<HTMLDialogElement>("about");
-/** The guards let this spelling pass (kit/tools/lib/identity.mjs). */
-const CREATOR = "Nusi㊷";
 const licence = (name: string, text: string) =>
   h("details", {}, h("summary", {}, name), h("pre", {}, text));
 about.setAttribute("aria-labelledby", "about-title");
