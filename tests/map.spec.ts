@@ -445,6 +445,14 @@ test("the world becomes a ball of two halves", async ({ page }) => {
   await across.fill("40");
   await across.press("Enter");
   await page.locator("[data-step=print]").click();
+  await expect(page.locator("#settings")).toContainText("Parts: 5. Plates: 1.", {
+    timeout: 40_000,
+  });
+  // Printed pins, holes for bits of filament, or nothing.
+  await expect(page.getByRole("radio", { name: "Printed pins" })).toBeChecked();
+  await expect(page.getByRole("textbox", { name: "Play in the joints" })).toBeEnabled();
+  await page.getByRole("radio", { name: "Holes for bits of filament" }).check();
+  await expect(page.getByRole("textbox", { name: "Play in the joints" })).toBeHidden();
   await expect(page.locator("#settings")).toContainText("Parts: 2. Plates: 1.", {
     timeout: 40_000,
   });

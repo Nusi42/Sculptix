@@ -34,6 +34,7 @@ export const CHOICES = {
   change: ["printer", "hand"],
   split: ["fit", "own", "none"],
   joint: ["keys", "click", "pins", "none"],
+  halves: ["pins", "filament", "none"],
 } as const;
 
 export type Choice<K extends keyof typeof CHOICES> = (typeof CHOICES)[K][number];
@@ -144,6 +145,8 @@ export interface Design {
   across: number;
   down: number;
   joint: Choice<"joint">;
+  /** What keeps the halves of a ball in their places. */
+  halves: Choice<"halves">;
   play: number;
   hideSeams: boolean;
   upright: boolean;
@@ -207,6 +210,7 @@ export const DEFAULTS: Design = {
   across: 2,
   down: 2,
   joint: "keys",
+  halves: "pins",
   play: 0.12,
   hideSeams: true,
   upright: false,

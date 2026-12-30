@@ -19,7 +19,7 @@ export const gramsOf = (volume: number): number => volume * DENSITY;
 
 /** The words on a part's name are the engine's; the page's language comes in here. */
 export function pieceName(name: string): string {
-  const found = /^(Relief|Stand|Test card)(?: (.+))?$/.exec(name);
+  const found = /^(Relief|Stand|Test card|Upper half|Lower half|Pin)(?: (.+))?$/.exec(name);
   return found ? `${t(found[1])}${found[2] ? ` ${found[2]}` : ""}` : name;
 }
 
@@ -219,7 +219,23 @@ export function instructions(name: string, s: Design, print: Print, picture: str
           ),
         )
       : []),
-    ...(own(0) && built.pieces.some((p) => !/^(Relief|Stand|Test card)/.test(p.name))
+    ...(s.ball
+      ? part(
+          t("Putting it together"),
+          list(
+            ...(s.style === "lithophane" || s.halves === "none"
+              ? []
+              : [
+                  t(
+                    "Put the pins, or bits of 1.75 mm filament, into the holes of one half and set the other half on them. It fits in one way only.",
+                  ),
+                ]),
+            t("A little glue in the seams holds it for good."),
+          ),
+        )
+      : []),
+    ...(own(0) &&
+    built.pieces.some((p) => !/^(Relief|Stand|Test card|Upper half|Lower half|Pin)/.test(p.name))
       ? [h("p", {}, t("Glue the layers that are pieces of their own into their pockets."))]
       : []),
     ...(layersIn(built.size[2], s) > 0

@@ -17,7 +17,7 @@ function sound(built: Built): number {
     for (const part of p.parts) {
       const v = volumeOf(part);
       assert.ok(v > 0, `${p.name}, ${part.name}: ${v}`);
-      sum += v;
+      sum += v * p.count;
       for (let i = 2; i < part.positions.length; i += 3) low = Math.min(low, part.positions[i]);
     }
     assert.ok(Math.abs(low) < 1e-3, p.name);
@@ -244,4 +244,31 @@ test("a ball as a lamp is hollow and open below, and layers cannot colour a ball
   const said = settled(design({ ball: true, style: "layers", hang: "keyhole", shape: "heart" }));
   assert.ok(said.notes.some((n) => n.text.includes("ball")));
   assert.deepEqual([said.design.hang, said.design.shape], ["none", "rectangle"]);
+});
+
+test("printed pins fit the holes of both halves, with the play around them", async () => {
+  for (const across of [20, 60]) {
+    const part = { ball: true, width: Math.PI * across, depth: 1 } as const;
+    const of = async (more: Partial<Design>) => (await made({ ...part, ...more })).built;
+    const [full, tight, loose, filament] = await Promise.all([
+      of({ halves: "none" }),
+      of({ halves: "pins", play: 0 }),
+      of({ halves: "pins", play: 0.3 }),
+      of({ halves: "filament" }),
+    ]);
+    for (const b of [full, tight, loose, filament]) sound(b);
+    const pin = tight.pieces.find((p) => p.name === "Pin");
+    assert.equal(pin?.count, 3);
+    assert.ok(![...full.pieces, ...filament.pieces].some((p) => p.name === "Pin"));
+    const half = (b: Built) => volumeOf(b.pieces[0].parts[0]);
+    const [long, , high] = pin.size;
+    // What is missing in a half is three holes, each as wide as the pin and half as long, and more.
+    const room = (r: number) => 3 * Math.PI * r ** 2 * (long / 2 + 0.5);
+    const gone = half(full) - half(tight);
+    const least = room(high / Math.cos(Math.PI / 8) / 2);
+    assert.ok(gone > least * 0.98 && gone < least * 1.35, `${across}: ${gone} of ${least}`);
+    assert.ok(half(tight) > half(loose));
+    assert.ok(half(full) > half(filament));
+    assert.ok(high >= 2.7 && long > 5, String(pin.size));
+  }
 });

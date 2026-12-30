@@ -128,6 +128,10 @@ export const { icon, does } = iconSet({
   loop: { d: "M12 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM4 11h16v9H4Z" },
   "joint-keys": { d: "M12 3v4M12 17v4", fill: "M5 7l7 3 7-3v10l-7-3-7 3Z" },
   "joint-click": { d: "M3 5h8v5h5l2 2-2 2h-5v5H3M21 5h-3v4M21 19h-3v-4" },
+  pin: {
+    d: "M3 12h5M16 12h5M12 3v3M12 18v3",
+    fill: "M8 8.500l1.500-1.500h5L16 8.500v7L14.500 17h-5L8 15.500Z",
+  },
   "joint-pins": { d: "M12 3v4M12 11v2M12 17v4M6 9h12M6 15h12" },
   "joint-none": { d: "M12 3v18M4 5h5v14H4M20 5h-5v14h5" },
   keys: { d: "M3 6h18v12H3ZM7 10v.01M11 10v.01M15 10v.01M8 14h8" },

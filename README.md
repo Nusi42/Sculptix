@@ -120,7 +120,7 @@ possible, or every part on its own; every plate is a file.
 - **Colours** in the five ways above, with up to 16 filaments, as hex, RGB or CMYK, and a preview of what comes out
   - a printable **test card** to measure how well your filaments cover
 - **Shapes**: rectangle, rounded, circle, oval, hexagon, heart, arch, or around the thing itself
-- **Balls**: the earth from the map, or any picture of a whole planet or moon, in two halves that fit together
+- **Balls**: the earth from the map, or any picture of a whole planet or moon, in two halves that printed pins hold in place
 - **Frames**, keyholes, magnets, a loop, a stand, or bent up to almost a whole cylinder
 - **Plates** with keys, tabs that click in or pins between tiles, copies, and room for the prime tower
 - **Rulers** along the object, and the cuts of a large print drawn on it right away

@@ -73,8 +73,10 @@ The diameter counts from the back of the relief's lowest place, so mountains com
 - The relief is made flat in patches, whose triangles are divided until none is more than 0.015 mm off the
   curve, and then bent. The patches reach 0.01 mm into each other and grow together. At the very pole,
   where all triangles would meet, is a peg 1.2 mm wide.
-- There are two halves, cut at the equator. They stand on their cuts and need no supports. Three holes for
-  bits of filament are spaced unevenly, so that the halves fit in one way only.
+- There are two halves, cut at the equator. They stand on their cuts and need no supports. Three holes in each
+  are spaced unevenly, so that the halves fit in one way only. They are for printed pins, a tenth as thick as
+  half the ball, 3 to 12 mm, or for bits of filament. The pins lie on one of eight sides, so that they do not break
+  along their layers; the play is in the holes, which are wider at the cut, where the first layer is pressed flat.
 - Inside, a ball is solid; the slicer's infill makes it light. As a lithophane it is a hollow lamp with an opening at
   the south pole.
 - Outline, frame, hanging, bending, tiles and pieces of their own do not apply. Colours that come from the order of

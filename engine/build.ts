@@ -947,8 +947,33 @@ interface Half {
   bodies: [number, Manifold][];
   pose: number[];
 }
-/** The hole for a bit of filament, and where the holes are: so uneven that only one way fits. */
+/** The holes for bits of filament, and where holes are: so uneven that only one way fits. */
 const PEG = { width: 2.1, deep: 8, at: [0, 100, 220] };
+
+/** The holes in each half of a ball, and the printed pins for them, which grow with the ball. */
+function pegsOf({ s, core }: Maker): { width: number; deep: number; pin?: number } | undefined {
+  if (s.style === "lithophane" || s.halves === "none") return undefined;
+  const most = core * 0.4;
+  if (s.halves === "filament") return { width: PEG.width, deep: Math.min(PEG.deep, most) };
+  const pin = Math.min(12, Math.max(3, core * 0.1));
+  return { width: pin + 2 * s.play, deep: Math.min(2 * pin, most), pin };
+}
+
+/** A printed pin. It lies on one of its eight sides, so that it does not break along its layers. */
+function pinOf(m: Maker): Manifold | undefined {
+  const { pin, deep } = pegsOf(m) ?? {};
+  if (pin === undefined || deep === undefined) return undefined;
+  // Half a mm less at each end, so that it never keeps the halves apart, and tapered to find its way.
+  const long = 2 * deep - 1;
+  const taper = pin * 0.15;
+  const bar = (r: number, l: number) =>
+    m.k.Manifold.cylinder(l, r, undefined, 8)
+      .rotate(0, 0, 22.5)
+      .translate(0, 0, -l / 2);
+  return m.k.Manifold.hull([bar(pin / 2, long - 2 * taper), bar(pin / 2 - taper, long)]).rotate(
+    ...([0, 90, 0] as const),
+  );
+}
 
 /**
  * Lays half of the picture around a ball: its width is the equator, its upper edge the north
@@ -1042,15 +1067,23 @@ function half({ m, draw, base, top }: Plan, up: 1 | -1): Half {
   } else {
     const inner = k.Manifold.sphere(core + Math.min(0.5, s.first), 180).trimByPlane([0, 0, up], 0);
     bodies = joined(bodies, base, inner);
-    const deep = Math.min(PEG.deep, core * 0.4);
-    const pegs = PEG.at.map((degrees) => {
-      const a = (degrees * Math.PI) / 180;
-      return k.Manifold.cylinder(2 * deep, PEG.width / 2, undefined, 24).translate(
-        ...([0.6 * core * Math.sin(a), 0.6 * core * Math.cos(a), -deep] as const),
-      );
-    });
-    const holes = k.Manifold.union(pegs);
-    bodies = each(bodies, (b) => b.subtract(holes));
+    const pegs = pegsOf(m);
+    if (pegs) {
+      const { width, deep } = pegs;
+      const r = width / 2;
+      // Wider at the cut: a first layer that is pressed flat would make the hole too narrow.
+      const rim = k.Manifold.cylinder(0.5, r + 0.5, r, 48);
+      const hole = k.Manifold.union([
+        k.Manifold.cylinder(2 * deep, r, undefined, 48).translate(0, 0, -deep),
+        rim,
+        rim.rotate(180, 0, 0),
+      ]);
+      const holes = PEG.at.map((degrees) => {
+        const a = (degrees * Math.PI) / 180;
+        return hole.translate(0.6 * core * Math.sin(a), 0.6 * core * Math.cos(a), 0);
+      });
+      bodies = each(bodies, (b) => b.subtract(k.Manifold.union(holes)));
+    }
   }
   // It lies on its cut; in the view the ball stands, with the north up and the middle in front.
   const lying = up > 0 ? bodies : each(bodies, (b) => b.rotate(180, 0, 0));
@@ -1125,7 +1158,15 @@ export async function build(
     const { m, base } = plan;
     const { name, bodies, pose } = half(plan, n === 0 ? 1 : -1);
     pieces.push({ tile: n, ...piece(name, bodies, volumes, m.slots, slots, false), pose });
-    if (n === 0 || !s.stand) continue;
+    if (n === 0) continue;
+    const pin = pinOf(m);
+    if (pin) {
+      const one = piece("Pin", [[base, pin]], volumes, m.slots, slots, false);
+      // The volume of the first is counted already.
+      volumes[one.parts[0].slot] += (PEG.at.length - 1) * pin.volume();
+      pieces.push({ tile: n, ...one, count: PEG.at.length });
+    }
+    if (!s.stand) continue;
     const foot = bowl(m);
     const stand = piece("Stand", [[base, foot.foot]], volumes, m.slots, slots, false);
     pieces.push({ tile: n, ...stand, pose: foot.pose });

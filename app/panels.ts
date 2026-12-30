@@ -1134,14 +1134,8 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
         () => d().bend !== 0 && !d().ball,
       ),
       rows.shownWhen(
-        h(
-          "p",
-          { class: "help" },
-          t(
-            "The halves lie on their flat sides. Bits of filament in the holes keep them in place.",
-          ),
-        ),
-        () => d().ball && d().style !== "lithophane",
+        h("p", { class: "help" }, t("The halves lie on their flat sides.")),
+        () => d().ball,
       ),
       rows.list(
         t("Split into tiles"),
@@ -1178,10 +1172,23 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
         },
         { when: () => thick() && d().split !== "none", blocked: whole },
       ),
+      iconRow(
+        t("Joints"),
+        [
+          ["pins", "pin", t("Printed pins")],
+          ["filament", "joint-pins", t("Holes for bits of filament")],
+          ["none", "joint-none", t("None, just glue")],
+        ],
+        () => d().halves,
+        (halves) => {
+          set({ halves });
+        },
+        { when: () => d().ball && d().style !== "lithophane" },
+      ),
       setting("play", t("Play in the joints"), 0.01, {
-        when: thick,
+        when: () => thick() || (d().ball && d().style !== "lithophane" && d().halves === "pins"),
         // Pieces of their own need it, too.
-        blocked: () => (d().layers.some((l) => l.piece) ? undefined : whole()),
+        blocked: () => (d().ball || d().layers.some((l) => l.piece) ? undefined : whole()),
         unit: "mm",
         help: t("Also around layers that are pieces of their own."),
       }),
