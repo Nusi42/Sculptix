@@ -1,0 +1,11 @@
+{
+  "name": "Sculptix",
+  "short_name": "Sculptix",
+  "description": "Turn pictures into sculptural reliefs for a 3D printer",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#17191d",
+  "theme_color": "#17191d",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
