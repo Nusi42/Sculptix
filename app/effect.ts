@@ -1,7 +1,7 @@
 // What the setting in use does, in a small picture over the view: before and after on the
 // picture itself, a cut through the relief, or a drawing of what is too small to see.
 import type { Design } from "../engine/design.ts";
-import { clamp, type Grid } from "../engine/raster.ts";
+import { clamp, sampleAt, type Grid } from "../engine/raster.ts";
 import { h } from "../kit/ui/dom.ts";
 import type { Preview } from "./worker.ts";
 
@@ -9,7 +9,7 @@ import type { Preview } from "./worker.ts";
 const SHARP = 2;
 const [WIDE, HIGH] = [260, 130];
 
-type Seen = Pick<Preview, "heights" | "seen">;
+type Seen = Pick<Preview, "heights" | "seen" | "step">;
 interface State extends Seen {
   design: Design;
   /** The number in the row, with its unit. */
@@ -37,14 +37,28 @@ export class Effect {
   private before: State | undefined;
   /** Where it changes most; it stays there while the setting is used. */
   private place: { x: number; y: number } | undefined;
+  private around = 0;
 
   /** What to show for a setting; `first` is true before it changes anything. */
   of(row: HTMLElement, first: boolean, design: Design, now?: Preview): Element | undefined {
     const key = row.dataset.key ?? "";
     const drawing = DRAWN[key];
     if (drawing) return drawing(design);
+    if (now && key === "fineness") {
+      if (first || this.around !== now.heights.width) {
+        this.around = now.heights.width;
+        this.place = richest(now.heights, design);
+      }
+      return surface(now, design, this.place);
+    }
     if (!now || !(COMPARED.has(key) || CUT.has(key))) return undefined;
-    const state: State = { design, said: said(row), heights: now.heights, seen: now.seen };
+    const state: State = {
+      design,
+      said: said(row),
+      heights: now.heights,
+      seen: now.seen,
+      step: now.step,
+    };
     if (first) {
       this.before = state;
       this.place = undefined;
@@ -169,6 +183,62 @@ function sideBySide(a: State, b: State, { x, y }: { x: number; y: number }): Ele
   );
 }
 
+/** So many mm of the surface are shown to tell how fine it is. */
+const CLOSE_UP = 16;
+
+/** The place with the most fine structure. */
+function richest({ width, height, at }: Grid, s: Design): { x: number; y: number } {
+  const part = Math.min(width, height, Math.ceil((CLOSE_UP * width) / s.width));
+  let best = { x: 0, y: 0, sum: -1 };
+  for (let y = 0; y + part <= height; y += Math.ceil(part / 3))
+    for (let x = 0; x + part <= width; x += Math.ceil(part / 3)) {
+      let sum = 0;
+      for (let j = y + 1; j < y + part - 1; j += 2)
+        for (let i = x + 1; i < x + part - 1; i += 2) {
+          const k = j * width + i;
+          const bent = 4 * at[k] - at[k - 1] - at[k + 1] - at[k - width] - at[k + width];
+          // One steep edge says little about how fine something is.
+          sum += Math.min(0.1, Math.abs(bent));
+        }
+      if (sum > best.sum) best = { x, y, sum };
+    }
+  return best;
+}
+
+/** The surface as the picture has it, and as it is built from flat pieces of the size set. */
+function surface(
+  { heights, step }: Seen,
+  design: Design,
+  { x: x0, y: y0 } = { x: 0, y: 0 },
+): Element {
+  const size = (WIDE / 2) * SHARP;
+  const mm = design.width / heights.width;
+  const wide = Math.min(CLOSE_UP, design.width);
+  const height = (x: number, y: number) => sampleAt(heights, x0 + x / mm, y0 + y / mm);
+  const one = (step: number) => {
+    const canvas = h("canvas", { width: size, height: size });
+    const data = new ImageData(size, size);
+    for (let v = 0; v < size; v++)
+      for (let u = 0; u < size; u++) {
+        const [x, y] = [(u / size) * wide, (v / size) * wide];
+        const [a, b] = [Math.floor(x / step) * step, Math.floor(y / step) * step];
+        // Two triangles in each square, as in the file.
+        const lower = x - a + (y - b) > step;
+        const [c, d] = lower ? [a + step, b + step] : [a, b];
+        const at = height(c, d);
+        const [e, f] = [height(lower ? a : a + step, d), height(c, lower ? b : b + step)];
+        const right = (lower ? at - e : e - at) / step;
+        const down = (lower ? at - f : f - at) / step;
+        const lit = (right * 0.5 + down * 0.6 + 0.75) / Math.hypot(right, down, 1);
+        const shade = 60 + 190 * Math.max(0, lit);
+        data.data.set([shade, shade * 0.97, shade * 0.92, 255], (v * size + u) * 4);
+      }
+    canvas.getContext("2d")?.putImageData(data, 0, 0);
+    return canvas;
+  };
+  return figure([one(Math.min(mm, step)), one(step)], ["", mmText(step)]);
+}
+
 /** The heights along the line whose shape changes most: before thin, now filled. */
 function cutThrough(a: State, b: State): Element {
   const { width, height } = b.heights;
@@ -219,7 +289,7 @@ function svg(...inside: SVGElement[]): SVGSVGElement {
   e.append(...inside);
   return e as SVGSVGElement;
 }
-const mm = (v: number) => `${Number(v.toFixed(2))} mm`;
+const mmText = (v: number) => `${Number(v.toFixed(2))} mm`;
 const text = (x: number, y: number, words: string) =>
   shape("text", { x, y, "text-anchor": "middle" }, words);
 /** A measure between two heights, with a stroke at each end. */
@@ -235,7 +305,7 @@ function playDrawing(play: number): SVGSVGElement {
     shape("path", { class: "gap", d: `${key(gap)}Z` }),
     shape("path", { class: "body", d: `M0 0H99V45L160 28V102L99 85V130H0Z` }),
     shape("path", { class: "dim", d: `M${160 + gap} 65h22M138 65h22` }),
-    text(215, 70, mm(play)),
+    text(215, 70, mmText(play)),
   );
 }
 
@@ -259,7 +329,7 @@ function stepsDrawing(layer: number, measured: number, first = false): SVGSVGEle
     shape("path", { class: "body", d: `${steps.join("")}H${WIDE}V${HIGH}Z` }),
     ...(first ? [shape("path", { class: "lit", d: `M60 ${HIGH}V${high}H${WIDE}V${HIGH}Z` })] : []),
     upright(44, low, high),
-    text(60, 24, mm(measured)),
+    text(60, 24, mmText(measured)),
   );
 }
 
@@ -275,6 +345,6 @@ function skinDrawing(skin: number): SVGSVGElement {
       d: `M0 50${hill(50)}V${50 + deep}C190 ${50 + deep} 180 ${20 + deep} 130 ${20 + deep}S70 ${50 + deep} 0 ${50 + deep}Z`,
     }),
     upright(130, 20, 20 + deep),
-    text(200, 24, mm(skin)),
+    text(200, 24, mmText(skin)),
   );
 }

@@ -712,6 +712,41 @@ test("what does nothing says why, and a number that is cut off says what is used
   expect(errors).toEqual([]);
 });
 
+test("rulers tell how large the print is", async ({ page }) => {
+  const errors = await open(page);
+  const rulers = page.locator("#rulers");
+  // The picture itself has no size yet.
+  await expect(rulers).toBeHidden();
+  await go(page, "relief");
+  await expect(rulers.locator("text")).toHaveText(["150 mm", "112.5 mm"]);
+  await go(page, "object");
+  const width = page.getByRole("textbox", { name: "Width" });
+  await width.fill("600");
+  await width.press("Enter");
+  await go(page, "relief");
+  await expect(rulers.locator("text")).toHaveText(["600 mm", "450 mm"]);
+  await go(page, "print");
+  await expect(rulers).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("the finest detail is shown, and what the picture gives at most", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "print");
+  const row = page.locator("[data-key=fineness]");
+  const field = row.getByRole("textbox");
+  await field.focus();
+  const inset = page.locator("#inset");
+  await expect(inset.locator("canvas")).toHaveCount(2);
+  await expect(inset).toHaveText("0.4 mm");
+  await expect(row.locator(".used")).toHaveText("");
+  await field.fill("0.1");
+  await field.press("Enter");
+  await expect(row.locator(".used")).toHaveText("0.2 mm");
+  await expect(inset).toHaveText("0.2 mm");
+  expect(errors).toEqual([]);
+});
+
 test("a reset keeps the picture, printer and filaments, and undo takes it back", async ({
   page,
 }) => {

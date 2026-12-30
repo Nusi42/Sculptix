@@ -1,12 +1,12 @@
 // From heights and colours to solids that can be printed.
 import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
+import { cutsOf, fits, jointOf, KEY, LOOP, stepOf, TAB, type Cuts } from "./cuts.ts";
 import { usualColour } from "./filaments.ts";
 import type { Design } from "./design.ts";
 import { loadKernel } from "../kit/print/kernel.ts";
 import { note, type Note } from "./note.ts";
 import { box, circle, figures, outlineOf } from "./outline.ts";
 import { layersIn, stackOf, topOf, type Paint } from "./paint.ts";
-import { bedFor } from "./plates.ts";
 import { clamp, grid, lowest, sampleAt, type Grid } from "./raster.ts";
 import { inside, outlinesOf } from "./trace.ts";
 
@@ -51,6 +51,8 @@ export interface Built {
   notes: Note[];
   /** Of all of it together, in mm. */
   size: [number, number, number];
+  /** Where it is cut into tiles. */
+  cuts: Cuts;
 }
 
 export interface Work {
@@ -63,16 +65,11 @@ export interface Work {
   light: Grid;
 }
 
-/** The most points a surface is built from. */
-const MOST_POINTS = 420_000;
 /** How exact flat places are kept, in mm. */
 const EXACT = 0.015;
 /** A frame reaches this far over the picture's edge. */
 const LAP = 0.8;
 const KEYHOLE = { base: 3.6, wide: 4.4, head: 9, lip: 1.2, room: 1.8, long: 8 };
-const KEY = { neck: 7, head: 11, long: 6, every: 45, cover: 0.8 };
-/** Two springy prongs, `thick` wide, whose `barb`s catch in the next tile. */
-const TAB = { neck: 8, head: 9.2, long: 14, every: 60, thick: 1.6, barb: 0.6, play: 0.25 };
 /** The shape of a joint that reaches along x into the next tile, and of its pocket. */
 export function tabShape(): { tab: Vec2[]; pocket: Vec2[] } {
   const { neck, head, long, thick } = TAB;
@@ -95,7 +92,6 @@ export function tabShape(): { tab: Vec2[]; pocket: Vec2[] } {
 /** Outlines that nowhere bend inwards. */
 const CONVEX = new Set(["rectangle", "rounded", "circle", "oval", "hexagon", "arch"]);
 const PIN = { width: 2, deep: 8, base: 3.4, every: 50 };
-const MARGIN = 4;
 
 /** What a design needs so that it works: a base thick enough for what goes into its back. */
 export function settled(s: Design): { design: Design; notes: Note[] } {
@@ -146,7 +142,6 @@ class Maker {
   readonly scale: number;
   readonly outline: CrossSection;
   readonly loops: Vec2[][];
-  readonly bed: { width: number; depth: number };
   highest = 0;
   /** Whether the outline is the picture's own rectangle, which needs no cutting. */
   readonly exact: boolean;
@@ -157,7 +152,6 @@ class Maker {
     this.w = w;
     this.s = w.design;
     this.notes = notes;
-    this.bed = bedFor(this.s);
     this.scale = this.s.width / w.heights.width;
     this.wide = this.s.width;
     this.high = w.heights.height * this.scale;
@@ -193,9 +187,7 @@ class Maker {
 
   /** The grid that solids within a window are made of. On a rectangle it ends at the edges. */
   private net(window: Window): Net {
-    let step = Math.max(this.s.fineness, this.scale * 0.5);
-    const points = ((window.x1 - window.x0) / step) * ((window.y1 - window.y0) / step);
-    if (points > MOST_POINTS) step *= Math.sqrt(points / MOST_POINTS);
+    const step = stepOf(this.s, this.scale, window.x1 - window.x0, window.y1 - window.y0);
     const over = this.exact ? 0 : 1;
     const axis = (from: number, to: number, end: number) => {
       const out: number[] = [];
@@ -558,8 +550,8 @@ class Maker {
     const across = this.wide / 2;
     const top = this.topAt(across);
     if (s.hang === "loop") {
-      const y = top + (s.frame === "none" ? 0 : s.frameWidth) + 1.6;
-      const ring = this.flat([circle(across, y, 5.2)]).subtract(
+      const y = top + (s.frame === "none" ? 0 : s.frameWidth) + LOOP.up;
+      const ring = this.flat([circle(across, y, LOOP.wide)]).subtract(
         this.flat([circle(across, y, 2.4)]),
       );
       return {
@@ -617,78 +609,13 @@ class Maker {
     return top || this.high;
   }
 
-  /** What holds the tiles together. A lithophane is too thin, and light would show it. */
-  private get joint(): Design["joint"] {
-    return this.s.style === "lithophane" ? "none" : this.s.joint;
-  }
-
-  /** The lines the object is cut along so that every tile fits the bed. */
-  cuts(size: Window): { x: number[]; y: number[] } {
-    const { s, joint } = this;
-    const long = joint === "keys" ? KEY.long : joint === "click" ? TAB.long : -1;
-    const most = (bed: number) => bed - 2 * MARGIN - (long + 1);
-    const [w, h] = [size.x1 - size.x0, size.y1 - size.y0];
-    if (s.split === "none" || (s.split === "fit" && this.fits(w, h))) return { x: [], y: [] };
-    const needed = (long: number, bed: number) => Math.ceil(long / most(bed) - 1e-6);
-    const along = (low: number, long: number, bed: number, n: number, upright: boolean) => {
-      const each = long / n;
-      const slack = Math.min((most(bed) - each) / 2, each * 0.18);
-      return Array.from({ length: n - 1 }, (_, i) => {
-        const at = low + each * (i + 1);
-        if (!s.hideSeams || slack < 1) return at;
-        let [best, least] = [at, Infinity];
-        for (let d = -slack; d <= slack; d += 0.5) {
-          const cost = this.seen(at + d, upright) + Math.abs(d / slack) * 0.02;
-          if (cost < least) [best, least] = [at + d, cost];
-        }
-        return best;
-      });
-    };
-    const beds = [
-      [this.bed.width, this.bed.depth],
-      [this.bed.depth, this.bed.width],
-    ].map(([bw, bd]) => ({
-      bw,
-      bd,
-      cols: s.split === "own" ? s.across : needed(w, bw),
-      rows: s.split === "own" ? s.down : needed(h, bd),
-    }));
-    const count = (b: (typeof beds)[0]) => b.cols * b.rows;
-    // Tiles of a set number may fit only when they are turned.
-    const fit = beds.filter((b) => w / b.cols <= most(b.bw) && h / b.rows <= most(b.bd));
-    const [first, other] = fit.length === 1 ? [fit[0], fit[0]] : beds;
-    const { bw, bd, cols, rows } = count(other) < count(first) ? other : first;
-    return { x: along(size.x0, w, bw, cols, true), y: along(size.y0, h, bd, rows, false) };
-  }
-
   whole(): Window {
     return { x0: -5, y0: -5, x1: this.wide + 5, y1: this.high + 5 };
   }
 
-  fits(w: number, h: number): boolean {
-    const [a, b] = [this.bed.width - 2 * MARGIN, this.bed.depth - 2 * MARGIN];
-    return (w <= a && h <= b) || (h <= a && w <= b);
-  }
-
-  /** How much a seam along a line would catch the eye: across a layer more than beside it. */
-  private seen(at: number, upright: boolean): number {
-    const { labels, light } = this.w;
-    const { width, height } = light;
-    const long = upright ? height : width;
-    const line = upright ? at / this.scale : (this.high - at) / this.scale;
-    const l = clamp(Math.round(line), 1, (upright ? width : height) - 2);
-    let [on, rough] = [0, 0];
-    for (let i = 0; i < long; i += 2) {
-      const p = upright ? i * width + l : l * width + i;
-      if (labels[p] > 0) on++;
-      rough += Math.abs(light.at[p] - light.at[p + (upright ? 1 : width)]);
-    }
-    return (on * 2) / long + 0.1 - Math.min(0.1, (rough / long) * 2);
-  }
-
   /** The space that tile number `wanted` takes, with the joints to its neighbours. */
   tile(
-    cuts: { x: number[]; y: number[] },
+    cuts: Cuts,
     size: Window,
     top: number,
     wanted: number,
@@ -697,7 +624,7 @@ class Maker {
     const xs = [size.x0 - 5, ...cuts.x, size.x1 + 5];
     const ys = [size.y0 - 5, ...cuts.y, size.y1 + 5];
     const deep = s.base - KEY.cover;
-    let { joint } = this;
+    let joint = jointOf(s);
     if (joint === "keys" && deep < 0.8) {
       joint = "none";
       this.notes.push(
@@ -1009,7 +936,7 @@ export async function build(
   let plan = planned(k, work, notes);
   const { size, top } = plan;
   const { s } = plan.m;
-  const cuts = s.bend === 0 ? plan.m.cuts(size) : { x: [], y: [] };
+  const cuts = cutsOf(work);
   const count = (cuts.x.length + 1) * (cuts.y.length + 1);
   const slots: Slot[] = [];
   const volumes: number[] = [];
@@ -1037,7 +964,7 @@ export async function build(
     }
   }
   for (const p of pieces) {
-    if (!plan.m.fits(p.size[0], p.size[1]))
+    if (!fits(s, p.size[0], p.size[1]))
       notes.push(
         note(
           "“{0}” is {1} × {2} mm, more than the bed holds.",
@@ -1053,6 +980,7 @@ export async function build(
     volumes: slots.map((_, i) => volumes[i] ?? 0),
     notes: once(notes),
     size: [size.x1 - size.x0, size.y1 - size.y0, top],
+    cuts,
   };
 }
 
@@ -1076,7 +1004,7 @@ export function gathered(shares: readonly Built[]): Built {
       volumes[slot] = (volumes[slot] ?? 0) + share.volumes[i];
     });
   const notes = once(shares.flatMap((share) => share.notes));
-  return { pieces, slots, volumes, notes, size: shares[0].size };
+  return { pieces, slots, volumes, notes, size: shares[0].size, cuts: shares[0].cuts };
 }
 
 /** The place of a filament among those of the print, at the end if it is new. */

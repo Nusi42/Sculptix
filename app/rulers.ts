@@ -1,0 +1,64 @@
+// Rulers along the object, so that 60 cm do not look like 15.
+import { h } from "../kit/ui/dom.ts";
+import type { View } from "./view.ts";
+
+const NS = "http://www.w3.org/2000/svg";
+/** How far they are from the object, and how close their marks may get, in pixels. */
+const [OFF, CLOSE] = [12, 4];
+
+export class Rulers {
+  readonly element = h("div", { id: "rulers", "aria-hidden": "true" });
+  private readonly view: View;
+  private readonly line = document.createElementNS(NS, "path");
+  private readonly words = [0, 1].map(() => document.createElementNS(NS, "text"));
+
+  constructor(view: View) {
+    this.view = view;
+    const svg = document.createElementNS(NS, "svg");
+    svg.append(this.line, ...this.words);
+    this.element.append(svg);
+  }
+
+  draw(): void {
+    const size = this.view.extent;
+    this.element.hidden = !size;
+    if (!size) return;
+    const { x0, y0, x1, y1 } = size;
+    const at = this.view.onPage();
+    const [left, right] = [at(x0, y0), at(x1, y0)];
+    const mm = (x1 - x0) / Math.max(1, Math.hypot(right[0] - left[0], right[1] - left[1]));
+    const off = OFF * mm;
+    // Marks every centimetre, and longer ones every ten; only these when they get too close.
+    const each = [10, 100, 1000].find((v) => v / mm >= CLOSE) ?? 1000;
+    const parts: string[] = [];
+    const stroke = (...all: [number, number][]) =>
+      parts.push(
+        `M${all
+          .map(([x, y]) =>
+            at(x, y)
+              .map((v) => v.toFixed(1))
+              .join(" "),
+          )
+          .join("L")}`,
+      );
+    stroke([x0, y0 - off], [x1, y0 - off]);
+    stroke([x0 - off, y0], [x0 - off, y1]);
+    const marks = (long: number) =>
+      Array.from({ length: Math.floor(long / each + 1e-6) + 1 }, (_, i) => i * each);
+    const tall = (v: number) =>
+      off * (v % (each * 10) === 0 ? 0.7 : v % (each * 5) === 0 ? 0.5 : 0.3);
+    for (const v of marks(x1 - x0)) stroke([x0 + v, y0 - off], [x0 + v, y0 - off + tall(v)]);
+    for (const v of marks(y1 - y0)) stroke([x0 - off, y0 + v], [x0 - off + tall(v), y0 + v]);
+    stroke([x1, y0 - off], [x1, y0 - off * 0.3]);
+    stroke([x0 - off, y1], [x0 - off * 0.3, y1]);
+    this.line.setAttribute("d", parts.join(""));
+    const say = (e: SVGTextElement, long: number, x: number, y: number) => {
+      const [a, b] = at(x, y);
+      e.setAttribute("x", a.toFixed(1));
+      e.setAttribute("y", b.toFixed(1));
+      e.textContent = `${Math.round(long * 10) / 10} mm`;
+    };
+    say(this.words[0], x1 - x0, (x0 + x1) / 2, y0 - off * 1.2);
+    say(this.words[1], y1 - y0, x0 - off * 1.2, (y0 + y1) / 2);
+  }
+}

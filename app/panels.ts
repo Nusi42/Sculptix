@@ -979,6 +979,12 @@ export function printerRows(): HTMLElement {
   );
 }
 
+/** How far apart the points of the printed surface really are, in mm. */
+let finest = 0;
+export const rememberStep = (step: number): void => {
+  finest = step;
+};
+
 export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): HTMLElement {
   // It says which printer all this is for, and leads to it in the menu.
   const which = button("", a.toPrinter, { class: "to-printer" });
@@ -1012,6 +1018,10 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
       setting("layer", t("Layer height"), 0.01, { far: 0.32, unit: "mm" }),
       setting("first", t("First layer"), 0.01, { far: 0.4, unit: "mm" }),
       setting("fineness", t("Finest detail"), 0.05, {
+        used: () => {
+          const shown = Math.round(finest * 100) / 100;
+          return shown > d().fineness ? `${shown} mm` : undefined;
+        },
         far: 1,
         unit: "mm",
         help: t("Smaller values make larger files. Finer than half the nozzle is of no use."),

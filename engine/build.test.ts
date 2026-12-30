@@ -83,6 +83,18 @@ for (const part of [{ style: "lithophane", base: 0.8, depth: 2.4 }, { upright: t
     assert.deepEqual(built.notes, []);
   });
 
+test("the cuts that the view shows are those of the tiles", async () => {
+  const { built } = await made({ width: 160, split: "own", across: 3, down: 2, joint: "none" });
+  const { x, y } = built.cuts;
+  assert.deepEqual([x.length, y.length], [2, 1]);
+  const lefts = new Set(built.pieces.map((p) => Math.round(p.at?.[0] ?? -1)));
+  assert.deepEqual(
+    [...lefts].sort((a, b) => a - b),
+    [0, ...x.map(Math.round)],
+  );
+  assert.deepEqual((await made()).built.cuts, { x: [], y: [] });
+});
+
 test("a print is split into as many tiles as asked for, each on its own plate if wanted", async () => {
   const { built, s } = await made({ width: 160, split: "own", across: 3, down: 2, apart: true });
   sound(built);

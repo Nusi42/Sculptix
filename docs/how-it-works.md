@@ -94,6 +94,9 @@ places are thinned out by at most 0.015 mm.
 | Between pieces | 5 mm, and 4 mm to the edge of the bed                                                      |
 | Prime tower    | 45 mm at the back of the bed stay free when the printer changes colours                    |
 
+**Finest detail** is how far apart the points of the printed surface are. It is no finer than half a
+point of the picture, and a tile gets at most 420 000 points; the row says what is used.
+
 **Tiles** are as many as the bed needs, or as many as you set. Joints need tiles of some size,
 33 mm for keys and 43 mm for tabs when a print is cut both ways; smaller tiles get none, and that
 is told. Upright prints are split, too, with tiles no higher than the bed is wide or deep.
@@ -101,7 +104,8 @@ Lithophanes get tiles without joints or numbers, as light would show them. Only 
 whole.
 
 **Seams** go where they are seen least: not through your layers, and rather through busy
-parts of the picture than through a clear sky. Every tile has its row and column on its back.
+parts of the picture than through a clear sky. Every tile has its row and column on its back. The view draws them
+on the relief before anything is built (`engine/cuts.ts`).
 
 ## The files
 

@@ -1,4 +1,5 @@
 // The slow work, off the page's thread: heights and colours for the view, solids and files.
+import { cutsOf, finestOf, type Cuts } from "../engine/cuts.ts";
 import wasmUrl from "manifold-3d/manifold.wasm?url";
 import { build, settled, type Built, type Share } from "../engine/build.ts";
 import { testCard } from "../engine/card.ts";
@@ -45,6 +46,10 @@ export interface Preview {
   error: number;
   /** Of a changing filament: its colour in each layer. */
   along: Rgb[];
+  /** Where it will be cut into tiles. */
+  cuts: Cuts;
+  /** How far apart the points of the printed surface are, in mm. */
+  step: number;
 }
 
 export interface Print {
@@ -111,7 +116,10 @@ function prepared(from: Source): Ready {
 }
 
 function preview(from: Source): Preview {
-  const { shape, heights, paint, design, picture } = prepared(from);
+  const { shape, heights, paint, design, picture, light } = prepared(from);
+  const pictured = { design, labels: from.labels, light };
+  const cuts = cutsOf(pictured);
+  const step = finestOf(pictured, cuts);
   const counts = paint.tones.map(() => 0);
   if (paint.tones.length > 0) for (const t of paint.map) counts[t]++;
   const f = design.filaments[design.bodyFilament];
@@ -120,7 +128,7 @@ function preview(from: Source): Preview {
       ? changingColours(design, heights, (design.width / picture.width) ** 2)
       : [];
   const { seen, bands, tones, error } = paint;
-  return { shape, heights, picture, seen, bands, tones, counts, error, along };
+  return { shape, heights, picture, seen, bands, tones, counts, error, along, cuts, step };
 }
 
 const placed = (built: Built, s: Design): Layout =>

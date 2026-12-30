@@ -29,6 +29,7 @@ import { button, h } from "../kit/ui/dom.ts";
 import { Inset } from "../kit/ui/inset.ts";
 import * as page from "../kit/ui/page.ts";
 import { Effect } from "./effect.ts";
+import { Rulers } from "./rulers.ts";
 import { gramsOf, instructions, pieceName } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { Desk, Superseded } from "../kit/work/desk.ts";
@@ -48,6 +49,7 @@ import {
   printerRows,
   reliefPanel,
   rememberBands,
+  rememberStep,
   type Actions,
 } from "./panels.ts";
 import { openFile, saveFile } from "../kit/ui/files.ts";
@@ -272,7 +274,9 @@ async function showPreview(): Promise<void> {
     if (tools.working) return;
     preview = p;
     rememberBands(p.bands);
+    rememberStep(p.step);
     view.width = w.design.width;
+    view.cuts = p.cuts;
     const s = w.design;
     view.clay = rgbOf(s.filaments[s.bodyFilament].colour).map((v) => 0.35 + (v / 255) * 0.5) as [
       number,
@@ -282,7 +286,11 @@ async function showPreview(): Promise<void> {
     view.setHeights(p.heights);
     showPaint();
     showMarks();
-    still(showLegend);
+    still(() => {
+      showLegend();
+      // Some say what is really used, which is known only now.
+      rows.sync(panels.print);
+    });
     inset.show();
     if (print && printed === w) showScene();
   } finally {
@@ -372,6 +380,7 @@ function showScene(): void {
   const along = !cardShown && preview && preview.along.length > 0 ? preview.along : undefined;
   view.setScene({
     pieces: built.pieces,
+    cuts: built.cuts,
     placed: layout.placed,
     plates: layout.plates,
     bed: { width: s.bedWidth, depth: s.bedDepth },
@@ -450,9 +459,11 @@ const zoomBox = h(
   fitButton,
   does("plus", t("Zoom in"), nearer, {}, "+"),
 );
+const rulers = new Rulers(view);
 const drawDraft = view.drawn;
 view.drawn = () => {
   drawDraft();
+  rulers.draw();
   crop.draw();
   fitButton.textContent = `${Math.round(view.nearness * 100)} %`;
 };
@@ -521,6 +532,7 @@ canvas.setAttribute(
   ),
 );
 stage.append(
+  rulers.element,
   tools.sketch,
   crop.layer,
   h(

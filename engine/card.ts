@@ -66,6 +66,7 @@ export async function testCard(wasm: Uint8Array, s: Design): Promise<Built> {
       filament,
     })),
     volumes: bodies.map((own) => own.reduce((sum, b) => sum + b.volume(), 0)),
+    cuts: { x: [], y: [] },
     notes: [
       note(
         "Print it with a layer height of {0} mm. For each filament, find the first field that hides the stripes: its thickness is the filament's transmission distance. The fields have 1, 2, 3, 4, 6, 8, 11 and 15 layers.",

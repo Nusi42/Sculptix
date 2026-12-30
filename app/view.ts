@@ -1,4 +1,5 @@
 // The 3D view: the relief as it is worked on, and the pieces as they are printed. WebGL 2.
+import type { Cuts } from "../engine/cuts.ts";
 import { program, survivesLoss } from "../kit/view/program.ts";
 import { clamp, sampleAt, type Grid, type Pixels } from "../engine/raster.ts";
 import type { Placed } from "../engine/plates.ts";
@@ -22,6 +23,20 @@ vec3 shaded(vec3 own, vec3 n, vec3 v, float open, float gloss) {
   return own * open * (0.1 + 0.17 * sky + 0.95 * key + 0.1 * back) + shine * open;
 }`;
 
+/** The lines a large print is cut along, dark with a light rim. `at` is in mm from the lower left. */
+const SEAMS = `
+uniform vec4 seams[32]; uniform ivec2 seamCount;
+float seamAt(int i) { return seams[i / 4][i % 4]; }
+vec3 seamed(vec3 c, vec2 at) {
+  vec2 off = vec2(1e6);
+  for (int i = 0; i < seamCount.x; i++) off.x = min(off.x, abs(at.x - seamAt(i)));
+  for (int i = 0; i < seamCount.y; i++) off.y = min(off.y, abs(at.y - seamAt(64 + i)));
+  vec2 w = off / max(fwidth(at), vec2(1e-5));
+  float d = min(w.x, w.y);
+  c = mix(c, vec3(1.0), 0.55 * (1.0 - smoothstep(1.4, 2.6, d)));
+  return mix(c, vec3(0.08), 1.0 - smoothstep(0.5, 1.4, d));
+}`;
+
 const RELIEF_VERTEX = `${HEAD}
 uniform sampler2D heights; uniform ivec2 net; uniform vec2 size; uniform mat4 view; uniform bool flat_;
 out vec2 uv; out vec3 place; flat out int side;
@@ -37,7 +52,7 @@ void main() {
   place = vec3((uv.x - 0.5) * size.x, (0.5 - uv.y) * size.y, at == on ? z : 0.0);
   gl_Position = view * vec4(place, 1.0);
 }`;
-const RELIEF_FRAGMENT = `${HEAD}${SHADE}
+const RELIEF_FRAGMENT = `${HEAD}${SHADE}${SEAMS}
 uniform sampler2D heights; uniform sampler2D paint; uniform sampler2D marks;
 uniform vec2 size; uniform int look; uniform vec3 clay;
 uniform vec3 brush; uniform float time; uniform vec4 line; uniform bool flat_;
@@ -75,6 +90,7 @@ void main() {
   // A picture has its own light; the lamp only hints at the shape, least of all on steep edges.
   if (look == 1 && front) c = mix(own, min(c, own * 1.25), 0.45 * n.z);
   if (flat_) c = own;
+  if (!flat_) c = seamed(c, place.xy + size * 0.5);
   if (front) {
     vec2 px = 1.0 / points;
     float inside = texture(marks, uv).r; float shape = texture(marks, uv).g;
@@ -113,7 +129,7 @@ void main() {
   place = (stand * vec4(at, 1.0)).xyz;
   gl_Position = view * vec4(place, 1.0);
 }`;
-const MESH_FRAGMENT = `${HEAD}${SHADE}
+const MESH_FRAGMENT = `${HEAD}${SHADE}${SEAMS}
 uniform vec3 colour; uniform bool lit; uniform float cut; uniform bool along; uniform sampler2D paint;
 uniform vec2 layers; uniform float alpha;
 in vec3 place; in float level; out vec4 pixel;
@@ -130,7 +146,7 @@ void main() {
   vec3 v = normalize(eye - place);
   // Cut open, the inside shows its own colour, brighter than the outside.
   vec3 c = gl_FrontFacing ? shaded(pow(own, vec3(2.2)), n, v, 0.88, 0.1) : pow(own, vec3(2.2)) * 0.9;
-  pixel = vec4(pow(c * 1.12, vec3(1.0 / 2.2)), 1.0);
+  pixel = vec4(seamed(pow(c * 1.12, vec3(1.0 / 2.2)), place.xy), 1.0);
 }`;
 
 const multiply = (a: number[], b: number[]): number[] =>
@@ -164,6 +180,7 @@ export interface Scene {
   along?: { colours: readonly Colour[]; first: number; layer: number };
   /** Where they belong instead of on the plates. */
   together: boolean;
+  cuts: Cuts;
 }
 
 export class View {
@@ -191,6 +208,8 @@ export class View {
   look: Look = "clay";
   clay: Colour = [0.81, 0.78, 0.73];
   heights: Grid | undefined;
+  /** Where a large print is cut, in mm from the left and from the bottom. */
+  cuts: Cuts = { x: [], y: [] };
   /** mm of the relief's width. */
   width = 150;
   brush: V3 = [0, 0, 0];
@@ -428,6 +447,25 @@ export class View {
     return { middle: [wide / 2, s.bed.depth - high / 2, 0], wide, high };
   }
 
+  /** What the object covers, in mm, unless its pieces lie on the plates. */
+  get extent(): { x0: number; y0: number; x1: number; y1: number } | undefined {
+    if (this.mode === "pieces" ? !this.scene?.together : this.flat || !this.heights)
+      return undefined;
+    const { middle, wide, high } = this.bounds();
+    const [x, y] = [middle[0] - wide / 2, middle[1] - high / 2];
+    return { x0: x, y0: y, x1: x + wide, y1: y + high };
+  }
+
+  /** Turns places on the ground of the object into places on the page, from the corner of the view. */
+  onPage(): (x: number, y: number) => [number, number] {
+    const { view: v } = this.camera();
+    const { clientWidth, clientHeight } = this.canvas;
+    return (x, y) => {
+      const [a, b, , w] = [0, 1, 2, 3].map((i) => v[i] * x + v[4 + i] * y + v[12 + i]);
+      return [((a / w + 1) / 2) * clientWidth, ((1 - b / w) / 2) * clientHeight];
+    };
+  }
+
   private camera(): { view: number[]; eye: V3; turn: number[] } {
     const c = this.cam;
     const { middle, wide, high } = this.bounds();
@@ -518,6 +556,15 @@ export class View {
     gl.uniformMatrix4fv(u("view"), false, view);
     gl.uniform3fv(u("eye"), eye);
     gl.uniform3fv(u("lamp"), lamp);
+    // On the plates the tiles lie apart anyway.
+    const none: Cuts = { x: [], y: [] };
+    const { x: across, y: up } =
+      this.mode === "relief" ? this.cuts : this.scene?.together ? this.scene.cuts : none;
+    const seams = new Float32Array(128);
+    seams.set(across.slice(0, 64));
+    seams.set(up.slice(0, 64), 64);
+    gl.uniform4fv(u("seams"), seams);
+    gl.uniform2i(u("seamCount"), Math.min(64, across.length), Math.min(64, up.length));
     if (this.mode === "relief") {
       if (!this.heights) return;
       const names = ["heights", "paint", "marks"] as const;
