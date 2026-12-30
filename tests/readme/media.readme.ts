@@ -10,7 +10,11 @@ async function open(page: Page, file = "dist/site/index.html"): Promise<Recorder
     undefined,
     { timeout: 40_000 },
   );
-  return new Recorder(page, { ready: "body:not([data-busy])", begins: 500, view: 860 });
+  return new Recorder(page, {
+    ready: "body:not([data-busy]):not(:has(#map .loading.on))",
+    begins: 500,
+    view: 860,
+  });
 }
 const step = (page: Page, name: string) => page.locator(`[data-step=${name}]`);
 const tool = (page: Page, name: string) => page.locator(`[data-tool=${name}]`);
@@ -52,8 +56,8 @@ test("pick", async ({ page }) => {
   await r.drag(shell, shell, 1, 1200);
   await r.click(named(page, "New layer"), 700);
   await r.click(step(page, "relief"), 500);
-  await r.slide(slider(page, "Raise"), 45, 900);
-  await r.slide(slider(page, "Roundness"), 60, 900);
+  await r.slide(slider(page, "Raise"), 0.45, 900);
+  await r.slide(slider(page, "Roundness"), 0.6, 900);
   await r.click(tool(page, "move"), 300);
   await r.turn(-85, 40, 12, 1700);
   r.save("pick");
@@ -130,4 +134,46 @@ test("plates", async ({ page }) => {
   await r.click(named(page, "Plates"), 1200);
   await r.turn(120, 40, 10, 1800);
   r.save("plates");
+});
+
+// These two ask the map's real services, so they need a network.
+const map = (page: Page) => page.locator("#map");
+async function openMap(page: Page, r: Recorder) {
+  await step(page, "picture").click();
+  await r.start(400);
+  await r.click(named(page, "Map…"), 100);
+  // A dialog lies over everything else, and so the pointer has to, too.
+  await page.locator("#pointer").evaluate((e: HTMLElement) => {
+    e.style.cssText += ";margin:0;padding:0;border:0;background:none;overflow:visible";
+    e.popover = "manual";
+    e.showPopover();
+  });
+  await r.shot(1500);
+}
+
+test("map", async ({ page }) => {
+  const r = await open(page);
+  await openMap(page, r);
+  await r.type(map(page).getByRole("searchbox"), "Matterhorn", 1500);
+  await r.click(map(page).locator(".places button").first(), 2500);
+  await r.click(named(page, "Make a relief"), 300);
+  await r.click(step(page, "object"), 900);
+  await r.turn(-90, 50, 12, 500);
+  await r.turn(120, -30, 12, 1800);
+  r.save("map");
+});
+
+test("ball", async ({ page }) => {
+  const r = await open(page);
+  await openMap(page, r);
+  await r.click(named(page, "How the world is laid flat"), 900);
+  await r.click(map(page).locator(".ways button").last(), 2500);
+  await r.click(named(page, "Sea floor"), 1200);
+  await r.click(named(page, "Make a relief"), 300);
+  await r.click(step(page, "object"), 700);
+  await r.click(page.getByLabel("Print a stand"), 900);
+  await r.turn(-160, 0, 14, 400);
+  await r.turn(160, 0, 14, 700);
+  await r.click(step(page, "print"), 1800);
+  r.save("ball");
 });

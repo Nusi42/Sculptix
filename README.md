@@ -6,8 +6,8 @@
 </p>
 
 <p align="center">
-  <b>Turn any picture into a relief, sculpt it, and print it in the filaments you have.</b><br>
-  one HTML file · nothing to install · works offline · 3MF, STL, OBJ
+  <b>Turn any picture, or any place on earth, into a relief, sculpt it, and print it in the filaments you have.</b><br>
+  one HTML file · nothing to install · works offline and on a phone · 3MF, STL, OBJ
 </p>
 
 <p align="center">
@@ -52,10 +52,19 @@ programs; `?` lists them.
 
 ### Or take a piece of the world
 
-Choose a town or a mountain on the map. Land, water, roads, houses and ice become layers in
-their own colours, with measured heights, and the houses as high as the map knows them. From one street to the
-whole world, with the sea level or down to its floor, flat or as a ball. Leave out what you do not want, or lay your own hike over
-it. Everything else works as with a picture.
+Choose a town or a mountain on the map. Land, water, roads, houses and ice become layers in their own
+colours, with measured heights, and the houses as high as the map knows them. Leave out what you do not
+want, or lay your own hike over it. Everything else works as with a picture.
+
+<img src="docs/media/map.gif" alt="The map is searched for the Matterhorn; the mountain with its glaciers becomes a relief in colours and is turned around." width="100%">
+
+### Or all of it, as a ball
+
+From one street to the whole world, with the sea level or down to its floor. Continents and the world can be
+laid flat in their true sizes, or become a ball: two halves that print without supports, and a stand. Any
+picture of a whole planet or moon fits around a ball, too.
+
+<img src="docs/media/ball.gif" alt="The map shows the whole world as a ball with its sea floor; it becomes a globe on a stand, is turned around, and its halves are shown on the print plate." width="100%">
 
 ### Sculpt
 
@@ -119,6 +128,7 @@ possible, or every part on its own; every plate is a file.
   your picture
 - **Your printer** is chosen once, in the “…” menu, from a list or by the size of its bed, and holds
   for everything you open
+- **Phones**: it works by touch, and the settings fold away to leave room for the view
 - **Files**: 3MF with a filament for each body, STL, OBJ, a 16-bit depth map, and **instructions** with
   the filament changes, the slicer settings and how it all goes together
 
