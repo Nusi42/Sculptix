@@ -1,6 +1,21 @@
 # Sculptix Release History
 DISCLAIMER: These release notes are AI generated and might contain incorrect statements.
 
+## v1.1.0 — 2026-12-30
+
+- **New: Make a relief from a piece of the map.** Under Picture, choose **Map…** and pick anything from a few streets to the whole world. Land, green, water, roads, buildings and ice become layers in their own colours, with measured heights. The map and the search need the internet; your pictures are still never sent anywhere.
+- **New: Decide what the map prints.** Leave out green, water, roads or buildings, show the sea floor instead of the sea level, or lay your own route from a GPX file on top.
+- **New: Show large areas in their true sizes.** Continents and the world can be laid flat as Equal Earth or Plate carrée instead of the usual web map, or shown as a globe.
+- **New: Print a ball.** Set **Form** under Object to **Ball** for the earth from the map, or any picture of a whole planet or moon. It comes in two halves that need no supports, with an optional stand.
+- **New: Height steps** turn any relief into level steps, as if glued from sheets.
+- **Improved: More room for the view on small screens.** Fold the settings away or drag them to another size, and each step remembers it. Buttons and sliders are easier to hit with a finger.
+- **Improved: Calmer while it computes.** Progress is shown in a corner of the view, the old print is dimmed until the new one is ready, and the settings no longer jump around.
+- **Fixed: Exporting or changing step while the parts were being made** started the work all over again. It now waits for the one already running.
+- **Fixed: Cramped and cut-off screens.** A phone held sideways has a proper view again, the top bar stays in one row, and texts, lists, messages and ruler numbers fit in all languages.
+- **Fixed: Keys still worked on the picture behind an open window,** Escape above all. They now stay with the window.
+
+🎬 "Roads? Where we're going, we don't need roads." — Back to the Future (1985)
+
 ## v1.0.0 — 2026-12-30
 
 - **New: Turn any picture into a relief to 3D print.** An AI estimates what is near and what is far. You can also use your own depth map, the brightness or a flat plate, and bring out fine detail like fur, bark or wrinkles.
