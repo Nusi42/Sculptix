@@ -264,7 +264,12 @@ export function reliefPanel(a: Actions): HTMLElement {
         },
         {
           when: () => currentLayer() > 0,
-          blocked: () => (d().style === "lithophane" ? fromColours() : undefined),
+          blocked: () =>
+            d().ball
+              ? t("A ball has no pieces of its own.")
+              : d().style === "lithophane"
+                ? fromColours()
+                : undefined,
           help: t(
             "It is printed separately, in another colour if you like, and sits in a pocket. That gives two colours without a printer that changes them.",
           ),
@@ -834,8 +839,15 @@ export const rememberBands = (bands: Design["bands"]): void => {
 };
 
 export function objectPanel(): HTMLElement {
-  const flat = () => d().bend === 0;
-  const thick = () => flat() && d().style !== "lithophane";
+  const plain = () => !d().ball;
+  const flat = () => d().bend === 0 && plain();
+  /** A map has to be the whole world for a ball. */
+  const partial = () => {
+    const { map, ball } = d();
+    return map && !ball && !(map.projection === "plate" && map.wide > 0.99 && map.tall < 0.51)
+      ? t("Choose the ball in the map for this.")
+      : undefined;
+  };
   return h(
     "div",
     {},
@@ -843,7 +855,42 @@ export function objectPanel(): HTMLElement {
       "size",
       t("Size"),
       true,
-      setting("width", t("Width"), 1, { far: 600, unit: "mm" }),
+      // First, as it decides about nearly all that follows.
+      iconRow(
+        t("Form"),
+        [
+          ["flat", "plate", t("Flat")],
+          ["ball", "way-ball", t("Ball")],
+        ],
+        () => (d().ball ? "ball" : "flat"),
+        (form) => {
+          const ball = form === "ball";
+          if (ball === d().ball) return;
+          // The width goes all around the ball then, and it is seen from close by.
+          const by = ball ? 2 : 0.5;
+          const { width, depth } = d();
+          set({
+            ball,
+            width: Math.min(LIMITS.width[1], Math.max(LIMITS.width[0], width * by)),
+            depth: Math.min(LIMITS.depth[1], Math.max(LIMITS.depth[0], depth / by)),
+          });
+        },
+        {
+          blocked: partial,
+          help: t(
+            "A ball is printed as two halves. It suits pictures twice as wide as high that show all of a planet or moon.",
+          ),
+        },
+      ),
+      rows.number(
+        t("Diameter"),
+        () => d().width / Math.PI,
+        (v) => {
+          set({ width: v * Math.PI }, "width");
+        },
+        { min: 20, max: 900, far: 300, step: 1, unit: "mm", when: () => d().ball },
+      ),
+      setting("width", t("Width"), 1, { far: 600, unit: "mm", when: plain }),
       rows.number(
         t("Height"),
         () => (isOpen() ? (d().width * work().picture.height) / work().picture.width : 100),
@@ -851,79 +898,88 @@ export function objectPanel(): HTMLElement {
           const w = (v * work().picture.width) / work().picture.height;
           set({ width: Math.min(LIMITS.width[1], Math.max(20, w)) }, "height");
         },
-        { min: 20, max: LIMITS.width[1], far: 600, step: 1, unit: "mm" },
+        { min: 20, max: LIMITS.width[1], far: 600, step: 1, unit: "mm", when: plain },
       ),
-      setting("base", t("Thickness of the base"), 0.1, { far: 8, unit: "mm" }),
+      setting("base", t("Thickness of the base"), 0.1, {
+        far: 8,
+        unit: "mm",
+        when: () => plain() || d().style === "lithophane",
+      }),
       ...depthRows(),
     ),
-    group(
-      "outline",
-      t("Outline"),
-      true,
-      iconRow(
-        t("Shape"),
-        [
-          ["rectangle", "rectangle", t("Rectangle")],
-          ["rounded", "rounded", t("Rounded")],
-          ["circle", "circle", t("Circle")],
-          ["oval", "oval", t("Oval")],
-          ["hexagon", "hexagon", t("Hexagon")],
-          ["heart", "heart", t("Heart")],
-          ["arch", "arch", t("Arch")],
-          ["subject", "subject", t("Around my layers")],
-        ],
-        () => d().shape,
-        (shape) => {
-          set({ shape });
-        },
+    rows.shownWhen(
+      group(
+        "outline",
+        t("Outline"),
+        true,
+        iconRow(
+          t("Shape"),
+          [
+            ["rectangle", "rectangle", t("Rectangle")],
+            ["rounded", "rounded", t("Rounded")],
+            ["circle", "circle", t("Circle")],
+            ["oval", "oval", t("Oval")],
+            ["hexagon", "hexagon", t("Hexagon")],
+            ["heart", "heart", t("Heart")],
+            ["arch", "arch", t("Arch")],
+            ["subject", "subject", t("Around my layers")],
+          ],
+          () => d().shape,
+          (shape) => {
+            set({ shape });
+          },
+          { when: plain },
+        ),
+        setting("corner", t("Corner radius"), 1, {
+          when: () => plain() && d().shape === "rounded",
+          far: 60,
+          unit: "mm",
+          used: () => {
+            if (!isOpen()) return undefined;
+            const { width, height } = work().picture;
+            const most = (d().width * Math.min(1, height / width)) / 2;
+            return d().corner > most ? `${Math.round(most * 10) / 10} mm` : undefined;
+          },
+        }),
+        iconRow(
+          t("Frame"),
+          [
+            ["none", "frame-none", t("None")],
+            ["flat", "frame-flat", t("Flat")],
+            ["round", "frame-round", t("Round")],
+            ["bevel", "frame-bevel", t("Bevelled")],
+            ["stepped", "frame-stepped", t("Stepped")],
+          ],
+          () => d().frame,
+          (frame) => {
+            set({ frame });
+          },
+          { when: plain },
+        ),
+        setting("frameWidth", t("Width of the frame"), 0.5, {
+          when: () => plain() && d().frame !== "none",
+          far: 30,
+          unit: "mm",
+        }),
+        setting("frameHeight", t("Height of the frame"), 0.5, {
+          when: () => plain() && d().frame !== "none",
+          far: 30,
+          unit: "mm",
+        }),
+        rows.list(
+          t("Filament of the frame"),
+          () => [
+            ["-1", t("as the base")],
+            ...d().filaments.map((f, i) => [String(i), f.name] as const),
+          ],
+          () => String(d().frameFilament),
+          (v) => {
+            set({ frameFilament: Number(v) });
+          },
+          { when: () => plain() && d().frame !== "none" },
+        ),
       ),
-      setting("corner", t("Corner radius"), 1, {
-        when: () => d().shape === "rounded",
-        far: 60,
-        unit: "mm",
-        used: () => {
-          if (!isOpen()) return undefined;
-          const { width, height } = work().picture;
-          const most = (d().width * Math.min(1, height / width)) / 2;
-          return d().corner > most ? `${Math.round(most * 10) / 10} mm` : undefined;
-        },
-      }),
-      iconRow(
-        t("Frame"),
-        [
-          ["none", "frame-none", t("None")],
-          ["flat", "frame-flat", t("Flat")],
-          ["round", "frame-round", t("Round")],
-          ["bevel", "frame-bevel", t("Bevelled")],
-          ["stepped", "frame-stepped", t("Stepped")],
-        ],
-        () => d().frame,
-        (frame) => {
-          set({ frame });
-        },
-      ),
-      setting("frameWidth", t("Width of the frame"), 0.5, {
-        when: () => d().frame !== "none",
-        far: 30,
-        unit: "mm",
-      }),
-      setting("frameHeight", t("Height of the frame"), 0.5, {
-        when: () => d().frame !== "none",
-        far: 30,
-        unit: "mm",
-      }),
-      rows.list(
-        t("Filament of the frame"),
-        () => [
-          ["-1", t("as the base")],
-          ...d().filaments.map((f, i) => [String(i), f.name] as const),
-        ],
-        () => String(d().frameFilament),
-        (v) => {
-          set({ frameFilament: Number(v) });
-        },
-        { when: () => d().frame !== "none" },
-      ),
+      plain,
     ),
     group(
       "hang-it-or-stand-it",
@@ -932,13 +988,14 @@ export function objectPanel(): HTMLElement {
       // First, as it rules out what follows.
       setting("bend", t("Bend around"), 5, {
         unit: "°",
+        when: plain,
         help: t(
           "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.",
         ),
       }),
       rows.shownWhen(
         h("p", { class: "help" }, t("Bent objects are not split and have no pieces of their own.")),
-        () => !thick() && !flat(),
+        () => plain() && !flat(),
       ),
       keyed(
         "hang",
@@ -971,7 +1028,7 @@ export function objectPanel(): HTMLElement {
         (stand) => {
           set({ stand });
         },
-        { when: flat },
+        { when: () => flat() || d().ball },
       ),
     ),
   );
@@ -1026,7 +1083,7 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
       which.setAttribute("aria-label", `${t("Printer")}: ${which.textContent}`);
     }),
   );
-  const flat = () => d().bend === 0;
+  const flat = () => d().bend === 0 && !d().ball;
   const whole = () => {
     if (!isOpen()) return undefined;
     const { width, height } = work().picture;
@@ -1074,7 +1131,17 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
       true,
       rows.shownWhen(
         h("p", { class: "help" }, t("Bent objects are not split and have no pieces of their own.")),
-        () => !flat(),
+        () => d().bend !== 0 && !d().ball,
+      ),
+      rows.shownWhen(
+        h(
+          "p",
+          { class: "help" },
+          t(
+            "The halves lie on their flat sides. Bits of filament in the holes keep them in place.",
+          ),
+        ),
+        () => d().ball && d().style !== "lithophane",
       ),
       rows.list(
         t("Split into tiles"),
@@ -1141,7 +1208,7 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
           set({ upright });
         },
         {
-          when: () => d().bend === 0,
+          when: flat,
           help: t("Slower, but slopes get smoother. Best for lithophanes."),
         },
       ),

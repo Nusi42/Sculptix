@@ -13,7 +13,7 @@ export type Format = (typeof FORMATS)[number];
 
 /** The stops of a painting whose filament is changed by hand. */
 export function changesOf(s: Design, built: Built, bands: Design["bands"]): Change[] {
-  if (s.style !== "bands" || s.change !== "hand") return [];
+  if (s.style !== "bands" || s.change !== "hand" || s.ball) return [];
   return bands.slice(1).map((b) => ({
     z: topOf(b.from - 1, s),
     next: topOf(b.from, s),

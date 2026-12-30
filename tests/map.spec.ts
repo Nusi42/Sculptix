@@ -238,6 +238,14 @@ for (const [name, width, height] of [
             b.bottom <= a.top + 0.5,
         ).toBe(true);
     });
+    // All ways to lay the world flat can be reached, too.
+    await map.getByRole("button", { name: "How the world is laid flat" }).tap();
+    const ball = map.locator(".ways button").last();
+    await ball.scrollIntoViewIfNeeded();
+    const box = await ball.boundingBox();
+    expect(box && box.y >= 0 && box.y + box.height <= height).toBe(true);
+    await ball.tap();
+    await expect(map.locator("output")).toContainText("Ø 100 mm");
     await context.close();
   });
 
@@ -267,14 +275,14 @@ test("the map goes out to the whole world, and what is not there cannot be chose
   await expect(roads).toHaveAttribute("aria-disabled", "false");
   await map.getByRole("button", { name: "Landscape format" }).click();
   for (let i = 0; i < 17; i++) await map.getByRole("button", { name: "Zoom out" }).click();
-  await expect(map.locator("output")).toHaveText(/^\d\d,\d00 km × .* → 180 × 135 mm$/);
+  await expect(map.locator("output")).toHaveText(/^40,100 km × .* → 180 × 88 mm$/);
   await expect(roads).toHaveAttribute("aria-disabled", "true");
   await expect(roads).toHaveAttribute("title", "Roads: There is none here.");
   await roads.click({ force: true });
   await expect(map.locator(".notice")).toHaveText("Roads: There is none here.");
   await take.click();
   await expect(map).toHaveCount(0);
-  await expect(page.locator("#name")).toHaveValue("Map");
+  await expect(page.locator("#name")).toHaveValue("World");
   expect(errors).toEqual([]);
 });
 
@@ -339,4 +347,88 @@ test("tiles that come late leave a message where it is", async ({ page }) => {
   await expect(notice).toHaveText("Nothing was found.");
   await map.getByRole("button", { name: "Zoom in" }).click();
   await expect(notice).toBeHidden();
+});
+
+test("the world is laid flat in several ways, which are kept with the map", async ({ page }) => {
+  const { errors } = await open(page);
+  const { map, take } = await openMap(page);
+  const ways = map.getByRole("button", { name: "How the world is laid flat" });
+  const way = (name: string) => map.locator(".ways button").filter({ hasText: name });
+  const output = map.locator("output");
+  // From near by, choosing one shows all of the world.
+  for (const [name, size] of [
+    ["Equal Earth", "180 × 88 mm"],
+    ["Plate carrée", "180 × 90 mm"],
+    ["Globe", "180 × 180 mm"],
+  ]) {
+    await ways.click();
+    await way(name).click();
+    await expect(map.locator(".ways")).toBeHidden();
+    await expect(output).toContainText(size);
+  }
+  const square = map.getByRole("button", { name: "Square" });
+  await expect(square).toHaveAttribute("aria-disabled", "true");
+  await square.click({ force: true });
+  await expect(map.locator(".notice")).toHaveText("The whole world is in the frame.");
+  // Nearer, a part of it; near enough, all look alike.
+  await map.getByRole("button", { name: "Zoom in" }).click();
+  await expect(square).toHaveAttribute("aria-disabled", "false");
+  await ways.click();
+  await expect(way("Globe")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(map.locator(".ways")).toBeHidden();
+  await expect(map).toBeVisible();
+  for (let i = 0; i < 3; i++) await map.getByRole("button", { name: "Zoom in" }).click();
+  await ways.click();
+  await expect(way("Mercator")).toHaveAttribute("aria-pressed", "true");
+  await way("Equal Earth").click();
+  await expect(output).toContainText("180 × 88 mm");
+  await take.click();
+  await expect(map).toHaveCount(0);
+  await idle(page);
+  await expect(page.locator("#name")).toHaveValue("World");
+  await page.locator("[data-step=object]").click();
+  const shape = page.getByRole("radio", { name: "Around my layers" });
+  await expect(shape).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Ball" })).toBeDisabled();
+  await page.locator("#reset").click();
+  await expect(shape).toBeChecked();
+  await page.locator("[data-step=picture]").click();
+  await openMap(page);
+  await expect(output).toContainText("180 × 88 mm");
+  expect(errors).toEqual([]);
+});
+
+test("the world becomes a ball of two halves", async ({ page }) => {
+  const { errors } = await open(page);
+  const { map, take } = await openMap(page);
+  await map.getByRole("button", { name: "How the world is laid flat" }).click();
+  await map.locator(".ways button").filter({ hasText: "Ball" }).click();
+  await expect(map.locator("output")).toHaveText(/→ Ø 100 mm$/);
+  await expect(map.getByRole("button", { name: "Zoom in" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await take.click();
+  await expect(map).toHaveCount(0);
+  await page.locator("[data-step=object]").click();
+  const across = page.getByRole("textbox", { name: "Diameter" });
+  await expect(across).toHaveValue("100");
+  await expect(page.getByRole("textbox", { name: "Width" })).toBeHidden();
+  await expect(page.getByRole("radio", { name: "Heart" })).toBeHidden();
+  await across.fill("40");
+  await across.press("Enter");
+  await page.locator("[data-step=print]").click();
+  await expect(page.locator("#settings")).toContainText("Parts: 2. Plates: 1.", {
+    timeout: 40_000,
+  });
+  await page.locator("#reset").click();
+  await page.locator("[data-step=object]").click();
+  await expect(across).toHaveValue("100");
+  await expect(page.getByRole("radio", { name: "Ball" })).toBeChecked();
+  // The whole world can be flat, too, and a ball again.
+  await page.getByRole("radio", { name: "Flat" }).check();
+  await expect(page.getByRole("textbox", { name: "Width" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Ball" })).toBeEnabled();
+  expect(errors).toEqual([]);
 });

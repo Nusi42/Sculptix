@@ -31,7 +31,7 @@ import { Inset } from "../kit/ui/inset.ts";
 import * as page from "../kit/ui/page.ts";
 import { Effect } from "./effect.ts";
 import { askMap, credits } from "./map.ts";
-import { labelsOf, partOf, ROUTE, routeIn, WATER, type Route } from "../engine/map.ts";
+import { labelsOf, partOf, OUTSIDE, ROUTE, routeIn, WATER, type Route } from "../engine/map.ts";
 import { Rulers } from "./rulers.ts";
 import { gramsOf, instructions, pieceName } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
@@ -250,7 +250,9 @@ async function printOf(from: Source): Promise<Print> {
   const tiled =
     s.split === "own" || (s.split === "fit" && (s.width > s.bedWidth || high > s.bedDepth));
   stopHelpers();
-  const desks = tiled ? [slow, ...helpers] : [slow];
+  const all = [slow, ...helpers];
+  // A ball has two halves.
+  const desks = s.ball ? all.slice(0, 2) : tiled ? all : [slow];
   try {
     const shares = await Promise.all(
       desks.map((desk, nth) => desk.ask({ do: "print", from, share: { nth, of: desks.length } })),
@@ -388,7 +390,7 @@ function showScene(): void {
     plates: layout.plates,
     bed: { width: s.bedWidth, depth: s.bedDepth },
     colours,
-    together: shown === "object" && built.pieces.some((p) => p.at),
+    together: shown === "object" && built.pieces.some((p) => p.at ?? p.name.endsWith("half")),
     ...(along && { along: { colours: along, first: s.first, layer: s.layer } }),
   });
   const count = layersIn(Math.max(...built.pieces.map((p) => p.size[2])), s);
@@ -600,7 +602,9 @@ function showButtons(): void {
 function showBrief(): void {
   const { picture, design: s } = work();
   const mm = (v: number) => String(Math.round(v * 10) / 10);
-  const size = `${mm(s.width)} × ${mm((s.width * picture.height) / picture.width)} mm`;
+  const size = s.ball
+    ? `Ø ${mm(s.width / Math.PI)} mm`
+    : `${mm(s.width)} × ${mm((s.width * picture.height) / picture.width)} mm`;
   const parts = print && printed === work() && !cardShown ? print : undefined;
   const count = parts?.built.pieces.reduce((n, p) => n + p.count, 0) ?? 0;
   brief.textContent = parts
@@ -678,18 +682,19 @@ function resetAll(): void {
   chooseLayer(0);
   tools.select(undefined);
   // A map begins with its layers and true to scale.
-  const { labels, layers } = s.map
-    ? mapLayers(labelsOf(w.picture), s.map.sunk)
-    : { labels: new Uint8Array(w.labels.length), layers: [plainLayer(t("Background"))] };
+  const on = s.map && labelsOf(w.picture);
+  const look = s.map && on && lookOf(s.map, on, s.ball);
+  const { labels, layers } =
+    s.map && on
+      ? mapLayers(on, s.map.sunk)
+      : { labels: new Uint8Array(w.labels.length), layers: [plainLayer(t("Background"))] };
   change({
     labels,
     edit: new Float32Array(w.edit.length),
     design: {
       ...DEFAULTS,
-      ...(s.map && {
-        ...{ ...MAP_LOOK, map: s.map, width: MAP_WIDE },
-        depth: depthOfMap(s.map, MAP_WIDE, w.picture),
-      }),
+      ...(s.map &&
+        look && { ...look, depth: depthOfMap(s.map, look.width ?? MAP_WIDE, w.picture) }),
       layers,
       ...{ filaments, printer, bedWidth, bedDepth, layer, first, fineness, tower },
     },
@@ -699,6 +704,8 @@ function resetAll(): void {
 }
 
 const MAP_WIDE = 180;
+/** The width of a ball, in mm. */
+const BALL_WIDE = 100;
 
 async function openAny(file: File): Promise<void> {
   const done = busy(t("Opening…"));
@@ -726,6 +733,11 @@ const MAP_LOOK: Partial<Design> = {
   ...{ source: "ai" as const, style: "areas" as const, shape: "rectangle" as const },
   ...{ lean: 0, squash: 0, detail: 0, smooth: 0 },
 };
+/** How a map begins; a ball is as wide as its equator is long. */
+const lookOf = (map: MapOrigin, on: Uint8Array, ball: boolean): Partial<Design> => ({
+  ...{ ...MAP_LOOK, map, ball, width: ball ? BALL_WIDE * Math.PI : MAP_WIDE },
+  shape: on.includes(OUTSIDE) ? "subject" : "rectangle",
+});
 const depthOfMap = (m: MapOrigin, width: number, picture: Pixels): number =>
   Math.round(clamp((m.rise * width) / picture.width, ...LIMITS.depth) * 10) / 10;
 /** A layer for each kind of thing that is on a map. */
@@ -738,8 +750,11 @@ function mapLayers(on: Uint8Array, sunk: number): { labels: Uint8Array; layers: 
     t("Buildings"),
     t("Ice"),
     t("Route"),
+    t("Outside"),
   ];
-  const used = names.flatMap((_, k) => (k === 0 || on.includes(k) ? [k] : []));
+  const used = names.flatMap((_, k) => (k !== OUTSIDE && (k === 0 || on.includes(k)) ? [k] : []));
+  // The first layer is the background, which an outline leaves out.
+  if (on.includes(OUTSIDE)) used.unshift(OUTSIDE);
   return {
     labels: on.map((k) => used.indexOf(k)),
     layers: used.map((k) => ({
@@ -753,17 +768,19 @@ function mapLayers(on: Uint8Array, sunk: number): { labels: Uint8Array; layers: 
 async function openMap(gpx?: Route): Promise<void> {
   const { map: before } = design();
   const chosen = await askMap(
-    MAP_WIDE,
-    before ? { name: work().name, map: before } : undefined,
+    { mm: MAP_WIDE, across: BALL_WIDE },
+    before ? { name: work().name, map: before, ball: design().ball } : undefined,
     gpx,
   );
   if (!chosen) return;
-  const { name, piece } = chosen;
+  const { name, piece, ball } = chosen;
   const { map, picture, times } = piece;
   const { labels, layers } = mapLayers(piece.labels, map.sunk);
   const from = step;
-  await openPixels(picture, name, piece.depth, { ...MAP_LOOK, width: MAP_WIDE, map, layers });
-  complete({ labels, design: { ...design(), depth: depthOfMap(map, MAP_WIDE, picture) } });
+  const look = lookOf(map, piece.labels, ball);
+  await openPixels(picture, name, piece.depth, { ...look, layers });
+  const depth = depthOfMap(map, look.width ?? MAP_WIDE, picture);
+  complete({ labels, design: { ...design(), depth } });
   // In its colours it looks like the map that was chosen, unless somebody was quicker.
   if (step === from) go("colours");
   if (Math.abs(times - 1) > 0.05)

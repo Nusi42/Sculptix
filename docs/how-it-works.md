@@ -45,8 +45,15 @@ the height in mm. A picture has at most 1600 points on its longer side.
 - Heights are to scale if that makes 8 to 40 mm. Flatter land is made up to 5 times higher, and
   more from 50 km across, as a continent is flat to scale: `5 · (km / 50)^0.7` times at most. Higher
   mountains are made lower, and the page says how much.
-- Web maps (Mercator) show land the larger, the nearer it is to a pole. Beyond 85° there is nothing. The
-  size that is said holds for the middle.
+- Web maps (Mercator) show land the larger, the nearer it is to a pole. From 2500 km across the map is
+  therefore laid flat in another way if you like: Equal Earth (areas are true), plate carrée (longitude and
+  latitude as they are) or as a globe from afar (orthographic). Nearer by, all of them look alike, and the web's
+  map is taken. The size that is said holds for the middle.
+- For these the map is drawn as on the web first, then looked up for each point: the kind of the nearest
+  place, and the height between places. Beyond 85° nothing is measured: the kind goes on, and the
+  height goes evenly to one value at the pole. What is beside the world becomes a layer of its own that the
+  outline "Around my layers" leaves out, without the rim it has otherwise.
+- The ball of the map is the whole world in plate carrée, around a ball.
 
 Heights that were measured are not smoothed along the edges of the picture as guessed ones are, and
 "Lean back", "Even out", "Fine detail" and "Smooth" begin at 0. The design keeps where the piece is from
@@ -56,6 +63,23 @@ depth along.
 The search asks Photon. It lists one place several times, as a town and as its border for example; of
 those with the same name nearby the first is kept. Coordinates and the addresses of web maps are read here
 and sent nowhere.
+
+## A ball
+
+A picture is wrapped around a ball: its width is the equator, its upper and lower edges are the poles. This is
+how pictures of whole planets and moons usually come (equirectangular, twice as wide as high); others are stretched.
+The diameter counts from the back of the relief's lowest place, so mountains come on top.
+
+- The relief is made flat in patches, whose triangles are divided until none is more than 0.015 mm off the
+  curve, and then bent. The patches reach 0.01 mm into each other and grow together. At the very pole,
+  where all triangles would meet, is a peg 1.2 mm wide.
+- There are two halves, cut at the equator. They stand on their cuts and need no supports. Three holes for
+  bits of filament are spaced unevenly, so that the halves fit in one way only.
+- Inside, a ball is solid; the slicer's infill makes it light. As a lithophane it is a hollow lamp with an opening at
+  the south pole.
+- Outline, frame, hanging, bending, tiles and pieces of their own do not apply. Colours that come from the order of
+  the layers need a flat print; "Painted with filament" always lets the printer change the filament.
+- The stand is a bowl that touches the ball in a ring.
 
 ## What a setting does
 

@@ -211,3 +211,37 @@ test("tiles built apart are the same print as tiles built together", async () =>
   assert.deepEqual(brief(built), brief(whole));
   assert.deepEqual(built.slots, whole.slots);
 });
+
+test("a ball is two closed halves as large as said, in colours, too", async () => {
+  const picture = { ball: true, width: Math.PI * 50, depth: 2 };
+  const solid = (4 / 3) * Math.PI;
+  for (const part of [
+    {},
+    { style: "areas", filaments, stand: true },
+    { style: "bands", change: "printer", filaments },
+  ] as Partial<Design>[]) {
+    const { built } = await made({ ...picture, ...part });
+    const v = sound(built);
+    const halves = built.pieces.filter((p) => p.name.endsWith("half"));
+    assert.equal(halves.length, 2);
+    for (const { size, pose } of halves) {
+      assert.ok(size[0] > 49.9 && size[0] < 54.2 && size[2] > 24.9 && size[2] < 27.1, String(size));
+      assert.equal(pose?.length, 16);
+    }
+    if (part.stand) continue;
+    assert.ok(v > solid * 25 ** 3 * 0.99 && v < solid * 27 ** 3, String(v / solid / 25 ** 3));
+    // The core sends no part of it elsewhere: the bodies lie side by side.
+    assert.ok(built.pieces.every((p) => p.parts.length === (part.style ? p.parts.length : 1)));
+  }
+});
+
+test("a ball as a lamp is hollow and open below, and layers cannot colour a ball", async () => {
+  const { built } = await made({
+    ...{ ball: true, width: Math.PI * 60, style: "lithophane", base: 0.8, depth: 2 },
+  });
+  const v = sound(built);
+  assert.ok(v < 4 * Math.PI * 31 ** 2 * 2.8, String(v));
+  const said = settled(design({ ball: true, style: "layers", hang: "keyhole", shape: "heart" }));
+  assert.ok(said.notes.some((n) => n.text.includes("ball")));
+  assert.deepEqual([said.design.hang, said.design.shape], ["none", "rectangle"]);
+});

@@ -3,11 +3,13 @@
 import { MAP_SHOW, type MapOrigin, type MapShow } from "../engine/design.ts";
 import {
   BUILDING,
+  coverOf,
   drawMap,
   GREEN,
   ICE,
   isGreen,
   isSea,
+  isWhole,
   MAP_COLOURS,
   MAP_LAYERS,
   metresAcross,
@@ -28,6 +30,7 @@ import {
   type TileName,
   type VectorTile,
 } from "../engine/map.ts";
+import { extentOf, finder, held, placer, type Projection } from "../engine/projection.ts";
 import { grid, type Grid } from "../engine/raster.ts";
 import { button, h } from "../kit/ui/dom.ts";
 import { openFile } from "../kit/ui/files.ts";
@@ -109,20 +112,24 @@ const heights = ({ z, x, y }: TileName): Promise<Grid> =>
 
 /** Tiles of the whole world hold every name in it and are large: few of them do. */
 const FAR = 0.2;
-const drawn = (v: MapView, most: number) => tilesFor(v, v.wide > FAR ? 2 : most, 14);
+const drawn = (v: MapView, most: number) => {
+  const cover = coverOf(v);
+  return tilesFor(cover, cover.wide > FAR ? 2 : most, 14);
+};
 /** The tiles for the print. */
 async function pieceOf(
   v: MapView,
   mm: number,
   show: MapShow,
   route: number[][],
+  lowest?: number,
 ): Promise<MapPiece> {
-  const names = tilesFor(v, 4, 14);
+  const names = tilesFor(coverOf(v), 4, 14);
   const [tiles, high] = await Promise.all([
     Promise.all(drawn(v, 4).map(async (name) => ({ name, tile: await vectors(name) }))),
     Promise.all(names.map(async (name) => ({ name, at: await heights(name) }))),
   ]);
-  return drawMap(v, { tiles, heights: high }, 1100, mm, show, route);
+  return drawMap(v, { tiles, heights: high }, 1100, mm, { show, route, ...(lowest && { lowest }) });
 }
 
 const [DRY, DEEP] = [
@@ -243,14 +250,26 @@ interface Tiles {
   heights: { name: TileName; at: Grid }[];
 }
 
-/** Draws what lies around the frame; `each` is the world's share of a point. */
-function paintMap(
+/** Where a place is on a canvas, if it can be seen. */
+type Place = (x: number, y: number) => [number, number] | undefined;
+const placeOn = (v: MapView, { width, height }: { width: number; height: number }): Place => {
+  const each = v.wide / width;
+  const put = placer(v.projection ?? "web", v);
+  return (x, y) => {
+    const at = put(x, y);
+    return at && [at[0] / each + width / 2, at[1] / each + height / 2];
+  };
+};
+/** Beyond the world there is nothing. */
+const NOTHING = "#3a3e45";
+
+/** Draws the land as on the web; `each` is the world's share of a point. */
+function paintGround(
   to: CanvasRenderingContext2D,
   v: MapView,
   have: Tiles,
   dense: number,
   show: MapShow,
-  route: readonly number[][],
 ): void {
   const { width: w, height: high } = to.canvas;
   const each = v.wide / w;
@@ -260,8 +279,7 @@ function paintMap(
     const n = 2 ** one.z;
     return [((one.x + x) / n - x0) / each, ((one.y + y) / n - y0) / each];
   };
-  // Beyond the poles there is nothing.
-  to.fillStyle = "#3a3e45";
+  to.fillStyle = NOTHING;
   to.fillRect(0, 0, w, high);
   to.fillStyle = MAP_COLOURS[0];
   to.fillRect(0, -y0 / each, w, 1 / each);
@@ -319,15 +337,100 @@ function paintMap(
       to.stroke();
     });
   if (show.buildings) areas("building", () => BUILDING);
+}
+
+/** Draws the ground in another projection, from a copy as on the web that is kept for a while. */
+class Reshaper {
+  private copy: { v: MapView; data: Uint32Array; width: number; height: number } | undefined;
+  private readonly canvas = h("canvas");
+  /** What the copy shows has changed. */
+  changed(): void {
+    this.copy = undefined;
+  }
+  paint(to: CanvasRenderingContext2D, v: MapView, have: Tiles, dense: number, show: MapShow): void {
+    const { width: w, height: high } = to.canvas;
+    const cover = coverOf(v);
+    const fine = (cover.wide / v.wide) * w;
+    const c = this.copy;
+    const within =
+      c !== undefined &&
+      c.width / c.v.wide > (Math.min(2048, fine) / cover.wide) * 0.6 &&
+      (c.v.wide === 1 || Math.abs(cover.x - c.v.x) + cover.wide / 2 <= c.v.wide / 2 + 1e-9) &&
+      Math.abs(cover.y - c.v.y) + (cover.wide * cover.tall) / 2 <= (c.v.wide * c.v.tall) / 2 + 1e-9;
+    const copy = within ? c : this.drawn(cover, fine, have, dense, show);
+    if (!copy) return;
+    this.copy = copy;
+    const image = to.createImageData(w, high);
+    const out = new Uint32Array(image.data.buffer);
+    const find = finder(v.projection ?? "web", v);
+    const each = v.wide / w;
+    const by = copy.width / copy.v.wide;
+    const [left, top] = [copy.v.x - copy.v.wide / 2, copy.v.y - (copy.v.wide * copy.v.tall) / 2];
+    const nothing = 0xff453e3a;
+    for (let j = 0; j < high; j++)
+      for (let i = 0; i < w; i++) {
+        const at = find((i + 0.5 - w / 2) * each, (j + 0.5 - high / 2) * each);
+        let colour = nothing;
+        if (at) {
+          let x = Math.floor((at[0] - left) * by);
+          if (copy.v.wide === 1) x = ((x % copy.width) + copy.width) % copy.width;
+          x = Math.max(0, Math.min(copy.width - 1, x));
+          const y = Math.max(0, Math.min(copy.height - 1, Math.floor((at[1] - top) * by)));
+          colour = copy.data[y * copy.width + x];
+        }
+        out[j * w + i] = colour;
+      }
+    to.putImageData(image, 0, 0);
+  }
+  /** A little more than is needed, so that not every move draws it again. */
+  private drawn(cover: MapView, fine: number, have: Tiles, dense: number, show: MapShow) {
+    const wide = Math.min(1, cover.wide * 1.3);
+    const [low, high] = [
+      Math.max(0, cover.y - (cover.wide * cover.tall * 1.3) / 2),
+      Math.min(1, cover.y + (cover.wide * cover.tall * 1.3) / 2),
+    ];
+    const v: MapView = {
+      x: cover.x,
+      y: (low + high) / 2,
+      wide: wide > 0.85 ? 1 : wide,
+      tall: (high - low) / (wide > 0.85 ? 1 : wide),
+    };
+    const width = Math.round(
+      Math.min(2048, 2048 / v.tall, Math.max(64, (fine / cover.wide) * v.wide)),
+    );
+    const height = Math.max(1, Math.round(width * v.tall));
+    Object.assign(this.canvas, { width, height });
+    const to = this.canvas.getContext("2d", { willReadFrequently: true });
+    if (!to) return undefined;
+    paintGround(to, v, have, dense, show);
+    const { data } = to.getImageData(0, 0, width, height);
+    return { v, data: new Uint32Array(data.buffer), width, height };
+  }
+}
+
+function paintRoute(
+  to: CanvasRenderingContext2D,
+  v: MapView,
+  route: readonly number[][],
+  dense: number,
+): void {
+  const place = placeOn(v, to.canvas);
+  const round = v.projection !== undefined && v.projection !== "web";
   to.beginPath();
   for (const l of route)
-    for (const turn of [-1, 0, 1])
+    for (const turn of round ? [0] : [-1, 0, 1]) {
+      let last: [number, number] | undefined;
       for (let i = 0; i < l.length; i += 2) {
-        const [x, y] = [(l[i] + turn - x0) / each, (l[i + 1] - y0) / each];
-        if (i === 0) to.moveTo(x, y);
-        else to.lineTo(x, y);
+        const at = place(l[i] + turn, l[i + 1]);
+        // From one edge of the map to the other is no way.
+        const goesOn = last && at && !(round && Math.abs(at[0] - last[0]) > to.canvas.width / 3);
+        if (at && goesOn) to.lineTo(...at);
+        else if (at) to.moveTo(...at);
+        last = at;
       }
+    }
   to.lineJoin = "round";
+  to.lineCap = "round";
   for (const [colour, wide] of [
     ["#ffffff", 6.5],
     [MAP_COLOURS[ROUTE], 3.5],
@@ -336,7 +439,26 @@ function paintMap(
     to.lineWidth = wide * dense;
     to.stroke();
   }
+}
 
+function paintNames(to: CanvasRenderingContext2D, v: MapView, have: Tiles, dense: number): void {
+  const { width: w, height: high } = to.canvas;
+  const on = placeOn(v, to.canvas);
+  // As on the web a tile may be seen twice, to the left and to the right of the world.
+  const round = v.projection !== undefined && v.projection !== "web";
+  const place = (one: TileName, x: number, y: number): [number, number] => {
+    const n = 2 ** one.z;
+    if (round && (one.y + y) / n > 1) return [-1, -1];
+    const at = on((one.x + x) / n, (one.y + y) / n) ?? [-1, -1];
+    // Near the rim of the globe names would hang over it.
+    const rim = extentOf("globe").wide / 2 / (v.wide / w);
+    if (v.projection === "globe" && Math.hypot(at[0] - w / 2, at[1] - high / 2) > rim * 0.82)
+      return [-1, -1];
+    return at;
+  };
+  const all = (layer: string, act: (f: Feature, one: TileName) => void) => {
+    for (const { name, tile } of have.tiles) for (const f of tile[layer] ?? []) act(f, name);
+  };
   // Names, the important ones first, and none over another.
   const names: {
     say: string;
@@ -356,9 +478,11 @@ function paintMap(
     names.push({ say: before + say, x, y, size, bold: rank < 3, rank, turn: 0 });
   };
   const km = metresAcross(v) / 1000;
+  const far = km > 9000;
   all("place", (f, one) => {
     const kind = String(f.is.class);
-    const rank = ranks[kind] ?? (km < 25 ? 6 : 99);
+    // Of a continent the countries are enough, or the names of their parts lie over them.
+    const rank = far && kind === "state" ? 99 : (ranks[kind] ?? (km < 25 ? 6 : 99));
     if (rank < 99) point(f, one, rank + Number(f.is.rank ?? 50) / 100, rank < 3 ? 14 : 12);
   });
   all("mountain_peak", (f, one) => {
@@ -408,15 +532,30 @@ function paintMap(
   }
 }
 
+/** From here on, in m across, a flat map of the round world shows; below, all look alike. */
+const BROAD = 2.5e6;
+const WAYS = [
+  ["web", "way-web", () => "Mercator", () => t("As on the web; large in the north and south")],
+  ["equal", "way-equal", () => "Equal Earth", () => t("All lands in their true size")],
+  ["plate", "way-plate", () => "Plate carrée", () => t("A full rectangle")],
+  ["globe", "way-globe", () => t("Globe"), () => t("One side of the earth, as from space")],
+  ["ball", "way-ball", () => t("Ball"), () => t("All around, printed as two halves")],
+] as const;
+type Way = (typeof WAYS)[number][0];
+
 export interface ChosenMap {
+  ball: boolean;
   name: string;
   piece: MapPiece;
 }
 
-/** Lets somebody choose a piece of the world for a print `mm` wide; `last` is the present one. */
+/**
+ * Lets somebody choose a piece of the world for a print `mm` wide, or a ball `across` mm wide;
+ * `last` is the present one.
+ */
 export function askMap(
-  mm: number,
-  last?: { name: string; map: MapOrigin },
+  { mm, across }: { mm: number; across: number },
+  last?: { name: string; map: MapOrigin; ball: boolean },
   gpx?: Route,
 ): Promise<ChosenMap | undefined> {
   const canvas = h("canvas", { tabindex: 0, role: "application", "aria-label": t("Map") });
@@ -432,11 +571,42 @@ export function askMap(
   const bar = h("div", { class: "loading", "aria-hidden": "true" });
   let name = last?.name ?? t("Map");
   /** What is printed. The map around it is only to find one's way. */
-  let v: MapView = last?.map ?? { ...spotOf(8.7095, 49.4125), wide: 2.2 * KM, tall: 1 };
-  v = {
-    ...v,
-    tall: FRAMES.reduce((a, [f]) => (Math.abs(f - v.tall) < Math.abs(a - v.tall) ? f : a), 1),
-  };
+  let v: MapView = last?.map
+    ? {
+        ...{ x: last.map.x, y: last.map.y, wide: last.map.wide, tall: last.map.tall },
+        projection: last.map.projection,
+      }
+    : { ...spotOf(8.7095, 49.4125), wide: 2.2 * KM, tall: 1, projection: "web" };
+  /** How the world is laid flat where that can be seen. */
+  let laid: Way = last?.ball ? "ball" : isWhole(v) || last ? (v.projection ?? "web") : "equal";
+  // From near by all look like the web's: that says nothing about what is wanted from afar.
+  if (last && laid === "web" && metresAcross(v) < BROAD) laid = "equal";
+  /** The frame that was chosen; the world's own is taken where all of it is seen. */
+  let format: number = FRAMES.reduce(
+    (a, [f]) => (Math.abs(f - v.tall) < Math.abs(a - v.tall) ? f : a),
+    1,
+  );
+  /** Makes the view one that there is. */
+  function settle(): void {
+    const long = metresAcross(v);
+    const want: Projection =
+      laid === "ball" ? "globe" : laid !== "web" && long >= BROAD ? laid : "web";
+    if (want !== (v.projection ?? "web")) {
+      v = { ...v, projection: want };
+      v.wide = long / metresAcross({ ...v, wide: 1 });
+    }
+    const all = extentOf(want);
+    if (want === "web") {
+      v.tall = format;
+      v.wide = Math.min(1, 1 / format, Math.max(NEAREST, v.wide));
+    } else {
+      v.wide = laid === "ball" ? all.wide : Math.min(all.wide, v.wide);
+      v.tall = isWhole(v) ? all.high / all.wide : Math.min(format, all.high / v.wide);
+    }
+    v.x -= Math.floor(v.x);
+    v.y = held(want, v.y, v.wide * v.tall);
+  }
+  settle();
   /** The place that gave the name; far from it, the name is no longer right. */
   let home = { x: v.x, y: v.y };
   const show: MapShow = { ...(last?.map.show ?? MAP_SHOW) };
@@ -453,7 +623,8 @@ export function askMap(
   /** Everything that is seen, with the frame in its middle. */
   const seen = (): MapView => {
     const wide = (v.wide * canvas.clientWidth) / framed().w;
-    return { x: v.x, y: v.y, wide, tall: canvas.clientHeight / Math.max(1, canvas.clientWidth) };
+    const tall = canvas.clientHeight / Math.max(1, canvas.clientWidth);
+    return { x: v.x, y: v.y, wide, tall, projection: v.projection };
   };
 
   /** Whether the notice is about tiles that are missing; only then do tiles take it away. */
@@ -468,6 +639,7 @@ export function askMap(
     );
   }
 
+  const reshaper = new Reshaper();
   let asked = 0;
   const have: Tiles = { tiles: [], heights: [] };
   let waiting = false;
@@ -483,11 +655,23 @@ export function askMap(
       if (canvas.width !== w || canvas.height !== high)
         Object.assign(canvas, { width: w, height: high });
       const to = canvas.getContext("2d");
-      if (to) paintMap(to, seen(), have, dense, show, route);
+      const s = seen();
+      if (to) {
+        if (s.projection === "web") paintGround(to, s, have, dense, show);
+        else reshaper.paint(to, s, have, dense, show);
+        paintRoute(to, s, route, dense);
+        paintNames(to, s, have, dense);
+      }
       const f = framed();
-      Object.assign(frame.style, { width: `${f.w}px`, height: `${f.h}px` });
+      const round = v.projection === "globe" && isWhole(v);
+      Object.assign(frame.style, {
+        ...{ width: `${f.w}px`, height: `${f.h}px`, borderRadius: round ? "50%" : "0" },
+      });
       const m = metresAcross(v);
-      size.textContent = `${length(m)} × ${length(m * v.tall)} → ${mm} × ${Math.round(mm * v.tall)} mm`;
+      size.textContent =
+        laid === "ball"
+          ? `Ø ${length(m)} → Ø ${across} mm`
+          : `${length(m)} × ${length(m * v.tall)} → ${mm} × ${Math.round(mm * v.tall)} mm`;
       const point = m / f.w;
       const most = 10 ** Math.floor(Math.log10(point * 120));
       const bar = [5, 2, 1].find((k) => k * most <= point * 120) ?? 1;
@@ -498,12 +682,12 @@ export function askMap(
   async function draw(): Promise<void> {
     const turn = ++asked;
     paint();
-    const names = tilesFor(seen(), v.wide > FAR ? 6 : 3, 14);
+    const s = coverOf(seen());
+    const names = tilesFor(s, s.wide > FAR ? 6 : 3, 14);
     const drawings = drawn(seen(), 3);
     const failed: unknown[] = [];
     // What was drawn before stays until the new is there; at a new place there is nothing yet,
     // and each tile shows as it comes.
-    const s = seen();
     const empty = !have.tiles.some(({ name: { z, x, y } }) => {
       const n = 2 ** z;
       return (
@@ -516,6 +700,7 @@ export function askMap(
       if (turn !== asked) return;
       have.tiles = fresh.tiles;
       have.heights = fresh.heights;
+      reshaper.changed();
       offer();
       paint();
     };
@@ -557,32 +742,44 @@ export function askMap(
     );
   };
 
-  /** All the world, once around and from pole to pole. */
-  const farthest = () => Math.min(1, 1 / v.tall);
   let later = 0;
-  const look = (next: Partial<MapView>, at = 0) => {
+  interface Move {
+    x?: number;
+    y?: number;
+    wide?: number;
+    /** By how much the middle moves on the map. */
+    by?: [number, number];
+  }
+  const look = (next: Move, at = 0) => {
     if (making) return;
     // Whoever goes on has read what was said.
     if (!missing && !notice.hidden) say("");
-    v = { ...v, ...next };
-    v.wide = Math.min(farthest(), Math.max(NEAREST, v.wide));
-    v.x -= Math.floor(v.x);
-    // The frame stays between the poles.
-    const half = (v.wide * v.tall) / 2;
-    v.y = Math.min(1 - half, Math.max(half, v.y));
+    const to = next.by && finder(v.projection ?? "web", v)(...next.by);
+    v = {
+      ...v,
+      x: next.x ?? to?.[0] ?? v.x,
+      y: next.y ?? to?.[1] ?? v.y,
+      wide: next.wide ?? v.wide,
+    };
+    settle();
+    press();
     paint();
     clearTimeout(later);
     later = window.setTimeout(() => void draw(), at);
   };
   /** Nearer or farther, with the place at a point of the page kept where it is. */
   const zoom = (by: number, e?: { clientX: number; clientY: number }) => {
+    // All of it is printed.
+    if (laid === "ball") return;
     const box = canvas.getBoundingClientRect();
     const [cx, cy] = e
       ? [e.clientX - box.x - box.width / 2, e.clientY - box.y - box.height / 2]
       : [0, 0];
-    const wide = Math.min(farthest(), Math.max(NEAREST, v.wide * by));
+    const p = v.projection ?? "web";
+    const most = p === "web" ? Math.min(1, 1 / format) : extentOf(p).wide;
+    const wide = Math.min(most, Math.max(p === "web" ? NEAREST : 0, v.wide * by));
     const less = (v.wide - wide) / framed().w;
-    look({ wide, x: v.x + cx * less, y: v.y + cy * less }, 120);
+    look({ wide, by: [cx * less, cy * less] }, 120);
   };
 
   // ---- The hand on the map
@@ -594,6 +791,7 @@ export function askMap(
     down.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
     moved = down.size > 1 ? 99 : 0;
     list.hidden = true;
+    ways.hidden = true;
   });
   canvas.addEventListener("pointermove", (e) => {
     const from = down.get(e.pointerId);
@@ -604,8 +802,7 @@ export function askMap(
     moved += Math.hypot(to.clientX - from.clientX, to.clientY - from.clientY);
     look(
       {
-        x: v.x - (to.clientX - from.clientX) * each,
-        y: v.y - (to.clientY - from.clientY) * each,
+        by: [-(to.clientX - from.clientX) * each, -(to.clientY - from.clientY) * each],
       },
       120,
     );
@@ -647,7 +844,7 @@ export function askMap(
       ArrowDown: [0, 0.1],
     };
     const way = ways[e.key] as [number, number] | undefined;
-    if (way) look({ x: v.x + way[0] * v.wide, y: v.y + way[1] * v.wide }, 120);
+    if (way) look({ by: [way[0] * v.wide, way[1] * v.wide] }, 120);
     else if (e.key === "+" || e.key === "=") zoom(0.7);
     else if (e.key === "-") zoom(1 / 0.7);
     else return;
@@ -660,6 +857,8 @@ export function askMap(
     home = to;
     list.hidden = true;
     say("");
+    // What is said about its width is meant for the web's map.
+    if (laid !== "ball") v = { ...v, projection: "web" };
     look({ ...to, wide });
     canvas.focus();
   };
@@ -756,12 +955,41 @@ export function askMap(
   const formats = FRAMES.map(([tall, glyph, called]) => {
     const b = does(glyph, called(), () => {
       if (making) return;
-      v = { ...v, tall };
-      press();
+      if (b.ariaDisabled === "true") {
+        say(t("The whole world is in the frame."));
+        return;
+      }
+      format = tall;
       look({});
     });
     return { tall, b };
   });
+  const ways = h("div", { class: "ways", hidden: true, role: "group" });
+  const wayButton = does("way-web", t("How the world is laid flat"), () => {
+    if (making) return;
+    ways.hidden = !ways.hidden;
+    list.hidden = true;
+    if (!ways.hidden) ways.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+  });
+  wayButton.ariaHasPopup = "true";
+  const layings = WAYS.map(([way, glyph, called, what]) => {
+    const inside = h("span", {}, h("b", {}, called()), h("small", {}, what()));
+    const b = button(h("span", {}, icon(glyph), inside), () => {
+      ways.hidden = true;
+      if (way === laid && (way === "web" || v.projection !== "web")) return;
+      // From near by nothing would change: whoever wants a globe wants all of it.
+      const all = isWhole(v) || (way !== "web" && metresAcross(v) < BROAD);
+      laid = way;
+      if (all && way !== "web") {
+        const projection = way === "ball" ? "globe" : way;
+        v = { ...v, projection, wide: extentOf(projection).wide };
+      }
+      look({});
+      wayButton.focus();
+    });
+    return { way, glyph, b };
+  });
+  ways.append(...layings.map((l) => l.b));
   // ---- What is printed
   const kinds = (
     [
@@ -779,6 +1007,7 @@ export function askMap(
         return;
       }
       show[kind] = !show[kind];
+      reshaper.changed();
       offer();
       paint();
     });
@@ -826,7 +1055,7 @@ export function askMap(
   const follow = (found: Route, called: string) => {
     route = found.lines;
     press();
-    const { x, y, wide } = viewOf(route, v.tall);
+    const { x, y, wide } = viewOf(route, format);
     goTo({ x, y }, wide, found.name || called || t("Route"));
   };
   const press = () => {
@@ -834,8 +1063,26 @@ export function askMap(
     way.setAttribute("aria-label", name);
     way.title = name;
     way.ariaPressed = String(route.length > 0);
-    for (const { tall, b } of formats) b.setAttribute("aria-pressed", String(tall === v.tall));
+    const whole = isWhole(v);
+    for (const { tall, b } of formats) {
+      b.ariaPressed = String(tall === format && !whole);
+      b.ariaDisabled = String(whole);
+    }
+    const now = laid === "ball" ? "ball" : (v.projection ?? "web");
+    for (const { way, glyph, b } of layings) {
+      b.ariaPressed = String(way === now);
+      if (way === now) wayButton.replaceChildren(icon(glyph));
+    }
+    for (const b of [nearer, farther]) b.ariaDisabled = String(laid === "ball");
   };
+  const nearer = does("plus", t("Zoom in"), () => {
+    if (laid === "ball") say(t("The whole world is in the frame."));
+    else zoom(0.5);
+  });
+  const farther = does("minus", t("Zoom out"), () => {
+    if (laid === "ball") say(t("The whole world is in the frame."));
+    else zoom(2);
+  });
   press();
   offer();
 
@@ -851,9 +1098,13 @@ export function askMap(
       say("");
       bar.classList.add("on");
       try {
-        const piece = await pieceOf(v, mm, show, route);
+        const ball = laid === "ball";
+        const all: MapView = { x: v.x, y: 0.5, wide: 1, tall: 0.5, projection: "plate" };
+        const piece = ball
+          ? await pieceOf(all, across * Math.PI, show, route, 4)
+          : await pieceOf(v, mm, show, route);
         const strayed = Math.hypot(v.x - home.x, v.y - home.y) > v.wide;
-        out = { name: strayed ? t("Map") : name, piece };
+        out = { name: isWhole(v) ? t("World") : strayed ? t("Map") : name, piece, ball };
         if (!closed) dialog.close();
         else out = undefined;
       } catch {
@@ -881,17 +1132,14 @@ export function askMap(
         frame,
         bar,
         list,
+        ways,
         notice,
         h(
           "div",
           { class: "near panel" },
           ...("geolocation" in navigator ? [here] : []),
-          does("plus", t("Zoom in"), () => {
-            zoom(0.5);
-          }),
-          does("minus", t("Zoom out"), () => {
-            zoom(2);
-          }),
+          nearer,
+          farther,
         ),
         scale,
       ),
@@ -908,6 +1156,7 @@ export function askMap(
           "div",
           { class: "formats", role: "group", "aria-label": t("Format") },
           ...formats.map((f) => f.b),
+          wayButton,
         ),
         size,
         h(
@@ -923,10 +1172,11 @@ export function askMap(
     const resized = new ResizeObserver(again);
     dialog.addEventListener("keydown", (e) => {
       // Escape first closes the list.
-      if (e.key !== "Escape" || list.hidden) return;
+      if (e.key !== "Escape" || (list.hidden && ways.hidden)) return;
       e.preventDefault();
+      (list.hidden ? wayButton : field).focus();
       list.hidden = true;
-      field.focus();
+      ways.hidden = true;
     });
     dialog.addEventListener("close", () => {
       closed = true;

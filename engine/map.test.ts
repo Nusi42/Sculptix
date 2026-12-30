@@ -237,7 +237,7 @@ test("the sea keeps its bottom if that is wanted, and land beside it stays dry",
   const ground = () => (i++ % 64 < 40 ? -400 : 100);
   const make = (sea: boolean) => {
     i = 0;
-    const piece = drawMap(VIEW, from({ water }, ground), 256, 180, { ...MAP_SHOW, sea });
+    const piece = drawMap(VIEW, from({ water }, ground), 256, 180, { show: { ...MAP_SHOW, sea } });
     const metres = (piece.map.rise * 180) / 256 / piece.times / (180 / metresAcross(VIEW));
     return (x: number, y: number) => piece.depth.at[at(x, y)] * metres;
   };
@@ -259,10 +259,10 @@ test("what is not wanted leaves land behind", () => {
     building: [{ kind: 3, is: { render_height: 40 }, lines: [square(3000, 0, 900)] }],
   };
   const none = { green: false, water: false, roads: false, buildings: false, sea: false };
-  const bare = drawMap(VIEW, from(layers), 256, 180, none);
+  const bare = drawMap(VIEW, from(layers), 256, 180, { show: none });
   assert.deepEqual([...new Set(bare.labels)], [LAND]);
   assert.ok(Math.max(...bare.depth.at) - Math.min(...bare.depth.at) < 1e-3);
-  const green = drawMap(VIEW, from(layers), 256, 180, { ...none, green: true });
+  const green = drawMap(VIEW, from(layers), 256, 180, { show: { ...none, green: true } });
   assert.deepEqual(new Set(green.labels), new Set([LAND, GREEN]));
 });
 
@@ -323,7 +323,7 @@ test("a route is read from its file, however long, and nothing else is one", () 
 test("a route is a layer of its own that is found again in the picture and in a file", () => {
   const { x, y, wide } = VIEW;
   const route = [[x - wide / 4, y, x + wide / 4, y]];
-  const piece = drawMap(VIEW, from({}), 256, 180, MAP_SHOW, route);
+  const piece = drawMap(VIEW, from({}), 256, 180, { route });
   assert.equal(piece.labels[at(2048, 2048)], ROUTE);
   assert.equal(piece.labels[at(200, 2048)], LAND);
   assert.deepEqual(labelsOf(piece.picture), piece.labels);

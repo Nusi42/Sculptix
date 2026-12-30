@@ -434,6 +434,12 @@ export class View {
       return { middle: [0, 0, 0], wide: this.width, high };
     }
     if (s.together) {
+      const halves = s.pieces.filter((p) => p.name.endsWith("half"));
+      if (halves.length > 0) {
+        // A ball around the middle.
+        const wide = Math.max(...halves.map((p) => p.size[0]));
+        return { middle: [0, 0, wide / 2], wide, high: wide };
+      }
       const own = s.pieces.filter((p) => p.at);
       const min = [0, 1].map((a) => Math.min(...own.map((p) => p.at?.[a] ?? 0)));
       const max = [0, 1].map((a) => Math.max(...own.map((p) => (p.at?.[a] ?? 0) + p.size[a])));

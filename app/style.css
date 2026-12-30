@@ -959,7 +959,7 @@ kbd {
     transform: translateX(300%);
   }
 }
-#map .places {
+#map :is(.places, .ways) {
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
@@ -972,28 +972,31 @@ kbd {
   border: 1px solid var(--line);
   border-radius: 6px;
 }
-#map :is(.places, .notice)[hidden] {
+#map .ways {
+  inset-block: auto 0;
+}
+#map :is(.places, .ways, .notice)[hidden] {
   display: none;
 }
-#map .places button {
+#map :is(.places, .ways) button {
   min-height: 48px;
   text-align: start;
   background: none;
   border: 0;
   border-radius: 0;
 }
-#map .places button:is(:hover, :focus-visible) {
+#map :is(.places, .ways) button:is(:hover, :focus-visible) {
   background: rgb(128 128 128 / 18%);
 }
-#map .places button > span {
+#map :is(.places, .ways) button > span {
   display: flex;
   align-items: center;
   gap: 12px;
 }
-#map .places :is(b, small) {
+#map :is(.places, .ways) :is(b, small) {
   display: block;
 }
-#map .places svg {
+#map :is(.places, .ways) svg {
   flex: none;
 }
 #map .notice {
@@ -1060,7 +1063,10 @@ kbd {
   min-height: 44px;
   padding-inline: 20px;
 }
-#map .formats button[aria-disabled="true"] {
+#map :is(.places, .ways) button[aria-pressed="true"] {
+  border-inline-start: 3px solid var(--accent);
+}
+#map :is(.formats, .near) button[aria-disabled="true"] {
   opacity: 0.4;
 }
 #map .main[aria-disabled] {

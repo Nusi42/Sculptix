@@ -64,7 +64,7 @@ function extent({ design: s, labels, light }: Pictured) {
 /** The lines the object is cut along so that every tile fits the bed. */
 export function cutsOf(from: Pictured): Cuts {
   const { design: s, labels, light } = from;
-  if (s.bend !== 0 || s.split === "none") return { x: [], y: [] };
+  if (s.bend !== 0 || s.ball || s.split === "none") return { x: [], y: [] };
   const size = extent(from);
   const bed = bedFor(s);
   const joint = jointOf(s);

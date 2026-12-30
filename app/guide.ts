@@ -52,7 +52,7 @@ export function instructions(name: string, s: Design, print: Print, picture: str
           ),
         ]
       : []),
-    ...(s.upright || s.bend > 0
+    ...((s.upright || s.bend > 0) && !s.ball
       ? [t("Add a brim: it stands on a narrow edge.")]
       : [t("No supports. It lies on its back.")]),
     ...(s.style === "one"
@@ -109,7 +109,7 @@ export function instructions(name: string, s: Design, print: Print, picture: str
           h(
             "p",
             {},
-            s.change === "hand"
+            s.change === "hand" && !s.ball
               ? t(
                   "Start with {0}. In the slicer, add a pause or a filament change at each of these layers. The 3MF holds them for PrusaSlicer.",
                   s.filaments[bands[0].filament].name,

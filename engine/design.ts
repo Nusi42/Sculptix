@@ -1,5 +1,6 @@
 // A design: everything that is set, without the picture and what was drawn by hand.
 import { plain, SETS, type Filament } from "./filaments.ts";
+import { PROJECTIONS, type Projection } from "./projection.ts";
 import { plainLayer } from "./relief.ts";
 
 export interface Layer {
@@ -56,6 +57,7 @@ export const ROUTE_POINTS = 4000;
 
 /** The piece of the world that the picture is, if it is one. */
 export interface MapOrigin {
+  projection: Projection;
   /** Its middle and its width as shares of the world, and its height as a share of its width. */
   x: number;
   y: number;
@@ -106,6 +108,8 @@ export interface Design {
   stand: boolean;
   /** Degrees; 0 is flat. */
   bend: number;
+  /** Around a ball that the picture covers from pole to pole; its width is the equator. */
+  ball: boolean;
   /** What a lithophane has put aside: the thickness of the base and the depth of the relief. */
   solidBase: number;
   solidDepth: number;
@@ -178,6 +182,7 @@ export const DEFAULTS: Design = {
   magnetDepth: 2,
   stand: false,
   bend: 0,
+  ball: false,
   solidBase: 2,
   solidDepth: 7,
   style: "one",
@@ -281,6 +286,7 @@ export function readDesign(from: unknown): Design {
   let left = ROUTE_POINTS * 2;
   const m = isObject(given.map) ? given.map : undefined;
   out.map = m && {
+    projection: PROJECTIONS.find((p) => p === m.projection) ?? "web",
     x: number(m.x, 0, 1, 0.5),
     y: number(m.y, 0, 1, 0.5),
     wide: number(m.wide, 1e-6, 1, 1e-4),

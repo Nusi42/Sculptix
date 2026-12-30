@@ -94,8 +94,11 @@ const CONVEX = new Set(["rectangle", "rounded", "circle", "oval", "hexagon", "ar
 const PIN = { width: 2, deep: 8, base: 3.4, every: 50 };
 
 /** What a design needs so that it works: a base thick enough for what goes into its back. */
-export function settled(s: Design): { design: Design; notes: Note[] } {
+export function settled(from: Design): { design: Design; notes: Note[] } {
   const notes: Note[] = [];
+  const s = from.ball ? round(from) : from;
+  if (s.ball && (s.style === "layers" || (s.style === "bands" && from.change === "hand")))
+    notes.push(note("Colours that come from the order of the layers do not work on a ball."));
   let base = s.base;
   const need = (least: number, why: Note) => {
     if (base >= least - 1e-6) return;
@@ -112,6 +115,15 @@ export function settled(s: Design): { design: Design; notes: Note[] } {
   if (s.style === "layers") base = Math.max(base, s.first + stackOf(s) * s.layer);
   return { design: base === s.base ? s : { ...s, base }, notes };
 }
+
+/** A ball has no outline, no back and no edge to stand on. */
+const round = (s: Design): Design => ({
+  ...s,
+  ...{ shape: "rectangle", frame: "none", hang: "none", split: "none", bend: 0, upright: false },
+  change: "printer",
+  // Inside it is solid, so that it needs no supports; light has to come through a lithophane.
+  base: s.style === "lithophane" ? s.base : Math.max(2, s.first + s.skin),
+});
 
 interface Window {
   x0: number;
@@ -609,6 +621,15 @@ class Maker {
     return top || this.high;
   }
 
+  /** Of the ball, from its middle to the back of the picture; a height comes on top. */
+  get core(): number {
+    return this.wide / (2 * Math.PI) - this.s.base;
+  }
+  /** Of the ball with its highest place. */
+  get radius(): number {
+    return this.core + this.highest;
+  }
+
   whole(): Window {
     return { x0: -5, y0: -5, x1: this.wide + 5, y1: this.high + 5 };
   }
@@ -880,7 +901,7 @@ const joined = (from: Bodies, slot: number, more: Manifold): Bodies => {
 /** The layers that are printed by themselves, and the pockets they leave. */
 function inlaysOf({ m, top }: Plan) {
   const { s, w } = m;
-  if (s.bend !== 0 || s.style === "lithophane") return [];
+  if (s.bend !== 0 || s.ball || s.style === "lithophane") return [];
   return s.layers.flatMap((layer, i) => {
     if (i === 0 || !layer.piece || !layer.shown) return [];
     const mask = w.labels.map((l) => (l === i ? 1 : 0));
@@ -920,6 +941,139 @@ function drawn(
   return [...(rest.size > 0 ? [{ name: `Relief ${name}`.trim(), bodies: rest }] : []), ...inlaid];
 }
 
+/** How a half of the ball is printed, and where it is in the whole. */
+interface Half {
+  name: string;
+  bodies: [number, Manifold][];
+  pose: number[];
+}
+/** The hole for a bit of filament, and where the holes are: so uneven that only one way fits. */
+const PEG = { width: 2.1, deep: 8, at: [0, 100, 220] };
+
+/**
+ * Lays half of the picture around a ball: its width is the equator, its upper edge the north
+ * pole. A half stands on its flat side and needs no supports.
+ */
+function half({ m, draw, base, top }: Plan, up: 1 | -1): Half {
+  const { k, s, w } = m;
+  const { core, radius, wide, high } = m;
+  const lamp = s.style === "lithophane";
+  // The very pole would be a point where all triangles meet: a thin peg goes there.
+  const POLE = 0.4;
+  const edge = (POLE / (core + s.base) / Math.PI) * high;
+  // In patches: a triangle across all of it would be cut into very many. They reach a little
+  // into each other, so that they grow together.
+  const SECTORS = Math.max(4, Math.min(24, 2 * Math.ceil(wide / 60)));
+  const BANDS = Math.max(1, Math.round(SECTORS / 6));
+  const OVER = 0.01;
+  const fine = Math.sqrt(8 * radius * EXACT);
+  const around = (part: Manifold, { x0, y0, x1, y1 }: Window, openAt: number) => {
+    const [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2];
+    const [gx, gy] = [1 + (2 * OVER) / (x1 - x0), 1 + (2 * OVER) / (y1 - y0)];
+    const flat = part.refineToLength(fine);
+    const bent = flat.warpBatch((v, count) => {
+      for (let i = 0; i < count; i++) {
+        const x = mx + (v[i * 3] - mx) * gx;
+        // The cut between the halves, and the edge at the pole, stay where they are.
+        const from = v[i * 3 + 1];
+        const y = Math.abs(from - openAt) < 1e-4 ? from : my + (from - my) * gy;
+        const lon = (x / wide - 0.5) * 2 * Math.PI;
+        const lat = (y / high - 0.5) * Math.PI;
+        const r = core + v[i * 3 + 2];
+        const out = r * Math.cos(lat);
+        v[i * 3] = out * Math.sin(lon);
+        v[i * 3 + 1] = -out * Math.cos(lon);
+        v[i * 3 + 2] = r * Math.sin(lat);
+      }
+    });
+    flat.delete();
+    const out = bent.simplify(EXACT / 2);
+    bent.delete();
+    return out;
+  };
+  const [name, y0, y1] =
+    up > 0
+      ? (["Upper half", high / 2, high - edge] as const)
+      : (["Lower half", edge, high / 2] as const);
+  const patches = new Map<number, Manifold[]>();
+  for (let i = 0; i < SECTORS * BANDS; i++) {
+    const [a, b] = [i % SECTORS, Math.floor(i / SECTORS)];
+    const own: Window = {
+      ...{ x0: (a / SECTORS) * wide, x1: ((a + 1) / SECTORS) * wide },
+      ...{ y0: y0 + (b / BANDS) * (y1 - y0), y1: y0 + ((b + 1) / BANDS) * (y1 - y0) },
+    };
+    const window = { x0: own.x0 - 1, y0: own.y0 - 1, x1: own.x1 + 1, y1: own.y1 + 1 };
+    const block = m.block(m.flat([box(own.x0, own.y0, own.x1, own.y1)]), -1, top + 1);
+    for (const [slot, part] of draw(window)) {
+      const cut = part.intersect(block);
+      if (!cut.isEmpty())
+        patches.set(slot, [...(patches.get(slot) ?? []), around(cut, own, high / 2)]);
+      cut.delete();
+      part.delete();
+    }
+    block.delete();
+  }
+  let bodies: Bodies = new Map(
+    [...patches].map(([slot, all]) => {
+      const one = k.Manifold.union(all);
+      one.numTri();
+      for (const part of all) part.delete();
+      return [slot, one];
+    }),
+  );
+  const row = up > 0 ? 0 : w.heights.height - 1;
+  const at = row * w.heights.width + (w.heights.width >> 1);
+  const peg = k.Manifold.cylinder(w.heights.at[at] + 0.3, POLE * 1.5, POLE * 1.5, 24);
+  const placed = (up > 0 ? peg : peg.rotate(180, 0, 0)).translate(0, 0, up * (core - 0.3));
+  const tone = w.paint.tones.at(w.paint.map.at(at) ?? -1);
+  const coloured = (s.style === "areas" || s.style === "nozzle") && tone;
+  const slot = !coloured
+    ? base
+    : tone.shares
+      ? m.slots.findIndex((x) => x.shares === tone.shares)
+      : m.slot(tone.filament);
+  bodies = joined(bodies, Math.max(0, slot), placed);
+  if (lamp) {
+    // For the light, where the ball stands.
+    if (up < 0) {
+      const hole = k.Manifold.cylinder(radius, Math.min(20, radius * 0.4), undefined, 96);
+      bodies = each(bodies, (b) => b.subtract(hole.rotate(180, 0, 0)));
+    }
+  } else {
+    const inner = k.Manifold.sphere(core + Math.min(0.5, s.first), 180).trimByPlane([0, 0, up], 0);
+    bodies = joined(bodies, base, inner);
+    const deep = Math.min(PEG.deep, core * 0.4);
+    const pegs = PEG.at.map((degrees) => {
+      const a = (degrees * Math.PI) / 180;
+      return k.Manifold.cylinder(2 * deep, PEG.width / 2, undefined, 24).translate(
+        ...([0.6 * core * Math.sin(a), 0.6 * core * Math.cos(a), -deep] as const),
+      );
+    });
+    const holes = k.Manifold.union(pegs);
+    bodies = each(bodies, (b) => b.subtract(holes));
+  }
+  // It lies on its cut; in the view the ball stands, with the north up and the middle in front.
+  const lying = up > 0 ? bodies : each(bodies, (b) => b.rotate(180, 0, 0));
+  const low = [Infinity, Infinity, Infinity];
+  for (const b of lying.values())
+    b.boundingBox().min.forEach((v, a) => (low[a] = Math.min(low[a], v)));
+  const pose = [
+    ...[1, 0, 0, 0, 0, up, 0, 0, 0, 0, up, 0],
+    ...[low[0], up * low[1], radius + up * low[2], 1],
+  ];
+  return { name, bodies: [...lying], pose };
+}
+
+/** What a ball stands in; it touches it in a ring. */
+function bowl({ k, radius }: Maker): { foot: Manifold; pose: number[] } {
+  const out = 0.5 * radius + 1;
+  const foot = k.Manifold.cylinder(2 + 0.134 * radius, out, undefined, 128).subtract(
+    k.Manifold.sphere(radius, 180).translate(0, 0, 2 + radius),
+  );
+  const pose = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -out, -out, -2, 1];
+  return { foot, pose };
+}
+
 /** Which tiles to build: every `of`-th, beginning with number `nth`. */
 export interface Share {
   nth: number;
@@ -937,7 +1091,7 @@ export async function build(
   const { size, top } = plan;
   const { s } = plan.m;
   const cuts = cutsOf(work);
-  const count = (cuts.x.length + 1) * (cuts.y.length + 1);
+  const count = s.ball ? 0 : (cuts.x.length + 1) * (cuts.y.length + 1);
   const slots: Slot[] = [];
   const volumes: number[] = [];
   const pieces: Piece[] = [];
@@ -963,6 +1117,19 @@ export async function build(
       pieces.push({ tile: n, ...stand, pose });
     }
   }
+  for (let n = nth; s.ball && n < 2; n += of) {
+    if (n > nth) {
+      k = await loadKernel(wasm);
+      plan = planned(k, work, notes);
+    }
+    const { m, base } = plan;
+    const { name, bodies, pose } = half(plan, n === 0 ? 1 : -1);
+    pieces.push({ tile: n, ...piece(name, bodies, volumes, m.slots, slots, false), pose });
+    if (n === 0 || !s.stand) continue;
+    const foot = bowl(m);
+    const stand = piece("Stand", [[base, foot.foot]], volumes, m.slots, slots, false);
+    pieces.push({ tile: n, ...stand, pose: foot.pose });
+  }
   for (const p of pieces) {
     if (!fits(s, p.size[0], p.size[1]))
       notes.push(
@@ -979,7 +1146,9 @@ export async function build(
     slots,
     volumes: slots.map((_, i) => volumes[i] ?? 0),
     notes: once(notes),
-    size: [size.x1 - size.x0, size.y1 - size.y0, top],
+    size: s.ball
+      ? [2 * plan.m.radius, 2 * plan.m.radius, 2 * plan.m.radius]
+      : [size.x1 - size.x0, size.y1 - size.y0, top],
     cuts,
   };
 }

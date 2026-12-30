@@ -54,7 +54,7 @@ programs; `?` lists them.
 
 Choose a town or a mountain on the map. Land, water, roads, houses and ice become layers in
 their own colours, with measured heights, and the houses as high as the map knows them. From one street to the
-whole world, with the sea level or down to its floor. Leave out what you do not want, or lay your own hike over
+whole world, with the sea level or down to its floor, flat or as a ball. Leave out what you do not want, or lay your own hike over
 it. Everything else works as with a picture.
 
 ### Sculpt
@@ -103,6 +103,7 @@ possible, or every part on its own; every plate is a file.
 - **Maps** of any place, by its name, its coordinates or the address of a web map, from [OpenStreetMap](https://www.openstreetmap.org/copyright)
   - buildings, roads, green and water as you like, the sea level or with its floor
   - your own route from a GPX file, which is read on your device
+  - continents and the world in their true sizes (Equal Earth), as a rectangle, or as a globe
 - **Height steps** for any relief, as if glued from sheets
 - **Selections**: rectangle, oval, lasso, by a click with the AI, by colour, by depth, or painted; up to 24 layers, also split by depth in one step
 - **Brushes** for raising, lowering, smoothing, flattening, sharpening and restoring, that can keep to the
@@ -110,6 +111,7 @@ possible, or every part on its own; every plate is a file.
 - **Colours** in the five ways above, with up to 16 filaments, as hex, RGB or CMYK, and a preview of what comes out
   - a printable **test card** to measure how well your filaments cover
 - **Shapes**: rectangle, rounded, circle, oval, hexagon, heart, arch, or around the thing itself
+- **Balls**: the earth from the map, or any picture of a whole planet or moon, in two halves that fit together
 - **Frames**, keyholes, magnets, a loop, a stand, or bent up to almost a whole cylinder
 - **Plates** with keys, tabs that click in or pins between tiles, copies, and room for the prime tower
 - **Rulers** along the object, and the cuts of a large print drawn on it right away

@@ -56,8 +56,20 @@ function subject(
   width: number,
   height: number,
   scale: number,
+  /** Without a rim, and in as many parts as there are. */
+  exact: boolean,
 ): Vec2[][] {
   const RIM = 1.6;
+  if (exact) {
+    const on = Uint8Array.from(labels, (l) => (l > 0 && shown[l] ? 1 : 0));
+    if (!on.includes(1)) return [];
+    // Where the picture ends, so does the outline.
+    const inner = distanceInside(on, width, height).at.map((d, i) => {
+      const [x, y] = [i % width, Math.floor(i / width)];
+      return d > 1 && x > 0 && y > 0 && x < width - 1 && y < height - 1 ? 1 : 0;
+    });
+    return outlinesOf(Uint8Array.from(inner), width, height, scale, 1);
+  }
   const free = Uint8Array.from(labels, (l) => (l > 0 && shown[l] ? 0 : 1));
   if (!free.includes(0)) return [];
   const away = distanceInside(free, width, height);
@@ -83,7 +95,7 @@ export function outlineOf(
   const scale = w / points.width;
   const h = points.height * scale;
   const least = Math.min(w, h);
-  switch (s.shape) {
+  switch (s.ball ? "rectangle" : s.shape) {
     case "rectangle":
       return [box(0, 0, w, h)];
     case "rounded":
@@ -111,6 +123,8 @@ export function outlineOf(
         points.width,
         points.height,
         scale,
+        // The world ends where it ends.
+        s.map !== null && s.map.projection !== "web",
       );
   }
 }

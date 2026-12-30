@@ -1,5 +1,6 @@
 // A piece of the world: from map tiles and measured heights to a picture, its depth and layers.
 import { MAP_SHOW, ROUTE_POINTS, type MapOrigin, type MapShow } from "./design.ts";
+import { extentOf, finder, placer, stretchAt, type Projection } from "./projection.ts";
 import { blur, grid, sampleAt, type Grid, type Pixels } from "./raster.ts";
 
 /** A place on the square world of web maps, 0 to 1 from the west and from the north. */
@@ -12,6 +13,8 @@ export interface MapView extends Spot {
   wide: number;
   /** Its height as a share of its width. */
   tall: number;
+  /** How the round world is laid flat, "web" if not said. */
+  projection?: Projection;
 }
 
 const AROUND = 40_075_016.7;
@@ -20,7 +23,43 @@ export const spotOf = (lon: number, lat: number): Spot => ({
   y: 0.5 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI),
 });
 export const latitudeOf = (y: number): number => Math.atan(Math.sinh((0.5 - y) * 2 * Math.PI));
-export const metresAcross = (v: MapView): number => v.wide * AROUND * Math.cos(latitudeOf(v.y));
+/** As measured in its middle. */
+export const metresAcross = (v: MapView): number =>
+  (v.wide * AROUND) / stretchAt(v.projection ?? "web", v.y);
+export const isWhole = (v: MapView): boolean =>
+  v.projection !== undefined &&
+  v.projection !== "web" &&
+  v.wide >= extentOf(v.projection).wide * 0.999;
+
+/** The part of the web's map that has all that a view shows. */
+export function coverOf(v: MapView): MapView {
+  const { projection = "web" } = v;
+  if (projection === "web") return v;
+  const find = finder(projection, v);
+  let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+  const N = 48;
+  for (let j = 0; j <= N; j++)
+    for (let i = 0; i <= N; i++) {
+      const at = find((i / N - 0.5) * v.wide, (j / N - 0.5) * v.wide * v.tall);
+      if (!at) continue;
+      left = Math.min(left, at[0]);
+      right = Math.max(right, at[0]);
+      top = Math.min(top, at[1]);
+      bottom = Math.max(bottom, at[1]);
+    }
+  // Between the points looked at there may be a little more.
+  const more = 1.05;
+  const y0 = Math.max(0, Math.min(1, (top + bottom) / 2 - ((bottom - top) / 2) * more - 0.004));
+  const y1 = Math.max(0, Math.min(1, (top + bottom) / 2 + ((bottom - top) / 2) * more + 0.004));
+  const wide = (right - left) * more + 0.004;
+  const all = wide > 0.85;
+  return {
+    x: all ? v.x : (left + right) / 2,
+    y: (y0 + y1) / 2,
+    wide: all ? 1 : wide,
+    tall: (y1 - y0) / (all ? 1 : wide),
+  };
+}
 
 export interface TileName {
   z: number;
@@ -185,6 +224,8 @@ export const ROAD = 3;
 export const BUILDING = 4;
 export const ICE = 5;
 export const ROUTE = 6;
+/** Beside the world. */
+export const OUTSIDE = 7;
 export const MAP_COLOURS = [
   "#cfc8bb",
   "#5a9136",
@@ -193,6 +234,8 @@ export const MAP_COLOURS = [
   "#c4622d",
   "#e6eef4",
   "#1b1b1f",
+  // Hardly another colour than land, so that it needs no filament.
+  "#cfc8ba",
 ] as const;
 export const MAP_LAYERS = new Set([
   ...["landcover", "landuse", "park", "water", "waterway", "transportation", "building"],
@@ -347,12 +390,17 @@ export const partOf = (
   part: { x: number; y: number; width: number; height: number },
   width: number,
   height: number,
-): MapView => ({
-  x: v.x + ((part.x + part.width / 2) / width - 0.5) * v.wide,
-  y: v.y + ((part.y + part.height / 2) / height - 0.5) * v.wide * v.tall,
-  wide: (v.wide * part.width) / width,
-  tall: ((part.height / height) * v.tall) / (part.width / width),
-});
+): MapView => {
+  const dx = ((part.x + part.width / 2) / width - 0.5) * v.wide;
+  const dy = ((part.y + part.height / 2) / height - 0.5) * v.wide * v.tall;
+  const [x, y] = finder(v.projection ?? "web", v)(dx, dy) ?? [v.x, v.y];
+  return {
+    ...{ x: x - (v.projection ? Math.floor(x) : 0), y: Math.max(0, Math.min(1, y)) },
+    wide: (v.wide * part.width) / width,
+    tall: ((part.height / height) * v.tall) / (part.width / width),
+    ...(v.projection && { projection: v.projection }),
+  };
+};
 
 /** What each point of a drawn map is, from its colour. */
 export function labelsOf({ width, height, data }: Pixels): Uint8Array {
@@ -374,18 +422,14 @@ export function labelsOf({ width, height, data }: Pixels): Uint8Array {
 }
 const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 
-/** Draws a view `points` wide for a print that is `mm` wide. */
-export function drawMap(
-  v: MapView,
-  from: MapSource,
-  points: number,
-  mm: number,
-  show: MapShow = MAP_SHOW,
-  route: number[][] = [],
-): MapPiece {
-  const long = Math.max(1, v.tall);
-  const width = Math.round(points / long);
-  const height = Math.round((points / long) * v.tall);
+interface Plot {
+  labels: Uint8Array;
+  /** Metres above the sea, houses included. */
+  high: Grid;
+}
+/** Draws a piece of the web's map `width` points wide; `perMm` is how many metres a mm shows. */
+function plotted(v: MapView, from: MapSource, width: number, perMm: number, show: MapShow): Plot {
+  const height = Math.round(width * v.tall);
   const metres = metresAcross(v) / width;
   const [left, top] = [v.x - v.wide / 2, v.y - (v.wide * v.tall) / 2];
   const each = v.wide / width;
@@ -433,7 +477,7 @@ export function drawMap(
     fill(lines, width, height, (a, b) => wet.fill(kind, a, b));
   });
   // What is thinner than a nozzle's line is not printed; main roads are made as wide.
-  const thin = (0.9 * metres * width) / mm;
+  const thin = 0.9 * perMm;
   for (const [layer, label] of [
     ["waterway", WATER],
     ["transportation", ROAD],
@@ -467,21 +511,102 @@ export function drawMap(
       });
     }
   });
-  // The world goes round: a route may be on the other side of its seam.
-  for (const line of route)
-    for (const turn of [-1, 0, 1])
-      stroke(
-        Float32Array.from(line, (c, i) => (i % 2 === 0 ? c + turn - left : c - top) / each),
-        (1.4 * width) / mm,
-        ...([width, height] as const),
-        (at) => {
-          labels[at] = ROUTE;
-        },
-      );
+  return { labels, high };
+}
+
+/** Lays what was drawn as on the web out in another way. */
+function reshaped(v: MapView, cover: MapView, plot: Plot, width: number, height: number): Plot {
+  const find = finder(v.projection ?? "web", v);
+  const each = v.wide / width;
+  const { width: w, height: h, at } = plot.high;
+  const by = w / cover.wide;
+  const [left, top] = [cover.x - cover.wide / 2, cover.y - (cover.wide * cover.tall) / 2];
+  const labels = new Uint8Array(width * height).fill(OUTSIDE);
+  const high = grid(width, height);
+  const mean = (row: number) => {
+    let sum = 0;
+    for (let i = 0; i < w; i++) sum += at[row * w + i];
+    return sum / w;
+  };
+  const ends = [mean(0), mean(h - 1)];
+  for (let j = 0; j < height; j++)
+    for (let i = 0; i < width; i++) {
+      const found = find((i + 0.5 - width / 2) * each, (j + 0.5 - height / 2) * each);
+      if (!found) continue;
+      const [x, y] = [(found[0] - left) * by - 0.5, (found[1] - top) * by - 0.5];
+      const u = Math.max(0, Math.min(w - 1, Math.round(x)));
+      const row = Math.max(0, Math.min(h - 1, Math.round(y)));
+      const k = j * width + i;
+      labels[k] = plot.labels[row * w + u];
+      // Nothing is measured beyond 85°: from there it goes gently to one height at the pole.
+      const beyond = Math.min(1, Math.max(0, -found[1], found[1] - 1) / 0.3);
+      const measured = sampleAt(plot.high, x, y);
+      high.at[k] = measured + (ends[found[1] < 0.5 ? 0 : 1] - measured) * beyond;
+    }
+  return { labels, high };
+}
+
+export interface MapWishes {
+  show?: MapShow;
+  route?: number[][];
+  /** What the heights should reach at least, in mm. */
+  lowest?: number;
+}
+/** Draws a view `points` wide for a print that is `mm` wide. */
+export function drawMap(
+  v: MapView,
+  from: MapSource,
+  points: number,
+  mm: number,
+  { show = MAP_SHOW, route = [], lowest = LOWEST }: MapWishes = {},
+): MapPiece {
+  const { projection = "web" } = v;
+  const long = Math.max(1, v.tall);
+  const width = Math.round(points / long);
+  const height = Math.round((points / long) * v.tall);
+  const metres = metresAcross(v) / width;
+  const perMm = (metres * width) / mm;
+  let plot: Plot;
+  if (projection === "web") plot = plotted(v, from, width, perMm, show);
+  else {
+    const cover = coverOf(v);
+    const size = Math.min(2400, (cover.wide / v.wide) * width * 1.3);
+    const fits = Math.round(Math.min(size, 2400 / Math.max(1, cover.tall)));
+    plot = reshaped(v, cover, plotted(cover, from, fits, perMm, show), width, height);
+  }
+  const { labels, high } = plot;
+  const each = v.wide / width;
+  const place = placer(projection, v);
+  for (const line of route) {
+    // The world goes round: a route may be on the other side of its seam.
+    for (const turn of projection === "web" ? [-1, 0, 1] : [0]) {
+      let part: number[] = [];
+      const done = () => {
+        stroke(Float32Array.from(part), (1.4 * width) / mm, width, height, (at) => {
+          if (labels[at] !== OUTSIDE) labels[at] = ROUTE;
+        });
+        part = [];
+      };
+      for (let i = 0; i < line.length; i += 2) {
+        const at = place(line[i] + turn, line[i + 1]);
+        if (!at) {
+          done();
+          continue;
+        }
+        const [x, y] = [at[0] / each + width / 2, at[1] / each + height / 2];
+        const last = part.at(-2);
+        // From one edge of the map to the other is no way.
+        if (projection !== "web" && last !== undefined && Math.abs(last - x) > width / 3) done();
+        part.push(x, y);
+      }
+      done();
+    }
+  }
   let [low, most] = [Infinity, -Infinity];
-  for (const h of high.at) {
-    low = Math.min(low, h);
-    most = Math.max(most, h);
+  for (let i = 0; i < high.at.length; i++) {
+    if (labels[i] === OUTSIDE) continue;
+    low = Math.min(low, high.at[i]);
+    most = Math.max(most, high.at[i]);
   }
   const scale = mm / (metres * width);
   const range = Math.max(1, most - low);
@@ -491,14 +616,14 @@ export function drawMap(
   const more = 5 * Math.max(1, (metres * width) / 50_000) ** 0.7;
   const real = Math.max(
     1.5,
-    exact < LOWEST ? Math.min(LOWEST, exact * more) : Math.min(HIGHEST, exact),
+    exact < lowest ? Math.min(lowest, exact * more) : Math.min(HIGHEST, exact),
   );
   // Water lies a little lower, so that it can be felt, even where it is the lowest.
   const sunk = 0.6;
   const deep = real + sunk;
   const depth = grid(width, height);
   for (let i = 0; i < depth.at.length; i++)
-    depth.at[i] = (sunk + ((high.at[i] - low) / range) * real) / deep;
+    depth.at[i] = labels[i] === OUTSIDE ? 0 : (sunk + ((high.at[i] - low) / range) * real) / deep;
   const colours = MAP_COLOURS.map(rgb);
   const data = new Uint8ClampedArray(width * height * 4);
   for (let i = 0; i < labels.length; i++) {
@@ -509,7 +634,7 @@ export function drawMap(
     picture: { width, height, data },
     depth,
     labels,
-    map: { ...v, rise: (deep * width) / mm, sunk: sunk / deep, show, route },
+    map: { ...v, projection, rise: (deep * width) / mm, sunk: sunk / deep, show, route },
     times: real / exact,
   };
 }
