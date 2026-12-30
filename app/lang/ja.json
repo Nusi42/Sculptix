@@ -395,6 +395,7 @@
   "up to {0} g": "最大 {0} g",
   "{0} as hex, RGB or CMYK": "{0}の16進・RGB・CMYK値",
   "{0} from layer {1}": "{0}（{1}層目から）",
+  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm、レリーフ込みで {1} mm",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "「隠蔽の厚さ」は透過距離のことで、光が10分の1になるまでの厚さです。テストカードで手持ちの値が分かります。",
   "“{0}” is {1} × {2} mm, more than the bed holds.": "「{0}」は{1} × {2} mmで、ベッドに収まりません。"
 }

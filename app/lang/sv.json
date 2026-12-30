@@ -395,6 +395,7 @@
   "up to {0} g": "upp till {0} g",
   "{0} as hex, RGB or CMYK": "{0} som hex, RGB eller CMYK",
   "{0} from layer {1}": "{0} från lager {1}",
+  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, med reliefen {1} mm",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "”Täcker vid” är transmissionsavståndet: hur tjockt ett filament måste vara tills bara en tiondel av ljuset kommer igenom. Testkortet visar det för ditt.",
   "“{0}” is {1} × {2} mm, more than the bed holds.": "”{0}” är {1} × {2} mm, mer än byggplattan rymmer."
 }

@@ -395,6 +395,7 @@
   "up to {0} g": "até {0} g",
   "{0} as hex, RGB or CMYK": "{0} como hex, RGB ou CMYK",
   "{0} from layer {1}": "{0} a partir da camada {1}",
+  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, com o relevo {1} mm",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "“Cobre com” é a distância de transmissão: a espessura que o filamento precisa ter para passar só um décimo da luz. O cartão de teste mostra a do seu.",
   "“{0}” is {1} × {2} mm, more than the bed holds.": "“{0}” tem {1} × {2} mm, mais do que cabe na mesa."
 }

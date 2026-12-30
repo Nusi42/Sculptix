@@ -42,23 +42,39 @@ export class Rulers {
           .join("L")}`,
       );
     stroke([x0, y0 - off], [x1, y0 - off]);
-    stroke([x0 - off, y0], [x0 - off, y1]);
+    if (!this.view.showsBall) stroke([x0 - off, y0], [x0 - off, y1]);
     const marks = (long: number) =>
       Array.from({ length: Math.floor(long / each + 1e-6) + 1 }, (_, i) => i * each);
     const tall = (v: number) =>
       off * (v % (each * 10) === 0 ? 0.7 : v % (each * 5) === 0 ? 0.5 : 0.3);
     for (const v of marks(x1 - x0)) stroke([x0 + v, y0 - off], [x0 + v, y0 - off + tall(v)]);
-    for (const v of marks(y1 - y0)) stroke([x0 - off, y0 + v], [x0 - off + tall(v), y0 + v]);
+    for (const v of this.view.showsBall ? [] : marks(y1 - y0))
+      stroke([x0 - off, y0 + v], [x0 - off + tall(v), y0 + v]);
     stroke([x1, y0 - off], [x1, y0 - off * 0.3]);
-    stroke([x0 - off, y1], [x0 - off * 0.3, y1]);
+    if (!this.view.showsBall) stroke([x0 - off, y1], [x0 - off * 0.3, y1]);
+    else stroke([x0, y0 - off], [x0, y0 - off * 0.3]);
     this.line.setAttribute("d", parts.join(""));
     const say = (e: SVGTextElement, long: number, x: number, y: number) => {
       const [a, b] = at(x, y);
-      e.setAttribute("x", a.toFixed(1));
-      e.setAttribute("y", b.toFixed(1));
-      e.textContent = `${Math.round(long * 10) / 10} mm`;
+      const text = `${Math.round(long * 10) / 10} mm`;
+      // All of the number stays in sight, and clear of the buttons in the corner.
+      const half = 4 + text.length * 4;
+      const [wide, high] = [this.element.clientWidth, this.element.clientHeight];
+      let u = Math.min(wide - half, Math.max(half, a));
+      const v = Math.min(high - 8, Math.max(16, b));
+      const corner = document.getElementById("corner");
+      if (corner && v > corner.offsetTop - 4) {
+        const [left, right] = [corner.offsetLeft, corner.offsetLeft + corner.offsetWidth];
+        if (u + half > left && u - half < right) u = left > wide / 3 ? left - half : right + half;
+      }
+      e.setAttribute("x", u.toFixed(1));
+      e.setAttribute("y", v.toFixed(1));
+      e.textContent = text;
     };
     say(this.words[0], x1 - x0, (x0 + x1) / 2, y0 - off * 1.2);
+    // A ball is as deep as it is wide.
+    const ball = this.view.showsBall;
+    this.words[1].style.display = ball ? "none" : "";
     say(this.words[1], y1 - y0, x0 - off * 1.2, (y0 + y1) / 2);
   }
 }

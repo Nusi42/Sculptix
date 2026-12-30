@@ -205,4 +205,4 @@ folder `ai/` when they are first needed.
 ## On a small screen
 
 The button below the view folds the settings away; dragged, it gives them another size. A tap on a step
-brings them back. What is being computed is said in the free corner of the view, so that no control moves for it.
+brings them back. Each step remembers its size. What is being computed is said in the free corner of the view, so that no control moves for it.

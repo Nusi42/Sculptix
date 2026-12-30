@@ -395,6 +395,7 @@
   "up to {0} g": "حتى {0} g",
   "{0} as hex, RGB or CMYK": "{0} بصيغة hex أو RGB أو CMYK",
   "{0} from layer {1}": "{0} من الطبقة {1}",
+  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm، ومع النقش {1} mm",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "«يحجب عند سُمك» هو مسافة نفاذ الضوء: السُّمك اللازم للخيط حتى لا يمر سوى عُشر الضوء. تُظهرها لك بطاقة الاختبار لخيطك.",
   "“{0}” is {1} × {2} mm, more than the bed holds.": "«{0}» مقاسه {1} × {2} mm، وهو أكبر مما يتسع له السرير."
 }

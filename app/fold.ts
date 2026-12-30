@@ -3,12 +3,30 @@ import { t } from "./lang.ts";
 import { icon } from "./icons.ts";
 import { button } from "../kit/ui/dom.ts";
 
+/** How much of the page the settings take at first: more where they are the work. */
+const SHARES: Record<string, number> = {
+  picture: 0.35,
+  relief: 0.35,
+  colours: 0.4,
+  object: 0.35,
+  print: 0.4,
+};
 const LEAST = 0.12;
 const MOST = 0.7;
 
 /** The button for it, and what brings the settings back. */
-export function foldable(main: HTMLElement): { button: HTMLButtonElement; open: () => void } {
+export function foldable(main: HTMLElement): {
+  button: HTMLButtonElement;
+  open: () => void;
+  /** Another step, which has a size of its own. */
+  at: (step: string) => void;
+} {
   let from: { y: number; moved: boolean } | undefined;
+  const shares = { ...SHARES };
+  let step = "picture";
+  const size = () => {
+    main.style.setProperty("--settings", `${(shares[step] * 100).toFixed(1)}%`);
+  };
   const fold = (away: boolean) => {
     document.body.classList.toggle("folded", away);
     b.ariaExpanded = String(!away);
@@ -35,8 +53,9 @@ export function foldable(main: HTMLElement): { button: HTMLButtonElement; open: 
     // The button stays under the finger.
     const share = (box.bottom - e.clientY - b.offsetHeight / 2) / box.height;
     fold(share < LEAST);
-    if (share >= LEAST)
-      main.style.setProperty("--settings", `${(Math.min(MOST, share) * 100).toFixed(1)}%`);
+    if (share < LEAST) return;
+    shares[step] = Math.min(MOST, share);
+    size();
   });
   const end = () => {
     // The click that ends a drag means nothing.
@@ -56,6 +75,10 @@ export function foldable(main: HTMLElement): { button: HTMLButtonElement; open: 
     button: b,
     open: () => {
       fold(false);
+    },
+    at: (to) => {
+      step = to;
+      size();
     },
   };
 }

@@ -51,8 +51,9 @@ async function packed(name: string): Promise<ReadableStream<Uint8Array<ArrayBuff
       },
     });
   }
-  const answer = await fetch(`./ai/${name}`);
-  if (!answer.ok || !answer.body) throw new Error("The AI's files could not be loaded.");
+  // A browser says only "Failed to fetch", in English.
+  const answer = await fetch(`./ai/${name}`).catch(() => undefined);
+  if (!answer?.ok || !answer.body) throw new Error("The AI's files could not be loaded.");
   return answer.body;
 }
 

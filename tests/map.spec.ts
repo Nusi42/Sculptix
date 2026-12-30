@@ -26,6 +26,14 @@ const town = (name: string, lon: number, lat: number, key = "place", state = "Up
   geometry: { coordinates: [lon, lat] },
   properties: { name, state, country: "Nowhere", osm_key: key, osm_value: "town" },
 });
+/** A country, whose size the service knows. */
+const COUNTRY = {
+  geometry: { coordinates: [10, 50] },
+  properties: {
+    ...{ name: "Largeland", osm_key: "place", osm_value: "country" },
+    extent: [5, 55, 15, 47],
+  },
+};
 
 /** Opens the page and the services' stand-in; gives what was asked of it. */
 async function open(page: Page): Promise<{
@@ -70,12 +78,14 @@ async function open(page: Page): Promise<{
       });
     const features = url.includes("nothing")
       ? []
-      : [
-          town("Newtown", 10, 50),
-          town("Newtown", 10.01, 50.005, "boundary"),
-          town("Newtown", 10.01, 50.005, "boundary"),
-          town("Newtown", 40, 10, "place", "Lowland"),
-        ];
+      : url.includes("Largeland")
+        ? [COUNTRY]
+        : [
+            town("Newtown", 10, 50),
+            town("Newtown", 10.01, 50.005, "boundary"),
+            town("Newtown", 10.01, 50.005, "boundary"),
+            town("Newtown", 40, 10, "place", "Lowland"),
+          ];
     return route.fulfill({ headers, json: { features } });
   });
   await page.goto(LIGHT);
@@ -182,7 +192,7 @@ test("the map zooms by keys, wheel, double click and buttons", async ({ page }) 
   const { map } = await openMap(page);
   const size = map.locator("output");
   const km = async () => {
-    const [, n, unit] = /^([\d.]+) (k?m)/.exec(await size.innerText()) ?? [];
+    const [, n, unit] = /^([\d.]+)\s(k?m)/.exec(await size.innerText()) ?? [];
     return Number(n) * (unit === "km" ? 1 : 0.001);
   };
   await expect(size).toContainText("km");
@@ -275,7 +285,7 @@ test("the map goes out to the whole world, and what is not there cannot be chose
   await expect(roads).toHaveAttribute("aria-disabled", "false");
   await map.getByRole("button", { name: "Landscape format" }).click();
   for (let i = 0; i < 17; i++) await map.getByRole("button", { name: "Zoom out" }).click();
-  await expect(map.locator("output")).toHaveText(/^40,100 km × .* → 180 × 88 mm$/);
+  await expect(map.locator("output")).toHaveText(/^40,100\skm\s×\s.*\s→\s180\s×\s88\smm$/);
   await expect(roads).toHaveAttribute("aria-disabled", "true");
   await expect(roads).toHaveAttribute("title", "Roads: There is none here.");
   await roads.click({ force: true });
@@ -420,7 +430,7 @@ test("the world becomes a ball of two halves", async ({ page }) => {
   const { map, take } = await openMap(page);
   await map.getByRole("button", { name: "How the world is laid flat" }).click();
   await map.locator(".ways button").filter({ hasText: "Ball" }).click();
-  await expect(map.locator("output")).toHaveText(/→ Ø 100 mm$/);
+  await expect(map.locator("output")).toHaveText(/→\sØ\s100\smm$/);
   await expect(map.getByRole("button", { name: "Zoom in" })).toHaveAttribute(
     "aria-disabled",
     "true",
@@ -447,4 +457,14 @@ test("the world becomes a ball of two halves", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "Width" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Ball" })).toBeEnabled();
   expect(errors).toEqual([]);
+});
+
+test("a country is shown as large as it is", async ({ page }) => {
+  await open(page);
+  const { map, field } = await openMap(page);
+  await field.fill("Largeland");
+  await field.press("Enter");
+  await map.locator(".places button").first().click();
+  // 8° from north to south are 890 km.
+  await expect(map.locator("output")).toContainText(/^9[78]\d\skm/);
 });

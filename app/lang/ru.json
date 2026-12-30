@@ -395,6 +395,7 @@
   "up to {0} g": "до {0} г",
   "{0} as hex, RGB or CMYK": "{0} как hex, RGB или CMYK",
   "{0} from layer {1}": "{0} со слоя {1}",
+  "Ø {0} mm, with the relief {1} mm": "Ø {0} мм, с рельефом {1} мм",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "«Кроет с» — это дистанция пропускания: какой толщины должен быть филамент, чтобы проходила лишь десятая часть света. Тестовая карта покажет её для вашего.",
   "“{0}” is {1} × {2} mm, more than the bed holds.": "«{0}» — это {1} × {2} мм, больше, чем вмещает стол."
 }

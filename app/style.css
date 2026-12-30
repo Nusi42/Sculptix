@@ -241,7 +241,21 @@ input[type="color"] {
   height: 26px;
 }
 .styles + .help {
+  /* Two lines, also for the short ones: what is below stays. */
+  min-height: 2lh;
   margin-top: 7px;
+}
+.rows,
+.filaments {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* What is chosen can be read; its name takes another line for that. */
+.row:not(.wide):has(> select) {
+  grid-template-columns: minmax(0, 1fr) fit-content(68%);
+}
+.styles button {
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 .filaments {
   display: grid;
@@ -305,8 +319,8 @@ input[type="color"] {
   border-radius: 4px;
 }
 #facts {
-  /* As high as with one filament, before it is known, too. */
-  min-height: 100px;
+  /* As high as it will be, before it is known, too. */
+  min-height: calc(73px + var(--slots, 1) * 28px);
   align-content: start;
   display: grid;
   gap: 8px;
@@ -499,6 +513,28 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A print that is made anew is not what one sees any more. */
+#view {
+  transition: opacity 0.2s;
+}
+.old #view {
+  opacity: 0.45;
+}
+#brief .old {
+  opacity: 0.5;
+}
+#to-layer {
+  position: sticky;
+  z-index: 1;
+  inset-inline-end: 0;
+}
+#options-bar > #looks {
+  position: static;
+  margin-inline-start: auto;
+}
+#options-bar > #looks .panel {
+  border: 0;
 }
 .pieces #hint {
   visibility: hidden;
@@ -698,10 +734,49 @@ kbd {
   border-radius: 4px;
   background: var(--field);
 }
+/* Over the view and not over the settings, with all of its width. */
 #toast {
+  position: absolute;
   z-index: 9;
+  inset-inline: 10px;
+  left: 10px;
+  bottom: 84px;
+  width: fit-content;
+  max-width: none;
+  margin-inline: auto;
+  translate: none;
 }
-@media (max-width: 760px) {
+/* The words of two buttons, only hidden from the eye. */
+@media (max-width: 1100px) {
+  header {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  #steps {
+    flex-wrap: nowrap;
+    gap: 4px;
+    min-width: 0;
+  }
+  #steps b {
+    display: none;
+  }
+  #more button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #more {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  #name {
+    flex: 0 1 150px;
+    min-width: 60px;
+  }
+}
+@media (max-width: 599px), (max-width: 760px) and (min-height: 501px) {
   header {
     padding: 6px 8px;
     gap: 6px;
@@ -716,10 +791,15 @@ kbd {
     flex-wrap: nowrap;
     width: 100%;
   }
+  header {
+    flex-wrap: wrap;
+  }
+  /* As wide as its word needs, so that the long ones of some languages fit. */
   #steps button {
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
     padding: 3px 2px;
+    font-size: clamp(11.5px, 3.5vw, 14px);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -730,14 +810,6 @@ kbd {
   /* All of it in one row, on the narrowest phone, too. */
   #more {
     gap: 3px;
-  }
-  /* Only hidden from the eye. */
-  #more button span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
   button.square {
     width: 40px;
@@ -808,7 +880,7 @@ kbd {
   }
 }
 /* A phone held sideways: the picture gets the height. */
-@media (max-height: 500px) and (min-width: 761px) {
+@media (max-height: 500px) and (min-width: 600px) {
   header {
     padding: 3px 8px;
     gap: 6px;
@@ -817,6 +889,13 @@ kbd {
   #name,
   #brief {
     display: none;
+  }
+  #steps button {
+    padding: 3px 7px;
+    font-size: 13px;
+  }
+  #more {
+    gap: 4px;
   }
   main {
     grid-template-columns: 270px minmax(0, 1fr);
@@ -923,7 +1002,7 @@ kbd {
   stroke: var(--panel);
   stroke-width: 4px;
 }
-@media (max-width: 760px) {
+@media (max-width: 599px), (max-width: 760px) and (min-height: 501px) {
   /* Beside the buttons of the view. */
   #inset {
     width: min(190px, 100% - 228px);
@@ -1192,5 +1271,26 @@ kbd {
   #map .loading::after {
     width: 100%;
     animation: none;
+  }
+}
+/* Fingers need more room than a mouse, also where nothing more is drawn. */
+@media (pointer: coarse) {
+  button.info {
+    position: relative;
+  }
+  button.info::after {
+    content: "";
+    position: absolute;
+    inset: -10px;
+  }
+  .segments label {
+    min-height: 40px;
+  }
+  input[type="range"] {
+    min-height: 40px;
+  }
+  .split button,
+  .bar button {
+    min-width: 40px;
   }
 }

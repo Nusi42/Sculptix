@@ -395,6 +395,7 @@
   "up to {0} g": "{0} g तक",
   "{0} as hex, RGB or CMYK": "{0} को hex, RGB या CMYK में",
   "{0} from layer {1}": "{0}, परत {1} से",
+  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, उभार सहित {1} mm",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "“नीचे ढकने की मोटाई” ट्रांसमिशन दूरी है: फ़िलामेंट कितना मोटा हो कि रोशनी का केवल दसवाँ हिस्सा निकले। टेस्ट कार्ड आपके फ़िलामेंट के लिए यह दिखाता है।",
   "“{0}” is {1} × {2} mm, more than the bed holds.": "“{0}” {1} × {2} mm का है, जो बेड पर नहीं समाता।"
 }

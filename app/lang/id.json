@@ -395,6 +395,7 @@
   "up to {0} g": "hingga {0} g",
   "{0} as hex, RGB or CMYK": "{0} sebagai hex, RGB, atau CMYK",
   "{0} from layer {1}": "{0} dari lapisan {1}",
+  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, dengan relief {1} mm",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "“Tebal penutup” adalah jarak transmisi: tebal filamen sampai hanya sepersepuluh cahaya yang tembus. Kartu uji menunjukkan nilai filamen Anda.",
   "“{0}” is {1} × {2} mm, more than the bed holds.": "“{0}” berukuran {1} × {2} mm, melebihi bed."
 }

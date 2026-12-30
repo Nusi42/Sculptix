@@ -395,6 +395,7 @@
   "up to {0} g": "最多 {0} g",
   "{0} as hex, RGB or CMYK": "{0} 的十六進位、RGB 或 CMYK 值",
   "{0} from layer {1}": "{0}自第 {1} 層起",
+  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm，含浮雕 {1} mm",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "「遮蔽厚度」即透光距離：線材要多厚，透過的光才降到十分之一。測試卡可測出你線材的數值。",
   "“{0}” is {1} × {2} mm, more than the bed holds.": "「{0}」為 {1} × {2} mm，超出熱床範圍。"
 }

@@ -1120,3 +1120,91 @@ test("on a phone the settings fold away and take the size they are dragged to", 
   await expect(page.locator("#settings")).toBeVisible();
   await context.close();
 });
+
+for (const part of [0, 1, 2])
+  test(`every text has room, in any language, on any screen: ${part + 1} of 3`, async ({
+    browser,
+  }) => {
+    test.setTimeout(100_000);
+    const context = await browser.newContext({ hasTouch: true });
+    const page = await context.newPage();
+    await page.goto(LIGHT);
+    const all = await page
+      .locator("#language option")
+      .evaluateAll((o) => o.map((e) => (e as HTMLOptionElement).value));
+    const wrong: string[] = [];
+    for (const language of all.filter((_, i) => i % 3 === part)) {
+      await page.evaluate((l) => {
+        localStorage.setItem("Sculptix.language", l);
+      }, language);
+      await page.reload();
+      await expect(page.locator("#name")).toHaveValue(/./);
+      for (const [width, height] of [
+        [360, 740],
+        [390, 844],
+        [740, 360],
+        [800, 360],
+        [844, 390],
+        [1024, 768],
+        [1280, 800],
+      ]) {
+        await page.setViewportSize({ width, height });
+        for (const step of ["relief", "colours", "object", "print"]) {
+          await page.locator(`[data-step=${step}]`).click();
+          const found = await page.evaluate((upright) => {
+            const out: string[] = [];
+            const seen = (e: Element) => e.getClientRects().length > 0;
+            const head = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
+            if (head > (upright ? 100 : 58)) out.push(`header ${head}`);
+            const stage = document.querySelector("#stage")?.getBoundingClientRect().height ?? 0;
+            if (stage < 210) out.push(`view ${stage}`);
+            const panel = document.querySelector("#settings");
+            if (panel && panel.scrollWidth > panel.clientWidth + 1)
+              out.push(`settings ${panel.scrollWidth} of ${panel.clientWidth}`);
+            for (const e of document.querySelectorAll(
+              "#steps button, #settings button:not(.info), .word",
+            ))
+              if (seen(e) && e.scrollWidth > e.clientWidth + 2)
+                out.push(`${e.textContent}: ${e.scrollWidth} of ${e.clientWidth}`);
+            for (const e of document.querySelectorAll(
+              "header button, footer :is(button, select)",
+            )) {
+              const { left, right } = e.getBoundingClientRect();
+              if (seen(e) && (left < -0.5 || right > innerWidth + 0.5)) out.push(`out: ${e.id}`);
+            }
+            return out;
+          }, width < 600);
+          wrong.push(...found.map((f) => `${language} ${width}x${height} ${step}: ${f}`));
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+    await context.close();
+  });
+
+test("a print under way is waited for by the next step and by the export", async ({ page }) => {
+  await page.addInitScript(() => {
+    const asked: string[] = [];
+    Object.assign(window, { asked });
+    window.Worker = class extends Worker {
+      override postMessage(message: unknown, other?: StructuredSerializeOptions | Transferable[]) {
+        if (JSON.stringify(message).includes('"do":"print"')) asked.push("print");
+        super.postMessage(message, other as StructuredSerializeOptions);
+      }
+    };
+  });
+  await open(page);
+  await page.locator("[data-step=object]").click();
+  await expect(page.locator("body")).toHaveAttribute("data-busy", "");
+  await page.locator("[data-step=print]").click();
+  await page.locator("[data-step=relief]").click();
+  await page.locator("[data-step=print]").click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#export").click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/3mf$/);
+  expect(await page.evaluate(() => (window as unknown as { asked: string[] }).asked.length)).toBe(
+    1,
+  );
+});

@@ -426,6 +426,15 @@ export class View {
     return [(n % cols) * width * 1.12, -Math.floor(n / cols) * depth * 1.12];
   }
 
+  get showsBall(): boolean {
+    const s = this.scene;
+    return (
+      this.mode === "pieces" &&
+      s?.together === true &&
+      s.pieces.some((p) => p.name.endsWith("half"))
+    );
+  }
+
   private bounds(): { middle: V3; wide: number; high: number } {
     const s = this.scene;
     if (this.mode === "relief" || !s) {

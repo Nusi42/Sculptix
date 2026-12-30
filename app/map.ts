@@ -186,14 +186,19 @@ interface PlaceFound {
   wide: number;
 }
 const KM = 1 / 40_075;
-/** How many km are shown of a place when its size is not known, at least and at most. */
+/** How many km are shown of a place, at least and at most. */
 const SHOWN = {
   peak: [8, 8],
-  water: [2, 40],
+  water: [2, 8000],
   road: [1, 3],
-  town: [1.5, 5],
-  house: [0.8, 3],
+  town: [1.5, 8000],
+  house: [0.8, 500],
 } as const;
+/** The same for places whose size the service does not know. */
+const USUAL: Record<string, number> = {
+  ...{ continent: 6000, country: 900, state: 250, region: 150, county: 40, island: 30, city: 12 },
+  ...{ ocean: 6000, sea: 900, mountain_range: 150 },
+};
 
 /** One of each place: the service has many of them twice, as a town and as its border. */
 export function placesOf(all: readonly Found[], asked: string): PlaceFound[] {
@@ -223,9 +228,12 @@ export function placesOf(all: readonly Found[], asked: string): PlaceFound[] {
     if (out.some(near)) continue;
     const e = p.extent;
     const [least, most] = SHOWN[glyph];
-    const long = e ? Math.abs(e[2] - e[0]) * 111 * Math.cos((lat * Math.PI) / 180) * 1.1 : least;
+    const across = Math.cos((lat * Math.PI) / 180);
+    // [west, north, east, south]
+    const long = e && Math.max(Math.abs(e[2] - e[0]) * across, Math.abs(e[3] - e[1])) * 111 * 1.1;
+    const usual = USUAL[kind] ?? (glyph === "town" ? 3 : 1);
     const km =
-      e || glyph === "peak" ? Math.min(most, Math.max(least, long)) : glyph === "town" ? 3 : 1;
+      kind === "mountain_range" ? (long ?? usual) : Math.min(most, Math.max(least, long ?? usual));
     out.push({ name, where, glyph, lon, lat, wide: (km * KM) / Math.cos((lat * Math.PI) / 180) });
   }
   return out.slice(0, 5);
@@ -239,7 +247,7 @@ const FRAMES = [
   [0.75, "wide", () => t("Landscape format")],
   [4 / 3, "tall", () => t("Portrait format")],
 ] as const;
-const NEAREST = 0.4 * KM;
+const NEAREST = 0.15 * KM;
 const length = (m: number): string => {
   const [v, unit] = m < 1000 ? [m, "m"] : [m / 1000, "km"];
   return `${new Intl.NumberFormat(language, { maximumSignificantDigits: v < 100 ? 2 : 3 }).format(v)} ${unit}`;
@@ -664,10 +672,12 @@ export function askMap(
         ...{ width: `${f.w}px`, height: `${f.h}px`, borderRadius: round ? "50%" : "0" },
       });
       const m = metresAcross(v);
-      size.textContent =
+      const says =
         laid === "ball"
           ? `Ø ${length(m)} → Ø ${across} mm`
           : `${length(m)} × ${length(m * v.tall)} → ${mm} × ${Math.round(mm * v.tall)} mm`;
+      // It takes another line only at the arrow.
+      size.textContent = says.replaceAll(" ", "\u00a0").replace("\u00a0→", " →");
       const point = m / f.w;
       const most = 10 ** Math.floor(Math.log10(point * 120));
       const bar = [5, 2, 1].find((k) => k * most <= point * 120) ?? 1;

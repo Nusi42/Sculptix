@@ -395,6 +395,7 @@
   "up to {0} g": "সর্বোচ্চ {0} g",
   "{0} as hex, RGB or CMYK": "{0} hex, RGB বা CMYK হিসেবে",
   "{0} from layer {1}": "{0}, লেয়ার {1} থেকে",
+  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, রিলিফসহ {1} mm",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "“নিচ ঢাকার পুরুত্ব” হলো ট্রান্সমিশন দূরত্ব: ফিলামেন্ট কতটা পুরু হলে আলোর মাত্র দশ ভাগের এক ভাগ পার হয়। টেস্ট কার্ড আপনার ফিলামেন্টের জন্য এটি দেখায়।",
   "“{0}” is {1} × {2} mm, more than the bed holds.": "“{0}” হলো {1} × {2} mm, যা বেডে ধরে না।"
 }

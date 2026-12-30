@@ -358,8 +358,22 @@ async function makePrint(): Promise<void> {
     showScene();
     return;
   }
+  // Another step or the export asks for the same: what is under way is waited for.
+  if (running?.of !== w) {
+    const of = w;
+    const made = newPrint(w).finally(() => {
+      if (running?.made === made) running = undefined;
+    });
+    running = { of, made };
+  }
+  await running.made;
+}
+let running: { of: Work; made: Promise<void> } | undefined;
+
+async function newPrint(w: Work): Promise<void> {
   started = performance.now();
   const done = busy(t("Making the parts…"));
+  stage.classList.toggle("old", print !== undefined);
   // Large prints take a while, and it helps to see that something goes on.
   const own = started;
   const tick = setInterval(() => {
@@ -373,7 +387,10 @@ async function makePrint(): Promise<void> {
     still(showFacts);
   } finally {
     clearInterval(tick);
-    if (own === started) clock.textContent = "";
+    if (own === started) {
+      clock.textContent = "";
+      stage.classList.remove("old");
+    }
     done();
   }
 }
@@ -399,6 +416,7 @@ function showScene(): void {
     ...(along && { along: { colours: along, first: s.first, layer: s.layer } }),
   });
   const count = layersIn(Math.max(...built.pieces.map((p) => p.size[2])), s);
+  cutSlider.disabled = false;
   cutSlider.max = String(count);
   if (cutAll) cutSlider.value = String(count);
   showCut();
@@ -480,6 +498,8 @@ view.drawn = () => {
 
 const cutSlider = h("input", { type: "range", min: 1, max: 1, value: 1, id: "cut-slider" });
 const cutText = h("span", { class: "unit" });
+// There is nothing to cut before the first print.
+cutSlider.disabled = true;
 let cutAll = true;
 const cutBox = h(
   "div",
@@ -541,16 +561,18 @@ canvas.setAttribute(
     "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.",
   ),
 );
+const looks = h(
+  "div",
+  { id: "looks" },
+  h("div", { class: "panel", role: "group", "aria-label": t("Show") }, ...viewButtons),
+  h("div", { class: "panel", role: "group", "aria-label": t("Look from") }, ...aims),
+);
 stage.append(
+  find("toast"),
   rulers.element,
   tools.sketch,
   crop.layer,
-  h(
-    "div",
-    { id: "looks" },
-    h("div", { class: "panel", role: "group", "aria-label": t("Show") }, ...viewButtons),
-    h("div", { class: "panel", role: "group", "aria-label": t("Look from") }, ...aims),
-  ),
+  looks,
   h("div", { id: "corner" }, zoomBox, lamp),
 );
 type Kind = Format | "depth" | "instructions";
@@ -596,15 +618,27 @@ function show(what: Shown): void {
   else if (isOpen()) act(makePrint);
 }
 
+// On a phone the bar above the view is empty most of the time: the buttons go there then.
+const phone = matchMedia("(max-width: 599px), (max-width: 760px) and (min-height: 501px)");
+function placeLooks(): void {
+  const free = phone.matches && shown === "relief" && tools.options.childElementCount === 0;
+  const to = free ? find("options-bar") : stage;
+  if (looks.parentElement !== to) to.append(looks);
+}
+phone.addEventListener("change", placeLooks);
+new MutationObserver(placeLooks).observe(tools.options, { childList: true });
+
 function showButtons(): void {
   const now = shown === "relief" ? look : shown;
   for (const b of viewButtons) b.setAttribute("aria-pressed", String(b.dataset.value === now));
   aims[2].hidden = shown === "relief";
   cutBox.hidden = shown === "relief";
   tools.options.hidden = shown !== "relief";
+  placeLooks();
   stage.classList.toggle("flat", view.flat && shown === "relief");
 }
 
+let briefParts = "";
 function showBrief(): void {
   const { picture, design: s } = work();
   const mm = (v: number) => String(Math.round(v * 10) / 10);
@@ -613,9 +647,12 @@ function showBrief(): void {
     : `${mm(s.width)} × ${mm((s.width * picture.height) / picture.width)} mm`;
   const parts = print && printed === work() && !cardShown ? print : undefined;
   const count = parts?.built.pieces.reduce((n, p) => n + p.count, 0) ?? 0;
-  brief.textContent = parts
-    ? `${size} · ${t("Parts: {0}. Plates: {1}.", count * s.copies, parts.layout.plates)}`
-    : size;
+  // What was so far stays until the new is known, or all beside it would jump.
+  if (parts) briefParts = t("Parts: {0}. Plates: {1}.", count * s.copies, parts.layout.plates);
+  brief.replaceChildren(
+    briefParts ? `${size} · ` : size,
+    h("span", { class: parts ? "" : "old" }, briefParts),
+  );
 }
 
 // ---- What can be done ------------------------------------------------------------------
@@ -1040,6 +1077,14 @@ const legend = h("div", { id: "legend" });
 function showLegend(): void {
   if (!preview) return;
   const s = design();
+  // As many rows as the print will need, or everything below would jump when it is made.
+  const used = new Set<number | string>(preview.bands.map((b) => b.filament));
+  if (preview.bands.length === 0 && preview.along.length === 0)
+    preview.tones.forEach((tone, i) => {
+      if (preview?.counts[i]) used.add(tone.shares?.join() ?? tone.filament);
+    });
+  if (s.style !== "bands") used.add(s.bodyFilament);
+  facts.style.setProperty("--slots", String(s.style === "one" ? 1 : used.size));
   const dot = (colour: string) => h("i", { class: "dot", style: `background:${colour}` });
   const total = preview.counts.reduce((a, b) => a + b, 0) || 1;
   const items: HTMLElement[] = [];
@@ -1079,6 +1124,12 @@ function showLegend(): void {
 const facts = h("div", { id: "facts", role: "status" });
 /** What is to be known about the print; the facts at the top say how much there is. */
 const notes = h("ul", { id: "notes", tabindex: -1, hidden: true });
+function sizeOf({ pieces, size }: Print["built"]): string {
+  const mm = (v: number) => Math.round(v * 10) / 10;
+  if (!design().ball || cardShown) return `${size.map(mm).join(" × ")} mm`;
+  const all = Math.max(...pieces.filter((p) => p.name.endsWith("half")).map((p) => p.size[0]));
+  return t("Ø {0} mm, with the relief {1} mm", mm(design().width / Math.PI), mm(all));
+}
 function showFacts(): void {
   if (!print) return;
   showBrief();
@@ -1099,7 +1150,7 @@ function showFacts(): void {
   );
   toNotes.append(String(built.notes.length));
   facts.replaceChildren(
-    h("b", {}, `${built.size.map((v) => Math.round(v * 10) / 10).join(" × ")} mm`),
+    h("b", {}, sizeOf(built)),
     h(
       "div",
       { class: "parts" },
@@ -1161,6 +1212,7 @@ function go(to: Step): void {
     else b.removeAttribute("aria-current");
   }
   settings.scrollTop = 0;
+  folding.at(to);
   step = to;
   tools.offer(to === "object" || to === "print" ? "none" : to);
   look = to === "picture" ? "picture" : to === "colours" ? "print" : "clay";

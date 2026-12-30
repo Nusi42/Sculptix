@@ -1066,8 +1066,8 @@ function half({ m, draw, base, top }: Plan, up: 1 | -1): Half {
 
 /** What a ball stands in; it touches it in a ring. */
 function bowl({ k, radius }: Maker): { foot: Manifold; pose: number[] } {
-  const out = 0.5 * radius + 1;
-  const foot = k.Manifold.cylinder(2 + 0.134 * radius, out, undefined, 128).subtract(
+  const out = 0.7 * radius + 1;
+  const foot = k.Manifold.cylinder(2 + 0.286 * radius, out, undefined, 128).subtract(
     k.Manifold.sphere(radius, 180).translate(0, 0, 2 + radius),
   );
   const pose = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -out, -out, -2, 1];

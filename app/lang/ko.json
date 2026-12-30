@@ -395,6 +395,7 @@
   "up to {0} g": "최대 {0} g",
   "{0} as hex, RGB or CMYK": "{0}의 16진수, RGB 또는 CMYK 값",
   "{0} from layer {1}": "{0}, {1}번 레이어부터",
+  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, 부조 포함 {1} mm",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "“은폐 두께”는 투과 거리로, 빛이 10분의 1만 통과하는 필라멘트 두께입니다. 내 것은 테스트 카드로 확인하세요.",
   "“{0}” is {1} × {2} mm, more than the bed holds.": "“{0}”은(는) {1} × {2} mm로 베드보다 큽니다."
 }
