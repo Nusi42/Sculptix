@@ -1,6 +1,12 @@
 # Sculptix Release History
 DISCLAIMER: These release notes are AI generated and might contain incorrect statements.
 
+## v1.1.1 — 2026-12-30
+
+- **Fixed: A slow or stalled connection could leave the website stuck on the browser's start page.** After your first visit it now opens at once from the copy your browser keeps. A newer version is fetched meanwhile and shows on your next visit.
+
+🎬 "I feel the need... the need for speed!" — Top Gun (1986)
+
 ## v1.1.0 — 2026-12-30
 
 - **New: Make a relief from a piece of the map.** Under Picture, choose **Map…** and pick anything from a few streets to the whole world. Land, green, water, roads, buildings and ice become layers in their own colours, with measured heights. The map and the search need the internet; your pictures are still never sent anywhere.
