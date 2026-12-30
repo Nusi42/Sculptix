@@ -1,4 +1,4 @@
-// What the pre-push hook runs for a push (CONTRIBUTING.md, "Checkouts and
+// What the pre-push hook runs for a push (kit/docs/contributing.md, "Checkouts and
 // pushes"), decided in one function, `pushPlan`, from the pushing
 // checkout's role and the remote's URL. pre-push.mjs runs the plan;
 // tests in test/push-plan.test.mjs.

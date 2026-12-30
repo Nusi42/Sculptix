@@ -1,4 +1,4 @@
-// The commit message rule (CONTRIBUTING.md, "Commit messages"): Conventional
+// The commit message rule (kit/docs/contributing.md, "Commit messages"): Conventional
 // Commits, a subject of at most 72 characters, no session trailer, no
 // claude.ai link. Checked by the commit-msg hook and, for the commits a push
 // adds, by the pre-push hook (check-commit-msg.mjs). Tests in

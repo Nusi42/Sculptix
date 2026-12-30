@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// No merge commits in what a push adds (CONTRIBUTING.md): branches are
+// No merge commits in what a push adds (kit/docs/contributing.md): branches are
 // combined by rebasing onto the target and a fast-forward, so `main` stays a
 // straight line (GitHub's ruleset on `main` requires it too). Run by the
 // pre-push hook (lib/push-plan.mjs); reads git's ref lines on stdin
@@ -27,7 +27,7 @@ if (merges.length === 0) {
   console.error(
     `\nlinear: ${merges.length} merge commit(s) in the push. Combine branches by rebasing ` +
       "onto the target branch (`git rebase <target>`, then `git merge --ff-only`), never " +
-      "with a merge commit (CONTRIBUTING.md).",
+      "with a merge commit (kit/docs/contributing.md).",
   );
   process.exitCode = 1;
 }

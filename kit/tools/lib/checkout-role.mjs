@@ -1,5 +1,5 @@
 // Which checkout this is: the master, a work folder of the master, or a plain
-// clone (CONTRIBUTING.md, "Checkouts and pushes"). The role is explicit
+// clone (kit/docs/contributing.md, "Checkouts and pushes"). The role is explicit
 // configuration, never a path test: `<ID>_CHECKOUT_ROLE=master` (kit.config.json) in the
 // checkout's gitignored `.env.local` (or in the environment, which wins)
 // marks the master. A work folder is a checkout whose `origin` is a local

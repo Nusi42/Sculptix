@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The pre-push hook (.githooks/pre-push, CONTRIBUTING.md): decides from
+// The pre-push hook (.githooks/pre-push, kit/docs/contributing.md): decides from
 // the checkout's role and the remote's URL what the push runs
 // (lib/push-plan.mjs) and runs it in the pushing checkout. A refusal
 // names the command to use instead. git passes the remote's name and URL as

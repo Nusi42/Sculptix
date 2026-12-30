@@ -1,2 +1,2 @@
 #!/bin/sh
-exec node kit/tools/check-clean.mjs
+node kit/check.mjs && exec node kit/tools/check-clean.mjs

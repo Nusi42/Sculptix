@@ -54,6 +54,62 @@ export function usedParts(root, files) {
   return used;
 }
 
+/** The text of a document as one line, without its marks. */
+const plain = (text) =>
+  text
+    .replace(/^\s*(?:[-*]|\d+\.)\s+/gm, "")
+    .replace(/[*`]/g, "")
+    .replace(/\s+/g, " ");
+/** A sentence shorter than this can be the same by chance. */
+const SENTENCE = 50;
+
+/** What a program's document says again although the shared one says it, word for word. */
+export function saidAgain(own, shared) {
+  const all = plain(own);
+  const headings = new Set(own.match(/^##+ .+$/gm));
+  return [
+    ...(shared.match(/^##+ .+$/gm) ?? []).filter((h) => headings.has(h)),
+    ...[...shared.matchAll(/^- (\*\*[^*]+\*\*)/gm)].map((m) => m[1]).filter((b) => own.includes(b)),
+    ...shared
+      .split(/\n\s*\n|^(?=- )/m)
+      .flatMap((block) =>
+        plain(block)
+          .trim()
+          .split(/(?<=[.:;]) /),
+      )
+      .filter((line) => line.length >= SENTENCE && all.includes(line)),
+  ];
+}
+
+/** The program's documents that name one of the kit's, and how they do. */
+export const DOCUMENTS = [
+  { own: "CLAUDE.md", shared: "working-rules.md", line: true },
+  { own: "CONTRIBUTING.md", shared: "contributing.md" },
+  { own: "docs/releasing.md", shared: "releasing.md" },
+];
+
+/**
+ * Whether the program's documents name the kit's and leave to them what they say, a line
+ * for each fault. `docs` is where the kit's lie, as the program writes it.
+ */
+export function looseDocuments(root, docs = "kit/docs", documents = DOCUMENTS) {
+  const read = (name) => readFileSync(join(root, name), "utf8");
+  return documents.flatMap(({ own, shared, line }) => {
+    if (!existsSync(join(root, own))) return [`${own} is missing`];
+    const text = read(own);
+    const at = `${docs}/${shared}`;
+    const named = line ? text.split(/\r?\n/).includes(`@${at}`) : text.includes(at);
+    return [
+      ...(named ? [] : [`${own} does not name ${line ? "@" : ""}${at}${line ? " in a line" : ""}`]),
+      ...documents.flatMap((d) =>
+        saidAgain(text, read(`${docs}/${d.shared}`)).map(
+          (found) => `${own} repeats what ${docs}/${d.shared} says: ${found}`,
+        ),
+      ),
+    ];
+  });
+}
+
 /**
  * What does not fit, a line each.
  *
@@ -91,6 +147,8 @@ export function misfits(root, { gone, messages, languages }) {
     )
       out.push(`${name} is not executable: git update-index --chmod=+x ${name}`);
   }
+  out.push(...looseDocuments(root));
+
   const { scripts = {} } = JSON.parse(read("package.json"));
   const all = spelledOut(scripts, "check");
   for (const check of CHECKS)

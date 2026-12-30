@@ -68,7 +68,7 @@ Set up once in the repository's settings: **Pages**, "Deploy from a branch",
 
 `kit/tools/check-shipped.mjs` searches the page, and the release text, byte for
 byte for this machine's folders and user name and for the private patterns
-(CONTRIBUTING.md, "Private data and secrets"), inside embedded data too. A
+(kit/docs/contributing.md, "Private data and secrets"), inside embedded data too. A
 finding stops the release; it names the place and the kind, never the value.
 Without a pattern file nothing ships.
 

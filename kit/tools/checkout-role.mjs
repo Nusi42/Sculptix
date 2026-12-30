@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sets up a checkout's role and hooks (CONTRIBUTING.md, "Checkouts and pushes"):
+// Sets up a checkout's role and hooks (kit/docs/contributing.md, "Checkouts and pushes"):
 //
 //   node kit/tools/checkout-role.mjs guard-master [dir]  mark the master
 //       (SCHICHTARBEIT_CHECKOUT_ROLE=master in its .env.local) and turn its hooks on

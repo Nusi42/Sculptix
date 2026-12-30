@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The commit message rule (lib/commit-message.mjs, CONTRIBUTING.md):
+// The commit message rule (lib/commit-message.mjs, kit/docs/contributing.md):
 //
 //   node kit/tools/check-commit-msg.mjs <message file>  the commit being made;
 //       the commit-msg hook runs it in every checkout
@@ -67,7 +67,7 @@ if (problems.length === 0) {
 } else {
   for (const p of problems) console.error(`commit message: ${p}`);
   console.error(
-    '\nSee CONTRIBUTING.md "Commit messages" (e.g. "fix(viewer): keep the view on a ' +
+    '\nSee kit/docs/contributing.md "Commit messages" (e.g. "fix(viewer): keep the view on a ' +
       'reload"); never use --no-verify.',
   );
   process.exitCode = 1;
