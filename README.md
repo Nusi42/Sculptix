@@ -136,7 +136,8 @@ picture, the printer and the filaments. Undo brings it all back.
 ## Getting started
 
 Open [**the website**](https://nusi42.github.io/Sculptix/). The first picture loads the AI, about 30 MB, once.
-After that it also works there without a network.
+After that it also works there without a network, and opens at once: a newer version is fetched meanwhile and
+shows on the next visit.
 
 Or keep it as a file:
 

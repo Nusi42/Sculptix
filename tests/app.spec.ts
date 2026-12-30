@@ -1208,3 +1208,69 @@ test("a print under way is waited for by the next step and by the export", async
     1,
   );
 });
+
+test("the website opens at once from its copy, however bad the connection is", async ({
+  browser,
+}) => {
+  let how: "well" | "silent" | "broken" = "well";
+  let title = "Sculptix";
+  const page0 = readFileSync("dist/site/index.html", "utf8");
+  const server = createServer((request, response) => {
+    const path = new URL(request.url ?? "/", "http://localhost").pathname;
+    if (path === "/") {
+      if (how === "silent") return;
+      response.setHeader("content-type", "text/html");
+      const html = page0.replace("<title>Sculptix</title>", `<title>${title}</title>`);
+      if (how === "well") response.end(html);
+      else {
+        response.setHeader("content-length", String(Buffer.byteLength(html)));
+        response.write(html.slice(0, 100_000));
+        setTimeout(() => response.destroy(), 100);
+      }
+      return;
+    }
+    try {
+      const bytes = readFileSync(`dist/site${path}`);
+      if (path.endsWith(".js")) response.setHeader("content-type", "text/javascript");
+      response.end(bytes);
+    } catch {
+      response.statusCode = 404;
+      response.end();
+    }
+  });
+  await new Promise<void>((done) => {
+    server.listen(0, "127.0.0.1", done);
+  });
+  const context = await browser.newContext();
+  try {
+    const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+    const visit = async (query = "") => {
+      const page = await context.newPage();
+      await page.goto(at + query, { waitUntil: "commit", timeout: 5000 });
+      await expect(page.locator("#name")).toHaveValue(/./, { timeout: 20_000 });
+      const shown = await page.title();
+      return { page, shown };
+    };
+    const first = await visit();
+    await first.page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    const kept = () =>
+      first.page.evaluate(async () => {
+        const cache = await caches.open("Sculptix");
+        const copy = await cache.match("./");
+        return /<title>(.*?)<\/title>/.exec((await copy?.text()) ?? "")?.[1];
+      });
+    for (how of ["silent", "broken"] as const) expect((await visit("?a")).shown).toBe("Sculptix");
+    // What broke off has not spoiled the copy; a newer page shows on the visit after.
+    expect(await kept()).toBe("Sculptix");
+    [how, title] = ["well", "Newer"];
+    expect((await visit()).shown).toBe("Sculptix");
+    await expect.poll(kept).toBe("Newer");
+    expect((await visit()).shown).toBe("Newer");
+  } finally {
+    await context.close();
+    server.closeAllConnections();
+    server.close();
+  }
+});

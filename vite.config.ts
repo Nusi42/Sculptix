@@ -51,7 +51,8 @@ function withAi(): Plugin {
       const html = readFileSync("dist/index.html", "utf8");
       mkdirSync("dist/site/ai", { recursive: true });
       cpSync("app/public", "dist/site", { recursive: true });
-      cpSync("dist/sw.js", "dist/site/sw.js");
+      // Its own, not the kit's: see there.
+      cpSync("app/sw.js", "dist/site/sw.js");
       writeFileSync("dist/site/index.html", html);
       const inside = AI.map(({ from, name }) => {
         const bytes = packed(from);
