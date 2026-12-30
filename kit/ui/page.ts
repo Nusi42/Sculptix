@@ -155,7 +155,7 @@ export function acceptFiles(take: (file: File) => void): void {
   });
 }
 
-/** Keeps a copy of a page from the web for visits without a network; it works without, too. */
+/** Keeps a copy of a page from the web, to show it at once and without a network. */
 export function keepOffline(): void {
   if ("serviceWorker" in navigator && isSecureContext && location.protocol.startsWith("http"))
     navigator.serviceWorker.register("./sw.js").catch(() => undefined);

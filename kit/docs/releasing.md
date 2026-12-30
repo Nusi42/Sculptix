@@ -57,8 +57,9 @@ the repository or read from a file.
 
 The website is the folder
 `<Name>_X.Y.Z.site`, byte for byte: the released page, the files of
-`app/public/`, and `sw.js` (`kit/build/`), which keeps a copy for visits without a
-network. `release:publish` commits it to the branch `gh-pages` and never puts an older version over a newer one.
+`app/public/`, and `sw.js` (`kit/build/`), which keeps a copy: a
+visit shows it at once, also without a network, and fetches the newest for the next one. So
+who was there before sees a release one visit later. `release:publish` commits it to the branch `gh-pages` and never puts an older version over a newer one.
 Nothing is built there, and the branch shares no history with `main`.
 
 Set up once in the repository's settings: **Pages**, "Deploy from a branch",

@@ -5,7 +5,7 @@ import type { Plugin, UserConfig } from "vite";
 /**
  * Puts the scripts and styles into index.html. That one file is the whole
  * program, opened from disk or served by any web server. Beside it lies the
- * service worker that keeps the page for visits without a network; `lasting` is a
+ * service worker that keeps the page, to show it at once and without a network; `lasting` is a
  * folder of files that never change and are loaded once, "/ai/", or "" for none.
  */
 export function oneFile({ lasting }: { lasting: string }): Plugin {
