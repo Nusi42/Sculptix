@@ -1,6 +1,15 @@
 # Sculptix Release History
 DISCLAIMER: These release notes are AI generated and might contain incorrect statements.
 
+## v1.3.2 — 2026-12-31
+
+- **New: A “Slightly glossy” finish for filaments,** for plain PLA or PETG that shines a little. The Object and Print bed views show it.
+- **Improved: Each step keeps its place in the settings.** Come back to a step and its settings are scrolled as you left them.
+- **Fixed: Shadows flickered in the Object and Print bed views** when you moved the view.
+- **Fixed: Zooming or moving the view in Object also changed it in Print bed,** and the other way round. Each now keeps its own view. A new picture is shown whole in both.
+
+🎬 "No matter where you go, there you are." — The Adventures of Buckaroo Banzai Across the 8th Dimension (1984)
+
 ## v1.3.1 — 2026-12-31
 
 - **Improved: A new filament starts in a colour you can tell apart.** **Add a filament** no longer always gives grey. It picks a common colour unlike those you already have, where there is one.
