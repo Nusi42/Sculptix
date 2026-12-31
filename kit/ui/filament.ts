@@ -36,15 +36,15 @@ export const onBeds = (beds: number, t: Say): string =>
   beds > 1 ? t("on {0} print beds", beds) : "";
 
 /** "About 53 g PLA, 1 h 25 min to print, filament for 1.06"; without a price only the first two. */
-export function takenText({ weight, time }: Estimate, price: number, t: Say): string {
+export function takenText({ material, weight, time }: Estimate, price: number, t: Say): string {
   const minutes = Math.max(5, Math.round(time / 5) * 5);
   const hours = Math.floor(minutes / 60);
   const grams = weight.toFixed(0);
   const cost = (weight / 1000) * price;
   const text = [
     hours > 0
-      ? t("About {0} g PLA, {1} h {2} min to print", grams, hours, minutes % 60)
-      : t("About {0} g PLA, {1} min to print", grams, minutes),
+      ? t("About {0} g {1}, {2} h {3} min to print", grams, material, hours, minutes % 60)
+      : t("About {0} g {1}, {2} min to print", grams, material, minutes),
     ...(cost > 0 ? [t("filament for {0}", cost.toFixed(2))] : []),
   ].join(", ");
   if (/\{\d\}/.test(text)) throw new Error("this t does not put values in their places");

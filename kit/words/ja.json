@@ -45,8 +45,8 @@
   "Below": "下",
   "1 square = {0}": "1マス = {0}",
   "Filament: price per kg": "フィラメント：1 kgあたりの価格",
-  "About {0} g PLA, {1} min to print": "PLA 約 {0} g、印刷時間 約 {1} 分",
-  "About {0} g PLA, {1} h {2} min to print": "PLA 約 {0} g、印刷時間 約 {1} 時間 {2} 分",
+  "About {0} g {1}, {2} min to print": "{1} 約 {0} g、印刷時間 約 {2} 分",
+  "About {0} g {1}, {2} h {3} min to print": "{1} 約 {0} g、印刷時間 約 {2} 時間 {3} 分",
   "filament for {0}": "フィラメント代 {0}",
   "on {0} print beds": "プリントベッド {0} 枚分",
   "Filament {0}": "フィラメント {0}",
@@ -63,6 +63,7 @@
   "Length of a colour": "1色の長さ",
   "Finish": "表面の質感",
   "Matt": "マット",
+  "Slightly glossy": "やや光沢あり",
   "Silk": "シルク",
   "Translucent": "半透明",
   "Filament changes with one nozzle: about {0}": "ノズル1つでのフィラメント交換：約{0}回",
@@ -91,5 +92,8 @@
   "Not known to this version, so left out or changed: {0}": "このバージョンにはないため、省略または変更した項目：{0}",
   "A print bed for each filament": "フィラメントごとにベッドを分ける",
   "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "フィラメントを自動で交換しないプリンター向けです。複数のフィラメントでできた1つの部品には、それでも交換が必要です。",
-  "The name of the files that Save and Export write.": "保存と書き出しで作られるファイルの名前。"
+  "The name of the files that Save and Export write.": "保存と書き出しで作られるファイルの名前。",
+  "Fit test": "はめ合いテスト",
+  "Save fit test": "はめ合いテストを保存",
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "この値を中心に5段階の値を試せる小さなテスト印刷です。各ピースに値が書かれています。いちばんよく合うものの値を入力してください。"
 }

@@ -239,7 +239,10 @@ test("a filament without a name goes by its number, and what is open stays so", 
   const base = page.getByRole("radiogroup", { name: "Filament of the base" }).getByRole("radio");
   await expect(base.last()).toHaveAccessibleName("Filament 5");
   await page.getByRole("button", { name: "More about Filament 5" }).click();
-  await page.getByRole("combobox", { name: "Finish" }).last().selectOption("Silk");
+  const finish = page.getByRole("combobox", { name: "Finish" }).last();
+  await finish.selectOption("Slightly glossy");
+  expect((await project(page)).design.filaments[4].finish).toBe("glossy");
+  await finish.selectOption("Silk");
   await page.getByRole("button", { name: "Delete Red" }).click();
   await expect(list).toHaveCount(4);
   await expect(page.getByRole("button", { name: "More about Filament 4" })).toHaveAttribute(

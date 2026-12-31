@@ -45,8 +45,8 @@
   "Below": "De dessous",
   "1 square = {0}": "1 carreau = {0}",
   "Filament: price per kg": "Filament : prix au kg",
-  "About {0} g PLA, {1} min to print": "Environ {0} g de PLA, {1} min d'impression",
-  "About {0} g PLA, {1} h {2} min to print": "Environ {0} g de PLA, {1} h {2} min d'impression",
+  "About {0} g {1}, {2} min to print": "Environ {0} g de {1}, {2} min d'impression",
+  "About {0} g {1}, {2} h {3} min to print": "Environ {0} g de {1}, {2} h {3} min d'impression",
   "filament for {0}": "filament pour {0}",
   "on {0} print beds": "sur {0} plateaux d’impression",
   "Filament {0}": "Filament {0}",
@@ -63,6 +63,7 @@
   "Length of a colour": "Longueur d'une couleur",
   "Finish": "Finition",
   "Matt": "Mat",
+  "Slightly glossy": "Légèrement brillant",
   "Silk": "Soie",
   "Translucent": "Translucide",
   "Filament changes with one nozzle: about {0}": "Changements de filament avec une buse : environ {0}",
@@ -91,5 +92,8 @@
   "Not known to this version, so left out or changed: {0}": "Inconnu de cette version, donc omis ou modifié : {0}",
   "A print bed for each filament": "Un plateau par filament",
   "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "Pour les imprimantes qui ne changent pas le filament toutes seules. Une pièce faite de plusieurs filaments exige quand même le changement.",
-  "The name of the files that Save and Export write.": "Le nom des fichiers écrits par Enregistrer et Exporter."
+  "The name of the files that Save and Export write.": "Le nom des fichiers écrits par Enregistrer et Exporter.",
+  "Fit test": "Test d'ajustement",
+  "Save fit test": "Enregistrer le test",
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Une petite impression avec cinq valeurs autour de celle-ci, chacune inscrite sur sa pièce. Saisissez celle qui convient le mieux."
 }

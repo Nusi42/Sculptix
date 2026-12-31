@@ -45,8 +45,8 @@
   "Below": "Alt",
   "1 square = {0}": "1 kare = {0}",
   "Filament: price per kg": "Filament: kg fiyatı",
-  "About {0} g PLA, {1} min to print": "Yaklaşık {0} g PLA, {1} dk baskı",
-  "About {0} g PLA, {1} h {2} min to print": "Yaklaşık {0} g PLA, {1} sa {2} dk baskı",
+  "About {0} g {1}, {2} min to print": "Yaklaşık {0} g {1}, {2} dk baskı",
+  "About {0} g {1}, {2} h {3} min to print": "Yaklaşık {0} g {1}, {2} sa {3} dk baskı",
   "filament for {0}": "filament maliyeti: {0}",
   "on {0} print beds": "{0} baskı tablasında",
   "Filament {0}": "Filament {0}",
@@ -63,6 +63,7 @@
   "Length of a colour": "Bir rengin uzunluğu",
   "Finish": "Yüzey",
   "Matt": "Mat",
+  "Slightly glossy": "Hafif parlak",
   "Silk": "İpek",
   "Translucent": "Yarı saydam",
   "Filament changes with one nozzle: about {0}": "Tek nozulla filament değişimi: yaklaşık {0}",
@@ -91,5 +92,8 @@
   "Not known to this version, so left out or changed: {0}": "Bu sürümün tanımadığı, bu yüzden atlanan veya değiştirilen: {0}",
   "A print bed for each filament": "Her filament için ayrı tabla",
   "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "Filamenti kendisi değiştirmeyen yazıcılar için. Birden çok filamentten oluşan bir parça yine de değişim gerektirir.",
-  "The name of the files that Save and Export write.": "Kaydet ve Dışa aktar ile yazılan dosyaların adı."
+  "The name of the files that Save and Export write.": "Kaydet ve Dışa aktar ile yazılan dosyaların adı.",
+  "Fit test": "Geçme testi",
+  "Save fit test": "Geçme testini kaydet",
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Bu değerin çevresinde beş değer içeren küçük bir baskı; her değer kendi parçasında yazar. En iyi oturanı girin."
 }

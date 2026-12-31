@@ -45,8 +45,8 @@
   "Below": "Снизу",
   "1 square = {0}": "1 клетка = {0}",
   "Filament: price per kg": "Филамент: цена за кг",
-  "About {0} g PLA, {1} min to print": "Около {0} г PLA, {1} мин печати",
-  "About {0} g PLA, {1} h {2} min to print": "Около {0} г PLA, {1} ч {2} мин печати",
+  "About {0} g {1}, {2} min to print": "Около {0} г {1}, {2} мин печати",
+  "About {0} g {1}, {2} h {3} min to print": "Около {0} г {1}, {2} ч {3} мин печати",
   "filament for {0}": "стоимость филамента: {0}",
   "on {0} print beds": "на {0} печатных столах",
   "Filament {0}": "Филамент {0}",
@@ -63,6 +63,7 @@
   "Length of a colour": "Длина одного цвета",
   "Finish": "Поверхность",
   "Matt": "Матовая",
+  "Slightly glossy": "Слегка глянцевая",
   "Silk": "Шёлковая",
   "Translucent": "Полупрозрачная",
   "Filament changes with one nozzle: about {0}": "Смен филамента с одним соплом: около {0}",
@@ -91,5 +92,8 @@
   "Not known to this version, so left out or changed: {0}": "Неизвестно этой версии, поэтому пропущено или изменено: {0}",
   "A print bed for each filament": "Отдельный стол для каждого филамента",
   "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "Для принтеров, которые не меняют филамент сами. Деталь из нескольких филаментов всё равно требует смены.",
-  "The name of the files that Save and Export write.": "Имя файлов, которые записывают «Сохранить» и «Экспорт»."
+  "The name of the files that Save and Export write.": "Имя файлов, которые записывают «Сохранить» и «Экспорт».",
+  "Fit test": "Проба зазора",
+  "Save fit test": "Сохранить пробу зазора",
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Небольшая печать с пятью значениями около этого, каждое написано на своей детали. Введите то, которое подходит лучше всего."
 }

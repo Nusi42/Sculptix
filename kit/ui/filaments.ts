@@ -172,6 +172,7 @@ export function filamentList(o: FilamentList) {
   const finish = (i: number, { of, put }: NonNullable<FilamentList["finishes"]>) => {
     const words: Record<Finish, string> = {
       matt: t("Matt"),
+      glossy: t("Slightly glossy"),
       silk: t("Silk"),
       translucent: t("Translucent"),
     };

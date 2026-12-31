@@ -20,7 +20,7 @@ const SHELL = 0.85;
 const flow = (s: Design): number => (s.ball ? 26 : 18.5) * Math.sqrt(s.layer);
 
 /** So many metres of filament hold this volume, in mm³. */
-export const metresOf = (volume: number): number => estimate(volume, 0, 1).metres;
+export const metresOf = (volume: number): number => estimate(volume, 0, 1, "PLA").metres;
 
 export interface Taken {
   all: Estimate;
@@ -40,8 +40,9 @@ export function takenBy(built: Built, s: Design, copies: number, plates: number)
       printed.reduce((a, b) => a + b, 0),
       plates,
       flow(s),
+      "PLA",
     ),
-    slots: printed.map((v) => estimate(v, 0, flow(s))),
+    slots: printed.map((v) => estimate(v, 0, flow(s), "PLA")),
   };
 }
 

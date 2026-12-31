@@ -58,7 +58,7 @@ export const placeIn = (root: SVGSVGElement, e: PointerEvent): DOMPoint | undefi
 
 /** Follows the pointer that went down on a shape; `end` hears whether it was let go or taken away. */
 export function follow(
-  shape: SVGElement,
+  shape: Element & GlobalEventHandlers,
   e: PointerEvent,
   move: (now: PointerEvent) => void,
   end: (letGo: boolean) => void,

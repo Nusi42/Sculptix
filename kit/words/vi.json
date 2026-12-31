@@ -45,8 +45,8 @@
   "Below": "Dưới",
   "1 square = {0}": "1 ô = {0}",
   "Filament: price per kg": "Sợi nhựa: giá mỗi kg",
-  "About {0} g PLA, {1} min to print": "Khoảng {0} g PLA, in mất {1} phút",
-  "About {0} g PLA, {1} h {2} min to print": "Khoảng {0} g PLA, in mất {1} giờ {2} phút",
+  "About {0} g {1}, {2} min to print": "Khoảng {0} g {1}, in mất {2} phút",
+  "About {0} g {1}, {2} h {3} min to print": "Khoảng {0} g {1}, in mất {2} giờ {3} phút",
   "filament for {0}": "tiền sợi nhựa {0}",
   "on {0} print beds": "trên {0} bàn in",
   "Filament {0}": "Sợi nhựa {0}",
@@ -63,6 +63,7 @@
   "Length of a colour": "Chiều dài mỗi màu",
   "Finish": "Bề mặt",
   "Matt": "Mờ",
+  "Slightly glossy": "Hơi bóng",
   "Silk": "Lụa",
   "Translucent": "Trong mờ",
   "Filament changes with one nozzle: about {0}": "Số lần đổi sợi với một đầu phun: khoảng {0}",
@@ -91,5 +92,8 @@
   "Not known to this version, so left out or changed: {0}": "Phiên bản này không biết, nên đã bỏ qua hoặc thay đổi: {0}",
   "A print bed for each filament": "Mỗi loại nhựa một bàn in",
   "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "Dành cho máy in không tự đổi nhựa. Một chi tiết gồm nhiều loại nhựa vẫn cần đổi nhựa.",
-  "The name of the files that Save and Export write.": "Tên của các tệp do Lưu và Xuất ghi ra."
+  "The name of the files that Save and Export write.": "Tên của các tệp do Lưu và Xuất ghi ra.",
+  "Fit test": "Mẫu thử độ khít",
+  "Save fit test": "Lưu mẫu thử độ khít",
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Một bản in nhỏ với năm giá trị quanh giá trị này, mỗi mảnh có ghi giá trị của nó. Hãy nhập giá trị vừa khít nhất."
 }

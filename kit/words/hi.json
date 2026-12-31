@@ -45,8 +45,8 @@
   "Below": "नीचे",
   "1 square = {0}": "1 खाना = {0}",
   "Filament: price per kg": "फ़िलामेंट: प्रति kg कीमत",
-  "About {0} g PLA, {1} min to print": "लगभग {0} ग्राम PLA, प्रिंट में {1} मिनट",
-  "About {0} g PLA, {1} h {2} min to print": "लगभग {0} ग्राम PLA, प्रिंट में {1} घंटे {2} मिनट",
+  "About {0} g {1}, {2} min to print": "लगभग {0} ग्राम {1}, प्रिंट में {2} मिनट",
+  "About {0} g {1}, {2} h {3} min to print": "लगभग {0} ग्राम {1}, प्रिंट में {2} घंटे {3} मिनट",
   "filament for {0}": "फ़िलामेंट की लागत {0}",
   "on {0} print beds": "{0} प्रिंट बेड पर",
   "Filament {0}": "फ़िलामेंट {0}",
@@ -63,6 +63,7 @@
   "Length of a colour": "हर रंग की लंबाई",
   "Finish": "सतह की बनावट",
   "Matt": "मैट",
+  "Slightly glossy": "हल्का चमकदार",
   "Silk": "सिल्क",
   "Translucent": "पारभासी",
   "Filament changes with one nozzle: about {0}": "एक नोज़ल से फ़िलामेंट बदलाव: लगभग {0}",
@@ -91,5 +92,8 @@
   "Not known to this version, so left out or changed: {0}": "इस वर्शन को पता नहीं, इसलिए छोड़ा या बदला गया: {0}",
   "A print bed for each filament": "हर फ़िलामेंट के लिए अलग प्रिंट बेड",
   "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "उन प्रिंटरों के लिए जो फ़िलामेंट ख़ुद नहीं बदलते। कई फ़िलामेंट से बने एक हिस्से को फिर भी बदलाव चाहिए।",
-  "The name of the files that Save and Export write.": "सहेजने और एक्सपोर्ट से बनी फ़ाइलों का नाम।"
+  "The name of the files that Save and Export write.": "सहेजने और एक्सपोर्ट से बनी फ़ाइलों का नाम।",
+  "Fit test": "फ़िट टेस्ट",
+  "Save fit test": "फ़िट टेस्ट सहेजें",
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "एक छोटा प्रिंट, जिसमें इस मान के आसपास के पाँच मान होते हैं; हर टुकड़े पर उसका मान लिखा होता है। जो सबसे अच्छा फ़िट हो, वही यहाँ डालें।"
 }

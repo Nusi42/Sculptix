@@ -45,8 +45,8 @@
   "Below": "نیچے",
   "1 square = {0}": "1 خانہ = {0}",
   "Filament: price per kg": "فلامنٹ: فی کلو قیمت",
-  "About {0} g PLA, {1} min to print": "تقریباً {0} گرام PLA، پرنٹ میں {1} منٹ",
-  "About {0} g PLA, {1} h {2} min to print": "تقریباً {0} گرام PLA، پرنٹ میں {1} گھنٹے {2} منٹ",
+  "About {0} g {1}, {2} min to print": "تقریباً {0} گرام {1}، پرنٹ میں {2} منٹ",
+  "About {0} g {1}, {2} h {3} min to print": "تقریباً {0} گرام {1}، پرنٹ میں {2} گھنٹے {3} منٹ",
   "filament for {0}": "فلامنٹ کی لاگت {0}",
   "on {0} print beds": "{0} پرنٹ بیڈز پر",
   "Filament {0}": "فلامنٹ {0}",
@@ -63,6 +63,7 @@
   "Length of a colour": "ہر رنگ کی لمبائی",
   "Finish": "سطح",
   "Matt": "میٹ",
+  "Slightly glossy": "ہلکا چمکدار",
   "Silk": "ریشمی",
   "Translucent": "نیم شفاف",
   "Filament changes with one nozzle: about {0}": "ایک نوزل سے فلامنٹ کی تبدیلیاں: تقریباً {0}",
@@ -91,5 +92,8 @@
   "Not known to this version, so left out or changed: {0}": "اس ورژن کو معلوم نہیں، اس لیے چھوڑ دیا یا بدل دیا گیا: {0}",
   "A print bed for each filament": "ہر فلامنٹ کے لیے الگ پرنٹ بیڈ",
   "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "ان پرنٹرز کے لیے جو خود فلامنٹ نہیں بدلتے۔ کئی فلامنٹ سے بنے ایک حصے کو پھر بھی تبدیلی درکار ہے۔",
-  "The name of the files that Save and Export write.": "محفوظ کرنے اور ایکسپورٹ سے بننے والی فائلوں کا نام۔"
+  "The name of the files that Save and Export write.": "محفوظ کرنے اور ایکسپورٹ سے بننے والی فائلوں کا نام۔",
+  "Fit test": "فٹ ٹیسٹ",
+  "Save fit test": "فٹ ٹیسٹ محفوظ کریں",
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "ایک چھوٹا پرنٹ جس میں اس قدر کے آس پاس کی پانچ قدریں ہوتی ہیں؛ ہر ٹکڑے پر اس کی قدر لکھی ہوتی ہے۔ جو سب سے اچھی بیٹھے وہ یہاں درج کریں۔"
 }

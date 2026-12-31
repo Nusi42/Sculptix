@@ -45,8 +45,8 @@
   "Below": "Bawah",
   "1 square = {0}": "1 kotak = {0}",
   "Filament: price per kg": "Filamen: harga per kg",
-  "About {0} g PLA, {1} min to print": "Sekitar {0} g PLA, waktu cetak {1} mnt",
-  "About {0} g PLA, {1} h {2} min to print": "Sekitar {0} g PLA, waktu cetak {1} j {2} mnt",
+  "About {0} g {1}, {2} min to print": "Sekitar {0} g {1}, waktu cetak {2} mnt",
+  "About {0} g {1}, {2} h {3} min to print": "Sekitar {0} g {1}, waktu cetak {2} j {3} mnt",
   "filament for {0}": "biaya filamen {0}",
   "on {0} print beds": "di {0} alas cetak",
   "Filament {0}": "Filamen {0}",
@@ -63,6 +63,7 @@
   "Length of a colour": "Panjang satu warna",
   "Finish": "Hasil permukaan",
   "Matt": "Doff",
+  "Slightly glossy": "Sedikit mengilap",
   "Silk": "Sutra",
   "Translucent": "Tembus cahaya",
   "Filament changes with one nozzle: about {0}": "Pergantian filamen dengan satu nozel: sekitar {0}",
@@ -91,5 +92,8 @@
   "Not known to this version, so left out or changed: {0}": "Tidak dikenal versi ini, jadi dilewati atau diubah: {0}",
   "A print bed for each filament": "Satu alas cetak per filamen",
   "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "Untuk printer yang tidak mengganti filamen sendiri. Bagian dari beberapa filamen tetap memerlukan penggantian.",
-  "The name of the files that Save and Export write.": "Nama file yang ditulis oleh Simpan dan Ekspor."
+  "The name of the files that Save and Export write.": "Nama file yang ditulis oleh Simpan dan Ekspor.",
+  "Fit test": "Uji kepasan",
+  "Save fit test": "Simpan uji kepasan",
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Cetakan kecil dengan lima nilai di sekitar nilai ini, masing-masing tertulis pada potongannya. Masukkan nilai yang paling pas."
 }

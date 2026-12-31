@@ -35,7 +35,11 @@ void main() { place = at; normal = up.xyz; gl_Position = view * stand * vec4(at,
 /** A print is cut into at most one tile more than this, each way. */
 const MOST_SEAMS = 32;
 
-const FRAGMENT = `precision highp float; precision highp sampler2DShadow;
+/** The finishes in the shader, by their names in capitals. */
+const FINISH = FINISHES.map((name, i) => `#define ${name.toUpperCase()} ${i}`).join("\n");
+
+const FRAGMENT = `${FINISH}
+precision highp float; precision highp sampler2DShadow;
 #define MOST_SEAMS ${MOST_SEAMS}
 in vec3 place; in vec3 normal; // as the solid has them itself, before it is stood anywhere
 uniform mat4 sunView, skyView, stand;
@@ -143,12 +147,12 @@ void main() {
     bump *= 1.0 - 0.09 * side * (1.0 - seen);
     own *= 1.0 + side * (0.07 * (grain(vec2(strand, 3.0)) - 0.5) * seen
       + 0.06 * (grain(vec2(floor(strand / 4.0), 9.0)) - 0.5) * (1.0 - smoothstep(0.45, 1.3, w / 4.0)));
-    rough = finish == 0 ? 0.95 : finish == 1 ? 0.24 : mix(0.46, 0.34, seen);
+    rough = finish == MATT ? 0.95 : finish == GLOSSY ? 0.5 : finish == SILK ? 0.24 : mix(0.46, 0.34, seen);
     // Light within hides the layers a little, and so does a matt surface.
-    bump = mix(1.0, bump, finish == 0 ? 0.65 : finish == 1 ? 1.0 : 0.5);
-    sheen = finish == 0 ? 0.0 : 1.0;
-    silk = finish == 1 ? 1.0 : 0.0;
-    clear = finish == 2 ? 1.0 : 0.0;
+    bump = mix(1.0, bump, finish == MATT ? 0.65 : finish == GLOSSY ? 0.85 : finish == SILK ? 1.0 : 0.5);
+    sheen = finish == MATT ? 0.0 : 1.0;
+    silk = finish == SILK ? 1.0 : 0.0;
+    clear = finish == TRANSLUCENT ? 1.0 : 0.0;
     vec2 thin = max(fwidth(at.xy), 1e-5);
     for (int i = 0; i < max(seamCount.x, seamCount.y); i++) {
       vec2 off = abs(at.xy - seams[i]) / max(thin, 0.2);

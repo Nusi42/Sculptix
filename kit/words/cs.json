@@ -45,8 +45,8 @@
   "Below": "Zdola",
   "1 square = {0}": "1 čtverec = {0}",
   "Filament: price per kg": "Filament: cena za kg",
-  "About {0} g PLA, {1} min to print": "Asi {0} g PLA, {1} min tisku",
-  "About {0} g PLA, {1} h {2} min to print": "Asi {0} g PLA, {1} h {2} min tisku",
+  "About {0} g {1}, {2} min to print": "Asi {0} g {1}, {2} min tisku",
+  "About {0} g {1}, {2} h {3} min to print": "Asi {0} g {1}, {2} h {3} min tisku",
   "filament for {0}": "cena filamentu: {0}",
   "on {0} print beds": "na {0} tiskových podložkách",
   "Filament {0}": "Filament {0}",
@@ -63,6 +63,7 @@
   "Length of a colour": "Délka jedné barvy",
   "Finish": "Povrch",
   "Matt": "Matný",
+  "Slightly glossy": "Mírně lesklý",
   "Silk": "Hedvábný",
   "Translucent": "Průsvitný",
   "Filament changes with one nozzle: about {0}": "Výměny filamentu s jednou tryskou: asi {0}",
@@ -91,5 +92,8 @@
   "Not known to this version, so left out or changed: {0}": "Tato verze to nezná, proto vynecháno nebo změněno: {0}",
   "A print bed for each filament": "Podložka pro každý filament",
   "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "Pro tiskárny, které samy nemění filament. Díl z více filamentů výměnu přesto potřebuje.",
-  "The name of the files that Save and Export write.": "Název souborů, které zapisují Uložit a Exportovat."
+  "The name of the files that Save and Export write.": "Název souborů, které zapisují Uložit a Exportovat.",
+  "Fit test": "Zkouška vůle",
+  "Save fit test": "Uložit zkoušku vůle",
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Malý výtisk s pěti hodnotami kolem této, každá je napsaná na svém dílu. Zadejte tu, která sedí nejlépe."
 }

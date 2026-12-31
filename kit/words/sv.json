@@ -45,8 +45,8 @@
   "Below": "Under",
   "1 square = {0}": "1 ruta = {0}",
   "Filament: price per kg": "Filament: pris per kg",
-  "About {0} g PLA, {1} min to print": "Cirka {0} g PLA, {1} min att skriva ut",
-  "About {0} g PLA, {1} h {2} min to print": "Cirka {0} g PLA, {1} h {2} min att skriva ut",
+  "About {0} g {1}, {2} min to print": "Cirka {0} g {1}, {2} min att skriva ut",
+  "About {0} g {1}, {2} h {3} min to print": "Cirka {0} g {1}, {2} h {3} min att skriva ut",
   "filament for {0}": "filament för {0}",
   "on {0} print beds": "på {0} byggplattor",
   "Filament {0}": "Filament {0}",
@@ -63,6 +63,7 @@
   "Length of a colour": "Längden på en färg",
   "Finish": "Ytfinish",
   "Matt": "Matt",
+  "Slightly glossy": "Lätt blank",
   "Silk": "Silke",
   "Translucent": "Genomlysande",
   "Filament changes with one nozzle: about {0}": "Filamentbyten med ett munstycke: ungefär {0}",
@@ -91,5 +92,8 @@
   "Not known to this version, so left out or changed: {0}": "Okänt för den här versionen, därför utelämnat eller ändrat: {0}",
   "A print bed for each filament": "En byggplatta per filament",
   "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "För skrivare som inte byter filament själva. En del av flera filament kräver ändå bytet.",
-  "The name of the files that Save and Export write.": "Namnet på filerna som Spara och Exportera skriver."
+  "The name of the files that Save and Export write.": "Namnet på filerna som Spara och Exportera skriver.",
+  "Fit test": "Passningstest",
+  "Save fit test": "Spara passningstest",
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "En liten utskrift med fem värden kring det här, vart och ett skrivet på sin bit. Ange det som passar bäst."
 }

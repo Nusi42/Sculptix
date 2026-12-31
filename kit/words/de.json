@@ -45,8 +45,8 @@
   "Below": "Unten",
   "1 square = {0}": "1 Feld = {0}",
   "Filament: price per kg": "Filament: Preis pro kg",
-  "About {0} g PLA, {1} min to print": "Etwa {0} g PLA, {1} min Druckzeit",
-  "About {0} g PLA, {1} h {2} min to print": "Etwa {0} g PLA, {1} h {2} min Druckzeit",
+  "About {0} g {1}, {2} min to print": "Etwa {0} g {1}, {2} min Druckzeit",
+  "About {0} g {1}, {2} h {3} min to print": "Etwa {0} g {1}, {2} h {3} min Druckzeit",
   "filament for {0}": "Filament für {0}",
   "on {0} print beds": "auf {0} Druckbetten",
   "Filament {0}": "Filament {0}",
@@ -63,6 +63,7 @@
   "Length of a colour": "Länge einer Farbe",
   "Finish": "Oberfläche",
   "Matt": "Matt",
+  "Slightly glossy": "Leicht glänzend",
   "Silk": "Seidenglanz",
   "Translucent": "Durchscheinend",
   "Filament changes with one nozzle: about {0}": "Filamentwechsel mit einer Düse: etwa {0}",
@@ -91,5 +92,8 @@
   "Not known to this version, so left out or changed: {0}": "Dieser Version unbekannt, daher weggelassen oder geändert: {0}",
   "A print bed for each filament": "Ein Druckbett je Filament",
   "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "Für Drucker, die das Filament nicht selbst wechseln. Ein Teil aus mehreren Filamenten braucht den Wechsel trotzdem.",
-  "The name of the files that Save and Export write.": "Der Name der Dateien, die Speichern und Exportieren schreiben."
+  "The name of the files that Save and Export write.": "Der Name der Dateien, die Speichern und Exportieren schreiben.",
+  "Fit test": "Passprobe",
+  "Save fit test": "Passprobe speichern",
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Ein kleiner Druck mit fünf Werten rund um diesen, jeder steht auf seinem Stück. Den Wert eintragen, der am besten passt."
 }

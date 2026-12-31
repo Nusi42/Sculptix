@@ -42,7 +42,7 @@ type Disabled = HTMLInputElement | HTMLSelectElement | HTMLButtonElement;
 
 /** `helpFor` names the mark beside a setting: "Help: Width". */
 export class Rows {
-  private readonly syncs = new Map<HTMLElement, () => void>();
+  private readonly syncs = new Map<HTMLElement, (() => void)[]>();
   private readonly helpFor: (name: string) => string;
   private count = 0;
 
@@ -50,15 +50,17 @@ export class Rows {
     this.helpFor = helpFor;
   }
 
-  /** Remembers how an element shows the state. */
+  /** Remembers how an element shows the state; one with several ways follows them in turn. */
   follows<E extends HTMLElement>(e: E, sync: () => void): E {
-    this.syncs.set(e, sync);
+    const all = this.syncs.get(e);
+    if (all) all.push(sync);
+    else this.syncs.set(e, [sync]);
     return e;
   }
 
   /** Brings everything below an element up to date. */
   sync(root: HTMLElement): void {
-    for (const [e, sync] of this.syncs) if (root.contains(e)) sync();
+    for (const [e, all] of this.syncs) if (root.contains(e)) for (const sync of all) sync();
   }
 
   /** Forgets what is below an element that is made anew. */
