@@ -6,10 +6,13 @@ DISCLAIMER: These release notes are AI generated and might contain incorrect sta
 - **New: See your print as it comes off the printer.** The Object and Print bed views show layers, sheen and soft shadows. **Plain view** switches back to plain colours and lines. Look from the corner, front, top or below, also with Shift+1 to Shift+4.
 - **New: Know roughly what a print takes.** Below the view you see its weight and print time, and how often a single nozzle would change filament. Set a price per kg in the menu to see the cost. The weights now allow for infill instead of counting a solid print.
 - **New: Give each filament a finish:** matt, silk or translucent, and the view shows it. You now pick a filament by its colour, and any filament can start from a ready colour-changing spool.
+- **New: A print bed for each filament,** for printers that do not change the filament by themselves. Switch it on in the “…” menu below your printer, and pieces of different filaments go on separate beds. The instructions list the filament for each bed. A piece of several filaments still needs the change.
 - **New: A closed group of settings says how many of them you have changed.**
 - **Improved: Saved work stays usable.** What you save from this version on opens in every later one. If a file holds something your version does not know, the app names it.
 - **Improved: A tidier screen.** The file name, format and **Export** now sit together below the view, with the size and any warnings. The colour theme moved into the menu. The **Plates** view and settings are now called **Print bed**.
 - **Improved: Pieces lie close together around the middle of the print bed.**
+- **Improved: The snail example starts with the standard settings.**
+- **Improved: Opening a .json file from another program now tells you** that it holds no design of this app.
 - **Improved: The app tells you when your browser cannot keep your work** for the next visit, so you can use **Save**.
 - **Fixed: On a phone, the name, the size or the view buttons could be missing or covered.** The object and its rulers now fit into the view, also with the phone held sideways.
 
