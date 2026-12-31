@@ -10,6 +10,70 @@
   border-radius: 8px;
   background: var(--panel);
 }
+/* The drawings, see drawings.ts; `--part` is the colour of what is made. */
+#inset svg {
+  display: block;
+  width: 100%;
+}
+#inset .body {
+  fill: color-mix(in srgb, var(--part) 45%, var(--panel));
+}
+#inset .other {
+  fill: var(--field);
+  stroke: var(--soft);
+}
+#inset .room {
+  fill: var(--field);
+}
+#inset .opening {
+  fill: var(--panel);
+  stroke: var(--soft);
+  stroke-dasharray: 3 2;
+}
+#inset .lit {
+  fill: var(--part);
+}
+#inset .line,
+#inset .guide,
+#inset .dim,
+#inset .lit-line {
+  fill: none;
+  stroke: var(--soft);
+  stroke-width: 2;
+}
+#inset .guide {
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+#inset .lit-line {
+  stroke: var(--part);
+  stroke-width: 4;
+}
+#inset .dim {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+#inset .dot {
+  fill: var(--text);
+}
+#inset text {
+  fill: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+@media (max-width: 760px) {
+  #inset {
+    width: 170px;
+    margin: 6px;
+  }
+  #inset text {
+    font-size: 19px;
+  }
+}
 /* The keyboard of a phone leaves only part of the page. */
 #inset.floating {
   position: fixed;

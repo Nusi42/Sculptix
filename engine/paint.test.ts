@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { oklab, rgbOf, squared } from "../kit/print/colour.ts";
+import { colourAlong, oklab, rgbOf, squared } from "../kit/print/colour.ts";
 import { over } from "./colour.ts";
 import { metresOf } from "./amounts.ts";
-import { changing, colourAlong, plain, SETS } from "./filaments.ts";
+import { changing, plain, SETS } from "./filaments.ts";
 import { changingColours, cutFor, layersIn, mixtures, stacks, topOf } from "./paint.ts";
 import { grid } from "./raster.ts";
 import { design, made } from "./testing.ts";

@@ -1,16 +1,12 @@
 // Filaments: plain ones, and those that change their colour along the spool.
-import { hex, rgbOf, type Rgb } from "../kit/print/colour.ts";
-import { linear, unlinear } from "./colour.ts";
+import { linear, rgbOf, type Spool } from "../kit/print/colour.ts";
 
-export interface Filament {
+export interface Filament extends Spool {
   name: string;
-  colour: string;
   /** Through how many mm a tenth of the light still gets. */
   distance: number;
-  /** The colours along the spool, over and over; empty for a plain filament. */
+  /** Empty for a plain filament. */
   cycle: string[];
-  /** Metres from one colour of the cycle to the next. */
-  metres: number;
 }
 
 /** A guess from the colour, for when nothing better is known: dark ones hide more. */
@@ -67,24 +63,3 @@ export const SETS: Readonly<Record<string, readonly Filament[]>> = {
   ],
   "Sunset spool": [changing("Sunset", ["#2c1e5c", "#a8326e", "#f2683c", "#fbc55b"], 3)],
 };
-
-/** The colour of a changing filament `metres` after its cycle began. */
-export function colourAlong(f: Filament, metres: number): Rgb {
-  if (!isChanging(f)) return rgbOf(f.colour);
-  const n = f.cycle.length;
-  const at = (((metres / Math.max(0.01, f.metres)) % n) + n) % n;
-  const i = Math.floor(at);
-  const [a, b] = [rgbOf(f.cycle[i]), rgbOf(f.cycle[(i + 1) % n])];
-  const t = at - i;
-  const between = (k: 0 | 1 | 2) => unlinear(linear(a[k]) * (1 - t) + linear(b[k]) * t);
-  return [between(0), between(1), between(2)];
-}
-
-/** The mean colour, for places where one has to do. */
-export function usualColour(f: Filament): string {
-  if (!isChanging(f)) return f.colour;
-  const all = f.cycle.map(rgbOf);
-  const mean = (k: 0 | 1 | 2) =>
-    unlinear(all.reduce((sum, c) => sum + linear(c[k]), 0) / all.length);
-  return hex([mean(0), mean(1), mean(2)]);
-}

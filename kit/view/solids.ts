@@ -10,7 +10,7 @@ import { program, survivesLoss, webgl } from "./program.ts";
 import type { Ready } from "./ready.ts";
 import { lens, multiply, onCanvas, type Matrix } from "./space.ts";
 import { Pictures } from "./pictures.ts";
-import type { Bed, Plane, Scene } from "./studio.ts";
+import { bandsOf, type Bands, type Bed, type Plane, type Scene } from "./studio.ts";
 
 const VERTEX = `#version 300 es
 uniform mat4 view; uniform float nearer;
@@ -20,6 +20,8 @@ void main() { place = at; gl_Position = view * vec4(at, 1.0); gl_Position.z -= n
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec3 colour; uniform vec3 eye; uniform bool lit; uniform vec4 cut;
+// A colour for each layer: which way they grew, where they begin that way, how high they are.
+uniform bool banded; uniform sampler2D bands; uniform vec3 grew; uniform vec2 layers;
 // What the pointer is on: how much of the other colour, and the box it is within.
 uniform float glow; uniform vec3 glowing; uniform bool boxed; uniform vec3 middle; uniform mat3 box;
 in vec3 place; out vec4 pixel;
@@ -39,7 +41,13 @@ void main() {
   float head = max(dot(n, v), 0.0);
   vec3 q = abs((place - middle) * box);
   bool on = !boxed || max(q.x, max(q.y, q.z)) <= 1.0;
-  vec3 own = mix(colour, glowing, on ? glow : 0.0);
+  vec3 paint = colour;
+  if (banded) {
+    // What faces up belongs to the layer below it.
+    int layer = int(floor((dot(place, grew) - layers.x - 0.02 * dot(n, grew)) / layers.y));
+    paint = texelFetch(bands, ivec2(clamp(layer, 0, textureSize(bands, 0).x - 1), 0), 0).rgb;
+  }
+  vec3 own = mix(paint, glowing, on ? glow : 0.0);
   pixel = vec4(own * (0.34 + 0.46 * key + 0.28 * head), 1.0);
 }`;
 
@@ -57,8 +65,11 @@ export type Direction = "home" | "front" | "top" | "below";
 
 /** Made by `readyForView`, best where the solid is, off the page's thread. */
 export interface Shown extends Ready {
-  /** `#rrggbb`, or the name of a colour of the page, such as `--part`. */
-  colour: string;
+  /**
+   * `#rrggbb`, or the name of a colour of the page, such as `--part`; or a list of `#rrggbb`,
+   * one for each layer from the bottom of this solid on, the way it grew.
+   */
+  colour: string | readonly string[];
   /** The way its layers grew; upwards, unless it was printed lying. */
   grew?: Readonly<V3>;
   /** What a place on it can belong to. */
@@ -78,8 +89,10 @@ export interface Ground {
 interface Drawn {
   faces: Mesh;
   lines: Mesh;
-  colour: string;
+  colour: string | Bands;
   grew: Readonly<V3>;
+  /** Where its own layers begin that way. */
+  from: number;
 }
 
 /** A place on a solid, and what it belongs to there. */
@@ -184,12 +197,14 @@ export class SolidsView {
     for (const d of this.drawn) {
       discard(gl, d.faces);
       discard(gl, d.lines);
+      if (typeof d.colour !== "string") gl.deleteTexture(d.colour.picture);
     }
-    this.drawn = solids.map(({ positions, triangles, ups, edges, colour, grew }) => ({
+    this.drawn = solids.map(({ positions, triangles, ups, edges, colour, grew = [0, 0, 1] }) => ({
       faces: upload(gl, positions, triangles, ups),
       lines: upload(gl, edges),
-      colour,
-      grew: grew ?? [0, 0, 1],
+      colour: typeof colour === "string" ? colour : bandsOf(gl, colour.map(sharesOf)),
+      grew,
+      from: typeof colour === "string" ? 0 : lowestAlong(positions, grew),
     }));
     const parts = solids.map((s) => ({ ...s, ...boundsOf(s.positions) }));
     this.parts = parts;
@@ -416,10 +431,10 @@ export class SolidsView {
       bodies: this.drawn.map((d, i) => ({
         faces: d.faces,
         stand: undefined,
-        colour: colour(d.colour),
+        colour: typeof d.colour === "string" ? colour(d.colour) : d.colour,
         layers: {
           grew: d.grew,
-          from: d.grew[2] > 0.5 ? this.lowest[2] : 0,
+          from: typeof d.colour !== "string" ? d.from : d.grew[2] > 0.5 ? this.lowest[2] : 0,
           first: layer,
           height: layer,
         },
@@ -487,6 +502,8 @@ export class SolidsView {
     gl.uniform1i(this.at("lit"), 1);
     gl.uniform1f(this.at("nearer"), 0);
     gl.uniform3fv(this.at("glowing"), colour("--part-glow"));
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(this.at("bands"), 0);
     const faces = () => {
       for (const [i, d] of this.drawn.entries()) {
         const { glow, box } = this.glow(i);
@@ -496,7 +513,11 @@ export class SolidsView {
           gl.uniformMatrix3fv(this.at("box"), false, box.sides);
         }
         gl.uniform1f(this.at("glow"), glow);
-        gl.uniform3fv(this.at("colour"), colour(d.colour));
+        gl.uniform1i(this.at("banded"), typeof d.colour === "string" ? 0 : 1);
+        gl.bindTexture(gl.TEXTURE_2D, typeof d.colour === "string" ? null : d.colour.picture);
+        if (typeof d.colour === "string") gl.uniform3fv(this.at("colour"), colour(d.colour));
+        gl.uniform3fv(this.at("grew"), d.grew);
+        gl.uniform2f(this.at("layers"), d.from, this.shown?.ground.layer ?? 0.2);
         gl.bindVertexArray(d.faces.array);
         gl.drawElements(gl.TRIANGLES, d.faces.count, gl.UNSIGNED_INT, 0);
       }
@@ -587,6 +608,17 @@ export class SolidsView {
       },
     });
   }
+}
+
+/** Where a solid begins, seen the way its layers grew. */
+function lowestAlong(positions: Float32Array, [x, y, z]: Readonly<V3>): number {
+  let least = Infinity;
+  for (let i = 0; i < positions.length; i += 3)
+    least = Math.min(
+      least,
+      x * (positions[i] ?? 0) + y * (positions[i + 1] ?? 0) + z * (positions[i + 2] ?? 0),
+    );
+  return least;
 }
 
 /** How far a solid reaches each way. */

@@ -1,19 +1,21 @@
 // Which filament goes where: areas, bands by height, or colours made of thin layers.
 import {
   bestOf,
+  colourAlong,
   hex,
   nearest,
   oklab,
   paletteOf,
   rgbOf,
   squared,
+  usualColour,
   type Lab,
   type Rgb,
 } from "../kit/print/colour.ts";
 import { blended, over } from "./colour.ts";
 import type { Band, Design } from "./design.ts";
 import { metresOf } from "./amounts.ts";
-import { colourAlong, isChanging, usualColour } from "./filaments.ts";
+import { isChanging } from "./filaments.ts";
 import { evened, withoutSpecks } from "../kit/print/labels.ts";
 import { clamp, grid, mix, type Grid, type Pixels } from "./raster.ts";
 

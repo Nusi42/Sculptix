@@ -45,16 +45,51 @@ export function sharesOf(colour: string): [red: number, green: number, blue: num
   return [r / 255, g / 255, b / 255];
 }
 
+/** How much light a share of a colour is, from 0 to 1, and back: light can be added up. */
+export const linear = (v: number): number => {
+  const s = v / 255;
+  return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+};
+export const unlinear = (v: number): number => {
+  const s = Math.min(1, Math.max(0, v));
+  return 255 * (s <= 0.0031308 ? s * 12.92 : 1.055 * s ** (1 / 2.4) - 0.055);
+};
+
+/** What is on a spool: one colour, or several in turn. */
+export interface Spool {
+  colour: string;
+  /** The colours along the spool, over and over; fewer than two for a plain filament. */
+  cycle: readonly string[];
+  /** Metres from one colour of the cycle to the next. */
+  metres: number;
+}
+
+/** The colour of a spool `metres` after its cycle began; one runs into the next. */
+export function colourAlong({ colour, cycle, metres: each }: Spool, metres: number): Rgb {
+  const n = cycle.length;
+  if (n < 2) return rgbOf(colour);
+  const at = (((metres / Math.max(0.01, each)) % n) + n) % n;
+  const i = Math.floor(at);
+  const [a, b] = [rgbOf(cycle[i % n] ?? colour), rgbOf(cycle[(i + 1) % n] ?? colour)];
+  const between = (k: 0 | 1 | 2) => unlinear(linear(a[k]) * (1 - at + i) + linear(b[k]) * (at - i));
+  return [between(0), between(1), between(2)];
+}
+
+/** The mean colour of a spool, for places where one has to do. */
+export function usualColour({ colour, cycle }: Spool): string {
+  if (cycle.length < 2) return colour;
+  const all = cycle.map(rgbOf);
+  const mean = (k: 0 | 1 | 2) =>
+    unlinear(all.reduce((sum, c) => sum + linear(c[k]), 0) / all.length);
+  return hex([mean(0), mean(1), mean(2)]);
+}
+
 /** A colour in Oklab. */
 export type Lab = readonly [number, number, number];
 
 /** Björn Ottosson's Oklab: equal distances look about equally different. */
 export function oklab([r, g, b]: Rgb): Lab {
-  const line = (v: number) => {
-    const s = v / 255;
-    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  };
-  const [lr, lg, lb] = [line(r), line(g), line(b)];
+  const [lr, lg, lb] = [linear(r), linear(g), linear(b)];
   const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
   const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
   const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);

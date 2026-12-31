@@ -4,7 +4,7 @@ import { guessedDistance, isChanging, plain, SETS, type Filament } from "../engi
 import { stackOf } from "../engine/paint.ts";
 import { inOnePiece } from "../engine/plates.ts";
 import { plainLayer } from "../engine/relief.ts";
-import { colourField, readNumber, typed } from "../kit/ui/controls.ts";
+import { readNumber, typed } from "../kit/ui/controls.ts";
 import { afterRemoval, filamentList } from "../kit/ui/filaments.ts";
 import { nameOf } from "./named.ts";
 import { button, h } from "../kit/ui/dom.ts";
@@ -404,73 +404,23 @@ const setFilament = (i: number, part: Partial<Filament>) => {
   );
 };
 
-/** What was made for each filament, to be forgotten when it is made anew. */
+/** What only this program knows of a filament, made anew with the list. */
 const further = new Map<number, HTMLElement>();
-
-/** What only this program knows of a filament. */
 function moreOf(i: number): HTMLElement[] {
-  const f = d().filaments[i];
-  const row = (label: string, key: "distance" | "metres", o: Parameters<typeof rows.number>[3]) =>
-    rows.number(
-      label,
-      () => d().filaments[i]?.[key] ?? 1,
-      (v) => {
-        setFilament(i, { [key]: v });
-      },
-      o,
-    );
-  const put = (cycle: string[]) => {
-    setFilament(i, { cycle: cycle.length > 1 ? cycle : [], colour: cycle[0] });
-  };
-  const steps = f.cycle.map((_, k) => {
-    const colour = colourField({
-      id: `cycle-${i}-${k}`,
-      names: () => {
-        const pick = t("Colour {0} of {1}", k + 1, nameOf(d().filaments[i], i));
-        return { pick, text: t("{0} as hex, RGB or CMYK", pick) };
-      },
-      now: () => d().filaments[i]?.cycle[k] ?? "#ffffff",
-      none: undefined,
-      put: (v) => {
-        put(d().filaments[i].cycle.map((o, n) => (n === k ? v : o)));
-      },
-    });
-    const out = button(
-      icon("remove"),
-      () => {
-        put(d().filaments[i].cycle.filter((_, n) => n !== k));
-      },
-      { class: "square", "aria-label": t("Take this colour out") },
-    );
-    return h("span", { class: "step" }, rows.follows(colour.element(), colour.show), out);
-  });
-  const all = h(
-    "div",
-    { class: "rows" },
-    ...(isChanging(f) ? [h("div", { class: "in-turn" }, ...steps)] : []),
-    row(t("Hides below"), "distance", { min: 0.1, max: 30, far: 10, step: 0.1, unit: "mm" }),
-    ...(isChanging(f)
-      ? [
-          row(t("Length of a colour"), "metres", {
-            min: 0.05,
-            max: 200,
-            far: 20,
-            step: 0.05,
-            unit: "m",
-          }),
-        ]
-      : []),
-    h(
-      "div",
-      { class: "buttons" },
-      button(isChanging(f) ? t("Add a colour") : t("It changes its colour…"), () => {
-        const { cycle, colour } = d().filaments[i];
-        put((cycle.length > 1 ? [...cycle, "#ffffff"] : [colour, "#1f7fd1"]).slice(0, 12));
-      }),
-    ),
-  );
   const before = further.get(i);
   if (before) rows.forget(before);
+  const all = h(
+    "div",
+    {},
+    rows.number(
+      t("Hides below"),
+      () => d().filaments[i]?.distance ?? 1,
+      (distance) => {
+        setFilament(i, { distance });
+      },
+      { min: 0.1, max: 30, far: 10, step: 0.1, unit: "mm" },
+    ),
+  );
   further.set(i, all);
   rows.sync(all);
   return [all];
@@ -517,9 +467,12 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
     least: 1,
     most: MOST_FILAMENTS,
     more: moreOf,
-    // The sliders follow by themselves.
-    form: (i) => String(d().filaments[i]?.cycle.length),
-    cycle: (i) => d().filaments[i]?.cycle ?? [],
+    // The slider follows by itself.
+    form: () => "",
+    turns: {
+      of: (i) => d().filaments[i] ?? { cycle: [], metres: 1 },
+      put: setFilament,
+    },
   });
   const filaments = rows.follows(mine.element, mine.sync);
   const names = filamentNames;

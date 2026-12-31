@@ -248,7 +248,7 @@ dialog pre {
   align-items: center;
   gap: 6px;
 }
-.filament-list .cycle {
+.filament-head > .cycle {
   flex: 0 0 34px;
   align-self: stretch;
   border: 1px solid var(--line);
@@ -265,6 +265,18 @@ dialog pre {
   display: grid;
   gap: 8px;
   padding: 9px 0 9px 12px;
+}
+.in-turn {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.in-turn > li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .filament-more[hidden] {
   display: none;

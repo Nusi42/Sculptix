@@ -2,7 +2,7 @@
 import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
 import { cutsOf, jointOf, KEY, LOOP, stepOf, TAB, type Cuts } from "./cuts.ts";
 import { fits } from "./plates.ts";
-import { usualColour } from "./filaments.ts";
+import { usualColour } from "../kit/print/colour.ts";
 import type { Design } from "./design.ts";
 import { loadKernel } from "../kit/print/kernel.ts";
 import { note, type Note } from "./note.ts";

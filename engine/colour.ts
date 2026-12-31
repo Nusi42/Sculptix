@@ -1,15 +1,5 @@
 // How filaments look on and in each other.
-import type { Rgb } from "../kit/print/colour.ts";
-
-/** One of red, green and blue as an amount of light, 0 to 1, and back. */
-export const linear = (v: number): number => {
-  const s = v / 255;
-  return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-};
-export const unlinear = (v: number): number => {
-  const s = Math.min(1, Math.max(0, v));
-  return 255 * (s <= 0.0031308 ? s * 12.92 : 1.055 * s ** (1 / 2.4) - 0.055);
-};
+import { linear, unlinear, type Rgb } from "../kit/print/colour.ts";
 
 /** A thin layer of a filament: what it throws back and what it lets through, for red, green, blue. */
 interface Film {

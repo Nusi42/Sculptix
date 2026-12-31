@@ -147,8 +147,7 @@ input[type="color"] {
   border-end-end-radius: 6px;
 }
 .layers,
-.bands,
-.in-turn {
+.bands {
   display: grid;
   gap: 4px;
 }
@@ -215,11 +214,6 @@ input[type="color"] {
 }
 .any {
   background: linear-gradient(135deg, #d8453a, #e8c23a, #3a9a5a, #3a6ad8);
-}
-.in-turn .step {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 .band {
   display: grid;

@@ -1,6 +1,7 @@
 // The list of the user's filaments, each with its colour and a name: the same in every
 // program. It holds no filaments: the app hands in what there is and hears what is wanted.
-import { colourField } from "./controls.ts";
+import type { Spool } from "../print/colour.ts";
+import { colourField, number } from "./controls.ts";
 import { button, h } from "./dom.ts";
 import type { Say } from "./filament.ts";
 import type { iconSet } from "./icons.ts";
@@ -25,9 +26,17 @@ export interface FilamentList {
    */
   more: ((i: number) => readonly HTMLElement[]) | undefined;
   form: (i: number) => string;
-  /** The colours of one that changes them along the spool; else it has the one that is picked. */
-  cycle: (i: number) => readonly string[];
+  /**
+   * For filaments that change their colour along the spool: what they have, and what is
+   * wanted. `colour` is the first of them. Undefined where every one has one colour.
+   */
+  turns:
+    { of: (i: number) => Omit<Spool, "colour">; put: (i: number, to: Turns) => void } | undefined;
 }
+export type Turns = { cycle: string[]; colour: string } | { metres: number };
+
+/** More colours than this in turn no spool has. */
+const MOST_COLOURS = 12;
 
 /** The number of a filament once another is gone; `instead` if it was that one. */
 export const afterRemoval = (n: number, gone: number, instead: number): number =>
@@ -51,6 +60,77 @@ export function filamentList(o: FilamentList) {
   let made = "";
   let shows: (() => void)[] = [];
 
+  const cycleOf = (i: number) => o.turns?.of(i).cycle ?? [];
+
+  /** The colours along a spool, one after the other, and how long each is. */
+  const inTurn = (i: number, called: () => string, turns: NonNullable<FilamentList["turns"]>) => {
+    const { of, put } = turns;
+    const cycle = cycleOf(i);
+    const changes = cycle.length > 1;
+    const set = (to: readonly string[]) => {
+      put(i, { cycle: to.length > 1 ? [...to] : [], colour: to[0] ?? "" });
+      sync();
+    };
+    const steps = cycle.map((_, k) => {
+      const colour = colourField({
+        id: `${o.id}-${i}-turn-${k}`,
+        names: () => {
+          const pick = t("Colour {0} of {1}", k + 1, called());
+          return { pick, text: t("{0} as hex, RGB or CMYK", pick) };
+        },
+        now: () => of(i).cycle[k] ?? "",
+        none: undefined,
+        put: (to) => {
+          set(of(i).cycle.map((c, n) => (n === k ? to : c)));
+        },
+      });
+      shows.push(colour.show);
+      const says = t("Take this colour out");
+      const out = button(
+        o.icons.icon("remove"),
+        () => {
+          set(of(i).cycle.filter((_, n) => n !== k));
+        },
+        { class: "square", "aria-label": says, title: says },
+      );
+      return h("li", {}, colour.element(), out);
+    });
+    const add = button(changes ? t("Add a colour") : t("It changes its colour…"), () => {
+      const { cycle: now } = of(i);
+      set(now.length > 1 ? [...now, "#ffffff"] : [o.all()[i]?.colour ?? "", "#1f7fd1"]);
+    });
+    add.disabled = cycle.length >= MOST_COLOURS;
+    const buttons = h("div", { class: "buttons" }, add);
+    if (!changes) return [buttons];
+    const label = t("Length of a colour");
+    const id = `${o.id}-${i}-metres`;
+    const long = number({
+      id,
+      label,
+      min: 0.05,
+      max: 200,
+      far: 20,
+      step: 0.05,
+      unit: () => "m",
+      get: () => of(i).metres,
+      put: (metres) => {
+        put(i, { metres });
+        sync();
+      },
+    });
+    shows.push(long.show);
+    return [
+      h("ol", { class: "in-turn" }, ...steps),
+      buttons,
+      h(
+        "div",
+        { class: "row" },
+        h("div", { class: "name" }, h("label", { for: id }, label)),
+        long.element,
+      ),
+    ];
+  };
+
   const row = (i: number): HTMLElement => {
     const usual = t("Filament {0}", i + 1);
     const now = () => o.all()[i] ?? { name: "", colour: "" };
@@ -65,7 +145,7 @@ export function filamentList(o: FilamentList) {
     name.addEventListener("change", () => {
       o.change(i, { name: name.value.trim() });
     });
-    const cycle = o.cycle(i);
+    const changes = cycleOf(i).length > 1;
     const colour = colourField({
       id: `${o.id}-${i}`,
       names: () => ({
@@ -80,7 +160,7 @@ export function filamentList(o: FilamentList) {
     });
     const rest = h("div", { class: "filament-more", hidden: !open.has(i) });
     const more =
-      o.more &&
+      (o.more ?? o.turns) &&
       button(
         o.icons.icon("menu"),
         () => {
@@ -103,30 +183,29 @@ export function filamentList(o: FilamentList) {
       },
       { class: "square" },
     );
-    const first =
-      cycle.length > 1
-        ? h("i", { class: "cycle", style: `background:linear-gradient(90deg,${cycle.join()})` })
-        : colour.picker;
+    const band = h("i", { class: "cycle" });
     const item = h(
       "li",
       { role: "group" },
       h(
         "div",
         { class: "filament-head" },
-        first,
+        changes ? band : colour.picker,
         name,
-        ...(more ? [more] : cycle.length > 1 ? [] : [colour.text]),
+        more ?? colour.text,
         remove,
       ),
     );
-    if (o.more) {
-      if (cycle.length <= 1) rest.append(colour.text);
-      rest.append(...o.more(i));
+    if (more) {
+      if (!changes) rest.append(colour.text);
+      if (o.turns) rest.append(...inTurn(i, called, o.turns));
+      rest.append(...(o.more?.(i) ?? []));
       item.append(rest);
     }
     shows.push(() => {
       if (document.activeElement !== name) name.value = now().name;
       colour.show();
+      if (changes) band.style.background = `linear-gradient(90deg,${cycleOf(i).join()})`;
       item.setAttribute("aria-label", called());
       for (const [b, says] of [
         [more, t("More about {0}", called())],
@@ -143,7 +222,7 @@ export function filamentList(o: FilamentList) {
   /** Shows what there is now. What is being typed stays. */
   const sync = () => {
     const all = o.all();
-    const form = JSON.stringify(all.map((_, i) => [o.cycle(i), o.more ? o.form(i) : ""]));
+    const form = JSON.stringify(all.map((_, i) => [cycleOf(i).length, o.more ? o.form(i) : ""]));
     if (form !== made) {
       made = form;
       shows = [];
