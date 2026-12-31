@@ -17,8 +17,12 @@ export interface Frame {
  * By how much each of red, green and blue may differ from what is on the screen before a
  * pixel is drawn anew. A solid that turns has fine lines all over; most of what they
  * change from one frame to the next cannot be seen, but would make up most of the file.
+ * More than this leaves ghosts of thin lines, and what rests is looked at longer.
  */
-const UNSEEN = 7;
+const MOVING = 3;
+const RESTING = 1;
+/** From this delay on, in ms, a frame rests. */
+const REST = 300;
 
 /** The place in the palette that means "as in the frame before". */
 const SAME = 255;
@@ -31,11 +35,12 @@ export function encodeGif(frames: Frame[]): Uint8Array {
     const { width, height, data } = image;
     const now = new Uint32Array(data.buffer, data.byteOffset, width * height);
     const old = shown;
+    const unseen = delay >= REST ? RESTING : MOVING;
     const same = (i: number) =>
       old !== undefined &&
-      Math.abs((data[i * 4] ?? 0) - (old[i * 4] ?? 0)) <= UNSEEN &&
-      Math.abs((data[i * 4 + 1] ?? 0) - (old[i * 4 + 1] ?? 0)) <= UNSEEN &&
-      Math.abs((data[i * 4 + 2] ?? 0) - (old[i * 4 + 2] ?? 0)) <= UNSEEN;
+      Math.abs((data[i * 4] ?? 0) - (old[i * 4] ?? 0)) <= unseen &&
+      Math.abs((data[i * 4 + 1] ?? 0) - (old[i * 4 + 1] ?? 0)) <= unseen &&
+      Math.abs((data[i * 4 + 2] ?? 0) - (old[i * 4 + 2] ?? 0)) <= unseen;
     const kept = Uint8Array.from(now, (_, i) => Number(same(i)));
     const changed = now.filter((_, i) => kept[i] === 0);
     const some = changed.length > 0 ? changed : now.slice(0, 1);

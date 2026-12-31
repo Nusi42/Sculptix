@@ -83,9 +83,14 @@ footer {
     flex-basis: 100%;
     font-size: 12px;
   }
-  .export,
+  .export {
+    flex: 1;
+    min-width: 0;
+  }
+  /* The field gives way to a long word on the button. */
   #name {
     flex: 1;
+    width: 0;
   }
 }
 /* A phone: the stage on top, the settings below it. */
