@@ -44,7 +44,7 @@ export function foldable(main: HTMLElement, { t, part, share }: Folding) {
     },
   );
   b.addEventListener("pointerdown", (e) => {
-    if (from) return;
+    if (from || e.button !== 0) return;
     const { bottom } = (b.closest("footer") ?? b).getBoundingClientRect();
     from = { id: e.pointerId, y: e.clientY, below: bottom - e.clientY, moved: false };
     b.setPointerCapture(e.pointerId);

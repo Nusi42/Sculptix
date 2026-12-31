@@ -1296,6 +1296,101 @@ test("what is done while a picture is turned or cropped stays", async ({ page })
   expect(errors).toEqual([]);
 });
 
+/** Packing a picture takes long enough to do something meanwhile. */
+const slowly = (page: Page) =>
+  page.evaluate(() => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const usual = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (done, ...how) {
+      usual.call(this, (blob) => setTimeout(() => done(blob), 1500), ...how);
+    };
+  });
+
+test("a stroke on what is no longer there is dropped, and undo stays undone", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "relief");
+  await page.locator("[data-tool=raise]").click();
+  const stroke = async (x: number, meanwhile: () => Promise<void>) => {
+    await page.mouse.move(...(await place(page, x, 0.5)));
+    await page.mouse.down();
+    await page.waitForTimeout(300);
+    await meanwhile();
+    await page.mouse.up();
+    await idle(page);
+    return (await project(page)).edit.some((v) => v !== 0);
+  };
+  expect(await stroke(0.4, () => Promise.resolve())).toBe(true);
+  expect(await stroke(0.6, () => page.keyboard.press("Control+z"))).toBe(false);
+  await expect(page.locator("#redo")).toBeEnabled();
+  // The picture is turned while the brush is at work.
+  const { width, height } = await project(page);
+  await slowly(page);
+  await page.evaluate(() => {
+    const one = (of: string) => document.querySelector<HTMLElement>(of);
+    one('[aria-label="Turn"]')?.click();
+    one("[data-tool=raise]")?.click();
+  });
+  expect(await stroke(0.5, () => page.waitForTimeout(2000))).toBe(false);
+  const turned = await project(page);
+  expect([turned.width, turned.height]).toEqual([height, width]);
+  expect(errors).toEqual([]);
+});
+
+test("a crop begun while the picture turns has the frame of the turned one", async ({ page }) => {
+  const errors = await open(page);
+  const { width, height } = await project(page);
+  await slowly(page);
+  await page.getByRole("button", { name: "Turn", exact: true }).click();
+  await page.locator("[data-tool=crop]").click();
+  await expect(page.locator("#crop-size")).toHaveText(`${height} × ${width}`);
+  await go(page, "relief");
+  const after = await project(page);
+  expect([after.width, after.height]).toEqual([height, width]);
+  expect(errors).toEqual([]);
+});
+
+test("an export has what was set when it was asked for", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "object");
+  const width = page.getByRole("textbox", { name: "Width", exact: true });
+  await width.fill("80");
+  await width.press("Enter");
+  const guide = await saved(page, async () => {
+    await exportAs(page, "instructions");
+    await width.fill("60");
+    await width.press("Enter");
+  });
+  expect(new TextDecoder().decode(guide.bytes)).toContain("80 × 60 × ");
+  const file = await saved(page, async () => {
+    await exportAs(page, "stl");
+    await width.fill("70");
+    await width.press("Enter");
+  });
+  expect(file.name).toBe("Snail.stl");
+  await expect(page.locator("#facts")).toContainText("70 × 52.5 × ");
+  expect(errors).toEqual([]);
+});
+
+test("a setting changed while something is selected shows afterwards", async ({ page }) => {
+  await open(page);
+  await go(page, "relief");
+  await page.locator("[data-tool=box]").click();
+  const inside = page.getByRole("switch", { name: "Turn inside out" });
+  const seen = () => seenIn(page.locator("#view"));
+  const before = await seen();
+  await page.mouse.move(...(await place(page, 0.3, 0.3)));
+  await page.mouse.down();
+  await page.mouse.move(...(await place(page, 0.35, 0.35)));
+  await inside.evaluate((e: HTMLInputElement) => {
+    e.click();
+  });
+  await idle(page);
+  await page.mouse.up();
+  await page.keyboard.press("Escape");
+  await idle(page);
+  expect(alike(before, await seen())).toBe(false);
+});
+
 test("Escape leaves the crop and nothing else, and a dialog keeps the keys", async ({ page }) => {
   const errors = await open(page);
   await go(page, "relief");

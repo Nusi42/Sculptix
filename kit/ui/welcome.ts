@@ -17,12 +17,15 @@ export interface Welcome {
 export function welcomeHint(
   t: Dress["t"],
   { storedAs, needed }: Welcome,
-  toPrinter: () => void,
+  { toPrinter, menu }: { toPrinter: () => void; menu: HTMLElement },
 ): { element: HTMLElement; done: () => void } | undefined {
   if (!needed || kept(storedAs) !== null) return undefined;
   const done = () => {
     if (!element.isConnected) return;
+    const within = element.contains(document.activeElement);
     element.remove();
+    // The keyboard goes on where the hint was.
+    if (within) menu.focus();
     keep(storedAs, "seen");
   };
   const text = h(
@@ -48,5 +51,10 @@ export function welcomeHint(
       button(t("Not now"), done),
     ),
   );
+  element.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    done();
+  });
   return { element, done };
 }

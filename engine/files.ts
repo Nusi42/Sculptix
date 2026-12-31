@@ -1,6 +1,6 @@
 // The files a print is saved as.
-import type { Built } from "./build.ts";
-import type { Design } from "./design.ts";
+import type { Built, Slot } from "./build.ts";
+import { changedByHand, type Design } from "./design.ts";
 import { topOf } from "./paint.ts";
 import { stand, type Layout } from "../kit/print/plates.ts";
 import { moved } from "../kit/view/ready.ts";
@@ -15,18 +15,26 @@ const PROGRAM = "Sculptix";
 export const FORMATS = ["3mf", "stl", "obj"] as const;
 export type Format = (typeof FORMATS)[number];
 
-/** The stops of a painting whose filament is changed by hand. */
-export function changesOf(s: Design, built: Built, bands: Design["bands"]): Change[] {
-  if (s.style !== "bands" || s.change !== "hand" || s.ball) return [];
-  return bands.slice(1).map((b) => ({
-    next: topOf(b.from, s),
-    filament:
-      1 +
-      Math.max(
-        0,
-        built.slots.findIndex((slot) => slot.filament === b.filament),
-      ),
-  }));
+/**
+ * The stops of a painting whose filament is changed by hand, and all filaments of the print:
+ * those that come at a stop are in none of its bodies.
+ */
+export function changesOf(
+  s: Design,
+  { slots }: Pick<Built, "slots">,
+  bands: Design["bands"],
+): { changes: Change[]; slots: Slot[] } {
+  if (!changedByHand(s)) return { changes: [], slots };
+  const all = [...slots];
+  const changes = bands.slice(1).map(({ from, filament }) => {
+    let at = all.findIndex((slot) => slot.filament === filament);
+    if (at < 0) {
+      const { name, colour } = s.filaments[filament];
+      at = all.push({ name, colour, filament }) - 1;
+    }
+    return { next: topOf(from, s), filament: at + 1 };
+  });
+  return { changes, slots: all };
 }
 
 /** The corner of its plate, which files count from. */
@@ -40,14 +48,14 @@ export async function platesAs(
   name: string,
   built: Built,
   layout: Layout,
-  changes: readonly Change[],
+  { changes, slots: used }: ReturnType<typeof changesOf>,
 ): Promise<ZipEntry[]> {
   const out: ZipEntry[] = [];
   const things = built.pieces.map(({ name, parts }) => ({
     name,
     bodies: parts.map((part) => ({ ...part, filament: part.slot + 1 })),
   }));
-  const filaments = built.slots.map(({ name, colour }, i) => ({ number: i + 1, name, colour }));
+  const filaments = used.map(({ name, colour }, i) => ({ number: i + 1, name, colour }));
   for (let plate = 0; plate < layout.plates; plate++) {
     const items = layout.items.filter((p) => p.plate === plate);
     const title = layout.plates > 1 ? `${name} plate ${plate + 1}` : name;

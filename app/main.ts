@@ -91,7 +91,7 @@ import {
 import { isWriting, shownKey, Tools } from "./tools.ts";
 import { View, type Look } from "./view.ts";
 import type { Answers, Preview, Print, Request, Source } from "./worker.ts";
-import { length, sizes, units } from "./units.ts";
+import { exactly, length, sizes, units } from "./units.ts";
 import type { Note } from "../engine/note.ts";
 
 const SOURCE = "https://github.com/Nusi42/Sculptix";
@@ -152,6 +152,14 @@ const tools = new Tools({
   ground: () => settled(design()).design.base,
   sculpts: () => hasRelief(),
   selected: showMarks,
+  rests: () => {
+    if (!missed) return;
+    missed = false;
+    act(showPreview);
+  },
+  restore: () => {
+    act(showPreview);
+  },
   busy,
   toast,
   explain,
@@ -186,8 +194,8 @@ function applyCrop(aside = false): void {
   crop.stop();
   if (!cuts) return;
   act(async () => {
-    await rearrange({ do: "crop", ...result });
-    if (aside) toast(`${t("Cropped.")} ${t("Undo brings it back.")}`);
+    if ((await rearrange({ do: "crop", ...result })) && aside)
+      toast(`${t("Cropped.")} ${t("Undo brings it back.")}`);
   });
 }
 /** The frame lies on the flat picture, so that is where one gets. */
@@ -248,6 +256,8 @@ const deskThat = (answers: "newest" | "at once") =>
 /** A preview is quick enough to finish; a print that nobody waits for any more is stopped. */
 const quick = deskThat("newest");
 const slow = deskThat("at once");
+/** What somebody asked for by name is made whatever is changed meanwhile. */
+const sure = new Desk<Request, Answers>(() => new EngineWorker(), { answers: "every" });
 /** More for tiles, which are built side by side. Each takes memory of its own, so there are few. */
 const helpers = Array.from(
   { length: Math.max(0, Math.min(3, Math.floor(navigator.hardwareConcurrency / 2) - 1)) },
@@ -287,13 +297,18 @@ async function printOf(from: Source): Promise<Print> {
   }
 }
 
+/** A preview came while the hand was at work, and was not shown. */
+let missed = false;
 async function showPreview(): Promise<void> {
   const w = work();
   const done = busy(t("Shaping…"));
   try {
     const p = await quick.ask({ do: "preview", from: sourceOf(w) });
     // A stroke that began meanwhile shows its own heights.
-    if (tools.working) return;
+    if (tools.working) {
+      missed = true;
+      return;
+    }
     preview = p;
     rememberBands(p.bands);
     rememberStep(p.step);
@@ -423,7 +438,7 @@ let cardShown = false;
 function showScene(): void {
   if (!print) return;
   const { built, layout } = print;
-  const s = design();
+  const s = printed?.design ?? design();
   const colours = built.slots.map(({ colour }) => sharesOf(colour));
   const along = !cardShown && preview && preview.along.length > 0 ? preview.along : undefined;
   view.setScene({
@@ -713,6 +728,7 @@ async function workOn(
     ? design()
     : { ...DEFAULTS, filaments: DEFAULTS.filaments.map((f) => ({ ...f, name: t(f.name) })) };
   if (depth) depths.set(picture, Promise.resolve(depth));
+  const style = more.style ?? (now.map ? DEFAULTS.style : now.style);
   return {
     name,
     picture,
@@ -740,8 +756,9 @@ async function workOn(
       ...(now.map && {
         ...{ ball: false, width: DEFAULTS.width, depth: DEFAULTS.depth },
         ...{ source: DEFAULTS.source, style: DEFAULTS.style },
-        base: now.style === "lithophane" ? now.solidBase : now.base,
       }),
+      // A lithophane is thinner than all others.
+      base: now.style === "lithophane" && style !== now.style ? now.solidBase : now.base,
       ...more,
     },
   };
@@ -762,6 +779,16 @@ function atStart(): Pick<Work, "labels" | "design"> {
     look && { ...look, depth: depthOfMap(map, look.width ?? MAP_WIDE, w.picture) };
   return { labels, design: { ...DEFAULTS, ...steep, layers } };
 }
+/** Opens what `make` gives, unless something else was asked for since. */
+async function opens(make: () => Promise<Work>): Promise<boolean> {
+  const own = ++asked;
+  const w = await make();
+  if (own !== asked) return false;
+  await open(w);
+  return true;
+}
+let asked = 0;
+
 let begins: { of: unknown[]; design: Design } | undefined;
 usualIs(() => {
   if (!isOpen()) return DEFAULTS;
@@ -802,8 +829,8 @@ async function openAny(file: File): Promise<void> {
     if (/\.sculptix$/i.test(file.name)) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       let lost: string[] = [];
-      await open(await unpackedWork(bytes, unpack, (names) => (lost = names)));
-      if (lost.length > 0)
+      const is = await opens(() => unpackedWork(bytes, unpack, (names) => (lost = names)));
+      if (is && lost.length > 0)
         toast(t("Not known to this version, so left out or changed: {0}", lost.join(", ")));
       return;
     }
@@ -816,8 +843,7 @@ async function openAny(file: File): Promise<void> {
     }
     // What other programs save their designs as.
     if (/\.json$/i.test(file.name)) throw new Error("This file holds no design of this program.");
-    await open(await workOn(await readPicture(file), name));
-    go("picture");
+    if (await opens(async () => workOn(await readPicture(file), name))) go("picture");
   } finally {
     done();
   }
@@ -872,7 +898,7 @@ async function openMap(gpx?: Route): Promise<void> {
   const { labels, layers } = mapLayers(piece.labels, map.sunk);
   const from = step;
   const look = lookOf(map, piece.labels, ball);
-  await open(await workOn(picture, name, piece.depth, { ...look, layers }));
+  if (!(await opens(() => workOn(picture, name, piece.depth, { ...look, layers })))) return;
   const depth = depthOfMap(map, look.width ?? MAP_WIDE, picture);
   complete({ labels, design: { ...design(), depth } });
   // In its colours it looks like the map that was chosen, unless somebody was quicker.
@@ -909,33 +935,34 @@ async function sample(): Promise<Work> {
 }
 
 /** Crops, turns or mirrors the picture and everything that lies on it, as one step. */
-function rearrange(...all: Rearrange[]): Promise<void> {
+/** Whether it was done. */
+function rearrange(...all: Rearrange[]): Promise<boolean> {
   const { picture } = work();
   const framed = all.some((how) => how.do === "crop");
   const next = arranging.then(async () => {
     // A frame fits only the picture that it was drawn on.
-    if (!framed || work().picture === picture) await rearrangeNow(all);
+    return (!framed || work().picture === picture) && (await rearrangeNow(all));
   });
-  arranging = next.catch(() => undefined);
+  arranging = next.catch(() => false);
   return next;
 }
 /** One after the other, as each goes on with what the last one made. */
-let arranging: Promise<void> = Promise.resolve();
+let arranging: Promise<boolean> = Promise.resolve(true);
 const after = (w: Work, all: readonly Rearrange[]) =>
   all.reduce<Work | undefined>((next, how) => next && moved(next, how), w);
 
-async function rearrangeNow(all: readonly Rearrange[]): Promise<void> {
+async function rearrangeNow(all: readonly Rearrange[]): Promise<boolean> {
   const w = work();
   let next = after(w, all);
   if (!next) {
     toast(t("That would leave too little of the picture."));
-    return;
+    return false;
   }
   const { picture } = next;
   const packed = await pack(picture);
   const now = work();
   // Something else was opened meanwhile.
-  if (now.picture !== w.picture) return;
+  if (now.picture !== w.picture) return false;
   // What was set meanwhile stays.
   if (now !== w) next = after(now, all) ?? next;
   // The AI would see the cut picture otherwise: with less around it, it knows less.
@@ -943,6 +970,14 @@ async function rearrangeNow(all: readonly Rearrange[]): Promise<void> {
   tools.select(undefined);
   change({ ...next, picture, packed });
   view.fitAll();
+  const wide = next.design.width;
+  const [least, most] = LIMITS.width;
+  // Upright it would be wider or narrower than a print can be.
+  if (wide !== now.design.width && (wide === least || wide === most)) {
+    const limit = t(wide === most ? "At most {0}." : "At least {0}.", exactly(wide));
+    toast(`${t("Width")}: ${limit}`);
+  }
+  return true;
 }
 function moved(w: Work, how: Rearrange): Work | undefined {
   const { width, height } = w.picture;
@@ -962,7 +997,7 @@ function moved(w: Work, how: Rearrange): Work | undefined {
     edit: rearranged(w.edit, width, height, how),
     design:
       how.do === "turn"
-        ? { ...s, width: (s.width * height) / width }
+        ? { ...s, width: clamp((s.width * height) / width, ...LIMITS.width) }
         : how.do === "crop" && s.map
           ? {
               ...s,
@@ -973,12 +1008,29 @@ function moved(w: Work, how: Rearrange): Work | undefined {
   };
 }
 
+/** The print of this work, also when it is no longer the one that is open. */
+async function printFor(w: Work): Promise<Print> {
+  try {
+    await makePrint();
+  } catch (e) {
+    if (!(e instanceof Superseded)) throw e;
+  }
+  if (print && printed === w && !cardShown) return print;
+  const done = busy(t("Building the parts…"));
+  try {
+    return await sure.ask({ do: "print", from: sourceOf(w), share: { nth: 0, of: 1 } });
+  } finally {
+    done();
+  }
+}
+
 async function savePrint(format: Format): Promise<void> {
-  await makePrint();
-  if (!print) return;
+  const w = work();
+  const name = nameOfFile();
+  const print = await printFor(w);
   const done = busy(t("Writing the file…"));
   try {
-    saveFile(await slow.ask({ do: "save", format, name: nameOfFile(), print, design: design() }));
+    saveFile(await sure.ask({ do: "save", format, name, print, design: named(w.design) }));
   } finally {
     done();
   }
@@ -1007,7 +1059,7 @@ const actions: Actions = {
   },
   sample: () => {
     act(async () => {
-      await open(await sample());
+      await opens(sample);
     });
   },
   rearrange: (how) => {
@@ -1025,7 +1077,9 @@ const actions: Actions = {
       crop.stop();
       tools.choose("move");
     }
-    act(() => rearrange(...drawn, ...ways[how]));
+    act(async () => {
+      await rearrange(...drawn, ...ways[how]);
+    });
   },
   crop: toCrop,
   say: toast,
@@ -1073,7 +1127,9 @@ const actions: Actions = {
     act(async () => {
       const done = busy(t("Shaping…"));
       try {
-        set({ cutOff: await quick.ask({ do: "cut", from: sourceOf(work()), colour }) });
+        const w = work();
+        const cutOff = await sure.ask({ do: "cut", from: sourceOf(w), colour });
+        if (work().picture === w.picture) set({ cutOff });
       } finally {
         done();
       }
@@ -1083,21 +1139,25 @@ const actions: Actions = {
     act(async () => {
       const done = busy(t("Building the parts…"));
       try {
-        const card = await slow.ask({ do: "card", design: named(design()) });
-        show("plates");
-        stopPrint();
-        cardShown = true;
-        print = card;
-        printed = work();
-        showScene();
-        still(showFacts);
+        const w = work();
+        const card = await sure.ask({ do: "card", design: named(w.design) });
+        // It is shown unless somebody goes on meanwhile.
+        if (work() === w) {
+          show("plates");
+          stopPrint();
+          cardShown = true;
+          print = card;
+          printed = w;
+          showScene();
+          still(showFacts);
+        }
         saveFile(
-          await slow.ask({
+          await sure.ask({
             do: "save",
             format: "3mf",
             name: t("Test card"),
             print: card,
-            design: { ...design(), style: "areas" },
+            design: { ...w.design, style: "areas" },
           }),
         );
         toast(card.built.notes.map(said).join(" "));
@@ -1128,14 +1188,14 @@ function toLayer(which: "new" | "current"): void {
 async function exportAs(kind: Kind): Promise<void> {
   if (kind === "depth") {
     if (!preview) return;
-    saveFile(await quick.ask({ do: "depth", heights: preview.heights, name: nameOfFile() }));
+    saveFile(await sure.ask({ do: "depth", heights: preview.heights, name: nameOfFile() }));
     return;
   }
   if (kind !== "instructions") return savePrint(kind);
-  await makePrint();
-  if (!print) return;
-  const text = instructions(called(), named(design()), print, smallPicture(), price);
-  saveFile({ name: `${nameOfFile()}.html`, bytes: new TextEncoder().encode(text) });
+  const w = work();
+  const [name, file, picture] = [called(), nameOfFile(), smallPicture()];
+  const text = instructions(name, named(w.design), await printFor(w), picture, price);
+  saveFile({ name: `${file}.html`, bytes: new TextEncoder().encode(text) });
 }
 
 // ---- The settings ------------------------------------------------------------------------
@@ -1206,7 +1266,7 @@ const said = ({ text, values }: Note): string =>
   t(
     text,
     ...values.map((v) =>
-      typeof v === "string" ? pieceName(v) : typeof v === "number" ? v : length(v.mm),
+      typeof v === "string" ? pieceName(v) : typeof v === "number" ? v : exactly(v.mm),
     ),
   );
 
@@ -1470,6 +1530,9 @@ onChange((another, amended) => {
     print = printed = undefined;
   }
   const w = work();
+  tools.follow();
+  // Its frame was drawn on the picture before.
+  if (!another && crop.active && w.picture !== lastPicture) crop.start(undefined);
   if (another) {
     crop.stop();
     if (tools.tool === "crop") tools.choose("move");

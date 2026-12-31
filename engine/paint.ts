@@ -52,13 +52,16 @@ export interface Tone {
   stack?: number[];
 }
 
+/** A number for every point. */
+export type Labels = Parameters<typeof evened>[0];
+
 /** What a coloured print is made of. */
 export interface Paint {
   /** The colour each point of the picture will have, as well as can be told. */
   seen: Pixels;
   tones: Tone[];
-  /** For every point the number of its tone. */
-  map: Uint8Array;
+  /** For every point the number of its tone, or of its layer in a filament painting. */
+  map: Labels;
   /** Of a filament painting. */
   bands: Band[];
   /** Heights in mm that follow from the colours; undefined where the relief keeps its own. */
@@ -91,8 +94,8 @@ function labsOf(p: Pixels): Float32Array {
   return out;
 }
 
-function nearestMap(labs: Float32Array, choices: readonly Lab[]): Uint8Array {
-  const out = new Uint8Array(labs.length / 3);
+function nearestMap(labs: Float32Array, choices: readonly Lab[]): Labels {
+  const out = new Int16Array(labs.length / 3);
   for (let i = 0; i < out.length; i++) {
     let least = Infinity;
     for (let k = 0; k < choices.length; k++) {
@@ -108,7 +111,7 @@ function nearestMap(labs: Float32Array, choices: readonly Lab[]): Uint8Array {
   return out;
 }
 
-function painted(map: Uint8Array, tones: readonly Tone[], like: Pixels): Pixels {
+function painted(map: Paint["map"], tones: readonly Tone[], like: Pixels): Pixels {
   const data = new Uint8ClampedArray(like.data.length);
   const all = tones.map((t) => rgbOf(t.colour));
   for (let i = 0; i < map.length; i++) {
@@ -360,13 +363,13 @@ function bandsPainting(p: Pixels, labs: Float32Array, s: Design, relief: Grid): 
   }
   const colours = bandColours(bands, count, s);
   const seen = new Uint8ClampedArray(p.data.length);
-  let layers: Uint8Array;
-  if (onRelief) layers = Uint8Array.from(relief.at, (_, i) => Math.min(255, layerAt(i)));
+  let layers: Labels;
+  if (onRelief) layers = Int16Array.from(relief.at, (_, i) => layerAt(i));
   else {
     // Each point as high as the layer whose colour comes closest.
     const near = nearestMap(labs, colours.slice(lowest).map(oklab));
     const map = withoutSpecks(evened(near, width, 1), width, leastPoints(width, s));
-    layers = map.map((k) => Math.min(255, k + lowest));
+    layers = map.map((k) => k + lowest);
   }
   for (let i = 0; i < layers.length; i++) {
     const c = colours[Math.min(count - 1, layers[i])];

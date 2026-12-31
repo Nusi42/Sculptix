@@ -14,12 +14,12 @@ import {
 } from "../engine/select.ts";
 import { BRUSHES, dab, ramp, type Brush, type Stroke } from "../engine/sculpt.ts";
 import { MOST } from "../engine/relief.ts";
-import { brightness, clamp, grid, type Grid } from "../engine/raster.ts";
+import { brightness, clamp, grid, type Grid, type Pixels } from "../engine/raster.ts";
 import { lookAt, selectAt } from "./ai.ts";
 import { h, svg } from "../kit/ui/dom.ts";
 import { does, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
-import { change, design, isOpen, work } from "./state.ts";
+import { change, design, isOpen, work, type Work } from "./state.ts";
 import type { View } from "./view.ts";
 import { covered } from "../kit/ui/page.ts";
 import { oneStop } from "../kit/ui/onestop.ts";
@@ -173,6 +173,10 @@ export interface Host {
   /** Whether the relief can be sculpted in this way of printing. */
   sculpts: () => boolean;
   selected: () => void;
+  /** The hand is no longer at work. */
+  rests: () => void;
+  /** Shows the heights as they were before a stroke that is dropped. */
+  restore: () => void;
   busy: (text: string) => () => void;
   toast: (text: string) => void;
   /** Says for a moment what was chosen, where a finger has no tooltip to read. */
@@ -217,8 +221,9 @@ export class Tools {
   how: How = "new";
   touching = true;
   symmetric = false;
-  /** Whether the hand is at work: then nothing else changes the heights. */
-  working = false;
+  private atWork = false;
+  /** The work that the hand began with. */
+  private began: Work | undefined;
   private readonly host: Host;
   private readonly buttons = new Map<Tool, HTMLButtonElement>();
   private readonly sets = TOOLS();
@@ -245,6 +250,30 @@ export class Tools {
   private line: [number, number, number, number] | undefined;
   private lastAt: { x: number; y: number } | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
+
+  /** Whether the hand is at work: then nothing else changes the heights. */
+  get working(): boolean {
+    return this.atWork;
+  }
+  private set working(is: boolean) {
+    const rests = this.atWork && !is;
+    this.atWork = is;
+    this.began = is ? work() : undefined;
+    if (rests) this.host.rests();
+  }
+
+  /** Something changed: what was begun on another picture, or on other sculpting, is dropped. */
+  follow(): void {
+    const now = work();
+    const { began } = this;
+    if (now.picture !== this.seen) {
+      this.seen = now.picture;
+      this.clicked = undefined;
+      this.unpainted = undefined;
+      if (this.draft || this.working) this.drop();
+    } else if (began && now.edit !== began.edit) this.drop();
+  }
+  private seen: Pixels | undefined;
 
   constructor(host: Host) {
     this.host = host;
@@ -940,7 +969,7 @@ export class Tools {
   /** The stroke is over; `keep` is false when it was not meant. */
   private end(keep: boolean): void {
     clearInterval(this.timer);
-    const { live, line } = this;
+    const { live, line, began } = this;
     const was = this.working;
     this.working = false;
     this.live = undefined;
@@ -983,8 +1012,9 @@ export class Tools {
       change({ edit });
       return;
     }
-    // Without anything new this shows again what was there.
-    if (live) change({ edit: keep ? live.edit : work().edit });
+    if (!live) return;
+    if (keep && began?.edit === work().edit) change({ edit: live.edit });
+    else this.host.restore();
   }
 
   private async pickAt(c: NonNullable<Tools["clicked"]>): Promise<void> {

@@ -54,9 +54,15 @@ export function handles(
   { every = false }: { every?: boolean } = {},
 ) {
   /** The one that is pulled stays, whichever corner faces the middle by then. */
-  let held: Pulled | undefined;
-  for (const end of ["pointerup", "pointercancel"])
-    addEventListener(end, () => (held = undefined), { capture: true });
+  let held: { sides: Pulled; by: number } | undefined;
+  for (const end of ["pointerup", "pointercancel"] as const)
+    addEventListener(
+      end,
+      (e) => {
+        if (e.pointerId === held?.by) held = undefined;
+      },
+      { capture: true },
+    );
   const all = ALL.map((sides) => {
     const [across, down] = sides;
     const way =
@@ -68,11 +74,11 @@ export function handles(
     });
     handle.style.cursor = `${way}-resize`;
     handle.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || held) return;
       e.preventDefault();
       // What lies below would take it for its own.
       e.stopPropagation();
-      held = sides;
+      held = { sides, by: e.pointerId };
       pull(sides, e, handle);
     });
     return { sides, handle };
@@ -106,7 +112,7 @@ export function handles(
         from + long / 2 > all / 2 ? -1 : 1;
       const across = facing(box.x, box.width, within.width);
       const down = facing(box.y, box.height, within.height);
-      const only = held ?? ALL.find((sides) => sides[0] === across && sides[1] === down);
+      const only = held?.sides ?? ALL.find((sides) => sides[0] === across && sides[1] === down);
       const roomy = every && finger ? 3 * FINGER : ROOMY;
       for (const { sides, handle } of all) {
         const [across, down] = sides;

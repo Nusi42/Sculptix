@@ -2,7 +2,7 @@
 // nothing of the app's state: each gets how to read and to set its value, and shows it
 // again with `sync`.
 import * as fields from "./controls.ts";
-import { h } from "./dom.ts";
+import { afterClick, h } from "./dom.ts";
 import type { Say } from "./filament.ts";
 import { formatLength, lengthStep, parseLength, type LengthUnit } from "../print/lengths.ts";
 
@@ -111,7 +111,10 @@ export class Rows {
     const sync = () => {
       if (when) e.hidden = !when();
       if (e.hidden) return;
-      if (really) really.textContent = used?.() ?? "";
+      if (really)
+        afterClick(really, () => {
+          really.textContent = used?.() ?? "";
+        });
       if (!blocked || !help) return;
       const why = blocked();
       const text = why ?? o.help ?? "";

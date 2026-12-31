@@ -97,7 +97,7 @@ export function instructions(
 
   // As its pieces stand on the bed, without what is only for them.
   const tallest = Math.max(
-    ...built.pieces.filter((p) => !/^(Stand|Pin)$/.test(p.name)).map((p) => p.size[2]),
+    ...built.pieces.filter((p) => p.layer || !/^(Stand|Pin)$/.test(p.name)).map((p) => p.size[2]),
   );
 
   const main = h(
@@ -253,8 +253,7 @@ export function instructions(
           ),
         )
       : []),
-    ...(own(0) &&
-    built.pieces.some((p) => !/^(Relief|Stand|Test card|Upper half|Lower half|Pin)/.test(p.name))
+    ...(own(0) && built.pieces.some((p) => p.layer)
       ? [h("p", {}, t("Glue the layers that are pieces of their own into their pockets."))]
       : []),
     h("p", {}, t("The object has about {0} layers.", layersIn(tallest, s))),

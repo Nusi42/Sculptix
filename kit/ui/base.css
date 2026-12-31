@@ -156,6 +156,7 @@ input[aria-invalid] {
 }
 /* A minus sign stays before its number, and # before a colour, in every language. */
 input[inputmode="decimal"],
+.number input:not([type="range"]),
 .swatch input {
   direction: ltr;
 }

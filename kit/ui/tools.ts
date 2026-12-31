@@ -1,5 +1,5 @@
 // The tools in the header of a page and the menu beside them, the same in every program.
-import { explained, radios } from "./controls.ts";
+import { explained, otherObject, radios } from "./controls.ts";
 import type { Say } from "./filament.ts";
 import type { iconSet } from "./icons.ts";
 import { button, h } from "./dom.ts";
@@ -61,11 +61,24 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
     b.append(h("span", {}, name));
     return b;
   };
-  const undo = square("undo", t("Undo"), `${t("Undo")} (Ctrl+Z)`, () => {
+  // None of them leaves in a field what was typed there and not understood.
+  const undoes = () => {
+    otherObject();
     o.work.undo();
+  };
+  const redoes = () => {
+    otherObject();
+    o.work.redo();
+  };
+  const opens = () => {
+    otherObject();
+    o.open.run();
+  };
+  const undo = square("undo", t("Undo"), `${t("Undo")} (Ctrl+Z)`, () => {
+    undoes();
   });
   const redo = square("redo", t("Redo"), `${t("Redo")} (Ctrl+Y)`, () => {
-    o.work.redo();
+    redoes();
   });
   const reset = t("Reset to standard settings");
   /** Whether it was said that the work gets lost; then the language counts more. */
@@ -123,7 +136,7 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
     openMenu(true);
     box.querySelector<HTMLElement>("#printer")?.focus();
   };
-  const hint = o.welcome && welcomeHint(t, o.welcome, toPrinter);
+  const hint = o.welcome && welcomeHint(t, o.welcome, { toPrinter, menu });
   openMenu(false);
   // Before the click arrives, so that a button elsewhere on the page can open the menu.
   document.addEventListener(
@@ -143,21 +156,20 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
   });
   shortcuts({
     save: o.save.run,
-    open: o.open.run,
-    undo: () => {
-      o.work.undo();
-    },
-    redo: () => {
-      o.work.redo();
-    },
+    open: opens,
+    undo: undoes,
+    redo: redoes,
   });
+  // What hangs on the button of the menu needs its rules.
+  into.classList.add("tools");
   into.append(
     undo,
     redo,
     square("reset", reset, reset, () => {
+      otherObject();
       if (o.reset.run()) o.say(t("Done. Undo brings your design back."));
     }),
-    file("open", t("Open"), `${o.open.tip} (Ctrl+O)`, o.open.run),
+    file("open", t("Open"), `${o.open.tip} (Ctrl+O)`, opens),
     file("store", t("Save"), `${o.save.tip} (Ctrl+S)`, o.save.run),
     menu,
     ...(hint ? [hint.element] : []),

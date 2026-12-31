@@ -301,6 +301,7 @@
   "The colour on the spool's end decides what comes where. So much of it goes before you start.": "スプール端の色で各色の現れる位置が決まります。開始前にこの長さを切ります。",
   "The colours from the back to the front.": "後ろから手前への色。",
   "The depth map has other proportions than the picture, so it was stretched.": "深度マップは画像と縦横比が違うため、引き伸ばしました。",
+  "The filament is changed for the whole print at once.": "フィラメントはプリント全体で一度に交換されます。",
   "The halves lie on their flat sides.": "半球は平らな面を下にして置かれます。",
   "The heights are {0} times what they would be to scale.": "高さは実際の縮尺の {0} 倍です。",
   "The map and the search come from the internet.": "地図と検索はインターネットから取得します。",

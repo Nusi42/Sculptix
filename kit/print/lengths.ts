@@ -21,7 +21,8 @@ const FACTORS: Record<string, number> = {
 export function parseLength(text: string, unit: LengthUnit): number | undefined {
   const m =
     /^([+-]?)(?:(\d+)[\s-]+)?(\d*[.,]?\d+|\d+[.,])(?:\s*\/\s*(\d+))?\s*(mm|cm|inches|inch|in|"|″)?$/i.exec(
-      text.trim(),
+      // As phones and word processors write them.
+      text.trim().replace(/[”“]/g, '"').replace(/−/g, "-").replace(/⁄/g, "/"),
     );
   if (!m) return undefined;
   const [, sign, whole, number = "", under, suffix] = m;
@@ -53,7 +54,10 @@ export const formatLength = (mm: number, unit: LengthUnit): string =>
 export const lengthStep = (step: number, unit: LengthUnit): number =>
   unit === "mm" ? step : inInches(step) * MM_PER_INCH;
 const inInches = (step: number): number => {
-  if (step >= 1) return 1 / 16;
+  if (step >= 1)
+    return [1 / 16, 1 / 8, 1 / 4, 1 / 2].reduce((a, b) =>
+      Math.abs(b * MM_PER_INCH - step) < Math.abs(a * MM_PER_INCH - step) ? b : a,
+    );
   if (step >= 0.5) return 1 / 64;
   // Finer than rulers go: thousandths.
   return Math.max(1, Math.round((step / MM_PER_INCH) * 1000)) / 1000;

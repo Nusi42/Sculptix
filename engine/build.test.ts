@@ -154,7 +154,7 @@ test("a layer can be a piece of its own that fits its pocket", async () => {
   assert.ok(own && own.size[0] < 41 && own.size[0] > 38, String(own?.size[0]));
 });
 
-test("a layer as a piece of one filament keeps all of itself, the frame on it included", async () => {
+test("a layer as a piece of one filament keeps all of itself, and leaves the frame whole", async () => {
   // The right half, up to the edge and under the frame.
   const half = Uint8Array.from({ length: 80 * 60 }, (_, i) => (i % 80 >= 40 ? 1 : 0));
   const layers = (filament: number) => [
@@ -170,6 +170,27 @@ test("a layer as a piece of one filament keeps all of itself, the frame on it in
   const alike = await volume({ layers: layers(-1), frameFilament: 1 });
   const own = await volume({ layers: layers(2), frameFilament: 1 });
   assert.ok(alike > 5000 && Math.abs(own / alike - 1) < 0.01, `${own} and ${alike}`);
+  // What of the frame is in the relief is as much as without the piece.
+  const framed = async (piece: boolean) => {
+    const { built } = await made(
+      {
+        ...{ filaments, frame: "flat", shape: "circle", frameFilament: 1 },
+        layers: [plainLayer("Background"), { ...plainLayer("Half"), piece, filament: 2 }],
+      },
+      undefined,
+      half,
+    );
+    const at = built.slots.findIndex((slot) => slot.filament === 1);
+    const of = (name: string) =>
+      built.pieces
+        .filter((p) => p.name === name)
+        .flatMap((p) => p.parts.filter((x) => x.slot === at))
+        .reduce((sum, p) => sum + p.volume, 0);
+    return { relief: of("Relief"), half: of("Half") };
+  };
+  const [whole, apart] = [await framed(false), await framed(true)];
+  assert.ok(Math.abs(apart.relief / whole.relief - 1) < 0.01, JSON.stringify([whole, apart]));
+  assert.equal(apart.half, 0);
 });
 
 test("pieces of another filament get beds of their own when the printer cannot change it", async () => {

@@ -6,9 +6,14 @@ import { CHANGE, type Estimate } from "../print/estimate.ts";
 /** The page's `t`, which puts the values in their places. */
 export type Say = (text: string, ...values: (string | number)[]) => string;
 
+/** The number in "25", "25 €", "CHF 25", "Rs.500" or "25.-"; the point of an abbreviation is none of its. */
+const MONEY =
+  /^(?:[\p{Sc}\p{L}\p{M}\s]*[\p{L}\p{M}]\.\s*|[\p{Sc}\p{L}\p{M}\s]*)(\d+(?:[.,]\d*)?|[.,]\d+)(?:(?<=[.,])[-–])?[\p{Sc}\p{L}\p{M}\s]*\.?$/u;
+const moneyIn = (text: string) => readNumber(MONEY.exec(text.trim())?.[1] ?? "");
+
 /** The price of 1 kg in whatever money, out of what was typed or kept; 0 when nobody said. */
 export function priceOf(given: unknown): number {
-  const n = typeof given === "string" ? readNumber(given.replace(/\p{Sc}/gu, "")) : given;
+  const n = typeof given === "string" ? moneyIn(given) : given;
   return typeof n === "number" && n > 0 && n < 1e6 ? n : 0;
 }
 
@@ -22,7 +27,7 @@ export function priceField(t: Say, change: (price: number) => void) {
     read: (text) => {
       const price = priceOf(text);
       // Nothing, or 0, is no price; anything else has to be one.
-      return price > 0 || text.trim() === "" || readNumber(text) === 0 ? price : undefined;
+      return price > 0 || text.trim() === "" || moneyIn(text) === 0 ? price : undefined;
     },
     put: (price) => {
       now = price;

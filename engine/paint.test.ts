@@ -83,6 +83,30 @@ test("a painting starts at the bottom, stays in its colours and changes upwards"
   }
 });
 
+test("a painting may have more layers than a byte counts", async () => {
+  const { paint, heights } = await made({
+    ...{ style: "bands", autoBands: false, follow: "relief", layer: 0.04, depth: 16 },
+    filaments: [plain("b", "#2040c0", 0.3), plain("r", "#c03020", 0.3)],
+    bands: [
+      { filament: 0, from: 0 },
+      { filament: 1, from: 330 },
+    ],
+  });
+  let top = 0;
+  for (let i = 0; i < heights.at.length; i++) if (heights.at[i] > heights.at[top]) top = i;
+  const [r, , b] = paint.seen.data.subarray(top * 4);
+  assert.ok(heights.at[top] > 15 && r > b, `${heights.at[top]} mm, ${r} ${b}`);
+  const free = await made({
+    ...{ style: "bands", autoBands: false, layer: 0.04, depth: 16 },
+    filaments: [plain("k", "#101010", 0.3), plain("r", "#c03020", 0.3)],
+    bands: [
+      { filament: 0, from: 0 },
+      { filament: 1, from: 330 },
+    ],
+  });
+  assert.ok(Math.max(...free.heights.at) > 13);
+});
+
 test("a layer keeps the filament it was given", async () => {
   const { paint } = await made({
     style: "areas",

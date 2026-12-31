@@ -270,6 +270,10 @@ export const MOST_CHANGES = 40;
 /** The last layer, counted from 1, before which the filament can change. */
 export const LAST_LAYER = 2000;
 
+/** Whether somebody changes the filament while it prints; a ball takes a printer that does. */
+export const changedByHand = (s: Pick<Design, "style" | "change" | "ball">): boolean =>
+  s.style === "bands" && s.change === "hand" && !s.ball;
+
 /** Filament changes in which every one changes something, and the first is where the print begins. */
 export const tidyBands = (bands: readonly Band[]): Band[] =>
   bands

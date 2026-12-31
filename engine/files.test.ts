@@ -62,10 +62,11 @@ test("changes by hand are where the bands begin", async () => {
     change: "hand",
     filaments: [...SETS["Black, grey, white"]],
   });
-  const changes = changesOf(s, built, paint.bands);
+  const { changes, slots } = changesOf(s, built, paint.bands);
   assert.equal(changes.length, paint.bands.length - 1);
   changes.forEach((c, i) => {
     assert.ok(Math.abs(c.next - (s.first + paint.bands[i + 1].from * s.layer)) < 1e-9);
+    assert.equal(slots[c.filament - 1].filament, paint.bands[i + 1].filament);
   });
 });
 

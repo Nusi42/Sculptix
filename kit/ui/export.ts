@@ -1,6 +1,6 @@
 // The area below the view, the same in every program: what the print is and takes, what is
 // wrong with it, and the name, the format and the button of the files.
-import { button, h } from "./dom.ts";
+import { afterClick, button, h } from "./dom.ts";
 import type { Say } from "./filament.ts";
 import { keep, kept } from "../work/store.ts";
 
@@ -96,16 +96,18 @@ export function exportArea<F extends string>(footer: HTMLElement, o: Exporting<F
       const now = JSON.stringify(sorted.map((n) => [n.text, n.wrong, n.lead?.textContent]));
       if (noted === now) return;
       noted = now;
-      notes.replaceChildren(
-        ...sorted.map((n) =>
-          h(
-            "li",
-            { class: n.wrong ? "failed" : undefined },
-            n.text,
-            ...(n.lead ? [" ", n.lead] : []),
-          ),
+      const lines = sorted.map((n) =>
+        h(
+          "li",
+          { class: n.wrong ? "failed" : undefined },
+          n.text,
+          ...(n.lead ? [" ", n.lead] : []),
         ),
       );
+      // They move the button to export.
+      afterClick(notes, () => {
+        notes.replaceChildren(...lines);
+      });
     },
     /** Shows the name anew. */
     sync: (): void => {

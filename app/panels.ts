@@ -1,5 +1,6 @@
 // The settings, in the order the work goes: picture, relief, colours, object, print.
 import {
+  changedByHand,
   LAST_LAYER,
   LIMITS,
   MOST_CHANGES,
@@ -15,7 +16,7 @@ import { layersIn, stackOf } from "../engine/paint.ts";
 import { clamp } from "../engine/raster.ts";
 import { inOnePiece } from "../engine/plates.ts";
 import { plainLayer } from "../engine/relief.ts";
-import { readNumber, typed } from "../kit/ui/controls.ts";
+import { otherObject, readNumber, typed } from "../kit/ui/controls.ts";
 import { afterRemoval, filamentChoice, filamentList } from "../kit/ui/filaments.ts";
 import { button, h } from "../kit/ui/dom.ts";
 import { BED_LIMITS } from "../kit/work/bed.ts";
@@ -56,6 +57,8 @@ export interface Actions {
 let current = 0;
 export const currentLayer = (): number => Math.min(current, design().layers.length - 1);
 export const chooseLayer = (index: number): void => {
+  // What was typed for another one, and not understood, goes.
+  if (index !== current) otherObject();
   current = index;
 };
 
@@ -161,7 +164,7 @@ export function reliefPanel(a: Actions): HTMLElement {
         const name = button(
           l.name,
           () => {
-            current = i;
+            chooseLayer(i);
             a.selectLayer(i);
           },
           {
@@ -405,7 +408,7 @@ export function reliefPanel(a: Actions): HTMLElement {
 function removeLayer(index: number, a: Actions): void {
   const w = work();
   const labels = w.labels.map((l) => (l === index ? 0 : l > index ? l - 1 : l));
-  current = 0;
+  chooseLayer(0);
   change({
     labels,
     design: { ...w.design, layers: w.design.layers.filter((_, i) => i !== index) },
@@ -419,7 +422,7 @@ export function addLayer(mask: Uint8Array, name: string): number | undefined {
   const index = w.design.layers.length;
   const labels = w.labels.map((l, i) => (mask[i] ? index : l));
   // Before the change, which brings the settings up to date.
-  current = index;
+  chooseLayer(index);
   change({
     labels,
     design: { ...w.design, layers: [...w.design.layers, plainLayer(name)] },
@@ -434,13 +437,13 @@ const filamentRow = (
   none: Parameters<typeof filamentChoice>[0]["none"],
   get: () => number,
   put: (i: number) => void,
-  when?: () => boolean,
+  o: { when?: () => boolean; blocked?: () => string | undefined } = {},
 ): HTMLElement => {
   const choice = filamentChoice({
     ...{ id, label, t, none, get, put, narrow: false },
     all: () => d().filaments,
   });
-  const row = rows.row(label, rows.follows(choice.element, choice.sync), when ? { when } : {});
+  const row = rows.row(label, rows.follows(choice.element, choice.sync), o);
   row.classList.add("wide");
   return row;
 };
@@ -839,7 +842,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           (bodyFilament) => {
             set({ bodyFilament });
           },
-          () => !is("bands"),
+          { when: () => !is("bands") },
         ),
       ),
       wish,
@@ -1029,7 +1032,13 @@ export function objectPanel(): HTMLElement {
             (frameFilament) => {
               set({ frameFilament });
             },
-            () => plain() && d().frame !== "none",
+            {
+              when: () => plain() && d().frame !== "none",
+              blocked: () =>
+                changedByHand(d())
+                  ? t("The filament is changed for the whole print at once.")
+                  : undefined,
+            },
           ),
         ),
       ),

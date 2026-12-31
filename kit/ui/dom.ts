@@ -157,3 +157,58 @@ export function typing(
     });
   return (field) => field !== null && unfinished.has(field);
 }
+
+/** What is pressed, as long as a click on it may follow. */
+let pressed: { on: Element; pulled: boolean; x: number; y: number } | undefined;
+const waiting = new Map<object, () => void>();
+function release(): void {
+  pressed = undefined;
+  const all = [...waiting.values()];
+  waiting.clear();
+  for (const each of all) each();
+}
+/**
+ * Runs what moves the page once no click is on its way any more: a field that is left because
+ * something below it is pressed would otherwise push that away before the click arrives. Of
+ * what waits for the same `of` only the last runs.
+ */
+export function afterClick(of: object, run: () => void): void {
+  if (pressed) waiting.set(of, run);
+  else run();
+}
+// From the beginning, as the first press may be the one that counts; without a page there is none.
+if (typeof document !== "undefined") {
+  let timer = 0;
+  const on = (names: readonly string[], heard: (e: Event) => void) => {
+    for (const name of names) addEventListener(name, heard, { capture: true, passive: true });
+  };
+  on(["pointerdown", "mousedown"], (e) => {
+    clearTimeout(timer);
+    const { target, clientX: x, clientY: y } = e as MouseEvent;
+    if (!(target instanceof Element)) return;
+    const control = target.closest("button, label, a, summary");
+    const pulled = !control && target.closest("canvas, svg, .handle, input[type=range]") !== null;
+    pressed = { on: control ?? target, pulled, x, y };
+  });
+  // The click has found its place by now, and what it does is to be seen at once.
+  on(["click"], () => {
+    clearTimeout(timer);
+    release();
+  });
+  // Where none follows.
+  on(["pointerup", "mouseup", "pointercancel", "contextmenu", "dragend"], () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(release);
+  });
+  on(["pointermove"], (e) => {
+    if (!pressed) return;
+    const { buttons, clientX, clientY } = e as PointerEvent;
+    const { on, pulled, x, y } = pressed;
+    // What is pulled gets no click, and its changes are to be seen meanwhile.
+    const gone = pulled
+      ? Math.hypot(clientX - x, clientY - y) > 4
+      : !on.contains(document.elementFromPoint(clientX, clientY));
+    // Without a button it was let go outside of the window.
+    if (gone || buttons === 0) release();
+  });
+}

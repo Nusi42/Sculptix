@@ -3,11 +3,11 @@ import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d
 import { cutsOf, jointOf, KEY, LOOP, stepOf, TAB, type Cuts } from "./cuts.ts";
 import { fits } from "./plates.ts";
 import { usualColour } from "../kit/print/colour.ts";
-import type { Design } from "./design.ts";
+import { changedByHand, type Design } from "./design.ts";
 import { loadKernel } from "../kit/print/kernel.ts";
 import { note, type Note } from "./note.ts";
 import { box, circle, figures, outlineOf } from "./outline.ts";
-import { layersIn, stackOf, topOf, type Paint } from "./paint.ts";
+import { layersIn, stackOf, topOf, type Labels, type Paint } from "./paint.ts";
 import { clamp, grid, lowest, sampleAt, type Grid } from "./raster.ts";
 import { outlinesOf } from "./trace.ts";
 import { inside } from "../kit/print/outline.ts";
@@ -31,6 +31,8 @@ export interface Piece {
   size: [number, number, number];
   /** How often it is needed for one object. */
   count: number;
+  /** One of the picture's layers, printed by itself. */
+  layer?: true;
   /** The number of the tile it is part of. */
   tile: number;
   /** Where it belongs in the whole, for the view that puts all together; undefined for extras. */
@@ -342,12 +344,7 @@ class Maker {
   }
 
   /** For each number of a map the places it has, side by side without gaps. */
-  regions(
-    map: Uint8Array,
-    width: number,
-    height: number,
-    scale: number,
-  ): Map<number, CrossSection> {
+  regions(map: Labels, width: number, height: number, scale: number): Map<number, CrossSection> {
     const count = new Map<number, number>();
     for (const v of map) count.set(v, (count.get(v) ?? 0) + 1);
     const order = [...count].sort((a, b) => b[1] - a[1]).map(([v]) => v);
@@ -870,6 +867,9 @@ function bent(m: Manifold, wide: number, degrees: number): Manifold {
 
 type Bodies = Map<number, Manifold>;
 
+/** Whether the frame has a filament of its own; one that is changed by hand is changed for everything. */
+const ownFrame = (s: Design): boolean => s.frameFilament >= 0 && !changedByHand(s);
+
 /** What all tiles of a design have in common. */
 function planned(k: ManifoldToplevel, work: Work, notes: Note[]) {
   const m = new Maker(k, work, notes);
@@ -878,7 +878,7 @@ function planned(k: ManifoldToplevel, work: Work, notes: Note[]) {
   // The first colour from below carries what is put on.
   const base = m.slot(s.style === "bands" ? (work.paint.bands[0]?.filament ?? 0) : s.bodyFilament);
   const frame = m.frame();
-  const framed = s.frameFilament < 0 ? base : m.slot(s.frameFilament);
+  const framed = ownFrame(s) ? m.slot(s.frameFilament) : base;
   const { cut, add }: { cut?: Manifold; add?: Manifold } = s.bend > 0 ? {} : m.hanging();
 
   const size: Window = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
@@ -921,13 +921,17 @@ const joined = (from: Bodies, slot: number, more: Manifold): Bodies => {
 function inlaysOf({ m, top }: Plan) {
   const { s, w } = m;
   if (s.bend !== 0 || s.ball || s.style === "lithophane") return [];
+  // The frame stays whole, also where it lies over the edge of the picture.
+  const within = s.frame === "none" ? m.outline : m.outline.offset(-LAP, "Round");
   return s.layers.flatMap((layer, i) => {
     if (i === 0 || !layer.piece || !layer.shown) return [];
     const mask = w.labels.map((l) => (l === i ? 1 : 0));
     if (!mask.includes(1)) return [];
-    const region = m.flat(outlinesOf(mask, w.heights.width, w.heights.height, m.scale, 1.2));
+    const drawn = m.flat(outlinesOf(mask, w.heights.width, w.heights.height, m.scale, 1.2));
+    const region = s.frame === "none" ? drawn : drawn.intersect(within);
+    if (region.isEmpty()) return [];
     const floor = Math.max(s.first * 2, s.base - 1.2);
-    const smaller = region.offset(-s.play, "Round").intersect(m.outline);
+    const smaller = region.offset(-s.play, "Round").intersect(within);
     return [
       {
         name: layer.name,
@@ -943,14 +947,14 @@ function inlaysOf({ m, top }: Plan) {
 function drawn(
   plan: Plan,
   { name, space, window }: { name: string; space?: Manifold; window: Window },
-): { name: string; bodies: Bodies }[] {
+): { name: string; layer?: true; bodies: Bodies }[] {
   const { draw, base, frame, framed, cut, add } = plan;
   let rest = draw(window);
   if (frame) rest = joined(rest, framed, space ? frame.intersect(space) : frame);
   if (add) rest = joined(rest, base, add);
   if (cut) rest = each(rest, (b) => b.subtract(cut));
   if (space) rest = each(rest, (b) => b.intersect(space));
-  const inlaid: { name: string; bodies: Bodies }[] = [];
+  const inlaid: { name: string; layer: true; bodies: Bodies }[] = [];
   for (const { name: layer, own, space: inner, pocket } of inlaysOf(plan)) {
     let bodies = each(rest, (b) => b.intersect(inner));
     rest = each(rest, (b) => b.subtract(pocket));
@@ -958,7 +962,7 @@ function drawn(
       bodies = new Map(
         bodies.size > 0 ? [[own, plan.m.k.Manifold.union([...bodies.values()])]] : [],
       );
-    if (bodies.size > 0) inlaid.push({ name: `${layer} ${name}`.trim(), bodies });
+    if (bodies.size > 0) inlaid.push({ name: `${layer} ${name}`.trim(), layer: true, bodies });
   }
   return [...(rest.size > 0 ? [{ name: `Relief ${name}`.trim(), bodies: rest }] : []), ...inlaid];
 }
@@ -1160,12 +1164,13 @@ export async function build(
     const cut = count > 1 ? m.tile(cuts, size, top, n) : undefined;
     if (cut) tiles = { joint: cut.joint, numbered: cut.numbered };
     const tile = cut ?? { name: "", window: m.whole() };
-    for (const { name, bodies } of drawn(plan, tile)) {
+    for (const { name, layer, bodies } of drawn(plan, tile)) {
       let list = [...bodies];
       if (s.bend > 0) list = list.map(([slot, b]) => [slot, bent(b, m.wide, s.bend)]);
       const standing = s.upright || s.bend > 0;
       if (standing) list = list.map(([slot, b]) => [slot, b.rotate(90, 0, 0)]);
-      pieces.push({ tile: n, ...piece(name, list, m.slots, slots, !standing) });
+      const own = piece(name, list, m.slots, slots, !standing);
+      pieces.push({ tile: n, ...own, ...(layer && { layer }) });
     }
     if (n === count - 1 && s.stand && s.bend === 0) {
       const { foot, pose } = m.stand(size.y0);

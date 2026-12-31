@@ -166,8 +166,8 @@ async function run(r: Request): Promise<Answers[keyof Answers]> {
     }
     case "save": {
       const { built, layout, bands } = r.print;
-      const changes = changesOf(r.design, built, bands);
-      return together(await platesAs(r.format, r.name, built, layout, changes), r.name);
+      const stops = changesOf(r.design, built, bands);
+      return together(await platesAs(r.format, r.name, built, layout, stops), r.name);
     }
     case "depth": {
       const { width, height, at } = r.heights;

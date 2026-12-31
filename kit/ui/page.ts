@@ -1,5 +1,6 @@
 // What the page of every program does around its own work: say something, show that
 // it is busy, take files and the usual keys. Texts come translated from the app.
+import { otherObject } from "./controls.ts";
 import { h, typing } from "./dom.ts";
 import { kept } from "../work/store.ts";
 
@@ -241,6 +242,7 @@ export function steady(panel: HTMLElement): (change: () => void, of: string) => 
   });
   return (change, of) => {
     if (shown !== undefined && shown !== of) {
+      otherObject();
       scrolled.set(shown, panel.scrollTop);
       shown = of;
       change();
