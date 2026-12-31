@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { oklab, rgbOf, squared } from "../kit/print/colour.ts";
 import { over } from "./colour.ts";
-import { changing, colourAlong, plain, PER_METRE, SETS } from "./filaments.ts";
+import { estimate } from "../kit/print/estimate.ts";
+import { changing, colourAlong, plain, SETS } from "./filaments.ts";
 import { changingColours, cutFor, layersIn, mixtures, stacks, topOf } from "./paint.ts";
 import { grid } from "./raster.ts";
 import { design, made } from "./testing.ts";
@@ -37,7 +38,7 @@ test("cutting off a piece brings the colour asked for to the top", () => {
   const g = grid(50, 50, new Float32Array(2500).fill(6));
   // 100 by 100 mm and 6 mm high is about 25 m; a band of 3 m takes some layers.
   const area = 4;
-  assert.ok(10_000 * 6 > PER_METRE * 20);
+  assert.ok(estimate(10_000 * 6, 0).metres > 20);
   const small = design({ ...s, filaments: [{ ...f, metres: 12 }] });
   const cutOff = cutFor(small, g, area, "#0000ff");
   const colours = changingColours({ ...small, cutOff }, g, area);

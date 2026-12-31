@@ -47,13 +47,16 @@ export async function testCard(wasm: Uint8Array, s: Design): Promise<Built> {
   });
   const parts = bodies.flatMap((own, slot): PartMesh[] => {
     if (own.length === 0) return [];
-    const mesh = k.Manifold.union(own).getMesh();
+    const body = k.Manifold.union(own);
+    const mesh = body.getMesh();
     return [
       {
         name: s.filaments[slot].name,
         slot,
         positions: mesh.vertProperties.slice(),
         triangles: mesh.triVerts.slice(),
+        volume: body.volume(),
+        surface: body.surfaceArea(),
       },
     ];
   });
@@ -65,7 +68,6 @@ export async function testCard(wasm: Uint8Array, s: Design): Promise<Built> {
       colour: usualColour(f),
       filament,
     })),
-    volumes: bodies.map((own) => own.reduce((sum, b) => sum + b.volume(), 0)),
     cuts: { x: [], y: [] },
     notes: [
       note(

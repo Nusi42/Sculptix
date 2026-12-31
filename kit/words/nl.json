@@ -43,5 +43,10 @@
   "Front": "Voor",
   "Top": "Boven",
   "Below": "Onder",
-  "1 square = {0}": "1 vakje = {0}"
+  "1 square = {0}": "1 vakje = {0}",
+  "Filament: price per kg": "Filament: prijs per kg",
+  "About {0} g PLA, {1} min to print": "Ongeveer {0} g PLA, {1} min printen",
+  "About {0} g PLA, {1} h {2} min to print": "Ongeveer {0} g PLA, {1} u {2} min printen",
+  "filament for {0}": "filament voor {0}",
+  "on {0} print beds": "op {0} printbedden"
 }

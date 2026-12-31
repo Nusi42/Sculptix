@@ -169,6 +169,10 @@ whole.
 parts of the picture than through a clear sky. Every tile has its row and column on its back. The view draws them
 on the relief before anything is built (`engine/cuts.ts`).
 
+**Weight and time** are estimates (`kit/print/estimate.ts`): two lines around everything and 15 % infill,
+or solid where light or the colours need it (`engine/amounts.ts`). What changing filaments takes comes on
+top. The price of 1 kg is set in the “…” menu and belongs to the user, not to a piece of work.
+
 ## The files
 
 - **3MF**: millimetres, one object for each piece, with a body for each filament and the filament's

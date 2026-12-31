@@ -1,11 +1,14 @@
 // What to do at the printer, as a page to print or keep beside it.
 import { credits } from "./map.ts";
-import { DENSITY, isChanging, PER_METRE } from "../engine/filaments.ts";
+import { isChanging } from "../engine/filaments.ts";
 import type { Design } from "../engine/design.ts";
 import { layersIn, topOf } from "../engine/paint.ts";
 import { h } from "../kit/ui/dom.ts";
 import { language, t } from "./lang.ts";
 import type { Print } from "./worker.ts";
+import { takenBy, type Taken } from "../engine/amounts.ts";
+import type { Estimate } from "../kit/print/estimate.ts";
+import { takenText } from "../kit/ui/filament.ts";
 
 const STYLE = `body{font:15px/1.5 system-ui,sans-serif;max-width:820px;margin:32px auto;padding:0 20px;color:#22252a}
 h1{margin:0 0 4px}h2{margin:28px 0 8px;font-size:18px}img{max-width:100%;max-height:300px;border-radius:8px}
@@ -15,7 +18,11 @@ pre{background:#f4f2ee;padding:10px;border-radius:6px;overflow:auto}li{margin:4p
 
 const mm = (v: number) => String(Math.round(v * 100) / 100);
 
-export const gramsOf = (volume: number): number => volume * DENSITY;
+/** What the whole print takes, with the price of 1 kg of filament where one is known. */
+export const takenSaid = ({ all, slots }: Taken, price: number): string =>
+  [takenText(all, price, t), ...(slots.length > 1 ? [t("plus filament changes")] : [])].join(", ");
+/** Rounded up, so that nothing is said to take none. */
+export const gramsSaid = ({ weight }: Estimate): string => `≈ ${Math.ceil(weight)} g`;
 
 /** The words on a part's name are the engine's; the page's language comes in here. */
 export function pieceName(name: string): string {
@@ -23,8 +30,15 @@ export function pieceName(name: string): string {
   return found ? `${t(found[1])}${found[2] ? ` ${found[2]}` : ""}` : name;
 }
 
-export function instructions(name: string, s: Design, print: Print, picture: string): string {
+export function instructions(
+  name: string,
+  s: Design,
+  print: Print,
+  picture: string,
+  price: number,
+): string {
   const { built, layout, bands } = print;
+  const taken = takenBy(built, s, s.copies, layout.plates);
   const swatch = (colour: string) => h("i", { class: "s", style: `background:${colour}` });
   const table = (head: string[], rows: (string | Node)[][]) =>
     h(
@@ -86,21 +100,15 @@ export function instructions(name: string, s: Design, print: Print, picture: str
     ...part(
       t("Filaments"),
       table(
-        [t("No."), t("Filament"), t("At most"), ""],
+        [t("No."), t("Filament"), "", ""],
         built.slots.map((x, i) => [
           String(i + 1),
           h("span", {}, swatch(x.colour), x.name),
-          `${Math.ceil(gramsOf(built.volumes[i]) * s.copies)} g`,
-          `${Math.ceil((built.volumes[i] * s.copies) / PER_METRE)} m`,
+          gramsSaid(taken.slots[i]),
+          `≈ ${Math.ceil(taken.slots[i].metres)} m`,
         ]),
       ),
-      h(
-        "p",
-        {},
-        t(
-          "The amounts are for solid prints; with infill it is less. Waste from changing colours comes on top.",
-        ),
-      ),
+      h("p", {}, takenSaid(taken, price)),
     ),
     ...(changes.length > 0
       ? part(

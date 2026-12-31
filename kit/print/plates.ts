@@ -121,6 +121,10 @@ function lie(
   return { plates: plates.length, lying };
 }
 
+/** Whether it fits as it is, with the margin: what is alone on a plate is then not turned. */
+const hasRoom = (w: number, h: number, { bedWidth, bedDepth }: Bed) =>
+  w + 2 * EDGE <= bedWidth + 0.01 && h + 2 * EDGE <= bedDepth + 0.01;
+
 /** The things of a plate as they were before they were turned. */
 const sizes = (lies: readonly Lying[]) =>
   lies.map(({ thing, w, h, turned }) => ({ thing, w: turned ? h : w, h: turned ? w : h }));
@@ -166,7 +170,11 @@ export function layOut(
   for (let plate = 0; plate < plates; plate++) {
     const lies = lying.filter((l) => l.plate === plate);
     // What leaves room lies close together in the middle, where a bed is warmest and flattest.
-    const own = known && lies.length > 1 ? close(sizes(lies), plate, known).lying : lies;
+    const [alone] = lies.length === 1 ? lies : [];
+    let own = lies;
+    if (alone?.turned && hasRoom(alone.h, alone.w, bed))
+      own = [{ ...alone, turned: false, w: alone.h, h: alone.w }];
+    else if (known && lies.length > 1) own = close(sizes(lies), plate, known).lying;
     const [left, front] = [Math.min(...own.map((l) => l.x)), Math.min(...own.map((l) => l.y))];
     const right = Math.max(...own.map((l) => l.x + l.w));
     const back = Math.max(...own.map((l) => l.y + l.h));

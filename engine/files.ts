@@ -2,10 +2,11 @@
 import type { Built } from "./build.ts";
 import type { Design } from "./design.ts";
 import { topOf } from "./paint.ts";
-import type { Layout, Placed } from "../kit/print/plates.ts";
+import { stand, type Layout } from "../kit/print/plates.ts";
+import { moved } from "../kit/view/ready.ts";
 import { crc32, zip, type ZipEntry } from "../kit/print/zip.ts";
 import { writeObj } from "../kit/print/obj.ts";
-import { writeStl, type Triangles } from "../kit/print/stl.ts";
+import { writeStl } from "../kit/print/stl.ts";
 import { write3mf, type Change } from "../kit/print/threemf.ts";
 import type { Grid } from "./raster.ts";
 
@@ -28,17 +29,8 @@ export function changesOf(s: Design, built: Built, bands: Design["bands"]): Chan
   }));
 }
 
-/** A body where it lies on its plate. */
-function moved(mesh: Triangles, at: Placed): Triangles {
-  const from = mesh.positions;
-  const positions = new Float32Array(from.length);
-  for (let i = 0; i < from.length; i += 3) {
-    positions[i] = at.turned ? at.x - from[i + 1] : at.x + from[i];
-    positions[i + 1] = at.turned ? at.y + from[i] : at.y + from[i + 1];
-    positions[i + 2] = from[i + 2];
-  }
-  return { positions, triangles: mesh.triangles };
-}
+/** The corner of its plate, which files count from. */
+const CORNER = { middle: [0, 0], size: [0, 0] } as const;
 
 const safe = (name: string) => name.replace(/[^\p{L}\p{N} ._-]+/gu, "").trim() || "part";
 
@@ -68,7 +60,7 @@ export async function platesAs(
     }
     const bodies = items.flatMap((at) =>
       built.pieces[at.thing].parts.map((part) => ({
-        ...moved(part, at),
+        ...moved(part, stand(at, CORNER)),
         name: part.name,
         slot: part.slot,
       })),

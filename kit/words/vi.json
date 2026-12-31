@@ -43,5 +43,10 @@
   "Front": "Trước",
   "Top": "Trên",
   "Below": "Dưới",
-  "1 square = {0}": "1 ô = {0}"
+  "1 square = {0}": "1 ô = {0}",
+  "Filament: price per kg": "Sợi nhựa: giá mỗi kg",
+  "About {0} g PLA, {1} min to print": "Khoảng {0} g PLA, in mất {1} phút",
+  "About {0} g PLA, {1} h {2} min to print": "Khoảng {0} g PLA, in mất {1} giờ {2} phút",
+  "filament for {0}": "tiền sợi nhựa {0}",
+  "on {0} print beds": "trên {0} bàn in"
 }

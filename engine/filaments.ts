@@ -13,12 +13,6 @@ export interface Filament {
   metres: number;
 }
 
-export const DIAMETER = 1.75;
-/** The volume of one metre, in mm³. */
-export const PER_METRE = (DIAMETER / 2) ** 2 * Math.PI * 1000;
-/** Grams in a mm³ of PLA. */
-export const DENSITY = 0.00124;
-
 /** A guess from the colour, for when nothing better is known: dark ones hide more. */
 export function guessedDistance(colour: string): number {
   const [r, g, b] = rgbOf(colour);

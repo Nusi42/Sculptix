@@ -43,5 +43,10 @@
   "Front": "正面",
   "Top": "上",
   "Below": "下",
-  "1 square = {0}": "1マス = {0}"
+  "1 square = {0}": "1マス = {0}",
+  "Filament: price per kg": "フィラメント：1 kgあたりの価格",
+  "About {0} g PLA, {1} min to print": "PLA 約 {0} g、印刷時間 約 {1} 分",
+  "About {0} g PLA, {1} h {2} min to print": "PLA 約 {0} g、印刷時間 約 {1} 時間 {2} 分",
+  "filament for {0}": "フィラメント代 {0}",
+  "on {0} print beds": "プリントベッド {0} 枚分"
 }

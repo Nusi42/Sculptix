@@ -18,8 +18,14 @@ export const readyForView = (solid: Triangles): Ready => ({
   edges: sharpEdges(solid),
 });
 
-/** The same where `stand` turns and moves it to; the triangles are shared. */
-export function moved<T extends Ready>(solid: T, stand: readonly number[]): T {
+/**
+ * The same where `stand` turns and moves it to; the triangles are shared.
+ * Without `ups` and `edges` it is a mesh for a file.
+ */
+export function moved<T extends Pick<Ready, "positions"> & Partial<Ready>>(
+  solid: T,
+  stand: readonly number[],
+): T {
   const turn = <A extends Float32Array | Int16Array>(from: A, step: number, by: number): A => {
     const out = from.slice() as A;
     for (let i = 0; i < from.length; i += step)
@@ -34,8 +40,8 @@ export function moved<T extends Ready>(solid: T, stand: readonly number[]): T {
   return {
     ...solid,
     positions: turn(solid.positions, 3, 1),
-    ups: turn(solid.ups, 4, 0),
-    edges: turn(solid.edges, 3, 1),
+    ...(solid.ups && { ups: turn(solid.ups, 4, 0) }),
+    ...(solid.edges && { edges: turn(solid.edges, 3, 1) }),
   };
 }
 

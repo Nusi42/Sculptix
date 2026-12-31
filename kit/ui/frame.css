@@ -65,6 +65,15 @@ header nav,
 #menu-box button {
   text-align: start;
 }
+.price {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.price input {
+  width: 70px;
+}
 .menu-settings {
   display: grid;
   gap: 6px;

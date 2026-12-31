@@ -277,7 +277,7 @@ input[type="color"] {
 }
 #facts {
   /* As high as it will be, before it is known, too. */
-  min-height: calc(73px + var(--slots, 1) * 28px);
+  min-height: calc(135px + var(--slots, 1) * 28px);
   align-content: start;
   display: grid;
   gap: 8px;
@@ -298,6 +298,11 @@ input[type="color"] {
   display: inline-block;
   vertical-align: -3px;
   margin-inline-end: 7px;
+}
+/* As high with a price as without, and with changes of the filament. */
+#facts .taken {
+  min-height: 54px;
+  line-height: 18px;
 }
 /* As high with the button as without. */
 #facts .parts {

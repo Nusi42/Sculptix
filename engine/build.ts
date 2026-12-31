@@ -19,6 +19,9 @@ export interface PartMesh {
   slot: number;
   positions: Float32Array;
   triangles: Uint32Array;
+  /** In mm³ and mm². */
+  volume: number;
+  surface: number;
 }
 
 /** What is printed in one go: bodies that belong together, standing on z = 0 at 0, 0. */
@@ -48,8 +51,6 @@ export interface Slot {
 export interface Built {
   pieces: Piece[];
   slots: Slot[];
-  /** Solid volume for each slot, in mm³. */
-  volumes: number[];
   notes: Note[];
   /** Of all of it together, in mm. */
   size: [number, number, number];
@@ -1128,7 +1129,6 @@ export async function build(
   const cuts = cutsOf(work);
   const count = s.ball ? 0 : (cuts.x.length + 1) * (cuts.y.length + 1);
   const slots: Slot[] = [];
-  const volumes: number[] = [];
   const pieces: Piece[] = [];
   for (let n = nth; n < count; n += of) {
     // The kernel never gives memory back, so each tile gets a new one.
@@ -1143,12 +1143,12 @@ export async function build(
       if (s.bend > 0) list = list.map(([slot, b]) => [slot, bent(b, m.wide, s.bend)]);
       const standing = s.upright || s.bend > 0;
       if (standing) list = list.map(([slot, b]) => [slot, b.rotate(90, 0, 0)]);
-      pieces.push({ tile: n, ...piece(name, list, volumes, m.slots, slots, !standing) });
+      pieces.push({ tile: n, ...piece(name, list, m.slots, slots, !standing) });
     }
     if (n === count - 1 && s.stand && s.bend === 0) {
       const { foot, pose } = m.stand(size.y0);
       const lying = foot.rotate(90, 0, 0);
-      const stand = piece("Stand", [[plan.base, lying]], volumes, m.slots, slots, false);
+      const stand = piece("Stand", [[plan.base, lying]], m.slots, slots, false);
       pieces.push({ tile: n, ...stand, pose });
     }
   }
@@ -1159,18 +1159,16 @@ export async function build(
     }
     const { m, base } = plan;
     const { name, bodies, pose } = half(plan, n === 0 ? 1 : -1);
-    pieces.push({ tile: n, ...piece(name, bodies, volumes, m.slots, slots, false), pose });
+    pieces.push({ tile: n, ...piece(name, bodies, m.slots, slots, false), pose });
     if (n === 0) continue;
     const pin = pinOf(m);
     if (pin) {
-      const one = piece("Pin", [[base, pin]], volumes, m.slots, slots, false);
-      // The volume of the first is counted already.
-      volumes[one.parts[0].slot] += (PEG.at.length - 1) * pin.volume();
+      const one = piece("Pin", [[base, pin]], m.slots, slots, false);
       pieces.push({ tile: n, ...one, count: PEG.at.length });
     }
     if (!s.stand) continue;
     const foot = bowl(m);
-    const stand = piece("Stand", [[base, foot.foot]], volumes, m.slots, slots, false);
+    const stand = piece("Stand", [[base, foot.foot]], m.slots, slots, false);
     pieces.push({ tile: n, ...stand, pose: foot.pose });
   }
   for (const p of pieces) {
@@ -1187,7 +1185,6 @@ export async function build(
   return {
     pieces,
     slots,
-    volumes: slots.map((_, i) => volumes[i] ?? 0),
     notes: once(notes),
     size: s.ball
       ? [2 * plan.m.radius, 2 * plan.m.radius, 2 * plan.m.radius]
@@ -1202,7 +1199,6 @@ const once = (notes: readonly Note[]) =>
 /** A print whose tiles were built apart, as if it had been built in one go. */
 export function gathered(shares: readonly Built[]): Built {
   const slots: Slot[] = [];
-  const volumes: number[] = [];
   const pieces = shares
     .flatMap((share) => share.pieces.map((p) => ({ p, share })))
     .sort((a, b) => a.p.tile - b.p.tile)
@@ -1210,13 +1206,8 @@ export function gathered(shares: readonly Built[]): Built {
       ...p,
       parts: p.parts.map((part) => ({ ...part, slot: slotIn(slots, share.slots[part.slot]) })),
     }));
-  for (const share of shares)
-    share.slots.forEach((own, i) => {
-      const slot = slotIn(slots, own);
-      volumes[slot] = (volumes[slot] ?? 0) + share.volumes[i];
-    });
   const notes = once(shares.flatMap((share) => share.notes));
-  return { pieces, slots, volumes, notes, size: shares[0].size, cuts: shares[0].cuts };
+  return { pieces, slots, notes, size: shares[0].size, cuts: shares[0].cuts };
 }
 
 /** The place of a filament among those of the print, at the end if it is new. */
@@ -1228,7 +1219,6 @@ function slotIn(slots: Slot[], own: Slot): number {
 function piece(
   name: string,
   bodies: readonly (readonly [number, Manifold])[],
-  volumes: number[],
   own: readonly Slot[],
   /** Those of the whole print, which grow as they are met. */
   slots: Slot[],
@@ -1247,7 +1237,6 @@ function piece(
     .sort((a, b) => a[0] - b[0])
     .map(([n, body]): PartMesh => {
       const slot = slotIn(slots, own[n]);
-      volumes[slot] = (volumes[slot] ?? 0) + body.volume();
       const mesh = body.translate(-low[0], -low[1], -low[2]).getMesh();
       const corners = mesh.vertProperties.length / mesh.numProp;
       const positions = new Float32Array(corners * 3);
@@ -1262,6 +1251,8 @@ function piece(
         slot,
         positions,
         triangles: mesh.triVerts.slice(),
+        volume: body.volume(),
+        surface: body.surfaceArea(),
       };
     });
   return {

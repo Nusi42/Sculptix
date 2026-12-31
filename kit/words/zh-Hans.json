@@ -43,5 +43,10 @@
   "Front": "正面",
   "Top": "顶部",
   "Below": "底部",
-  "1 square = {0}": "1 格 = {0}"
+  "1 square = {0}": "1 格 = {0}",
+  "Filament: price per kg": "耗材：每千克价格",
+  "About {0} g PLA, {1} min to print": "约 {0} g PLA，打印约 {1} 分钟",
+  "About {0} g PLA, {1} h {2} min to print": "约 {0} g PLA，打印约 {1} 小时 {2} 分钟",
+  "filament for {0}": "耗材费用 {0}",
+  "on {0} print beds": "分布在 {0} 个打印床上"
 }

@@ -43,5 +43,10 @@
   "Front": "سامنے",
   "Top": "اوپر",
   "Below": "نیچے",
-  "1 square = {0}": "1 خانہ = {0}"
+  "1 square = {0}": "1 خانہ = {0}",
+  "Filament: price per kg": "فلامنٹ: فی کلو قیمت",
+  "About {0} g PLA, {1} min to print": "تقریباً {0} گرام PLA، پرنٹ میں {1} منٹ",
+  "About {0} g PLA, {1} h {2} min to print": "تقریباً {0} گرام PLA، پرنٹ میں {1} گھنٹے {2} منٹ",
+  "filament for {0}": "فلامنٹ کی لاگت {0}",
+  "on {0} print beds": "{0} پرنٹ بیڈز پر"
 }

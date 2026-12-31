@@ -43,5 +43,10 @@
   "Front": "앞",
   "Top": "위",
   "Below": "아래",
-  "1 square = {0}": "1칸 = {0}"
+  "1 square = {0}": "1칸 = {0}",
+  "Filament: price per kg": "필라멘트: kg당 가격",
+  "About {0} g PLA, {1} min to print": "PLA 약 {0} g, 출력 시간 약 {1}분",
+  "About {0} g PLA, {1} h {2} min to print": "PLA 약 {0} g, 출력 시간 약 {1}시간 {2}분",
+  "filament for {0}": "필라멘트 비용 {0}",
+  "on {0} print beds": "프린트 베드 {0}개에"
 }

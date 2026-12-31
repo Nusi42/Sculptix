@@ -43,5 +43,10 @@
   "Front": "Da davanti",
   "Top": "Dall'alto",
   "Below": "Dal basso",
-  "1 square = {0}": "1 quadretto = {0}"
+  "1 square = {0}": "1 quadretto = {0}",
+  "Filament: price per kg": "Filamento: prezzo al kg",
+  "About {0} g PLA, {1} min to print": "Circa {0} g di PLA, {1} min di stampa",
+  "About {0} g PLA, {1} h {2} min to print": "Circa {0} g di PLA, {1} h {2} min di stampa",
+  "filament for {0}": "filamento per {0}",
+  "on {0} print beds": "su {0} piani di stampa"
 }

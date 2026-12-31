@@ -43,5 +43,10 @@
   "Front": "Ön",
   "Top": "Üst",
   "Below": "Alt",
-  "1 square = {0}": "1 kare = {0}"
+  "1 square = {0}": "1 kare = {0}",
+  "Filament: price per kg": "Filament: kg fiyatı",
+  "About {0} g PLA, {1} min to print": "Yaklaşık {0} g PLA, {1} dk baskı",
+  "About {0} g PLA, {1} h {2} min to print": "Yaklaşık {0} g PLA, {1} sa {2} dk baskı",
+  "filament for {0}": "filament maliyeti: {0}",
+  "on {0} print beds": "{0} baskı tablasında"
 }

@@ -9,7 +9,7 @@ import { design, made, volumeOf, wasm } from "./testing.ts";
 import { loadKernel } from "../kit/print/kernel.ts";
 import { gathered, settled, type Built } from "./build.ts";
 
-/** Every part is closed and stands on the plate, and the volumes are what is told. */
+/** Every part is closed and stands on the plate, and its volume is what is told. */
 function sound(built: Built): number {
   let sum = 0;
   for (const p of built.pieces) {
@@ -17,13 +17,12 @@ function sound(built: Built): number {
     for (const part of p.parts) {
       const v = volumeOf(part);
       assert.ok(v > 0, `${p.name}, ${part.name}: ${v}`);
+      assert.ok(Math.abs(part.volume - v) < v * 0.002 + 0.01, `${part.volume} and ${v}`);
       sum += v * p.count;
       for (let i = 2; i < part.positions.length; i += 3) low = Math.min(low, part.positions[i]);
     }
     assert.ok(Math.abs(low) < 1e-3, p.name);
   }
-  const told = built.volumes.reduce((a, b) => a + b, 0);
-  assert.ok(Math.abs(told - sum) < sum * 0.002, `${told} and ${sum}`);
   return sum;
 }
 const filaments = [...SETS["Red, yellow, blue, white"]];

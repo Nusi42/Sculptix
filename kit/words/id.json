@@ -43,5 +43,10 @@
   "Front": "Depan",
   "Top": "Atas",
   "Below": "Bawah",
-  "1 square = {0}": "1 kotak = {0}"
+  "1 square = {0}": "1 kotak = {0}",
+  "Filament: price per kg": "Filamen: harga per kg",
+  "About {0} g PLA, {1} min to print": "Sekitar {0} g PLA, waktu cetak {1} mnt",
+  "About {0} g PLA, {1} h {2} min to print": "Sekitar {0} g PLA, waktu cetak {1} j {2} mnt",
+  "filament for {0}": "biaya filamen {0}",
+  "on {0} print beds": "di {0} alas cetak"
 }

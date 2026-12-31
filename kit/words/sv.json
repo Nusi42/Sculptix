@@ -43,5 +43,10 @@
   "Front": "Fram",
   "Top": "Ovan",
   "Below": "Under",
-  "1 square = {0}": "1 ruta = {0}"
+  "1 square = {0}": "1 ruta = {0}",
+  "Filament: price per kg": "Filament: pris per kg",
+  "About {0} g PLA, {1} min to print": "Cirka {0} g PLA, {1} min att skriva ut",
+  "About {0} g PLA, {1} h {2} min to print": "Cirka {0} g PLA, {1} h {2} min att skriva ut",
+  "filament for {0}": "filament för {0}",
+  "on {0} print beds": "på {0} byggplattor"
 }

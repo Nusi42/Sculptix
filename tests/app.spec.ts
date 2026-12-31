@@ -227,6 +227,22 @@ test("large prints are split, one file for each plate", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("weight and time are told, and the cost once there is a price", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "print");
+  const taken = page.locator("#facts .taken");
+  await expect(taken).toHaveText(/^About \d+ g PLA, \d+ h \d+ min to print$/);
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.locator("#price").fill("25,5");
+  await page.locator("#price").press("Enter");
+  await expect(taken).toHaveText(/ to print, filament for \d+\.\d\d$/);
+  await page.reload();
+  await go(page, "print");
+  await expect(taken).toContainText("filament for", { timeout: 40_000 });
+  await expect(page.locator("#price")).toHaveValue("25.5");
+  expect(errors).toEqual([]);
+});
+
 test("a small print is split when asked, and its tiles click together", async ({ page }) => {
   const errors = await open(page);
   await go(page, "print");

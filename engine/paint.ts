@@ -12,7 +12,8 @@ import {
 } from "../kit/print/colour.ts";
 import { blended, over } from "./colour.ts";
 import type { Band, Design } from "./design.ts";
-import { colourAlong, isChanging, PER_METRE, usualColour } from "./filaments.ts";
+import { estimate } from "../kit/print/estimate.ts";
+import { colourAlong, isChanging, usualColour } from "./filaments.ts";
 import { evened, withoutSpecks } from "../kit/print/labels.ts";
 import { clamp, grid, mix, type Grid, type Pixels } from "./raster.ts";
 
@@ -405,7 +406,7 @@ export function changingColours(
   const out: Rgb[] = [];
   for (let l = 0; l < count; l++) {
     points -= above[l];
-    const metres = (points * area * (l === 0 ? s.first : s.layer)) / PER_METRE;
+    const metres = estimate(points * area * (l === 0 ? s.first : s.layer), 0).metres;
     out.push(colourAlong(f, used + metres / 2));
     used += metres;
   }

@@ -45,6 +45,7 @@
     ".name",
     ".number",
     ".over",
+    ".price",
     ".row",
     ".rows",
     ".scale",

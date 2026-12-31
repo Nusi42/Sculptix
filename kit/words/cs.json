@@ -43,5 +43,10 @@
   "Front": "Vpředu",
   "Top": "Shora",
   "Below": "Zdola",
-  "1 square = {0}": "1 čtverec = {0}"
+  "1 square = {0}": "1 čtverec = {0}",
+  "Filament: price per kg": "Filament: cena za kg",
+  "About {0} g PLA, {1} min to print": "Asi {0} g PLA, {1} min tisku",
+  "About {0} g PLA, {1} h {2} min to print": "Asi {0} g PLA, {1} h {2} min tisku",
+  "filament for {0}": "cena filamentu: {0}",
+  "on {0} print beds": "na {0} tiskových podložkách"
 }

@@ -34,9 +34,12 @@ import { Effect } from "./effect.ts";
 import { askMap, credits } from "./map.ts";
 import { labelsOf, partOf, OUTSIDE, ROUTE, routeIn, WATER, type Route } from "../engine/map.ts";
 import { Rulers } from "./rulers.ts";
-import { gramsOf, instructions, pieceName } from "./guide.ts";
+import { gramsSaid, instructions, pieceName, takenSaid } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { Desk, Superseded } from "../kit/work/desk.ts";
+import { takenBy } from "../engine/amounts.ts";
+import { priceField, priceOf } from "../kit/ui/filament.ts";
+import { keep, keptJson } from "../kit/work/store.ts";
 import EngineWorker from "./worker.ts?worker&inline";
 import { foldable } from "./fold.ts";
 import { setDirection } from "../kit/ui/lang.ts";
@@ -1072,7 +1075,7 @@ function exportAs(kind: Kind): void {
     if (kind !== "instructions") return savePrint(kind);
     await makePrint();
     if (!print) return;
-    const text = instructions(work().name, design(), print, smallPicture());
+    const text = instructions(work().name, design(), print, smallPicture(), price);
     saveFile({ name: `${work().name}.html`, bytes: new TextEncoder().encode(text) });
   });
 }
@@ -1127,6 +1130,16 @@ function showLegend(): void {
   legend.hidden = items.length === 0;
 }
 
+/** What 1 kg of filament costs belongs to the user, not to a piece of work. */
+const PRICE = "Sculptix.price";
+let price = priceOf(keptJson(PRICE));
+const priceRow = priceField(t, (to) => {
+  price = to;
+  keep(PRICE, JSON.stringify(to));
+  showFacts();
+});
+priceRow.show(price);
+
 const facts = h("div", { id: "facts", role: "status" });
 /** What is to be known about the print; the facts at the top say how much there is. */
 const notes = h("ul", { id: "notes", tabindex: -1, hidden: true });
@@ -1143,6 +1156,7 @@ function showFacts(): void {
   const s = design();
   const pieces = built.pieces.reduce((n, p) => n + p.count, 0);
   const many = cardShown ? 1 : s.copies;
+  const taken = takenBy(built, s, many, layout.plates);
   const toNotes = button(
     icon("warning"),
     () => {
@@ -1163,6 +1177,7 @@ function showFacts(): void {
       h("span", {}, t("Parts: {0}. Plates: {1}.", pieces * many, layout.plates)),
       ...(built.notes.length > 0 ? [toNotes] : []),
     ),
+    h("div", { class: "taken" }, takenSaid(taken, price)),
     h(
       "table",
       {},
@@ -1171,7 +1186,7 @@ function showFacts(): void {
           "tr",
           {},
           h("td", {}, h("i", { class: "dot", style: `background:${slot.colour}` }), slot.name),
-          h("td", {}, t("up to {0} g", Math.max(1, Math.round(gramsOf(built.volumes[i]) * many)))),
+          h("td", {}, gramsSaid(taken.slots[i])),
         ),
       ),
     ),
@@ -1343,7 +1358,7 @@ const head = headTools(
       change: changeLanguage,
     },
     theme: { storedAs: "Sculptix.theme", shown: () => undefined },
-    settings: [printing],
+    settings: [printing, priceRow.element],
     more: [
       button(t("Keyboard shortcuts"), () => {
         keysBox.showModal();
