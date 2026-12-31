@@ -1,8 +1,10 @@
 // Solids as they come off the printer: layers, sheen and soft shadows, on a table or a
-// print bed. While the view moves, one picture is drawn at once. At rest many are averaged,
-// each from a place a little beside and with other light: that smooths the edges and
-// softens the shadows.
+// print bed. While the view moves, one picture is drawn at once, with soft shadows that are
+// guessed from few pictures of them. At rest many are averaged, each from a place a little
+// beside and with other light: that smooths the edges and gives the true shadows. The first
+// is as near to those as it can be, or the shadows would flicker with every move.
 import { FINISHES, type Finish } from "../print/colour.ts";
+import { LINE, type Runs } from "../print/spool.ts";
 import type { Mesh } from "./meshes.ts";
 import { program } from "./program.ts";
 import { multiply, type Matrix } from "./space.ts";
@@ -16,6 +18,13 @@ const ENOUGH = 8;
 const PATIENCE = 2500;
 /** The shadows are pictures of this size. */
 const SHADOW = 1536;
+/** How far the lamp reaches to each side, in radians. */
+const LAMP = 0.08;
+/** For the picture drawn at once: from how many places the sky and the lamp shine, */
+const SKIES = 12;
+const SPREAD = 16;
+/** and how large the pictures of the sky's shadows are. They stay while only the view moves. */
+const SKY = 1024;
 
 const CUT = "uniform vec4 cut;";
 const DEPTH_VERTEX = `in vec3 at; uniform mat4 light, stand; out vec3 place;
@@ -35,20 +44,66 @@ void main() { place = at; normal = up.xyz; gl_Position = view * stand * vec4(at,
 /** A print is cut into at most one tile more than this, each way. */
 const MOST_SEAMS = 32;
 
+/** Two directions across the one the layers grew. The same in `runsIn`. */
+function acrossOf([x, y, z]: Readonly<V3>): [V3, V3] {
+  const [p, q, r] = Math.abs(x) < 0.7 ? [0, z, -y] : [-z, 0, x];
+  const long = Math.hypot(p, q, r);
+  const a: V3 = [p / long, q / long, r / long];
+  return [a, [y * a[2] - z * a[1], z * a[0] - x * a[2], x * a[1] - y * a[0]]];
+}
+/**
+ * For a shader: the colour of a place in a layer. On a wall only the outermost line is seen,
+ * which goes once around the part, from the back on; on what lies flat the lines lie beside
+ * each other, over all that is left of the layer.
+ */
+export const RUNS = `
+uniform sampler2D bands; // the layers side by side, what each takes from the spool upwards
+uniform vec4 around; // the part's middle across the layers, and half its size
+vec3 a_across(vec3 grew) {
+  return normalize(abs(grew.x) < 0.7 ? cross(grew, vec3(1, 0, 0)) : cross(grew, vec3(0, 1, 0)));
+}
+vec3 sampled(int layer, float at) {
+  float y = clamp(at, 0.0, 1.0) * float(textureSize(bands, 0).y - 1);
+  int low = int(floor(y));
+  vec3 one = texelFetch(bands, ivec2(layer, low), 0).rgb;
+  if (y == float(low)) return one;
+  return mix(one, texelFetch(bands, ivec2(layer, low + 1), 0).rgb, y - float(low));
+}
+vec3 painted(vec3 at, vec3 grew, int layer, float side) {
+  ivec2 size = textureSize(bands, 0);
+  int n = clamp(layer, 0, size.x - 1);
+  if (size.y == 1) return sampled(n, 0.0);
+  vec3 a = a_across(grew);
+  vec2 on = vec2(dot(at, a), dot(at, cross(grew, a))) - around.xy;
+  float outer = texelFetch(bands, ivec2(n, 0), 0).a;
+  outer *= outer;
+  float turn = length(on) > 1e-4 ? atan(-on.y, -on.x) / 6.283185 + 0.5 : 0.5;
+  // Crosswise from layer to layer.
+  float beside = (on.x + on.y * float((layer & 1) * 2 - 1)) / max(around.z + around.w, 1e-4) * 0.5 + 0.5;
+  return mix(sampled(n, mix(outer, 1.0, clamp(beside, 0.0, 1.0))), sampled(n, turn * outer), side);
+}`;
+
 /** The finishes in the shader, by their names in capitals. */
 const FINISH = FINISHES.map((name, i) => `#define ${name.toUpperCase()} ${i}`).join("\n");
 
 const FRAGMENT = `${FINISH}
-precision highp float; precision highp sampler2DShadow;
+precision highp float; precision highp sampler2DShadow; precision highp sampler2DArrayShadow;
 #define MOST_SEAMS ${MOST_SEAMS}
+#define SKIES ${SKIES}
+#define SPREAD ${SPREAD}
+#define LINE ${LINE}
 in vec3 place; in vec3 normal; // as the solid has them itself, before it is stood anywhere
 uniform mat4 sunView, skyView, stand;
 uniform vec3 colour, eye, sun, sky, centre, table;
 uniform sampler2DShadow sunMap, skyMap;
-uniform float skyShadow, off, reach, over;
+uniform bool first; // drawn at once: many lights in one picture
+uniform mat4 skyViews[SKIES]; uniform vec3 skyWays[SKIES]; uniform sampler2DArrayShadow skies;
+uniform sampler2D sunDepth; uniform vec2 spread[SPREAD]; // where on the lamp, in radians
+uniform float off, reach, over;
 uniform vec3 grew; // the way the layers grew
 uniform vec3 layers; // where they begin that way, how high the first one is, and the others
-uniform bool banded; uniform sampler2D bands; // a colour for each layer
+uniform bool banded; // the filament changes its colour, see RUNS
+${RUNS}
 uniform int finish; // the place in FINISHES
 uniform vec2 seams[MOST_SEAMS]; uniform ivec2 seamCount;
 uniform bool ground; uniform vec4 bed; uniform float square; // its middle and half its size; none is a table
@@ -61,6 +116,18 @@ out vec4 pixel;
 float lit(sampler2DShadow map, mat4 to, vec3 p, vec3 n, float far) {
   vec4 q = to * vec4(p + n * far, 1);
   return texture(map, q.xyz * 0.5 + 0.5);
+}
+/** How much of the lamp is seen: its shadows are the softer, the farther what throws them is. */
+float lamp(vec3 p, vec3 n) {
+  vec3 at = (sunView * vec4(p + n * off, 1)).xyz * 0.5 + 0.5;
+  float far = 0.0, some = 0.0, all = 0.0;
+  for (int i = 0; i < SPREAD; i++) {
+    float d = at.z - texture(sunDepth, at.xy + spread[i] * 0.25).r;
+    if (d > 0.0) { far += d; some++; }
+  }
+  if (some == 0.0) return 1.0;
+  for (int i = 0; i < SPREAD; i++) all += texture(sunMap, vec3(at.xy + spread[i] * far / some, at.z));
+  return all / float(SPREAD);
 }
 float grain(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z);
@@ -132,14 +199,14 @@ void main() {
     float f = high < layers.y ? high / layers.y : 1.0 + (high - layers.y) / layers.z;
     float w = fwidth(dot(at, grew)) / layers.z, seen = 1.0 - smoothstep(0.45, 1.3, w);
     vec3 paint = colour;
-    if (banded) paint = texelFetch(bands, ivec2(clamp(int(floor(f)), 0, textureSize(bands, 0).x - 1), 0), 0).rgb;
+    if (banded) paint = painted(at, grew, int(floor(f)), side);
     own = pow(mix(paint, glowing, on ? glow : 0.0), vec3(2.2));
     float t = fract(f) * 2.0 - 1.0;
     float strand = floor(f);
     // Strands beside each other on what lies flat, crosswise from layer to layer.
-    vec3 a = normalize(abs(grew.x) < 0.7 ? cross(grew, vec3(1, 0, 0)) : cross(grew, vec3(0, 1, 0)));
+    vec3 a = a_across(grew);
     vec3 across = normalize(a + cross(grew, a) * (mod(strand, 2.0) * 2.0 - 1.0));
-    float g = dot(at, across) / 0.42, wg = fwidth(g);
+    float g = dot(at, across) / LINE, wg = fwidth(g);
     float seenFlat = (1.0 - smoothstep(0.22, 0.75, wg)) * (1.0 - side);
     float tg = fract(g) * 2.0 - 1.0;
     n = normalize(n + way * 0.95 * t * t * t * side * seen + mat3(stand) * across * 0.35 * tg * tg * tg * seenFlat);
@@ -160,13 +227,24 @@ void main() {
       if (i < seamCount.y) own *= mix(0.25, 1.0, smoothstep(0.5, 1.5, off.y));
     }
   }
-  float s = max(dot(n, sun), 0.0) * lit(sunMap, sunView, p, n, off);
-  float open = skyShadow > 0.0 ? max(dot(n, sky), 0.0) * lit(skyMap, skyView, p, n, off * 1.4) * 2.0 : 1.0;
+  float s = max(dot(n, sun), 0.0) * (first ? lamp(p, n) : lit(sunMap, sunView, p, n, off));
   // What lets light through is not as dark in its own shadow.
   s = mix(s, 0.5, 0.5 * clear);
-  open = mix(open, 1.0, 0.7 * clear);
+  float open = 0.0, shade = 0.0;
+  if (first) {
+    for (int i = 0; i < SKIES; i++) {
+      vec3 q = (skyViews[i] * vec4(p + n * off * 1.8, 1)).xyz * 0.5 + 0.5;
+      float one = max(dot(n, skyWays[i]), 0.0) * texture(skies, vec4(q.xy, float(i), q.z)) * 2.0;
+      one = mix(one, 1.0, 0.7 * clear);
+      open += one / float(SKIES);
+      shade += clamp(one + 0.35, 0.0, 1.0) / float(SKIES);
+    }
+  } else {
+    open = mix(max(dot(n, sky), 0.0) * lit(skyMap, skyView, p, n, off * 1.4) * 2.0, 1.0, 0.7 * clear);
+    shade = clamp(open + 0.35, 0.0, 1.0);
+  }
   float dome = 0.5 + 0.5 * n.z * over;
-  vec3 up = mix(vec3(0.60) * dome, vec3(0.80) * open * 0.62 + 0.10 * dome, skyShadow);
+  vec3 up = vec3(0.80) * open * 0.62 + 0.10 * dome;
   vec3 bounce = vec3(0.13, 0.12, 0.11) * (0.6 - 0.4 * n.z * over);
   float facing = max(dot(n, v), 0.0);
   vec3 light = vec3(1.62, 1.56, 1.46) * s + up * vec3(0.95, 1.0, 1.08) + bounce + 0.10 * facing;
@@ -182,7 +260,7 @@ void main() {
   vec3 h = normalize(sun + v);
   float a = rough * rough, d = max(dot(n, h), 0.0); d = d * d * (a * a - 1.0) + 1.0;
   float shine = a * a / (3.1416 * d * d) * 0.25;
-  float shade = mix(1.0, clamp(open + 0.35, 0.0, 1.0), skyShadow * 0.6);
+  shade = mix(1.0, shade, 0.6);
   vec3 all = own * light * bump + mirror * studio(reflect(-v, n), rough) * shade * bump + 0.36 * (0.4 + 0.6 * sheen + 2.0 * silk) * tint * shine * s;
   // So that what lies flat in the light has the colour of its filament.
   all *= 0.62;
@@ -193,6 +271,8 @@ const FULL_VERTEX = `out vec2 uv; uniform float part;
 void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); uv = p * part; gl_Position = vec4(p * 2.0 - 1.0, 0, 1); }`;
 const FULL_FRAGMENT = `precision highp float; in vec2 uv; uniform sampler2D from; out vec4 pixel;
 void main() { pixel = texture(from, uv); }`;
+const CHANGE_FRAGMENT = `precision highp float; in vec2 uv; uniform sampler2D from, before, rest; out vec4 pixel;
+void main() { pixel = clamp(texture(rest, uv) + texture(from, uv) - texture(before, uv), 0.0, 1.0); }`;
 
 /** Which way a plane looks, and how far from 0, 0, 0 it lies that way, in mm. */
 export type Plane = readonly [x: number, y: number, z: number, far: number];
@@ -203,7 +283,7 @@ export interface Body {
   faces: Mesh;
   /** Turns and moves it to where it stands, without another size; undefined leaves it. */
   stand: Matrix | undefined;
-  /** Red, green and blue from 0 to 1, or a colour for each layer, see `bandsOf`. */
+  /** Red, green and blue from 0 to 1, or colours for its layers, see `bandsOf` and `runsOf`. */
   colour: V3 | Bands;
   /** What its surface is like; matt unless it says so. */
   finish?: Finish | undefined;
@@ -221,18 +301,49 @@ export interface Body {
 /** The colours of a print whose filament changes, from the first layer up. */
 export interface Bands {
   picture: WebGLTexture;
+  /** Where the solid's middle is across its layers, and half its size there. */
+  around: readonly [number, number, number, number];
 }
-export function bandsOf(gl: WebGL2RenderingContext, colours: readonly V3[]): Bands {
+/** One colour for each layer. */
+export const bandsOf = (gl: WebGL2RenderingContext, colours: readonly V3[]): Bands => ({
+  picture: layersOf(gl, {
+    layers: colours.length,
+    steps: 1,
+    data: new Uint8Array(colours.flatMap((c) => [...c.map((v) => Math.round(v * 255)), 255])),
+  }),
+  around: [0, 0, 0, 0],
+});
+/** The colours along the filament in each layer of a solid that grew this way. */
+export function runsOf(
+  gl: WebGL2RenderingContext,
+  runs: Runs,
+  positions: Float32Array,
+  grew: Readonly<V3>,
+): Bands {
+  const [a, b] = acrossOf(grew).map((way) => {
+    let [low, high] = [Infinity, -Infinity];
+    for (let i = 0; i < positions.length; i += 3) {
+      const at =
+        (positions[i] ?? 0) * way[0] +
+        (positions[i + 1] ?? 0) * way[1] +
+        (positions[i + 2] ?? 0) * way[2];
+      low = Math.min(low, at);
+      high = Math.max(high, at);
+    }
+    return low > high ? [0, 0] : [(low + high) / 2, (high - low) / 2];
+  }) as [[number, number], [number, number]];
+  return { picture: layersOf(gl, runs), around: [a[0], b[0], a[1], b[1]] };
+}
+function layersOf(gl: WebGL2RenderingContext, { layers, steps, data }: Runs): WebGLTexture {
   const most = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
-  if (colours.length === 0 || colours.length > most)
-    throw new Error(`cannot show ${colours.length} colours one above the other`);
+  if (layers === 0 || layers > most)
+    throw new Error(`cannot show ${layers} colours one above the other`);
   const picture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, picture);
-  const data = new Uint8Array(colours.flatMap((c) => [...c.map((v) => Math.round(v * 255)), 255]));
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, colours.length, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, layers, steps, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-  return { picture };
+  return picture;
 }
 
 /** A print bed: its middle and its size, in mm. */
@@ -276,10 +387,14 @@ interface Targets {
   height: number;
   many: WebGLFramebuffer;
   buffers: WebGLRenderbuffer[];
-  /** The newest picture, the one drawn at once, and the average of the others. */
+  /**
+   * The newest picture, the one drawn at once, the average of the others, and that of the
+   * first few of them. Once all are done, `first` keeps their average.
+   */
   one: Picture;
   first: Picture;
   sum: Picture;
+  early: Picture;
 }
 interface Made {
   program: WebGLProgram;
@@ -326,14 +441,21 @@ export class Studio {
   private readonly gl: WebGL2RenderingContext;
   private readonly made = new Map<string, Made>();
   private readonly maps: Picture[];
+  /** The shadows of the sky for the picture drawn at once, and what they are of. */
+  private readonly skies: { frame: WebGLFramebuffer; picture: WebGLTexture };
+  private under: { of: readonly unknown[]; views: number[]; ways: number[] } | undefined;
+  /** Reads how far the lamp sees, not only whether something is farther. */
+  private readonly depths: WebGLSampler;
   private readonly floor: { array: WebGLVertexArrayObject; buffer: WebGLBuffer };
   private readonly averages: boolean;
   private targets: Targets | undefined;
   /** How many pictures there are of what is shown, and since when, in ms. */
   private done = 0;
   private since = 0;
-  /** Whether the old picture stays until the new one is good. */
+  /** Whether the old picture stays, and only gets what is another in the new one. */
   private quiet = false;
+  /** Whether there is an old picture to keep, of this same view. */
+  private settled = false;
   /** How long one picture takes in ms, and how fine it may be for that while it moves. */
   private cost = 16;
   private share = 1;
@@ -361,6 +483,28 @@ export class Studio {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, picture, 0);
       return { frame, picture };
     });
+    const skies = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, skies);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.DEPTH_COMPONENT16, SKY, SKY, SKIES);
+    for (const [k, v] of [
+      [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+      [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE],
+      [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL],
+    ] as const)
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);
+    this.skies = { frame: gl.createFramebuffer(), picture: skies };
+    this.depths = gl.createSampler();
+    for (const [k, v] of [
+      [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
+      [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_COMPARE_MODE, gl.NONE],
+    ] as const)
+      gl.samplerParameteri(this.depths, k, v);
     const array = gl.createVertexArray();
     const buffer = gl.createBuffer();
     gl.bindVertexArray(array);
@@ -374,7 +518,7 @@ export class Studio {
 
   /** Begins anew. `quiet` is for a small change of what is shown, such as another colour. */
   begin(quiet: boolean): void {
-    this.quiet = quiet && this.averages && this.done > ENOUGH && this.cost < 40;
+    this.quiet = quiet && this.averages && this.settled && this.cost < 40;
     this.done = 0;
   }
 
@@ -399,7 +543,9 @@ export class Studio {
     const { gl } = this;
     const n = this.done++;
     if (n === 0) this.since = performance.now();
-    if (n === 0 && this.quiet) return;
+    if (n === 0 && this.quiet && this.targets?.width === width && this.targets.height === height)
+      return;
+    if (n === 0) this.quiet = this.settled = false;
     const targets = this.targetsFor(width, height);
     const share = n === 0 ? this.share : 1;
     if (n === 0) this.filled = share;
@@ -410,19 +556,29 @@ export class Studio {
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, into.frame);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     if (n > 0) this.copy(targets.one, targets.sum.frame, 1 / n, 1, width, height);
-    const waits = this.quiet && n < ENOUGH;
-    if (!waits) {
-      // The first one makes way for the better ones bit by bit.
-      const good = this.quiet ? 1 : Math.min(1, n / (ENOUGH + 4));
+    const all = n === PICTURES - 1;
+    if (this.quiet) {
+      // Few pictures differ from few with the same lights only in what is another now: that
+      // goes on top of the old average, so the shadows stay as they are.
+      if (n === ENOUGH) this.change(targets, width, height);
+      if (all) this.copy(targets.sum, null, 1, 1, width, height);
+    } else {
+      // The first one makes way for the better ones as slowly as those come to rest; at once
+      // where a slow device would stop on the way.
+      const late = n >= ENOUGH && performance.now() - this.since > PATIENCE;
+      const good = late ? 1 : Math.max(0, n - ENOUGH) / (PICTURES - 1 - ENOUGH);
       if (good < 1) this.copy(targets.first, null, 1, this.filled, width, height);
       if (good > 0) this.copy(targets.sum, null, good, 1, width, height);
+      if (n === ENOUGH) this.copy(targets.sum, targets.early.frame, 1, 1, width, height);
+      if (all) this.copy(targets.sum, targets.first.frame, 1, 1, width, height);
+      this.settled = all;
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindVertexArray(null);
     gl.viewport(0, 0, width, height);
   }
 
-  private with(kind: "main" | "depth" | "full", cut: boolean): Made {
+  private with(kind: "main" | "depth" | "full" | "change", cut: boolean): Made {
     const { gl } = this;
     const name = `${kind}${cut}`;
     let made = this.made.get(name);
@@ -431,6 +587,7 @@ export class Studio {
         main: [VERTEX, FRAGMENT, ["at", "up"]] as const,
         depth: [DEPTH_VERTEX, DEPTH_FRAGMENT, ["at"]] as const,
         full: [FULL_VERTEX, FULL_FRAGMENT, []] as const,
+        change: [FULL_VERTEX, CHANGE_FRAGMENT, []] as const,
       }[kind];
       const head = `#version 300 es\n${cut ? "#define CUT\n" : ""}`;
       const one = program(gl, head + vertex, head + fragment, places);
@@ -456,7 +613,7 @@ export class Studio {
     if (targets) {
       gl.deleteFramebuffer(targets.many);
       for (const buffer of targets.buffers) gl.deleteRenderbuffer(buffer);
-      for (const { frame, picture } of [targets.one, targets.first, targets.sum]) {
+      for (const { frame, picture } of [targets.one, targets.first, targets.sum, targets.early]) {
         gl.deleteFramebuffer(frame);
         gl.deleteTexture(picture);
       }
@@ -499,14 +656,46 @@ export class Studio {
       one: picture(gl.RGBA8),
       first: picture(gl.RGBA8),
       sum: picture(this.averages ? gl.RGBA16F : gl.RGBA8),
+      early: picture(gl.RGBA8),
     };
     return this.targets;
   }
 
-  private shadow(map: Picture | undefined, scene: Scene, light: readonly number[]): void {
+  /** The shadows of the sky from every side, made anew only when what throws them is another. */
+  private sky(scene: Scene, middle: V3, r: number, over: number) {
+    const { gl, skies } = this;
+    const of = [
+      ...[...middle, r, over < 0],
+      ...scene.bodies.flatMap(({ faces, stand, cut }) => [
+        ...[faces.array, faces.count, stand?.join(), cut?.join()],
+      ]),
+    ];
+    if (this.under?.of.length === of.length && this.under.of.every((v, i) => v === of[i]))
+      return this.under;
+    const ways = Array.from({ length: SKIES }, (_, i): V3 => {
+      const [a, z] = [2 * Math.PI * even(i, 2), Math.max(0.05, (i + 0.5) / SKIES)];
+      const flat = Math.sqrt(1 - z * z);
+      return [Math.cos(a) * flat, Math.sin(a) * flat, z * (over < 0 ? -1 : 1)];
+    });
+    const views = ways.map((way, i) => {
+      const view = shining(way, middle, r);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, skies.frame);
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, skies.picture, 0, i);
+      this.shadow(skies.frame, SKY, scene, view);
+      return view;
+    });
+    return (this.under = { of, views: views.flat(), ways: ways.flat() });
+  }
+
+  private shadow(
+    frame: WebGLFramebuffer | null,
+    size: number,
+    scene: Scene,
+    light: readonly number[],
+  ): void {
     const { gl } = this;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, map?.frame ?? null);
-    gl.viewport(0, 0, SHADOW, SHADOW);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.viewport(0, 0, size, size);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.5, 3);
@@ -542,14 +731,16 @@ export class Studio {
     const sinks = Math.min(1, Math.max(0, -tilt / 0.5));
     const over = 1 - 2 * sinks;
     const from = scene.lamp ?? { around: turn - Math.PI / 2 - 0.68, up: 0.86 * over };
-    const lamp = from.around + 0.16 * (even(n, 2) - 0.5);
-    const rise = from.up + 0.16 * (even(n, 3) - 0.5);
+    const first = n === 0;
+    // The first picture has the lamp in its middle, and knows how large it is.
+    const lamp = from.around + (first ? 0 : 2 * LAMP * (even(n, 2) - 0.5));
+    const rise = from.up + (first ? 0 : 2 * LAMP * (even(n, 3) - 0.5));
     const sun: V3 = [
       Math.cos(lamp) * Math.cos(rise),
       Math.sin(lamp) * Math.cos(rise),
       Math.sin(rise),
     ];
-    const [a, z] = [2 * Math.PI * even(n + 1, 5), even(n + 1, 7)];
+    const [a, z] = [2 * Math.PI * even(n, 3), even(n, 2)];
     const flat = Math.sqrt(1 - z * z);
     const sky: V3 = [
       Math.cos(a) * flat,
@@ -557,8 +748,10 @@ export class Studio {
       Math.max(0.05, z) * (over < 0 ? -1 : 1),
     ];
     const [sunView, skyView] = [shining(sun, middle, r), shining(sky, middle, r)];
-    this.shadow(this.maps[0], scene, sunView);
-    if (n > 0) this.shadow(this.maps[1], scene, skyView);
+    const [sunMap, skyMap] = this.maps;
+    this.shadow(sunMap?.frame ?? null, SHADOW, scene, sunView);
+    const under = first ? this.sky(scene, middle, r, over) : undefined;
+    if (!first) this.shadow(skyMap?.frame ?? null, SHADOW, scene, skyView);
 
     // Moved by a part of a pixel.
     const lens = [...scene.lens];
@@ -575,6 +768,11 @@ export class Studio {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, picture);
     });
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.skies.picture);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, sunMap?.picture ?? null);
+    gl.bindSampler(4, this.depths);
     // The same for all, for each program that is needed.
     const ready = new Map<boolean, Made>();
     const main = (cut: boolean): Made => {
@@ -594,7 +792,21 @@ export class Studio {
         ["glowing", scene.glowing],
       ] as const)
         gl.uniform3fv(at(name), value);
-      gl.uniform1f(at("skyShadow"), n === 0 ? 0 : 1);
+      gl.uniform1i(at("first"), first ? 1 : 0);
+      gl.uniform1i(at("skies"), 3);
+      gl.uniform1i(at("sunDepth"), 4);
+      if (under) {
+        gl.uniformMatrix4fv(at("skyViews"), false, under.views);
+        gl.uniform3fv(at("skyWays"), under.ways);
+        const on = (i: number, base: number, wide: number) =>
+          2 * LAMP * wide * (even(i, base) - 0.5);
+        gl.uniform2fv(
+          at("spread"),
+          Array.from({ length: SPREAD }, (_, i) => [
+            ...[on(i + 1, 2, Math.cos(rise)), on(i + 1, 3, 1)],
+          ]).flat(),
+        );
+      }
       // As far as two points of a shadow's picture: no face throws one on itself.
       gl.uniform1f(at("off"), Math.max(0.2, (4 * r) / SHADOW));
       gl.uniform1f(at("reach"), 1.35 * r);
@@ -621,7 +833,8 @@ export class Studio {
     gl.uniform1i(at("banded"), banded ? 1 : 0);
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, banded ? colour.picture : null);
-    if (!banded) gl.uniform3fv(at("colour"), colour);
+    if (banded) gl.uniform4fv(at("around"), colour.around);
+    else gl.uniform3fv(at("colour"), colour);
     gl.uniform1i(at("finish"), FINISHES.indexOf(body.finish ?? "matt"));
     gl.uniform3fv(at("grew"), layers.grew);
     gl.uniform3f(at("layers"), layers.from, layers.first, layers.height);
@@ -670,6 +883,25 @@ export class Studio {
       one([middle[0], middle[1]], 2.1 * r, 2.1 * r);
     }
     gl.disable(gl.BLEND);
+  }
+
+  /** Shows the old average with what has changed since. */
+  private change({ sum, early, first }: Targets, width: number, height: number): void {
+    const { gl } = this;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, width, height);
+    gl.disable(gl.DEPTH_TEST);
+    const { at } = this.with("change", false);
+    gl.uniform1f(at("part"), 1);
+    (["from", "before", "rest"] as const).forEach((name, i) => {
+      gl.uniform1i(at(name), i);
+      gl.activeTexture(gl.TEXTURE0 + i);
+      gl.bindTexture(gl.TEXTURE_2D, [sum, early, first][i]?.picture ?? null);
+    });
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindVertexArray(null);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.DEPTH_TEST);
   }
 
   /** Lays a picture over another, `strong` from 0 to 1; `part` says how much of its width it fills. */

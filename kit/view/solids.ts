@@ -2,6 +2,7 @@
 // the ground they stand on, and what is under the pointer: as they come off the printer, or
 // plainly. Drawn only when something changed.
 import { sharesOf, type Finish } from "../print/colour.ts";
+import type { Runs } from "../print/spool.ts";
 import { h } from "../ui/dom.ts";
 import { gestures, usualDrag, type Place } from "./gestures.ts";
 import { cleared, discard, upload, type Mesh } from "./meshes.ts";
@@ -10,7 +11,7 @@ import { program, survivesLoss, webgl } from "./program.ts";
 import type { Ready } from "./ready.ts";
 import { lens, multiply, onCanvas, type Matrix } from "./space.ts";
 import { Pictures } from "./pictures.ts";
-import { bandsOf, type Bands, type Bed, type Plane, type Scene } from "./studio.ts";
+import { runsOf, RUNS, type Bands, type Bed, type Plane, type Scene } from "./studio.ts";
 
 const VERTEX = `#version 300 es
 uniform mat4 view; uniform float nearer;
@@ -20,8 +21,9 @@ void main() { place = at; gl_Position = view * vec4(at, 1.0); gl_Position.z -= n
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec3 colour; uniform vec3 eye; uniform bool lit; uniform vec4 cut;
-// A colour for each layer: which way they grew, where they begin that way, how high they are.
-uniform bool banded; uniform sampler2D bands; uniform vec3 grew; uniform vec2 layers;
+// Colours for the layers: which way they grew, where they begin that way, how high they are.
+uniform bool banded; uniform vec3 grew; uniform vec2 layers;
+${RUNS}
 // What the pointer is on: how much of the other colour, and the box it is within.
 uniform float glow; uniform vec3 glowing; uniform bool boxed; uniform vec3 middle; uniform mat3 box;
 in vec3 place; out vec4 pixel;
@@ -45,7 +47,7 @@ void main() {
   if (banded) {
     // What faces up belongs to the layer below it.
     int layer = int(floor((dot(place, grew) - layers.x - 0.02 * dot(n, grew)) / layers.y));
-    paint = texelFetch(bands, ivec2(clamp(layer, 0, textureSize(bands, 0).x - 1), 0), 0).rgb;
+    paint = painted(place, grew, layer, smoothstep(0.02, 0.35, 1.0 - abs(dot(n, grew))));
   }
   vec3 own = mix(paint, glowing, on ? glow : 0.0);
   pixel = vec4(own * (0.34 + 0.46 * key + 0.28 * head), 1.0);
@@ -70,10 +72,10 @@ export type Direction = "home" | "front" | "top" | "below";
 /** Made by `readyForView`, best where the solid is, off the page's thread. */
 export interface Shown extends Ready {
   /**
-   * `#rrggbb`, or the name of a colour of the page, such as `--part`; or a list of `#rrggbb`,
-   * one for each layer from the bottom of this solid on, the way it grew.
+   * `#rrggbb`, or the name of a colour of the page, such as `--part`; or the colours of a
+   * filament that changes, in the layers of this solid, see `layerColours`.
    */
-  colour: string | readonly string[];
+  colour: string | Runs;
   /** What its surface is like; matt unless it says so. */
   finish?: Finish;
   /** The way its layers grew; upwards, unless it was printed lying. */
@@ -213,7 +215,7 @@ export class SolidsView {
       ({ positions, triangles, ups, edges, colour, finish, grew = [0, 0, 1] }) => ({
         faces: upload(gl, positions, triangles, ups),
         lines: upload(gl, edges),
-        colour: typeof colour === "string" ? colour : bandsOf(gl, colour.map(sharesOf)),
+        colour: typeof colour === "string" ? colour : runsOf(gl, colour, positions, grew),
         finish,
         grew,
         from: typeof colour === "string" ? 0 : lowestAlong(positions, grew),
@@ -529,6 +531,7 @@ export class SolidsView {
         gl.uniform1i(this.at("banded"), typeof d.colour === "string" ? 0 : 1);
         gl.bindTexture(gl.TEXTURE_2D, typeof d.colour === "string" ? null : d.colour.picture);
         if (typeof d.colour === "string") gl.uniform3fv(this.at("colour"), colour(d.colour));
+        else gl.uniform4fv(this.at("around"), d.colour.around);
         gl.uniform3fv(this.at("grew"), d.grew);
         gl.uniform2f(this.at("layers"), d.from, this.shown?.ground.layer ?? 0.2);
         gl.bindVertexArray(d.faces.array);

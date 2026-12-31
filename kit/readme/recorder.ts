@@ -68,16 +68,28 @@ export class Recorder {
       if (begins !== undefined) await this.page.waitForTimeout(begins);
       await this.page.locator(ready).first().waitFor({ state: "attached", timeout: 60_000 });
     }
-    await this.page.evaluate(
-      () =>
-        new Promise<void>((done) => {
-          requestAnimationFrame(() => {
+    const frames = () =>
+      this.page.evaluate(
+        () =>
+          new Promise<void>((done) => {
             requestAnimationFrame(() => {
-              done();
+              requestAnimationFrame(() => {
+                done();
+              });
             });
-          });
-        }),
+          }),
+      );
+    await frames();
+    // Every shot of a 3D view is as good as it gets, or its shadows would flicker.
+    await this.page.waitForFunction(
+      () =>
+        ![...document.querySelectorAll('canvas[data-drawn="false"]')].some((c) =>
+          c.checkVisibility(),
+        ),
+      undefined,
+      { timeout: 60_000 },
     );
+    await frames();
   }
 
   /** The page as it is now. */

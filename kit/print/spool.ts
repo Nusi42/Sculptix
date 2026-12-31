@@ -1,11 +1,37 @@
 // The colours of what is printed from a filament that changes its colour along the spool:
-// how much of it each layer takes, and which colour comes out there.
-import { colourAlong, hex, type Spool } from "./colour.ts";
+// how much of it each layer takes, and which colours come out there.
+import { colourAlong, type Spool } from "./colour.ts";
 import { changedTo, INFILL } from "./estimate.ts";
 import type { Triangles } from "./stl.ts";
 
 /** What a metre of filament 1.75 mm thick holds, in mm³. */
 const METRE = 1000 * Math.PI * 0.875 ** 2;
+
+/** How wide one printed line is, in mm. */
+export const LINE = 0.42;
+/** So many samples for each colour of the spool, and never more than so many for a layer. */
+const SAMPLES = { each: 4, most: 256 };
+
+/** What a part takes in each layer. */
+export interface Laid {
+  /** In mm³. */
+  all: Float32Array;
+  /** Which share of it is the outermost line, all that is seen of a wall. */
+  outer: Float32Array;
+}
+
+/** The colours along the filament in each layer of a part. */
+export interface Runs {
+  /** How many layers, from the first of the part on. */
+  layers: number;
+  /** How many samples of each, evenly spaced from where the layer begins to where it ends. */
+  steps: number;
+  /**
+   * Red, green, blue and the root of the outermost line's share, 0 to 255 each: the first
+   * samples of all layers, then the second ones.
+   */
+  data: Uint8Array;
+}
 
 export const isChanging = (f: Pick<Spool, "cycle"> | undefined): boolean =>
   (f?.cycle.length ?? 0) > 1;
@@ -20,7 +46,7 @@ export function byLayer(
   { positions: p, triangles: t }: Triangles,
   laid: number,
   { layer, shell, vase }: { layer: number; shell: number; vase: boolean },
-): Float32Array {
+): Laid {
   let top = 0;
   for (let i = 2; i < p.length; i += 3) top = Math.max(top, p[i] ?? 0);
   const area = new Float32Array(Math.max(1, Math.ceil(top / layer - 1e-3)));
@@ -63,28 +89,32 @@ export function byLayer(
         return walls + skin + (all - walls - skin) * INFILL;
       });
   const sum = out.reduce((a, v) => a + v, 0);
-  return out.map((v) => (sum > 0 ? (v / sum) * laid : 0));
+  return {
+    all: out.map((v) => (sum > 0 ? (v / sum) * laid : 0)),
+    outer: out.map((v, n) => (vase || v <= 0 ? 1 : Math.min(1, ((outline[n] ?? 0) * LINE) / v))),
+  };
 }
 
 /**
- * The colour of each layer of each part, from its own first one on; undefined for those of a
+ * The colours in the layers of each part, from its own first one on; undefined for those of a
  * plain filament. `beds` are printed one after the other from the same spool, each a list
- * of the parts on it by their number. `purged` is what goes through the nozzle at each change
- * to a filament, in mm³; 0 for a printer that has one for each.
+ * of the parts on it by their number; in each layer they are printed in that order. `purged`
+ * is what goes through the nozzle at each change to a filament, in mm³; 0 for a printer that
+ * has one for each.
  */
 export function layerColours(
-  parts: readonly { laid: Float32Array; from: number; filament: number }[],
+  parts: readonly { laid: Laid; from: number; filament: number }[],
   beds: readonly (readonly number[])[],
   filaments: readonly Spool[],
   purged: number,
-): (string[] | undefined)[] {
-  const out: (string[] | undefined)[] = parts.map(() => undefined);
+): (Runs | undefined)[] {
+  const out: (Runs | undefined)[] = parts.map(() => undefined);
   const wrong = parts.find((p) => !(p.filament >= 0 && p.filament < 31));
   if (wrong) throw new Error(`cannot follow filament ${wrong.filament}`);
   const changes = beds.map((bed) => {
     const has: number[] = [];
     for (const i of bed)
-      parts[i]?.laid.forEach((v, n) => {
+      parts[i]?.laid.all.forEach((v, n) => {
         has[n] = (has[n] ?? 0) | (v > 0 ? 1 << (parts[i]?.filament ?? 0) : 0);
       });
     return changedTo(has);
@@ -93,20 +123,40 @@ export function layerColours(
     if (!isChanging(filament)) return;
     let used = 0;
     for (const [b, bed] of beds.entries()) {
-      const own = bed.filter((i) => parts[i]?.filament === number);
-      const layers = Math.max(0, ...own.map((i) => parts[i]?.laid.length ?? 0));
-      const colours = Array.from({ length: layers }, (_, n) => {
-        const now = own.reduce((sum, i) => sum + (parts[i]?.laid[n] ?? 0), 0) / METRE;
-        if (changes[b]?.[n]?.includes(number)) used += purged / METRE;
-        used += now;
-        return hex(colourAlong(filament, used - now / 2));
+      const own = bed.flatMap((i) => {
+        const part = parts[i];
+        return part?.filament === number ? [{ i, ...part, starts: [] as number[] }] : [];
       });
-      for (const i of own) {
-        const { laid, from } = parts[i] ?? { laid: [], from: 0 };
-        // Never empty, however thin it is.
-        out[i] = colours.slice(Math.min(from, laid.length - 1), laid.length);
+      const layers = Math.max(0, ...own.map(({ laid }) => laid.all.length));
+      for (let n = 0; n < layers; n++) {
+        if (changes[b]?.[n]?.includes(number)) used += purged / METRE;
+        for (const { laid, starts } of own) {
+          starts.push(used);
+          used += (laid.all[n] ?? 0) / METRE;
+        }
       }
+      for (const { i, laid, from, starts } of own) out[i] = runsOf(filament, laid, from, starts);
     }
   });
   return out;
+}
+
+/** The colours of one part, whose layers begin at these metres of the spool. */
+function runsOf(filament: Spool, { all, outer }: Laid, from: number, starts: number[]): Runs {
+  // Never empty, however thin it is.
+  const first = Math.min(from, all.length - 1);
+  const layers = all.length - first;
+  const longest = all.subarray(first).reduce((most, v) => Math.max(most, v), 0) / METRE;
+  const wanted = Math.ceil((longest / filament.metres) * SAMPLES.each) + 1;
+  const steps = Math.min(SAMPLES.most, Math.max(2, wanted));
+  const data = new Uint8Array(4 * layers * steps);
+  for (let layer = 0; layer < layers; layer++) {
+    const n = first + layer;
+    const share = Math.round(255 * Math.sqrt(outer[n] ?? 1));
+    for (let step = 0; step < steps; step++) {
+      const at = (starts[n] ?? 0) + (((all[n] ?? 0) / METRE) * step) / (steps - 1);
+      data.set([...colourAlong(filament, at).map(Math.round), share], 4 * (step * layers + layer));
+    }
+  }
+  return { layers, steps, data };
 }
