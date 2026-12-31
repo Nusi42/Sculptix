@@ -64,7 +64,7 @@ From one street to the whole world, with the sea level or down to its floor. Con
 laid flat in their true sizes, or become a ball: two halves that print without supports, and a stand. Any
 picture of a whole planet or moon fits around a ball, too.
 
-<img src="docs/media/ball.gif" alt="The map shows the whole world as a ball with its sea floor; it becomes a globe on a stand, is turned around, and its halves are shown on the print plate." width="100%">
+<img src="docs/media/ball.gif" alt="The map shows the whole world as a ball with its sea floor; it becomes a globe on a stand, is turned around, and its halves are shown on the print bed." width="100%">
 
 ### Sculpt
 
@@ -99,10 +99,10 @@ says how much to cut off first.
 
 Up to 3 m wide: Sculptix splits what does not fit, or into as many tiles as you like, away from the
 things that matter in the picture. The tiles hold together with keys or with tabs that click in, both
-hidden in the back, and each has its place written there. Everything is laid out on as few plates as
-possible, or every part on its own; every plate is a file.
+hidden in the back, and each has its place written there. Everything is laid out on as few print beds as
+possible, or every part on its own; every print bed is a file.
 
-<img src="docs/media/plates.gif" alt="The relief is made 480 mm wide, is split into tiles, and the tiles are shown on their print plates." width="100%">
+<img src="docs/media/plates.gif" alt="The relief is made 480 mm wide, is split into tiles, and the tiles are shown on their print beds." width="100%">
 
 ## What it does
 
@@ -125,7 +125,7 @@ possible, or every part on its own; every plate is a file.
 - **Weight, time and cost** of a print, roughly, before you slice it, and how often one nozzle changes the filament
 - **Print beds** with keys, tabs that click in or pins between tiles, copies, and room for the prime tower
 - **Rulers** along the object, and the cuts of a large print drawn on it right away
-- **A look as printed**, with layers, sheen and soft shadows, on the table or on its plates; a button
+- **A look as printed**, with layers, sheen and soft shadows, on the table or on its print beds; a button
   shows it plainly
 - **Before and after** in a corner of the view while you use a setting, so you see what it does to
   your picture
@@ -144,7 +144,8 @@ made by a machine, so corrections are welcome: they are in `app/lang/`.
 **Reset to standard settings**, the button after undo and redo, clears layers, sculpting and settings, but keeps the
 picture, the printer and the filaments. Undo brings it all back.
 
-**Save** keeps your work in a file to go on with later. The page also remembers it by itself.
+**Save** keeps your work in a file to go on with later; what you save from now on opens in every later version,
+too. The page also remembers your work by itself.
 
 ## Getting started
 
