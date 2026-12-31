@@ -1,0 +1,52 @@
+// What a first visit begins with: a hint that leads to the printer, which lies in the menu.
+import { keep, kept } from "../work/store.ts";
+import { button, h } from "./dom.ts";
+import type { Dress } from "./tools.ts";
+
+export interface Welcome {
+  /** Where the browser keeps that it was seen. */
+  storedAs: string;
+  /** False for somebody who has chosen a printer or a bed already. */
+  needed: boolean;
+}
+
+/**
+ * The hint, to lie below the button of the menu, and what takes it away for good. It stands in
+ * nobody's way: the page can be used beside it. Undefined where it has nothing to say.
+ */
+export function welcomeHint(
+  t: Dress["t"],
+  { storedAs, needed }: Welcome,
+  toPrinter: () => void,
+): { element: HTMLElement; done: () => void } | undefined {
+  if (!needed || kept(storedAs) !== null) return undefined;
+  const done = () => {
+    if (!element.isConnected) return;
+    element.remove();
+    keep(storedAs, "seen");
+  };
+  const text = h(
+    "p",
+    { id: "welcome-text" },
+    t("New here? Choose your printer first: everything is laid out for its print bed."),
+  );
+  const element = h(
+    "div",
+    { id: "welcome", role: "group", "aria-labelledby": text.id },
+    text,
+    h(
+      "div",
+      { class: "buttons" },
+      button(
+        t("Choose printer"),
+        () => {
+          done();
+          toPrinter();
+        },
+        { class: "main" },
+      ),
+      button(t("Not now"), done),
+    ),
+  );
+  return { element, done };
+}

@@ -103,5 +103,8 @@
   "At least {0}.": "最小为 {0}。",
   "Unit of length": "长度单位",
   "Millimetres": "毫米",
-  "Inches": "英寸"
+  "Inches": "英寸",
+  "New here? Choose your printer first: everything is laid out for its print bed.": "第一次使用？请先选择打印机：一切都按它的打印床排布。",
+  "Choose printer": "选择打印机",
+  "Not now": "暂不"
 }

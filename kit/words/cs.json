@@ -103,5 +103,8 @@
   "At least {0}.": "Nejméně {0}.",
   "Unit of length": "Jednotka délky",
   "Millimetres": "Milimetry",
-  "Inches": "Palce"
+  "Inches": "Palce",
+  "New here? Choose your printer first: everything is laid out for its print bed.": "Jste tu poprvé? Nejprve vyberte tiskárnu: vše se rozloží podle její tiskové podložky.",
+  "Choose printer": "Vybrat tiskárnu",
+  "Not now": "Teď ne"
 }

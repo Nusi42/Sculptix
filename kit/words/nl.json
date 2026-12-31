@@ -103,5 +103,8 @@
   "At least {0}.": "Minstens {0}.",
   "Unit of length": "Lengte-eenheid",
   "Millimetres": "Millimeter",
-  "Inches": "Inch"
+  "Inches": "Inch",
+  "New here? Choose your printer first: everything is laid out for its print bed.": "Nieuw hier? Kies eerst je printer: alles wordt voor het printbed ervan ingedeeld.",
+  "Choose printer": "Printer kiezen",
+  "Not now": "Niet nu"
 }

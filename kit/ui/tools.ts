@@ -7,6 +7,7 @@ import { keysBox, type Key } from "./keys.ts";
 import { LANGUAGES } from "./lang.ts";
 import { covered, languageEntries, nextTheme, shortcuts, theming, type Theme } from "./page.ts";
 import type { LengthUnit } from "../print/lengths.ts";
+import { welcomeHint, type Welcome } from "./welcome.ts";
 import { PRINTERS } from "../print/printers.ts";
 import type { Direction } from "../view/solids.ts";
 import type { OpenWork } from "../work/open.ts";
@@ -31,6 +32,8 @@ export interface Tools {
   theme: { storedAs: string; shown: () => void };
   /** The program's own settings; the menu stays open while they are changed. */
   settings: readonly Node[];
+  /** The hint of a first visit that leads to the printer; undefined for a program without one. */
+  welcome: Welcome | undefined;
   /** The program's own buttons; they close the menu. */
   more: readonly HTMLButtonElement[];
   about: HTMLDialogElement;
@@ -108,6 +111,7 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
   );
   const isMenuOpen = () => box.hidden === false;
   const openMenu = (open: boolean) => {
+    if (open) hint?.done();
     box.hidden = !open;
     menu.setAttribute("aria-expanded", String(open));
   };
@@ -115,6 +119,11 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
     openMenu(!isMenuOpen());
   });
   menu.setAttribute("aria-controls", box.id);
+  const toPrinter = () => {
+    openMenu(true);
+    box.querySelector<HTMLElement>("#printer")?.focus();
+  };
+  const hint = o.welcome && welcomeHint(t, o.welcome, toPrinter);
   openMenu(false);
   // Before the click arrives, so that a button elsewhere on the page can open the menu.
   document.addEventListener(
@@ -151,6 +160,7 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
     file("open", t("Open"), `${o.open.tip} (Ctrl+O)`, o.open.run),
     file("store", t("Save"), `${o.save.tip} (Ctrl+S)`, o.save.run),
     menu,
+    ...(hint ? [hint.element] : []),
     box,
   );
   const sync = () => {
@@ -158,10 +168,6 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
     redo.disabled = !o.work.canRedo;
   };
   sync();
-  const toPrinter = () => {
-    openMenu(true);
-    box.querySelector<HTMLElement>("#printer")?.focus();
-  };
   return {
     openMenu,
     /** Opens the menu at the printer, where the program has put `printerList`. */

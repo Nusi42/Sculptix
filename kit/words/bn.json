@@ -103,5 +103,8 @@
   "At least {0}.": "সর্বনিম্ন {0}।",
   "Unit of length": "দৈর্ঘ্যের একক",
   "Millimetres": "মিলিমিটার",
-  "Inches": "ইঞ্চি"
+  "Inches": "ইঞ্চি",
+  "New here? Choose your printer first: everything is laid out for its print bed.": "নতুন এসেছেন? আগে আপনার প্রিন্টার বেছে নিন: সবকিছু তার প্রিন্ট বেড অনুযায়ী সাজানো হয়।",
+  "Choose printer": "প্রিন্টার বাছুন",
+  "Not now": "এখন নয়"
 }

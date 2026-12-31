@@ -103,5 +103,8 @@
   "At least {0}.": "Tối thiểu {0}.",
   "Unit of length": "Đơn vị đo chiều dài",
   "Millimetres": "Milimét",
-  "Inches": "Inch"
+  "Inches": "Inch",
+  "New here? Choose your printer first: everything is laid out for its print bed.": "Lần đầu đến đây? Hãy chọn máy in trước: mọi thứ được xếp theo bàn in của nó.",
+  "Choose printer": "Chọn máy in",
+  "Not now": "Để sau"
 }

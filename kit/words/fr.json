@@ -103,5 +103,8 @@
   "At least {0}.": "{0} au minimum.",
   "Unit of length": "Unité de longueur",
   "Millimetres": "Millimètres",
-  "Inches": "Pouces"
+  "Inches": "Pouces",
+  "New here? Choose your printer first: everything is laid out for its print bed.": "Première visite ? Choisissez d'abord votre imprimante : tout est disposé pour son plateau.",
+  "Choose printer": "Choisir l'imprimante",
+  "Not now": "Pas maintenant"
 }

@@ -663,6 +663,12 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
     const put = (next: Design["bands"], tag = "bands") => {
       set({ bands: [...next].sort((x, y) => x.from - y.from) }, tag);
     };
+    /** Between which layers a change can be: it stays between its neighbours. */
+    const room = (i: number): [number, number] => {
+      const all = d().bands;
+      const least = (all[i - 1]?.from ?? 0) + 2;
+      return [least, Math.max(least, all[i + 1]?.from ?? LAST_LAYER)];
+    };
     bands.replaceChildren(
       ...d().bands.map((b, i) => {
         const which = filamentChoice({
@@ -683,11 +689,12 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           text: () => String((d().bands[i]?.from ?? 0) + 1),
           read: readNumber,
           moved: (n) => {
-            if (n < 2) return t("At least {0}.", 2);
-            return n > LAST_LAYER ? t("At most {0}.", LAST_LAYER) : undefined;
+            const [least, most] = room(i);
+            if (n < least) return t("At least {0}.", least);
+            return n > most ? t("At most {0}.", most) : undefined;
           },
           put: (n) => {
-            const v = clamp(Math.round(n), 2, LAST_LAYER) - 1;
+            const v = clamp(Math.round(n), ...room(i)) - 1;
             put(d().bands.map((o, k) => (k === i ? { ...o, from: v } : o)));
           },
         });

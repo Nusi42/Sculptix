@@ -103,5 +103,8 @@
   "At least {0}.": "最小 {0} です。",
   "Unit of length": "長さの単位",
   "Millimetres": "ミリメートル",
-  "Inches": "インチ"
+  "Inches": "インチ",
+  "New here? Choose your printer first: everything is laid out for its print bed.": "初めてですか?まずプリンターを選んでください。すべてそのプリントベッドに合わせて配置されます。",
+  "Choose printer": "プリンターを選ぶ",
+  "Not now": "あとで"
 }

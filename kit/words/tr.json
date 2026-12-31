@@ -103,5 +103,8 @@
   "At least {0}.": "En az {0}.",
   "Unit of length": "Uzunluk birimi",
   "Millimetres": "Milimetre",
-  "Inches": "İnç"
+  "Inches": "İnç",
+  "New here? Choose your printer first: everything is laid out for its print bed.": "İlk kez mi buradasınız? Önce yazıcınızı seçin: her şey onun baskı tablasına göre yerleştirilir.",
+  "Choose printer": "Yazıcı seç",
+  "Not now": "Şimdi değil"
 }

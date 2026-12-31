@@ -103,5 +103,8 @@
   "At least {0}.": "Co najmniej {0}.",
   "Unit of length": "Jednostka długości",
   "Millimetres": "Milimetry",
-  "Inches": "Cale"
+  "Inches": "Cale",
+  "New here? Choose your printer first: everything is laid out for its print bed.": "Pierwszy raz tutaj? Najpierw wybierz drukarkę: wszystko jest rozkładane na jej stole.",
+  "Choose printer": "Wybierz drukarkę",
+  "Not now": "Nie teraz"
 }

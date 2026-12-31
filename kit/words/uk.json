@@ -103,5 +103,8 @@
   "At least {0}.": "Не менше {0}.",
   "Unit of length": "Одиниця довжини",
   "Millimetres": "Міліметри",
-  "Inches": "Дюйми"
+  "Inches": "Дюйми",
+  "New here? Choose your printer first: everything is laid out for its print bed.": "Уперше тут? Спочатку виберіть принтер: усе розкладається під його стіл.",
+  "Choose printer": "Вибрати принтер",
+  "Not now": "Не зараз"
 }

@@ -103,5 +103,8 @@
   "At least {0}.": "Minst {0}.",
   "Unit of length": "Längdenhet",
   "Millimetres": "Millimeter",
-  "Inches": "Tum"
+  "Inches": "Tum",
+  "New here? Choose your printer first: everything is laid out for its print bed.": "Ny här? Välj din skrivare först: allt läggs ut för dess skrivarbädd.",
+  "Choose printer": "Välj skrivare",
+  "Not now": "Inte nu"
 }

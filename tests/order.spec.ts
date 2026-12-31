@@ -2,7 +2,8 @@
 // does everything above, with its values. Else the next click would hit something else.
 import { expect, test } from "@playwright/test";
 import { pathToFileURL } from "node:url";
-import { drawsAll, plainly } from "../kit/testing/graphics.ts";
+import { drawsAll } from "../kit/testing/graphics.ts";
+import { asUsual } from "./visit.ts";
 
 const PAGE = pathToFileURL("dist/site/index.html").href;
 
@@ -190,7 +191,7 @@ interface Order {
 // Without a graphics card the look of a print takes seconds, which most tests need not wait for.
 test.beforeEach(async ({ page }) => {
   drawsAll(page);
-  await plainly(page, "Sculptix.plain");
+  await asUsual(page);
 });
 
 for (const { name, step, first = [], shows } of WAYS)

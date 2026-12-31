@@ -55,9 +55,6 @@ button.square:has(span) {
   align-items: center;
   gap: 6px;
 }
-#more {
-  margin-inline-start: auto;
-}
 .row {
   grid-template-columns: minmax(0, 1fr) 176px;
 }

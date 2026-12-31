@@ -9,6 +9,7 @@ import { PRINTERS } from "../kit/print/printers.ts";
 import { projectFile } from "../engine/project.ts";
 import { unzip } from "../kit/print/zip.ts";
 import { drawsAll, loseGraphics, plainly, seenIn } from "../kit/testing/graphics.ts";
+import { asUsual, visitedBefore } from "./visit.ts";
 import { alike } from "../kit/testing/pictures.ts";
 
 /** The program for the disk, with the AI inside. */
@@ -109,7 +110,7 @@ async function openDrawing(page: Page): Promise<void> {
 // Without a graphics card the look of a print takes seconds, which most tests need not wait for.
 test.beforeEach(async ({ page }) => {
   drawsAll(page);
-  await plainly(page, "Sculptix.plain");
+  await asUsual(page);
 });
 
 test("shows a sample at first and makes a 3MF of it", async ({ page }) => {
@@ -696,6 +697,7 @@ for (const [held, viewport] of [
   test(`a phone held ${held} names the tools and shows what comes next`, async ({ browser }) => {
     const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
     const page = await context.newPage();
+    await visitedBefore(page);
     const errors = await open(page);
     const said = page.locator("#explained");
     const inSight = async (id: string) => {
@@ -738,6 +740,7 @@ test("a finger takes every corner of the crop frame, also a little beside it", a
     ...{ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
   });
   const page = await context.newPage();
+  await visitedBefore(page);
   const errors = await open(page);
   await page.locator('[data-tool="crop"]').click();
   const text = page.locator("#options .unit");
@@ -1000,7 +1003,7 @@ test("the reset is in the header on the narrowest phone, and its message can be 
     colorScheme: "light",
   });
   const page = await context.newPage();
-  await plainly(page, "Sculptix.plain");
+  await asUsual(page);
   await open(page);
   const tops = await page
     .locator("#more > :visible")
@@ -1326,11 +1329,38 @@ test("filament changes by hand say their limits, and which lie above the print",
   await expect(all.nth(1)).toContainText("At least 2.");
   await expect(second).toHaveValue("2");
   await expect(second).toBeFocused();
+  // It cannot jump over the next one.
+  const next = Number(await all.nth(2).getByRole("textbox", { name: "From layer" }).inputValue());
+  await second.fill(String(next + 5));
+  await second.press("Enter");
+  await expect(second).toHaveValue(String(next - 1));
+  await expect(all.nth(1)).toContainText(`At most ${next - 1}.`);
   const last = all.last().getByRole("textbox", { name: "From layer" });
   await last.fill("1500");
   await last.press("Enter");
   await expect(all.last()).toContainText(/The object has about \d+ layers\./);
   expect(errors).toEqual([]);
+});
+
+test("a first visit is led to the printer, once", async ({ browser }) => {
+  const context = await browser.newContext({
+    ...{ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
+  });
+  const page = await context.newPage();
+  await plainly(page, "Sculptix.plain");
+  await open(page);
+  const hint = page.locator("#welcome");
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  // It hangs at the button of the menu.
+  const [box, menu] = await Promise.all([hint.boundingBox(), page.locator("#menu").boundingBox()]);
+  expect(Math.abs((box?.y ?? 0) - (menu?.y ?? 0) - (menu?.height ?? 0))).toBeLessThan(12);
+  await hint.getByRole("button", { name: "Choose printer" }).tap();
+  await expect(hint).toHaveCount(0);
+  await expect(page.locator("#printing select")).toBeFocused();
+  await page.reload();
+  await idle(page);
+  await expect(hint).toHaveCount(0);
+  await context.close();
 });
 
 test("every length is shown and read in inches when somebody asks for them", async ({ page }) => {
@@ -1684,7 +1714,7 @@ for (const [name, viewport, part] of [0, 1, 2, 3, 4, 5].flatMap(
     test.setTimeout(90_000);
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
-    await plainly(page, "Sculptix.plain");
+    await asUsual(page);
     await page.goto(LIGHT);
     const all = await page
       .locator("#language option")
@@ -1754,7 +1784,7 @@ test("on a phone the settings fold away and take the size they are dragged to", 
     ...{ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
   });
   const page = await context.newPage();
-  await plainly(page, "Sculptix.plain");
+  await asUsual(page);
   await open(page);
   const fold = page.locator("#fold");
   const high = async () => (await page.locator("#stage").boundingBox())?.height ?? 0;
@@ -1805,7 +1835,7 @@ for (const part of [0, 1, 2, 3, 4, 5])
     test.setTimeout(100_000);
     const context = await browser.newContext({ hasTouch: true });
     const page = await context.newPage();
-    await plainly(page, "Sculptix.plain");
+    await asUsual(page);
     await page.goto(LIGHT);
     const all = await page
       .locator("#language option")
@@ -1925,7 +1955,7 @@ test("the website opens at once from its copy, however bad the connection is", a
     const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
     const visit = async (query = "") => {
       const page = await context.newPage();
-      await plainly(page, "Sculptix.plain");
+      await asUsual(page);
       await page.goto(at + query, { waitUntil: "commit", timeout: 5000 });
       await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
       const shown = await page.evaluate(() => document.documentElement.dataset.copy);

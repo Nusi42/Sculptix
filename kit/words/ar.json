@@ -103,5 +103,8 @@
   "At least {0}.": "{0} على الأقل.",
   "Unit of length": "وحدة الطول",
   "Millimetres": "مليمتر",
-  "Inches": "بوصة"
+  "Inches": "بوصة",
+  "New here? Choose your printer first: everything is laid out for its print bed.": "أول مرة هنا؟ اختر طابعتك أولًا: كل شيء يُرتَّب على سطح طباعتها.",
+  "Choose printer": "اختيار الطابعة",
+  "Not now": "ليس الآن"
 }

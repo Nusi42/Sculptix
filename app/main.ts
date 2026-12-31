@@ -72,6 +72,7 @@ import {
 import { fileName, openFile, saveFile } from "../kit/ui/files.ts";
 import { pack, readPicture, unpack } from "./platform.ts";
 import {
+  hasPrinter,
   change,
   complete,
   design,
@@ -90,7 +91,7 @@ import {
 import { isWriting, shownKey, Tools } from "./tools.ts";
 import { View, type Look } from "./view.ts";
 import type { Answers, Preview, Print, Request, Source } from "./worker.ts";
-import { chooseUnit, length, sizes, unit } from "./units.ts";
+import { length, sizes, units } from "./units.ts";
 import type { Note } from "../engine/note.ts";
 
 const SOURCE = "https://github.com/Nusi42/Sculptix";
@@ -1317,10 +1318,10 @@ aboutBox(about, {
   close: t("Close"),
 });
 const printing = printerRows();
-const units = lengthChoice(t, {
-  get: unit,
+const unitChoice = lengthChoice(t, {
+  get: units.get,
   put: (to) => {
-    chooseUnit(to);
+    units.put(to);
     showFacts();
     still(() => {
       rows.sync(settings);
@@ -1330,7 +1331,7 @@ const units = lengthChoice(t, {
     view.draw();
   },
 });
-const more = h("div", { class: "bar", id: "more" });
+const more = h("div", { class: "tools", id: "more" });
 const title = h("h1", {}, "Sculptix");
 const nameTab = brand(title, appIcon);
 find("head").append(
@@ -1371,7 +1372,8 @@ const head = headTools(
       change: changeLanguage,
     },
     theme: { storedAs: "Sculptix.theme", shown: () => undefined },
-    settings: [units.element, printing, priceRow.element],
+    welcome: { storedAs: "Sculptix.welcome", needed: !hasPrinter() },
+    settings: [unitChoice.element, printing, priceRow.element],
     more: [],
     keys: [
       tools.infos.map((i) => [shownKey(i.key), i.name] as const),

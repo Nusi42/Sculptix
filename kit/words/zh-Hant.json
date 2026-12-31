@@ -103,5 +103,8 @@
   "At least {0}.": "最小為 {0}。",
   "Unit of length": "長度單位",
   "Millimetres": "公釐",
-  "Inches": "英吋"
+  "Inches": "英吋",
+  "New here? Choose your printer first: everything is laid out for its print bed.": "第一次使用？請先選擇印表機：一切都依它的列印床排列。",
+  "Choose printer": "選擇印表機",
+  "Not now": "暫不"
 }

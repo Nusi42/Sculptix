@@ -1,9 +1,11 @@
 // The picture in the about box: the snail in colours and a frame, as the page's own 3D view shows it.
 import { test } from "@playwright/test";
 import { pathToFileURL } from "node:url";
+import { visitedBefore } from "../visit.ts";
 
 test("about", async ({ page }) => {
   await page.setViewportSize({ width: 1372, height: 747 });
+  await visitedBefore(page);
   await page.goto(pathToFileURL("dist/site/index.html").href);
   await page.locator("[data-step=print]").click();
   await page.locator("#grams tr").waitFor();

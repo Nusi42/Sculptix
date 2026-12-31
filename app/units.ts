@@ -1,19 +1,13 @@
 // Millimetres or inches: which of them the page shows and reads. A design always holds mm.
-import { formatLength, roughLength, roughSize, type LengthUnit } from "../kit/print/lengths.ts";
-import { keep, kept } from "../kit/work/store.ts";
+import { formatLength, roughLength, roughSize } from "../kit/print/lengths.ts";
+import { ownUnit } from "../kit/work/unit.ts";
 
-const STORED = "Sculptix.unit";
-let now: LengthUnit = kept(STORED) === "in" ? "in" : "mm";
-
-export const unit = (): LengthUnit => now;
-export function chooseUnit(to: LengthUnit): void {
-  now = to;
-  keep(STORED, to);
-}
+export const units = ownUnit("Sculptix.unit");
+export const unit = units.get;
 
 /** A length with its unit. */
-export const length = (mm: number): string => roughLength(mm, now);
+export const length = (mm: number): string => roughLength(mm, unit());
 /** The same for what is set in parts of a millimetre. */
-export const exactly = (mm: number): string => `${formatLength(mm, now)} ${now}`;
+export const exactly = (mm: number): string => `${formatLength(mm, unit())} ${unit()}`;
 /** "150 × 112.5 mm" */
-export const sizes = (all: readonly number[]): string => roughSize(all, now);
+export const sizes = (all: readonly number[]): string => roughSize(all, unit());

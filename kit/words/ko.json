@@ -103,5 +103,8 @@
   "At least {0}.": "최소 {0}입니다.",
   "Unit of length": "길이 단위",
   "Millimetres": "밀리미터",
-  "Inches": "인치"
+  "Inches": "인치",
+  "New here? Choose your printer first: everything is laid out for its print bed.": "처음이신가요? 먼저 프린터를 고르세요. 모든 것이 그 출력 베드에 맞춰 배치됩니다.",
+  "Choose printer": "프린터 고르기",
+  "Not now": "나중에"
 }

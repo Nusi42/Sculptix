@@ -32,6 +32,8 @@ const mine = new UserBed({
 });
 /** The print bed that counts now, and the printer of the list if it is still that one's. */
 export const bed = (): OwnBed => mine.now(design());
+/** Whether somebody has chosen a printer or a bed on this device. */
+export const hasPrinter = (): boolean => mine.chosen !== undefined;
 export const choosePrinter = (name: string): void => {
   mine.choose(name, design());
 };
