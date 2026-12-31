@@ -69,6 +69,7 @@
   "Filament changes with one nozzle: about {0}": "تبديلات الخيط بفوهة واحدة: نحو {0}",
   "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "تبديلات الخيط بفوهة واحدة: نحو {0}، بزيادة {1} غ و{2} س",
   "Done. Undo brings your design back.": "تم. استخدم «تراجع» لاستعادة تصميمك.",
+  "Undo brings it back.": "التراجع يعيده.",
   "{0} changed": "المعدَّل: {0}",
   "Ready spools": "بكرات جاهزة",
   "Rainbow": "قوس قزح",

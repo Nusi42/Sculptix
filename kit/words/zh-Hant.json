@@ -69,6 +69,7 @@
   "Filament changes with one nozzle: about {0}": "單噴嘴換料次數：約 {0}",
   "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "單噴嘴換料次數：約 {0}，另需 {1} g 和 {2} 小時",
   "Done. Undo brings your design back.": "已完成。復原即可找回原本的設計。",
+  "Undo brings it back.": "復原即可還原。",
   "{0} changed": "已變更 {0} 項",
   "Ready spools": "現成料盤",
   "Rainbow": "彩虹",

@@ -168,6 +168,8 @@ export interface Host {
   toLayer: (which: "new" | "current") => void;
   /** Goes to where the picture can be cropped, with this tool in hand. */
   toCrop: () => void;
+  /** The settings of the layer at a point of the picture are shown. */
+  chooseLayerAt: (index: number) => void;
   /** The frame is put over the picture or taken away. */
   cropping: (on: boolean) => HTMLElement[];
 }
@@ -216,6 +218,7 @@ export class Tools {
   /** Shown for a moment in place of the selection. */
   private flashed: Uint8Array | undefined;
   private flashing: ReturnType<typeof setTimeout> | undefined;
+  private offered: "picture" | "relief" | "colours" | "none" = "picture";
   private space = false;
   private moving = false;
   private turning = false;
@@ -284,13 +287,30 @@ export class Tools {
       b.setAttribute("aria-pressed", String(one === tool));
       b.tabIndex = one === tool ? 0 : -1;
     }
-    this.hint.textContent = this.hint.title = this.infos.find((i) => i.tool === tool)?.help ?? "";
+    this.showHint();
     this.host.view.canvas.dataset.hand = tool;
     this.host.view.brush = [0, 0, 0];
     this.host.view.draw();
     this.showOptions();
     // So that Enter crops, whatever was pressed before.
     if (tool === "crop") this.takeFocus();
+  }
+
+  /** With several layers, those of the relief are chosen by a click on them, too. */
+  private get choosesLayers(): boolean {
+    return (
+      this.offered === "relief" &&
+      this.tool === "move" &&
+      isOpen() &&
+      design().layers.length > 1 &&
+      this.host.view.mode === "relief"
+    );
+  }
+  /** What the tool in hand is for; also after the layers or the step changed. */
+  showHint(): void {
+    const help = this.infos.find((i) => i.tool === this.tool)?.help ?? "";
+    const click = this.choosesLayers && t("Click a part of the relief to choose its layer.");
+    this.hint.textContent = this.hint.title = [click, help].filter(Boolean).join(" ");
   }
 
   /** The view gets the keys, without a ring around it. */
@@ -302,6 +322,7 @@ export class Tools {
 
   /** Only what is of use in this step of the work. */
   offer(tools: "picture" | "relief" | "colours" | "none"): void {
+    this.offered = tools;
     const has = (tool: Tool) =>
       tool === "move" ||
       (tool === "crop" ? tools === "picture" : selects(tool) || tools === "relief");
@@ -551,7 +572,13 @@ export class Tools {
       closer: (times, at) => {
         view.zoom(1 / times, at?.x, at?.y);
       },
-      click: () => undefined,
+      click: (at) => {
+        if (!this.choosesLayers || this.moving || this.turning) return;
+        const point = view.pick(at.x, at.y);
+        if (!point) return;
+        const { labels, picture } = work();
+        this.host.chooseLayerAt(labels[Math.round(point.y) * picture.width + Math.round(point.x)]);
+      },
       hover: (e) => {
         if (e) {
           this.hover(e);

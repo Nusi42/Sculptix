@@ -151,6 +151,10 @@ const tools = new Tools({
   toast,
   toLayer,
   toCrop,
+  chooseLayerAt: (index) => {
+    chooseLayer(index);
+    actions.selectLayer(index);
+  },
   cropping: (on) => {
     if (!on) crop.stop();
     else if (!crop.active) crop.start(tools.selection);
@@ -557,6 +561,7 @@ stage.append(
   rulers.element,
   tools.sketch,
   crop.layer,
+  crop.grips.element,
   looks,
   h("div", { id: "corner" }, zoomBox, lamp),
 );
@@ -1202,6 +1207,7 @@ function go(to: Step): void {
   look = to === "picture" ? "picture" : to === "colours" ? "print" : "clay";
   showPaint();
   show(to === "object" ? "object" : to === "print" ? "plates" : "relief");
+  tools.showHint();
 }
 
 // ---- The head ------------------------------------------------------------------------------
@@ -1380,6 +1386,7 @@ onChange((another) => {
     }
   }
   lastPicture = w.picture;
+  tools.showHint();
   showFacts();
   still(() => {
     rows.sync(settings);

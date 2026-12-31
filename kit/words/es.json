@@ -69,6 +69,7 @@
   "Filament changes with one nozzle: about {0}": "Cambios de filamento con una boquilla: unos {0}",
   "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "Cambios de filamento con una boquilla: unos {0}, con {1} g y {2} h más",
   "Done. Undo brings your design back.": "Listo. Deshacer recupera tu diseño.",
+  "Undo brings it back.": "Deshacer lo recupera.",
   "{0} changed": "{0} cambios",
   "Ready spools": "Bobinas listas",
   "Rainbow": "Arcoíris",

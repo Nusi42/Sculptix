@@ -1,22 +1,13 @@
 // The frame that says what is kept of the picture, with handles, over the flat picture.
 import { dragged, LEAST, shaped, type Frame, type Handle } from "../engine/crop.ts";
 import { clamp } from "../engine/raster.ts";
-import { h, svg } from "../kit/ui/dom.ts";
+import { handles } from "../kit/ui/chosen.ts";
+import { follow, h, svg } from "../kit/ui/dom.ts";
 import { does } from "./icons.ts";
 import { t } from "./lang.ts";
 import { work } from "./state.ts";
 import type { View } from "./view.ts";
 
-const HANDLES: Handle[] = [
-  [-1, -1],
-  [0, -1],
-  [1, -1],
-  [1, 0],
-  [1, 1],
-  [0, 1],
-  [-1, 1],
-  [-1, 0],
-];
 const RATIOS: readonly (readonly [string, number])[] = [
   ["1 : 1", 1],
   ["5 : 4", 5 / 4],
@@ -41,13 +32,17 @@ export class Crop {
   private readonly dark = svg("path", { class: "dark", "fill-rule": "evenodd" });
   private readonly inside = svg("path", { class: "inside" });
   private readonly thirds = svg("path", { class: "thirds" });
-  private readonly grips = HANDLES.map(([x, y]) =>
-    svg("rect", { class: "grip", width: 12, height: 12, "data-x": x, "data-y": y }),
+  /** Lie over the layer. */
+  readonly grips = handles(
+    (sides, e, handle) => {
+      this.pull(e, handle, sides);
+    },
+    { every: true },
   );
 
   constructor(view: View, apply: () => void, leave: () => void) {
     this.view = view;
-    this.layer.append(this.dark, this.inside, this.thirds, ...this.grips);
+    this.layer.append(this.dark, this.inside, this.thirds);
     this.layer.toggleAttribute("hidden", true);
     this.list.append(
       h("option", { value: "" }, t("Free")),
@@ -68,11 +63,15 @@ export class Crop {
       does("cross", t("Cancel"), leave, {}, "Esc"),
       does("check", t("Crop"), apply, { class: "square main", id: "apply-crop" }, "Enter"),
     ];
-    for (const e of [this.inside, ...this.grips]) this.listen(e);
-    this.layer.addEventListener("wheel", (e) => {
+    this.inside.addEventListener("pointerdown", (e) => {
+      if (e.button === 0) this.pull(e, this.inside);
+    });
+    const wheel = (e: WheelEvent) => {
       e.preventDefault();
       view.zoom(Math.exp(clamp(e.deltaY, -200, 200) * 0.0012), e.clientX, e.clientY);
-    });
+    };
+    this.layer.addEventListener("wheel", wheel);
+    this.grips.element.addEventListener("wheel", wheel);
     this.inside.addEventListener("dblclick", apply);
     // Also while the list of proportions has the focus; a button has its own Enter.
     addEventListener("keydown", (e) => {
@@ -115,6 +114,7 @@ export class Crop {
 
   stop(): void {
     this.layer.toggleAttribute("hidden", true);
+    this.grips.place(undefined, { width: 0, height: 0 });
   }
 
   /** What is kept, in whole points. */
@@ -153,13 +153,12 @@ export class Crop {
         })
         .join(""),
     );
-    HANDLES.forEach(([hx, hy], i) => {
-      const x = hx < 0 ? f.x0 : hx > 0 ? f.x1 : (f.x0 + f.x1) / 2;
-      const y = hy < 0 ? f.y0 : hy > 0 ? f.y1 : (f.y0 + f.y1) / 2;
-      const [px, py] = this.view.placeOf(x - 0.5, y - 0.5);
-      this.grips[i].setAttribute("x", String(px - 6));
-      this.grips[i].setAttribute("y", String(py - 6));
-    });
+    const [left, top] = this.view.placeOf(f.x0 - 0.5, f.y0 - 0.5);
+    const [right, bottom] = this.view.placeOf(f.x1 - 0.5, f.y1 - 0.5);
+    this.grips.place(
+      { x: left, y: top, width: right - left, height: bottom - top },
+      this.layer.getBoundingClientRect(),
+    );
     const { width, height } = this.result;
     this.text.textContent = `${width} × ${height}`;
   }
@@ -174,32 +173,36 @@ export class Crop {
     this.draw();
   }
 
-  private listen(e: SVGElement): void {
-    let last: { x: number; y: number } | undefined;
-    e.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0) return;
-      e.setPointerCapture(event.pointerId);
-      last = this.view.place(event.clientX, event.clientY);
-    });
-    e.addEventListener("pointermove", (event) => {
-      const to = last && this.view.place(event.clientX, event.clientY);
-      if (!last || !to) return;
-      const p = work().picture;
-      const f = this.frame;
-      if (e === this.inside) {
-        const dx = clamp(to.x - last.x, -f.x0, p.width - f.x1);
-        const dy = clamp(to.y - last.y, -f.y0, p.height - f.y1);
-        this.frame = { x0: f.x0 + dx, y0: f.y0 + dy, x1: f.x1 + dx, y1: f.y1 + dy };
-        last = to;
-      } else {
-        const handle = HANDLES[this.grips.indexOf(e as SVGRectElement)];
-        this.frame = dragged(f, handle, { x: to.x + 0.5, y: to.y + 0.5 }, p, this.ratio);
-      }
-      if (this.ratio === undefined) this.from = this.frame;
-      this.draw();
-    });
-    const up = () => (last = undefined);
-    e.addEventListener("pointerup", up);
-    e.addEventListener("pointercancel", up);
+  /** Moves the whole frame, or the sides that a handle pulls, from where they are. */
+  private pull(e: PointerEvent, shape: Element & GlobalEventHandlers, sides?: Handle): void {
+    const from = this.view.place(e.clientX, e.clientY);
+    if (!from) return;
+    const [f, before] = [this.frame, this.from];
+    const p = work().picture;
+    follow(
+      shape,
+      e,
+      (now) => {
+        const to = this.view.place(now.clientX, now.clientY);
+        if (!to) return;
+        const [dx, dy] = [to.x - from.x, to.y - from.y];
+        if (sides) {
+          // A handle may be taken beside the edge it pulls, which does not jump then.
+          const at = (side: number, low: number, high: number) => (side < 0 ? low : high);
+          const edge = { x: at(sides[0], f.x0, f.x1) + dx, y: at(sides[1], f.y0, f.y1) + dy };
+          this.frame = dragged(f, sides, edge, p, this.ratio);
+        } else {
+          const [x, y] = [clamp(dx, -f.x0, p.width - f.x1), clamp(dy, -f.y0, p.height - f.y1)];
+          this.frame = { x0: f.x0 + x, y0: f.y0 + y, x1: f.x1 + x, y1: f.y1 + y };
+        }
+        if (this.ratio === undefined) this.from = this.frame;
+        this.draw();
+      },
+      (letGo) => {
+        if (letGo) return;
+        [this.frame, this.from] = [f, before];
+        this.draw();
+      },
+    );
   }
 }

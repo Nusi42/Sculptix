@@ -67,9 +67,9 @@ test("select", async ({ page }) => {
   const r = await open(page);
   await r.start(500);
   await r.click(tool(page, "crop"), 400);
-  const corner = await page.locator("#crop [data-x='1'][data-y='1']").boundingBox();
+  const corner = await page.locator(".handles [data-sides='1,1']").boundingBox();
   if (!corner) throw new Error("no handle");
-  const from = { x: corner.x + 6, y: corner.y + 6 };
+  const from = { x: corner.x + corner.width / 2, y: corner.y + corner.height / 2 };
   await r.drag(from, { x: from.x - 75, y: from.y - 85 }, 9, 500);
   await r.click(page.locator("#apply-crop"), 800);
   await r.click(tool(page, "box"), 300);

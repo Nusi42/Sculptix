@@ -69,6 +69,7 @@
   "Filament changes with one nozzle: about {0}": "Výměny filamentu s jednou tryskou: asi {0}",
   "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "Výměny filamentu s jednou tryskou: asi {0}, navíc {1} g a {2} h",
   "Done. Undo brings your design back.": "Hotovo. Tlačítko Zpět vrátí váš návrh.",
+  "Undo brings it back.": "Zpět to vrátí.",
   "{0} changed": "Změněno: {0}",
   "Ready spools": "Hotové cívky",
   "Rainbow": "Duha",

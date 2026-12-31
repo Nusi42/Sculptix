@@ -114,7 +114,7 @@ possible, or every part on its own; every print bed is a file.
   - your own route from a GPX file, which is read on your device
   - continents and the world in their true sizes (Equal Earth), as a rectangle, or as a globe
 - **Height steps** for any relief, as if glued from sheets
-- **Selections**: rectangle, oval, lasso, by a click with the AI, by colour, by depth, or painted; up to 24 layers, also split by depth in one step
+- **Selections**: rectangle, oval, lasso, by a click with the AI, by colour, by depth, or painted; up to 24 layers, chosen in the list or by a click on the relief, also split by depth in one step
 - **Brushes** for raising, lowering, smoothing, flattening, sharpening and restoring, that can keep to the
   selection or work on both sides alike, and 40 steps of undo
 - **Colours** in the five ways above, with up to 16 filaments, matt, slightly glossy, silk or translucent, as hex, RGB or CMYK, and a preview of what comes out

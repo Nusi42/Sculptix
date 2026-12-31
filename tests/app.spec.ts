@@ -576,7 +576,7 @@ test("every handle of the crop frame can be taken", async ({ page }) => {
     [-1, 0],
   ]) {
     const before = (await text.textContent()) ?? "";
-    const box = await page.locator(`#crop [data-x="${x}"][data-y="${y}"]`).boundingBox();
+    const box = await page.locator(`.handles [data-sides="${x},${y}"]`).boundingBox();
     if (!box) throw new Error("no handle");
     const [px, py] = [box.x + box.width / 2, box.y + box.height / 2];
     await page.mouse.move(px, py);
@@ -591,6 +591,106 @@ test("every handle of the crop frame can be taken", async ({ page }) => {
   const p = await project(page);
   expect([p.width, p.height]).toEqual([width, height]);
   expect(errors).toEqual([]);
+});
+
+test("a click on the relief chooses the layer that lies there", async ({ page }) => {
+  const errors = await open(page);
+  const hint = page.locator("#hint");
+  await go(page, "relief");
+  // With a single layer there is nothing to choose.
+  await expect(hint).not.toContainText("choose its layer");
+  await page.locator('[data-tool="box"]').click();
+  await drag(page, [0.3, 0.35], [0.5, 0.65]);
+  await page.locator("#to-layer").click();
+  await idle(page);
+  const names = page.locator(".layer .name");
+  await expect(names).toHaveCount(2);
+  const chosen = async (index: number) => {
+    await expect(names.nth(index)).toHaveAttribute("aria-pressed", "true");
+    await expect(names.nth(1 - index)).toHaveAttribute("aria-pressed", "false");
+  };
+  const { design } = await project(page);
+  await page.locator('[data-tool="move"]').click();
+  await expect(hint).toContainText("choose its layer");
+  await chosen(1);
+  await page.mouse.click(...(await place(page, 0.65, 0.5)));
+  await chosen(0);
+  await page.mouse.click(...(await place(page, 0.4, 0.5)));
+  await chosen(1);
+  // Turning the relief or moving it is no click, nor is one beside it.
+  await drag(page, [0.65, 0.5], [0.7, 0.5]);
+  await page.mouse.click(...(await place(page, 0.01, 0.98)));
+  await chosen(1);
+  // Other tools and steps keep their own clicks.
+  await page.locator('[data-tool="box"]').click();
+  await page.mouse.click(...(await place(page, 0.65, 0.5)));
+  await chosen(1);
+  await go(page, "colours");
+  await expect(hint).not.toContainText("choose its layer");
+  await page.mouse.click(...(await place(page, 0.65, 0.5)));
+  await go(page, "relief");
+  await chosen(1);
+  // Nothing of the work was changed by it.
+  expect((await project(page)).design).toEqual(design);
+  expect(errors).toEqual([]);
+});
+
+test("a finger takes every corner of the crop frame, also a little beside it", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    ...{ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
+  });
+  const page = await context.newPage();
+  const errors = await open(page);
+  await page.locator('[data-tool="crop"]').click();
+  const text = page.locator("#options .unit");
+  const size = async () => ((await text.textContent()) ?? "").split(" × ").map(Number);
+  const view = await page.locator("#crop").boundingBox();
+  if (!view) throw new Error("no view");
+  for (const [x, y] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]) {
+    const before = await size();
+    const box = await page.locator(`.handles [data-sides="${x},${y}"]`).boundingBox();
+    if (!box) throw new Error("no handle");
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    expect(box.x).toBeGreaterThanOrEqual(view.x - 1);
+    expect(box.x + box.width).toBeLessThanOrEqual(view.x + view.width + 1);
+    // From 16 px inside of its middle, where the frame itself would be moved otherwise.
+    const [px, py] = [box.x + box.width / 2 - x * 16, box.y + box.height / 2 - y * 16];
+    await page.mouse.move(px, py);
+    await page.mouse.down();
+    await page.mouse.move(px - x * 2, py - y * 2);
+    const near = await size();
+    // The frame does not jump to the finger.
+    expect(before[0] - near[0]).toBeLessThan(12);
+    await page.mouse.move(px - x * 30, py - y * 20, { steps: 3 });
+    await page.mouse.up();
+    const after = await size();
+    expect(after[0]).toBeLessThan(before[0]);
+    expect(after[1]).toBeLessThan(before[1]);
+  }
+  await page.screenshot({ path: test.info().outputPath("crop.png") });
+  // Escape takes back what is being pulled, and leaves the frame.
+  const last = await text.textContent();
+  const box = await page.locator('.handles [data-sides="1,1"]').boundingBox();
+  if (!box) throw new Error("no handle");
+  await page.mouse.move(box.x + 22, box.y + 22);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 20, box.y - 20);
+  await expect(text).not.toHaveText(last ?? "");
+  await page.keyboard.press("Escape");
+  await expect(text).toHaveText(last ?? "");
+  await page.mouse.up();
+  await expect(page.locator('.handles [data-sides="1,1"]')).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator('.handles [data-sides="1,1"]')).toBeHidden();
+  expect(errors).toEqual([]);
+  await context.close();
 });
 
 test("areas are selected by dragging, added, cut and moved as in other programs", async ({

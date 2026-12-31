@@ -69,6 +69,7 @@
   "Filament changes with one nozzle: about {0}": "ノズル1つでのフィラメント交換：約{0}回",
   "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "ノズル1つでのフィラメント交換：約{0}回、さらに{1} gと{2}時間",
   "Done. Undo brings your design back.": "完了しました。「元に戻す」で元のデザインに戻せます。",
+  "Undo brings it back.": "「元に戻す」で戻ります。",
   "{0} changed": "変更：{0}件",
   "Ready spools": "用意されたスプール",
   "Rainbow": "虹",

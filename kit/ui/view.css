@@ -46,6 +46,37 @@
   border-color: var(--accent);
   color: var(--accent);
 }
+/* Around what is chosen, see chosen.ts. */
+.handles > span {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  translate: -50% -50%;
+  touch-action: none;
+}
+.handles > span::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 2px solid var(--accent);
+  border-radius: 3px;
+  background: var(--panel);
+  /* Over a picture of the accent's own colour the rim alone would be lost. */
+  box-shadow: 0 0 0 1px var(--panel);
+}
+.handles.by-finger > span {
+  width: 44px;
+  height: 44px;
+}
+.handles.by-finger > span::before {
+  inset: 11px;
+  border-width: 3px;
+  border-radius: 50%;
+}
+.handles[hidden],
+.handles > span[hidden] {
+  display: none;
+}
 /* In a narrow view the other corner has switches of the program's own. */
 @container model (max-width: 560px) {
   .looks {

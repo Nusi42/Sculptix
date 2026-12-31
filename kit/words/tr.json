@@ -69,6 +69,7 @@
   "Filament changes with one nozzle: about {0}": "Tek nozulla filament değişimi: yaklaşık {0}",
   "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "Tek nozulla filament değişimi: yaklaşık {0}, {1} g ve {2} sa fazlası",
   "Done. Undo brings your design back.": "Tamam. Geri al, tasarımınızı geri getirir.",
+  "Undo brings it back.": "Geri al bunu geri getirir.",
   "{0} changed": "Değişen: {0}",
   "Ready spools": "Hazır makaralar",
   "Rainbow": "Gökkuşağı",

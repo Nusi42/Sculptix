@@ -496,28 +496,6 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   fill: none;
   stroke: rgb(255 255 255 / 45%);
 }
-#crop .grip {
-  fill: #ffffff;
-  stroke: #14161a;
-  /* The rim around a handle takes the pointer, too. */
-  stroke-width: 1;
-  pointer-events: all;
-  touch-action: none;
-}
-#crop [data-x="0"] {
-  cursor: ns-resize;
-}
-#crop [data-y="0"] {
-  cursor: ew-resize;
-}
-#crop [data-x="-1"][data-y="-1"],
-#crop [data-x="1"][data-y="1"] {
-  cursor: nwse-resize;
-}
-#crop [data-x="1"][data-y="-1"],
-#crop [data-x="-1"][data-y="1"] {
-  cursor: nesw-resize;
-}
 #lamp {
   position: relative;
   width: 64px;
