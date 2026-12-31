@@ -1,7 +1,7 @@
 // The list of the user's filaments, each with its colour and a name: the same in every
 // program, and the choice of one of them by its colour. It holds no filaments: the app hands
 // in what there is and hears what is wanted.
-import { FINISHES, type Finish, type Spool } from "../print/colour.ts";
+import { addedColour, FINISHES, type Finish, type Spool } from "../print/colour.ts";
 import { colourField, number } from "./controls.ts";
 import { button, h } from "./dom.ts";
 import type { Say } from "./filament.ts";
@@ -16,7 +16,13 @@ export interface FilamentList {
   /** What there is now. One without a name is called by its number. */
   all: () => readonly { name: string; colour: string }[];
   change: (i: number, to: { name?: string; colour?: string }) => void;
-  add: () => void;
+  /** Puts one with this colour behind the others. */
+  added: (colour: string) => void;
+  /**
+   * What things are shown in while there is no filament, which the first one gets then.
+   * Undefined where there always is one.
+   */
+  bare: string | undefined;
   /** What refers to the later ones by number has to move, see `afterRemoval`. */
   remove: (i: number) => void;
   least: number;
@@ -65,7 +71,8 @@ export function filamentList(o: FilamentList) {
   const add = button(
     t("Add a filament"),
     () => {
-      o.add();
+      const among = o.all().map((f) => f.colour);
+      o.added(among.length === 0 && o.bare !== undefined ? o.bare : addedColour(among));
       sync();
       list.querySelector<HTMLInputElement>("li:last-child .filament-name")?.focus();
     },

@@ -181,3 +181,25 @@ export function paletteOf(points: readonly Rgb[], count: number): string[] {
   });
   return [...new Set(colours)];
 }
+
+/** Filaments many people have, those that go with most others first. */
+const COMMON_ONES = [
+  ...["#ffffff", "#1a1a1a", "#1f7fd1", "#d22630", "#2e9e4f", "#fdd017"],
+  ...["#8a8f98", "#f07818", "#7a3fa0", "#e58fb0", "#7a4a2b", "#4fb7b3"],
+];
+/** Colours closer than this in Oklab are easily taken for each other; the square of it. */
+const ALIKE = 0.12 ** 2;
+
+/**
+ * The colour a filament has when it is added to these: the first common one that none of them
+ * is like, so that a change can be seen; if there is none, the one least like them.
+ */
+export function addedColour(among: readonly string[]): string {
+  const there = among.map((c) => oklab(rgbOf(c)));
+  const apart = COMMON_ONES.map((colour) => ({
+    colour,
+    far: Math.min(...there.map((c) => squared(c, oklab(rgbOf(colour))))),
+  }));
+  const free = apart.find(({ far }) => far > ALIKE);
+  return (free ?? apart.reduce((a, b) => (b.far > a.far ? b : a))).colour;
+}

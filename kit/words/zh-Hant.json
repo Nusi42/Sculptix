@@ -90,5 +90,6 @@
   "This file needs a newer version of this program.": "此檔案需要本程式的更新版本。",
   "Not known to this version, so left out or changed: {0}": "此版本無法辨識以下設定，已略去或變更：{0}",
   "A print bed for each filament": "每種線材單獨一個列印板",
-  "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "適用於不能自動更換線材的印表機。由多種線材組成的單一零件仍然需要更換。"
+  "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "適用於不能自動更換線材的印表機。由多種線材組成的單一零件仍然需要更換。",
+  "The name of the files that Save and Export write.": "儲存和匯出所寫檔案的名稱。"
 }

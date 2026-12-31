@@ -253,7 +253,8 @@ test("a filament without a name goes by its number, and what is open stays so", 
   const { filaments } = (await project(page)).design;
   expect(filaments.map((f) => f.name)).toEqual(["White", "Yellow", "Blue", ""]);
   expect(filaments.map((f) => f.finish)).toEqual(["matt", "matt", "matt", "silk"]);
-  expect(filaments[3].cycle).toEqual(["#8a8f98", "#00ff00"]);
+  // It began with a common colour that none of the others was like.
+  expect(filaments[3].cycle).toEqual(["#1a1a1a", "#00ff00"]);
   expect(errors).toEqual([]);
 });
 

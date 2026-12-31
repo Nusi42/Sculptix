@@ -580,7 +580,6 @@ const area = exportArea<Kind>(find("status"), {
       change({ name }, "name");
     },
     usual: () => t("Relief"),
-    tip: t("File name"),
   },
   act,
   run: exportAs,

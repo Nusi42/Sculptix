@@ -20,8 +20,8 @@ export interface Exporting<F extends string> {
   formats: readonly { value: F; label: string; tip?: string }[];
   /** The chosen format is kept under this name. */
   storedAs: string;
-  /** `usual` is what the files are called when the user gives no name. */
-  name: { get: () => string; put: (name: string) => void; usual: () => string; tip: string };
+  /** For all files the program writes. `usual` is what they are called when the user gives no name. */
+  name: { get: () => string; put: (name: string) => void; usual: () => string };
   /** Runs what a button asks for, and says what went wrong. */
   act: (work: () => Promise<void>) => void;
   run: (format: F) => Promise<void>;
@@ -41,7 +41,7 @@ export function exportArea<F extends string>(footer: HTMLElement, o: Exporting<F
     autocomplete: "off",
     spellcheck: "false",
     "aria-label": t("File name"),
-    title: name.tip,
+    title: t("The name of the files that Save and Export write."),
   });
   field.addEventListener("input", () => {
     name.put(field.value);

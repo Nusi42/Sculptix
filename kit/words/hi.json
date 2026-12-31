@@ -90,5 +90,6 @@
   "This file needs a newer version of this program.": "इस फ़ाइल के लिए इस प्रोग्राम का नया वर्शन चाहिए।",
   "Not known to this version, so left out or changed: {0}": "इस वर्शन को पता नहीं, इसलिए छोड़ा या बदला गया: {0}",
   "A print bed for each filament": "हर फ़िलामेंट के लिए अलग प्रिंट बेड",
-  "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "उन प्रिंटरों के लिए जो फ़िलामेंट ख़ुद नहीं बदलते। कई फ़िलामेंट से बने एक हिस्से को फिर भी बदलाव चाहिए।"
+  "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "उन प्रिंटरों के लिए जो फ़िलामेंट ख़ुद नहीं बदलते। कई फ़िलामेंट से बने एक हिस्से को फिर भी बदलाव चाहिए।",
+  "The name of the files that Save and Export write.": "सहेजने और एक्सपोर्ट से बनी फ़ाइलों का नाम।"
 }

@@ -494,9 +494,11 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       const { colour } = to;
       setFilament(i, colour === undefined ? to : { colour, distance: guessedDistance(colour) });
     },
-    add: () => {
-      set({ filaments: [...d().filaments, plain("", "#8a8f98")] });
+    added: (colour) => {
+      set({ filaments: [...d().filaments, plain("", colour)] });
     },
+    // One always stays.
+    bare: undefined,
     remove: removeFilament,
     least: 1,
     most: MOST_FILAMENTS,

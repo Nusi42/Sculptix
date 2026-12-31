@@ -90,5 +90,6 @@
   "This file needs a newer version of this program.": "Ten plik wymaga nowszej wersji programu.",
   "Not known to this version, so left out or changed: {0}": "Nieznane w tej wersji, więc pominięte lub zmienione: {0}",
   "A print bed for each filament": "Osobny stół dla każdego filamentu",
-  "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "Dla drukarek, które same nie zmieniają filamentu. Część z kilku filamentów i tak wymaga zmiany."
+  "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "Dla drukarek, które same nie zmieniają filamentu. Część z kilku filamentów i tak wymaga zmiany.",
+  "The name of the files that Save and Export write.": "Nazwa plików, które tworzą Zapisz i Eksportuj."
 }

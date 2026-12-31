@@ -15,19 +15,43 @@ const common = (t: (text: string) => string): Key[] => [
   ["Ctrl+Y", t("Redo")],
 ];
 
+/** Keys that do the same share one line, where it is said first. */
+export function sharedLines(tables: readonly (readonly Key[])[]) {
+  const lines = new Map<string, string[]>();
+  return tables.map((rows) =>
+    rows.flatMap(([key, does]) => {
+      const there = lines.get(does);
+      if (there) {
+        if (!there.includes(key)) there.push(key);
+        return [];
+      }
+      const keys = [key];
+      lines.set(does, keys);
+      return [{ keys, does }];
+    }),
+  );
+}
+
 /** `own` are the program's, in one or more columns, their names in the page's language. */
 export function keysBox(t: (text: string) => string, own: readonly (readonly Key[])[]) {
-  const table = (rows: readonly Key[]) =>
+  const table = (rows: ReturnType<typeof sharedLines>[number]) =>
     h(
       "table",
       {},
-      ...rows.map(([key, does]) => h("tr", {}, h("td", {}, h("kbd", {}, key)), h("td", {}, does))),
+      ...rows.map(({ keys, does }) =>
+        h(
+          "tr",
+          {},
+          h("td", {}, ...keys.flatMap((key, i) => [...(i > 0 ? [" "] : []), h("kbd", {}, key)])),
+          h("td", {}, does),
+        ),
+      ),
     );
   const box = h(
     "dialog",
     { id: "keys", "aria-labelledby": "keys-title" },
     h("h2", { id: "keys-title" }, t("Keyboard shortcuts")),
-    h("div", { class: "columns" }, ...own.map(table), table(common(t))),
+    h("div", { class: "columns" }, ...sharedLines([...own, common(t)]).map(table)),
     button(
       t("Close"),
       () => {

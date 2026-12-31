@@ -90,5 +90,6 @@
   "This file needs a newer version of this program.": "이 파일을 열려면 이 프로그램의 더 새로운 버전이 필요합니다.",
   "Not known to this version, so left out or changed: {0}": "이 버전에 없어서 빠지거나 바뀐 항목: {0}",
   "A print bed for each filament": "필라멘트마다 베드 하나",
-  "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "필라멘트를 스스로 바꾸지 않는 프린터용입니다. 여러 필라멘트로 된 부품은 여전히 교체가 필요합니다."
+  "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "필라멘트를 스스로 바꾸지 않는 프린터용입니다. 여러 필라멘트로 된 부품은 여전히 교체가 필요합니다.",
+  "The name of the files that Save and Export write.": "저장과 내보내기로 만드는 파일의 이름입니다."
 }
