@@ -1,5 +1,6 @@
 // The 3D view: the relief as it is worked on, and the pieces as they are printed. WebGL 2.
 import type { Cuts } from "../engine/cuts.ts";
+import type { Direction } from "../kit/view/solids.ts";
 import { cleared, discard, upload, type Mesh } from "../kit/view/meshes.ts";
 import { program, survivesLoss, webgl } from "../kit/view/program.ts";
 import { lens, multiply, onCanvas } from "../kit/view/space.ts";
@@ -741,15 +742,17 @@ export class View {
     this.draw();
   }
 
-  /** Straight from the front or from above, a little from the side, or from below. */
-  aim(from: "front" | "side" | "behind"): void {
+  aim(from: Direction): void {
     const relief = this.mode === "relief";
-    const c = this.cam;
-    const side = relief ? { turn: -0.5, tilt: 0.38 } : START;
-    const front = relief ? { turn: 0, tilt: 0 } : { turn: 0, tilt: Math.PI / 2 };
-    const behind = { turn: 0, tilt: -Math.PI / 2 };
-    const to = from === "front" ? front : from === "behind" && !relief ? behind : side;
-    Object.assign(c, to, { away: 1, x: 0, y: 0 });
+    // A relief hangs on the wall, and there is nothing to see from above or from below.
+    if (relief && (from === "top" || from === "below")) return;
+    const looks: Record<Direction, { turn: number; tilt: number }> = {
+      home: relief ? { turn: -0.5, tilt: 0.38 } : START,
+      front: { turn: 0, tilt: 0 },
+      top: { turn: 0, tilt: Math.PI / 2 },
+      below: { turn: 0, tilt: -Math.PI / 2 },
+    };
+    Object.assign(this.cam, looks[from], { away: 1, x: 0, y: 0 });
     this.draw();
   }
 }

@@ -31,5 +31,15 @@
   "This file is no picture the browser can read.": "Tento soubor prohlížeč neumí přečíst jako obrázek.",
   "This file holds no design of this program.": "Tento soubor neobsahuje návrh z tohoto programu.",
   "The browser cannot keep your work for the next visit. Use “Save”.": "Prohlížeč neumí uchovat vaši práci do příští návštěvy. Použijte „Uložit“.",
-  "The browser cannot keep your work. Save it as a file, then choose the language again.": "Prohlížeč nemůže vaši práci uchovat. Uložte ji jako soubor a pak znovu zvolte jazyk."
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "Prohlížeč nemůže vaši práci uchovat. Uložte ji jako soubor a pak znovu zvolte jazyk.",
+  "Look from": "Pohled",
+  "Look from: corner": "Pohled: z rohu",
+  "Look from: front": "Pohled: zepředu",
+  "Look from: top": "Pohled: shora",
+  "Look from: below": "Pohled: zdola",
+  "Corner": "Z rohu",
+  "Front": "Vpředu",
+  "Top": "Shora",
+  "Below": "Zdola",
+  "1 square = {0}": "1 čtverec = {0}"
 }

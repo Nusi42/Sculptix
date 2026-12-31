@@ -1,6 +1,7 @@
 /* What Sculptix looks like beyond the kit's own style. */
 @import "../kit/ui/base.css";
 @import "../kit/ui/frame.css";
+@import "../kit/ui/view.css";
 @import "../kit/ui/inset.css";
 /* app/main.ts always sets one of the two; pale reliefs need a darker ground in the light. */
 :root[data-theme="dark"] {
@@ -407,6 +408,12 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   inset-inline-end: 10px;
   display: flex;
   gap: 8px;
+}
+/* Beside or below the other buttons, wherever these are. */
+#looks > .looks {
+  position: static;
+  flex-direction: row;
+  gap: 0;
 }
 #corner {
   position: absolute;

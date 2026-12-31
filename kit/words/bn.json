@@ -31,5 +31,15 @@
   "This file is no picture the browser can read.": "এটি ব্রাউজারের পড়ার মতো কোনো ছবির ফাইল নয়।",
   "This file holds no design of this program.": "এই ফাইলে এই প্রোগ্রামের কোনো ডিজাইন নেই।",
   "The browser cannot keep your work for the next visit. Use “Save”.": "ব্রাউজার পরের বারের জন্য আপনার কাজ রাখতে পারছে না। “সংরক্ষণ” ব্যবহার করুন।",
-  "The browser cannot keep your work. Save it as a file, then choose the language again.": "ব্রাউজার আপনার কাজ রাখতে পারছে না। এটি ফাইল হিসেবে সংরক্ষণ করুন, তারপর আবার ভাষা বেছে নিন।"
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "ব্রাউজার আপনার কাজ রাখতে পারছে না। এটি ফাইল হিসেবে সংরক্ষণ করুন, তারপর আবার ভাষা বেছে নিন।",
+  "Look from": "কোথা থেকে দেখবেন",
+  "Look from: corner": "দেখুন: কোণ থেকে",
+  "Look from: front": "দেখুন: সামনে থেকে",
+  "Look from: top": "দেখুন: ওপর থেকে",
+  "Look from: below": "দেখুন: নিচ থেকে",
+  "Corner": "কোণ",
+  "Front": "সামনে",
+  "Top": "ওপরে",
+  "Below": "নিচে",
+  "1 square = {0}": "1 ঘর = {0}"
 }

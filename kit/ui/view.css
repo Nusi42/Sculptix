@@ -1,0 +1,46 @@
+/* A 3D view with what lies over it: sizes, buttons, a scale. It all lies in one `.model`. */
+.model {
+  position: relative;
+  min-height: 0;
+}
+.model > #view {
+  position: absolute;
+  inset: 0;
+}
+#view.aimed {
+  cursor: pointer;
+}
+/* How large the solids are, beside their lines. */
+.size,
+.scale {
+  position: absolute;
+  margin: 0;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--back) 80%, transparent);
+  color: var(--soft);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.size {
+  direction: ltr;
+  translate: -50% -50%;
+}
+.scale {
+  bottom: 8px;
+  inset-inline-start: 10px;
+}
+.looks {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  display: flex;
+  gap: 6px;
+}
+/* On a phone the other corner has switches of the program's own. */
+@media (max-width: 760px) {
+  .looks {
+    flex-direction: column;
+  }
+}

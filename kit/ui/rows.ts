@@ -27,6 +27,8 @@ export interface NumberRow extends RowOptions {
   far?: number;
   /** Of what is shown. */
   step: number;
+  /** How many digits after the point are shown at most; as many as `step` has, unless given. */
+  digits?: number;
   unit?: string;
   /** What is shown is this many times what is kept: 100 for per cent. */
   times?: number;
@@ -125,7 +127,7 @@ export class Rows {
   /** A slider with a field for the exact number. */
   number(label: string, get: Get<number>, put: Put<number>, o: NumberRow): HTMLElement {
     const times = o.times ?? 1;
-    const digits = (String(o.step).split(".")[1] ?? "").length;
+    const digits = o.digits ?? (String(o.step).split(".")[1] ?? "").length;
     const { element, show } = fields.number({
       id: "",
       label,

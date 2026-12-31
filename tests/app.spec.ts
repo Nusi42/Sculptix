@@ -957,6 +957,34 @@ test("the page has its icon and the about box its picture", async ({ page }) => 
   expect(wide).toBeGreaterThan(500);
 });
 
+test("Shift and a digit look from another side, and the height is told exactly", async ({
+  page,
+}) => {
+  const errors = await open(page);
+  await go(page, "object");
+  await idle(page);
+  await expect(page.getByRole("textbox", { name: "Height", exact: true })).toHaveValue("112.5");
+  const seen = () => page.locator("#view").screenshot();
+  // A new print fades in.
+  let corner = await seen();
+  await expect
+    .poll(async () => {
+      const last = corner;
+      corner = await seen();
+      return corner.equals(last);
+    })
+    .toBe(true);
+  for (const key of ["Digit2", "Digit3", "Digit4"]) {
+    await page.keyboard.press(`Shift+${key}`);
+    await expect.poll(async () => (await seen()).equals(corner), key).toBe(false);
+  }
+  // The step stays, and the first key goes back to the corner.
+  await expect(page.locator("[data-step=object]")).toHaveAttribute("aria-current", "step");
+  await page.keyboard.press("Shift+Digit1");
+  await expect.poll(async () => (await seen()).equals(corner)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 for (const [held, width, height] of [
   ["upright", 390, 780],
   ["sideways", 840, 412],
@@ -970,7 +998,7 @@ for (const [held, width, height] of [
     await expect(page.locator("#name")).toHaveValue("Garden");
     await expect(page.locator("#brief")).toContainText("150 × 112.5 mm");
     await expect(page.locator("#brief")).toContainText("Parts: 1");
-    await expect(page.locator("#looks .panel:last-child button:visible")).toHaveCount(3);
+    await expect(page.locator("#looks .looks button:visible")).toHaveCount(4);
     const cut = await page.evaluate(() => {
       const inside = (e: Element, all: DOMRect) => {
         const b = e.getBoundingClientRect();

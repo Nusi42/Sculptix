@@ -31,5 +31,15 @@
   "This file is no picture the browser can read.": "هذا الملف ليس صورة يستطيع المتصفح قراءتها.",
   "This file holds no design of this program.": "لا يحتوي هذا الملف على تصميم من هذا البرنامج.",
   "The browser cannot keep your work for the next visit. Use “Save”.": "لا يستطيع المتصفح الاحتفاظ بعملك للزيارة القادمة. استخدم «حفظ».",
-  "The browser cannot keep your work. Save it as a file, then choose the language again.": "لا يستطيع المتصفح الاحتفاظ بعملك. احفظه كملف، ثم اختر اللغة مرة أخرى."
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "لا يستطيع المتصفح الاحتفاظ بعملك. احفظه كملف، ثم اختر اللغة مرة أخرى.",
+  "Look from": "النظر من",
+  "Look from: corner": "النظر من: الزاوية",
+  "Look from: front": "النظر من: الأمام",
+  "Look from: top": "النظر من: الأعلى",
+  "Look from: below": "النظر من: الأسفل",
+  "Corner": "الزاوية",
+  "Front": "الأمام",
+  "Top": "الأعلى",
+  "Below": "الأسفل",
+  "1 square = {0}": "1 مربع = {0}"
 }

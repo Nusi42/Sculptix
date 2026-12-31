@@ -31,5 +31,15 @@
   "This file is no picture the browser can read.": "Przeglądarka nie potrafi odczytać tego pliku jako obrazu.",
   "This file holds no design of this program.": "Ten plik nie zawiera projektu z tego programu.",
   "The browser cannot keep your work for the next visit. Use “Save”.": "Przeglądarka nie może zachować Twojej pracy do następnej wizyty. Użyj „Zapisz”.",
-  "The browser cannot keep your work. Save it as a file, then choose the language again.": "Przeglądarka nie może zachować twojej pracy. Zapisz ją jako plik, a potem wybierz język jeszcze raz."
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "Przeglądarka nie może zachować twojej pracy. Zapisz ją jako plik, a potem wybierz język jeszcze raz.",
+  "Look from": "Widok",
+  "Look from: corner": "Widok: z rogu",
+  "Look from: front": "Widok: z przodu",
+  "Look from: top": "Widok: z góry",
+  "Look from: below": "Widok: od spodu",
+  "Corner": "Z rogu",
+  "Front": "Z przodu",
+  "Top": "Z góry",
+  "Below": "Od spodu",
+  "1 square = {0}": "1 kratka = {0}"
 }

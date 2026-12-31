@@ -40,7 +40,7 @@ import EngineWorker from "./worker.ts?worker&inline";
 import { foldable } from "./fold.ts";
 import { setDirection } from "../kit/ui/lang.ts";
 import { aboutBox, linkOut } from "../kit/ui/about.ts";
-import { headTools } from "../kit/ui/tools.ts";
+import { headTools, lookButtons } from "../kit/ui/tools.ts";
 import { CREATOR } from "../kit/ui/creator.ts";
 import { changeLanguage, language, t } from "./lang.ts";
 import ortLicence from "./licences/onnxruntime.txt?raw";
@@ -72,7 +72,7 @@ import {
   packedWork,
   set,
   start,
-  steps,
+  begun,
   unpackedWork,
   work,
   type Work,
@@ -337,7 +337,7 @@ const inset = new Inset({
     if (row === inUse && AT_BACK.has(row.dataset.key ?? "") && back && shown === "object")
       if (!turnedFrom) {
         turnedFrom = view.stance;
-        view.aim("behind");
+        view.aim("below");
       }
     return effect.of(row, first, design(), preview);
   },
@@ -429,7 +429,7 @@ const VIEWS: [ViewName, IconName, string][] = [
   ["clay", "clay", t("Clay")],
   ["picture", "picture", t("Picture")],
   ["print", "printed", t("Printed")],
-  ["object", "cube", t("Object")],
+  ["object", "plate", t("Object")],
   ["plates", "plates", t("Plates")],
 ];
 const setLook = (to: Look): void => {
@@ -450,23 +450,6 @@ const viewButtons = VIEWS.map(([value, glyph, name]) =>
     { "data-value": value },
   ),
 );
-const aims = [
-  does(
-    "front",
-    t("From the front"),
-    () => {
-      view.aim("front");
-    },
-    {},
-    "Home",
-  ),
-  does("top", t("From the side"), () => {
-    view.aim("side");
-  }),
-  does("below", t("From below"), () => {
-    view.aim("behind");
-  }),
-];
 const fitButton = button(
   "100 %",
   () => {
@@ -561,11 +544,15 @@ canvas.setAttribute(
     "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.",
   ),
 );
+const aims = lookButtons({ icons: { icon, does }, t }, canvas, "with Shift", (from) => {
+  view.aim(from);
+});
+aims.classList.add("panel");
 const looks = h(
   "div",
   { id: "looks" },
   h("div", { class: "panel", role: "group", "aria-label": t("Show") }, ...viewButtons),
-  h("div", { class: "panel", role: "group", "aria-label": t("Look from") }, ...aims),
+  aims,
 );
 stage.append(
   find("toast"),
@@ -631,7 +618,8 @@ new MutationObserver(placeLooks).observe(tools.options, { childList: true });
 function showButtons(): void {
   const now = shown === "relief" ? look : shown;
   for (const b of viewButtons) b.setAttribute("aria-pressed", String(b.dataset.value === now));
-  aims[2].hidden = shown === "relief";
+  // A relief is a picture on the wall: only from the front and the corner is there something to see.
+  for (const b of [...aims.children].slice(2)) (b as HTMLElement).hidden = shown === "relief";
   cutBox.hidden = shown === "relief";
   tools.options.hidden = shown !== "relief";
   placeLooks();
@@ -1280,7 +1268,7 @@ const keysBox = h("dialog", { id: "keys", "aria-labelledby": "keys-title" });
         ["{  }", t("Selection smaller, larger")],
         ["+  −", t("Zoom")],
         ["0", t("Show all of it")],
-        ["Home", t("From the front")],
+        ["Shift+1–4", t("Look from")],
         ["\\", t("Hold to see the picture")],
         ["Ctrl+O", t("Open")],
         ["Ctrl+S", t("Save")],
@@ -1305,11 +1293,18 @@ find("head").append(
   h("nav", { id: "steps", "aria-label": t("Steps") }, ...stepButtons),
   more,
 );
+const opened = start({
+  first: sample,
+  decode: unpack,
+  lost: () => {
+    toast(t("The browser cannot keep your work for the next visit. Use “Save”."));
+  },
+});
 const head = headTools(
   more,
   { icons: { icon, does }, t },
   {
-    work: steps,
+    work: opened,
     reset: () => {
       if (isOpen()) resetAll();
     },
@@ -1365,12 +1360,13 @@ document.addEventListener("keydown", (e) => {
 /** What the look was before the picture itself was shown, while the key is held. */
 let before: Look | undefined;
 function plainKey(e: KeyboardEvent): void {
-  const nth = "12345".indexOf(e.key);
+  // With Shift they say where to look from, whatever sign that gives on this keyboard.
+  const nth = e.shiftKey ? -1 : Number(/^(?:Digit|Numpad)([1-5])$/.exec(e.code)?.[1] ?? 0) - 1;
   if (nth >= 0) go(STEPS[nth][0]);
   else if (e.key === "+" || e.key === "=") nearer();
   else if (e.key === "-") farther();
   else if (e.key === "0") view.fit();
-  else if (e.key === "Home") view.aim("front");
+  else if (e.key === "Home") view.aim(shown === "relief" ? "front" : "home");
   else if (e.key === "?") keysBox.showModal();
   else if (e.key === "\\") {
     if (!e.repeat && shown === "relief") {
@@ -1425,14 +1421,6 @@ rows.sync(settings);
 rows.sync(printing);
 go("picture");
 
-act(async () => {
-  await start({
-    first: sample,
-    decode: unpack,
-    lost: () => {
-      toast(t("The browser cannot keep your work for the next visit. Use “Save”."));
-    },
-  });
-});
+act(begun);
 
 page.keepOffline();

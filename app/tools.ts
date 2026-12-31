@@ -562,7 +562,7 @@ export class Tools {
       },
       twice: () => {
         if (this.draft?.kind === "lasso") this.close();
-        else if (view.mode === "pieces") view.aim("side");
+        else if (view.mode === "pieces") view.aim("home");
         else if (this.tool === "move") view.aim("front");
       },
     });

@@ -31,5 +31,15 @@
   "This file is no picture the browser can read.": "यह ऐसी तस्वीर फ़ाइल नहीं है जिसे ब्राउज़र पढ़ सके।",
   "This file holds no design of this program.": "इस फ़ाइल में इस प्रोग्राम का कोई डिज़ाइन नहीं है।",
   "The browser cannot keep your work for the next visit. Use “Save”.": "ब्राउज़र आपका काम अगली बार के लिए नहीं रख सकता। “सहेजें” इस्तेमाल करें।",
-  "The browser cannot keep your work. Save it as a file, then choose the language again.": "ब्राउज़र आपका काम नहीं रख सकता। इसे फ़ाइल के रूप में सहेजें, फिर भाषा दोबारा चुनें।"
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "ब्राउज़र आपका काम नहीं रख सकता। इसे फ़ाइल के रूप में सहेजें, फिर भाषा दोबारा चुनें।",
+  "Look from": "कहाँ से देखें",
+  "Look from: corner": "देखें: कोने से",
+  "Look from: front": "देखें: सामने से",
+  "Look from: top": "देखें: ऊपर से",
+  "Look from: below": "देखें: नीचे से",
+  "Corner": "कोना",
+  "Front": "सामने",
+  "Top": "ऊपर",
+  "Below": "नीचे",
+  "1 square = {0}": "1 खाना = {0}"
 }

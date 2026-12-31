@@ -31,5 +31,15 @@
   "This file is no picture the browser can read.": "此文件不是浏览器能读取的图片。",
   "This file holds no design of this program.": "此文件中没有本程序的设计。",
   "The browser cannot keep your work for the next visit. Use “Save”.": "浏览器无法把你的工作保留到下次访问。请使用“保存”。",
-  "The browser cannot keep your work. Save it as a file, then choose the language again.": "浏览器无法保留您的作品。请先将其保存为文件，然后重新选择语言。"
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "浏览器无法保留您的作品。请先将其保存为文件，然后重新选择语言。",
+  "Look from": "视角",
+  "Look from: corner": "视角：斜角",
+  "Look from: front": "视角：正面",
+  "Look from: top": "视角：顶部",
+  "Look from: below": "视角：底部",
+  "Corner": "斜角",
+  "Front": "正面",
+  "Top": "顶部",
+  "Below": "底部",
+  "1 square = {0}": "1 格 = {0}"
 }

@@ -31,5 +31,15 @@
   "This file is no picture the browser can read.": "このファイルは、ブラウザーで読み込める画像ではありません。",
   "This file holds no design of this program.": "このファイルには、このアプリのデザインが含まれていません。",
   "The browser cannot keep your work for the next visit. Use “Save”.": "このブラウザーは作業内容を次回まで保持できません。「保存」を使ってください。",
-  "The browser cannot keep your work. Save it as a file, then choose the language again.": "ブラウザーが作品を保持できません。ファイルとして保存してから、もう一度言語を選んでください。"
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "ブラウザーが作品を保持できません。ファイルとして保存してから、もう一度言語を選んでください。",
+  "Look from": "視点",
+  "Look from: corner": "視点：斜め",
+  "Look from: front": "視点：正面",
+  "Look from: top": "視点：上",
+  "Look from: below": "視点：下",
+  "Corner": "斜め",
+  "Front": "正面",
+  "Top": "上",
+  "Below": "下",
+  "1 square = {0}": "1マス = {0}"
 }

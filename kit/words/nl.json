@@ -31,5 +31,15 @@
   "This file is no picture the browser can read.": "Dit bestand is geen afbeelding die de browser kan lezen.",
   "This file holds no design of this program.": "Dit bestand bevat geen ontwerp van dit programma.",
   "The browser cannot keep your work for the next visit. Use “Save”.": "De browser kan je werk niet bewaren tot een volgend bezoek. Gebruik “Opslaan”.",
-  "The browser cannot keep your work. Save it as a file, then choose the language again.": "De browser kan je werk niet bewaren. Sla het op als bestand en kies daarna de taal opnieuw."
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "De browser kan je werk niet bewaren. Sla het op als bestand en kies daarna de taal opnieuw.",
+  "Look from": "Bekijken vanaf",
+  "Look from: corner": "Bekijken vanaf: hoek",
+  "Look from: front": "Bekijken vanaf: voorkant",
+  "Look from: top": "Bekijken vanaf: bovenkant",
+  "Look from: below": "Bekijken vanaf: onderkant",
+  "Corner": "Hoek",
+  "Front": "Voor",
+  "Top": "Boven",
+  "Below": "Onder",
+  "1 square = {0}": "1 vakje = {0}"
 }

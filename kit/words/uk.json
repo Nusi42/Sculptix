@@ -31,5 +31,15 @@
   "This file is no picture the browser can read.": "Браузер не може прочитати цей файл як зображення.",
   "This file holds no design of this program.": "У цьому файлі немає проєкту цієї програми.",
   "The browser cannot keep your work for the next visit. Use “Save”.": "Браузер не може зберегти вашу роботу до наступного візиту. Натисніть «Зберегти».",
-  "The browser cannot keep your work. Save it as a file, then choose the language again.": "Браузер не може зберегти вашу роботу в себе. Збережіть її у файл, а потім виберіть мову ще раз."
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "Браузер не може зберегти вашу роботу в себе. Збережіть її у файл, а потім виберіть мову ще раз.",
+  "Look from": "Вигляд",
+  "Look from: corner": "Вигляд: з кута",
+  "Look from: front": "Вигляд: спереду",
+  "Look from: top": "Вигляд: згори",
+  "Look from: below": "Вигляд: знизу",
+  "Corner": "З кута",
+  "Front": "Спереду",
+  "Top": "Згори",
+  "Below": "Знизу",
+  "1 square = {0}": "1 клітинка = {0}"
 }

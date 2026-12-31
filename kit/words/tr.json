@@ -31,5 +31,15 @@
   "This file is no picture the browser can read.": "Bu dosya, tarayıcının okuyabildiği bir resim değil.",
   "This file holds no design of this program.": "Bu dosyada bu programa ait bir tasarım yok.",
   "The browser cannot keep your work for the next visit. Use “Save”.": "Tarayıcı çalışmanızı sonraki ziyaret için tutamıyor. “Kaydet” seçeneğini kullanın.",
-  "The browser cannot keep your work. Save it as a file, then choose the language again.": "Tarayıcı çalışmanızı saklayamıyor. Dosya olarak kaydedin, sonra dili yeniden seçin."
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "Tarayıcı çalışmanızı saklayamıyor. Dosya olarak kaydedin, sonra dili yeniden seçin.",
+  "Look from": "Bakış yönü",
+  "Look from: corner": "Bakış yönü: köşe",
+  "Look from: front": "Bakış yönü: ön",
+  "Look from: top": "Bakış yönü: üst",
+  "Look from: below": "Bakış yönü: alt",
+  "Corner": "Köşe",
+  "Front": "Ön",
+  "Top": "Üst",
+  "Below": "Alt",
+  "1 square = {0}": "1 kare = {0}"
 }

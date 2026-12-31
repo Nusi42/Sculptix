@@ -31,5 +31,15 @@
   "This file is no picture the browser can read.": "Este arquivo não é uma imagem que o navegador consiga ler.",
   "This file holds no design of this program.": "Este arquivo não contém nenhum projeto deste programa.",
   "The browser cannot keep your work for the next visit. Use “Save”.": "O navegador não consegue guardar seu trabalho para a próxima visita. Use “Salvar”.",
-  "The browser cannot keep your work. Save it as a file, then choose the language again.": "O navegador não consegue guardar o seu trabalho. Salve-o como arquivo e escolha o idioma novamente."
+  "The browser cannot keep your work. Save it as a file, then choose the language again.": "O navegador não consegue guardar o seu trabalho. Salve-o como arquivo e escolha o idioma novamente.",
+  "Look from": "Ver de",
+  "Look from: corner": "Ver de: canto",
+  "Look from: front": "Ver de: frente",
+  "Look from: top": "Ver de: cima",
+  "Look from: below": "Ver de: baixo",
+  "Corner": "Canto",
+  "Front": "Frente",
+  "Top": "Cima",
+  "Below": "Baixo",
+  "1 square = {0}": "1 quadrado = {0}"
 }

@@ -889,9 +889,9 @@ export function objectPanel(): HTMLElement {
         (v) => {
           set({ width: v * Math.PI }, "width");
         },
-        { min: 20, max: 900, far: 300, step: 1, unit: "mm", when: () => d().ball },
+        { min: 20, max: 900, far: 300, step: 1, digits: 1, unit: "mm", when: () => d().ball },
       ),
-      setting("width", t("Width"), 1, { far: 600, unit: "mm", when: plain }),
+      setting("width", t("Width"), 1, { far: 600, digits: 1, unit: "mm", when: plain }),
       rows.number(
         t("Height"),
         () => (isOpen() ? (d().width * work().picture.height) / work().picture.width : 100),
@@ -899,7 +899,7 @@ export function objectPanel(): HTMLElement {
           const w = (v * work().picture.width) / work().picture.height;
           set({ width: Math.min(LIMITS.width[1], Math.max(20, w)) }, "height");
         },
-        { min: 20, max: LIMITS.width[1], far: 600, step: 1, unit: "mm", when: plain },
+        { min: 20, max: LIMITS.width[1], far: 600, step: 1, digits: 1, unit: "mm", when: plain },
       ),
       setting("base", t("Thickness of the base"), 0.1, {
         far: 8,

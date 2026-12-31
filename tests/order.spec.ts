@@ -219,7 +219,7 @@ for (const { name, step, first = [], shows } of WAYS)
       if (await page.locator("#undo").isEnabled()) await page.keyboard.press("Control+z");
       await settle(40, shows === "preview");
     }
-    const paired = new RegExp(`^(${PAIRS.join("|")}): \\d+ changes (${PAIRS.join("|")})$`);
+    const paired = new RegExp(`^(${PAIRS.join("|")}): [\\d.]+ changes (${PAIRS.join("|")})$`);
     expect(wrong.filter((w) => !paired.test(w))).toEqual([]);
   });
 
