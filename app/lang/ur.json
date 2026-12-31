@@ -312,7 +312,7 @@
   "The selection": "انتخاب",
   "The shape follows your layers, but there is none yet: select something first.": "شکل آپ کی لیئرز کے مطابق بنتی ہے، مگر ابھی کوئی لیئر نہیں: پہلے کچھ منتخب کریں۔",
   "The snail as a coloured relief in a round frame, made with this program": "گول فریم میں گھونگھے کا رنگین ریلیف، اسی پروگرام سے بنا",
-  "The tiles are too small for these joints, which need {0} mm.": "ٹائلز ان جوڑوں کے لیے بہت چھوٹے ہیں، {0} mm چاہیے۔",
+  "The tiles are too small for these joints, which need {0}.": "ٹائلز ان جوڑوں کے لیے بہت چھوٹے ہیں، {0} چاہیے۔",
   "The whole world is in the frame.": "پوری دنیا فریم میں ہے۔",
   "There is no place in this link. Open it, and copy the long address.": "اس لنک میں کوئی جگہ نہیں ہے۔ اسے کھولیں اور لمبا پتہ کاپی کریں۔",
   "There is no room for magnets.": "مقناطیسوں کے لیے جگہ نہیں۔",
@@ -371,7 +371,7 @@
   "own piece": "الگ ٹکڑا",
   "the printer": "پرنٹر",
   "{0} from layer {1}": "{0}، لیئر {1} سے",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm، ابھار سمیت {1} mm",
+  "Ø {0}, with the relief {1}": "Ø {0}، ابھار سمیت {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "”نیچے چھپانے کی موٹائی“ ٹرانسمیشن ڈسٹنس ہے: فلامنٹ کتنا موٹا ہو کہ روشنی کا صرف دسواں حصہ گزرے۔ ٹیسٹ کارڈ آپ کے فلامنٹ کے لیے یہ دکھاتا ہے۔",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "”{0}“ کا سائز {1} × {2} mm ہے، جو بیڈ پر نہیں سما سکتا۔"
+  "“{0}” is {1} × {2}, more than the bed holds.": "”{0}“ کا سائز {1} × {2} ہے، جو بیڈ پر نہیں سما سکتا۔"
 }

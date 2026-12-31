@@ -42,6 +42,9 @@
   display: flex;
   gap: 6px;
 }
+.looks > .opener {
+  display: none;
+}
 .looks [aria-pressed="true"] {
   border-color: var(--accent);
   color: var(--accent);
@@ -77,19 +80,23 @@
 .handles > span[hidden] {
   display: none;
 }
-/* In a narrow view the other corner has switches of the program's own. */
+/*
+ * In a narrow view they would cover what is looked at, and the other corner has switches of the
+ * program's own: one button brings them, below each other, and in a second column where the
+ * view is low.
+ */
 @container model (max-width: 560px) {
   .looks {
-    /* Below each other, and in a second column where the view is low. */
-    display: grid;
-    grid-auto-flow: column;
-    grid-template-rows: repeat(auto-fill, 40px);
-    height: calc(100% - 20px);
-    /* The width stays that of one column when the view becomes lower later on. */
-    justify-content: end;
-    pointer-events: none;
+    flex-flow: column wrap-reverse;
+    align-content: flex-start;
+    max-height: calc(100% - 20px);
+    z-index: 1;
   }
-  .looks button {
-    pointer-events: auto;
+  .looks > .opener {
+    display: grid;
+    place-items: center;
+  }
+  .looks:not(.open) > :not(.opener) {
+    display: none;
   }
 }

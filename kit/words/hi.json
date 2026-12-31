@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "सहेजने और एक्सपोर्ट से बनी फ़ाइलों का नाम।",
   "Fit test": "फ़िट टेस्ट",
   "Save fit test": "फ़िट टेस्ट सहेजें",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "एक छोटा प्रिंट, जिसमें इस मान के आसपास के पाँच मान होते हैं; हर टुकड़े पर उसका मान लिखा होता है। जो सबसे अच्छा फ़िट हो, वही यहाँ डालें।"
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "एक छोटा प्रिंट, जिसमें इस मान के आसपास के पाँच मान होते हैं; हर टुकड़े पर उसका मान लिखा होता है। जो सबसे अच्छा फ़िट हो, वही यहाँ डालें।",
+  "Not understood: {0} still counts.": "समझ नहीं आया: {0} ही लागू है।",
+  "Not understood.": "समझ नहीं आया।",
+  "At most {0}.": "अधिकतम {0}।",
+  "At least {0}.": "न्यूनतम {0}।",
+  "Unit of length": "लंबाई की इकाई",
+  "Millimetres": "मिलीमीटर",
+  "Inches": "इंच"
 }

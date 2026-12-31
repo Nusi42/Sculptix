@@ -312,7 +312,7 @@
   "The selection": "Die Auswahl",
   "The shape follows your layers, but there is none yet: select something first.": "Die Form folgt deinen Ebenen, aber es gibt noch keine: Wähle zuerst etwas aus.",
   "The snail as a coloured relief in a round frame, made with this program": "Die Schnecke als farbiges Relief in einem runden Rahmen, mit diesem Programm gemacht",
-  "The tiles are too small for these joints, which need {0} mm.": "Die Kacheln sind zu klein für diese Verbindungen, sie brauchen {0} mm.",
+  "The tiles are too small for these joints, which need {0}.": "Die Kacheln sind zu klein für diese Verbindungen, sie brauchen {0}.",
   "The whole world is in the frame.": "Die ganze Welt ist im Rahmen.",
   "There is no place in this link. Open it, and copy the long address.": "In diesem Link steht kein Ort. Öffne ihn und kopiere die lange Adresse.",
   "There is no room for magnets.": "Für Magnete ist kein Platz.",
@@ -371,7 +371,7 @@
   "own piece": "eigenes Teil",
   "the printer": "der Drucker",
   "{0} from layer {1}": "{0} ab Schicht {1}",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, mit dem Relief {1} mm",
+  "Ø {0}, with the relief {1}": "Ø {0}, mit dem Relief {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "„Deckt ab“ ist die Transmissionsdistanz: wie dick ein Filament sein muss, bis nur noch ein Zehntel des Lichts durchkommt. Die Testkarte zeigt sie für deines.",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "„{0}“ ist {1} × {2} mm groß, mehr als auf das Bett passt."
+  "“{0}” is {1} × {2}, more than the bed holds.": "„{0}“ ist {1} × {2} groß, mehr als auf das Bett passt."
 }

@@ -145,6 +145,7 @@ body.over::after {
 #toast {
   position: fixed;
   left: 50%;
+  /* Where the page has no area below its view; else announcer in page.ts says where. */
   bottom: 90px;
   translate: -50% 0;
   max-width: 90vw;

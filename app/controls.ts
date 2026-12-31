@@ -7,7 +7,7 @@ import { icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { design, set, usual } from "./state.ts";
 
-export const rows = new kit.Rows((name) => t("Help: {0}", name));
+export const rows = new kit.Rows({ t });
 
 type Numbers = keyof typeof LIMITS;
 

@@ -312,7 +312,7 @@
   "The selection": "La sélection",
   "The shape follows your layers, but there is none yet: select something first.": "La forme suit vos calques, mais il n'y en a pas encore : sélectionnez d'abord quelque chose.",
   "The snail as a coloured relief in a round frame, made with this program": "L'escargot en relief coloré dans un cadre arrondi, fait avec ce programme",
-  "The tiles are too small for these joints, which need {0} mm.": "Les tuiles sont trop petites pour ces assemblages, qui demandent {0} mm.",
+  "The tiles are too small for these joints, which need {0}.": "Les tuiles sont trop petites pour ces assemblages, qui demandent {0}.",
   "The whole world is in the frame.": "Le monde entier est dans le cadre.",
   "There is no place in this link. Open it, and copy the long address.": "Ce lien ne contient aucun lieu. Ouvrez-le et copiez l'adresse longue.",
   "There is no room for magnets.": "Il n'y a pas de place pour des aimants.",
@@ -371,7 +371,7 @@
   "own piece": "pièce à part",
   "the printer": "l'imprimante",
   "{0} from layer {1}": "{0} dès la couche {1}",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, avec le relief {1} mm",
+  "Ø {0}, with the relief {1}": "Ø {0}, avec le relief {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "« Masque dès » est la distance de transmission : l'épaisseur qu'un filament doit avoir pour ne laisser passer qu'un dixième de la lumière. La carte de test la montre pour le vôtre.",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "« {0} » mesure {1} × {2} mm, plus que ne contient le plateau."
+  "“{0}” is {1} × {2}, more than the bed holds.": "« {0} » mesure {1} × {2}, plus que ne contient le plateau."
 }

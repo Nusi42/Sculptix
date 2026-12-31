@@ -122,13 +122,26 @@ nav button[aria-pressed="true"] {
 .blocked :disabled {
   cursor: default;
 }
-/* What is really used of the number above it. Its line is always there. */
+/* What is really used of the number above it, if that is another one. */
+.used:empty {
+  display: none;
+}
 .used {
   grid-column: 2;
-  min-height: 1.4em;
   text-align: end;
   color: var(--soft);
   font-size: 12px;
+}
+/* What became of what was typed above it. */
+.told {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--soft);
+  font-size: 12px;
+  text-align: end;
+}
+.row:has([aria-invalid]) > .told {
+  color: var(--wrong);
 }
 input[type="checkbox"] {
   justify-self: end;

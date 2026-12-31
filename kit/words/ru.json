@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "Имя файлов, которые записывают «Сохранить» и «Экспорт».",
   "Fit test": "Проба зазора",
   "Save fit test": "Сохранить пробу зазора",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Небольшая печать с пятью значениями около этого, каждое написано на своей детали. Введите то, которое подходит лучше всего."
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Небольшая печать с пятью значениями около этого, каждое написано на своей детали. Введите то, которое подходит лучше всего.",
+  "Not understood: {0} still counts.": "Непонятно: по-прежнему действует {0}.",
+  "Not understood.": "Непонятно.",
+  "At most {0}.": "Не больше {0}.",
+  "At least {0}.": "Не меньше {0}.",
+  "Unit of length": "Единица длины",
+  "Millimetres": "Миллиметры",
+  "Inches": "Дюймы"
 }

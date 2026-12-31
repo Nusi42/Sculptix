@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "Tên của các tệp do Lưu và Xuất ghi ra.",
   "Fit test": "Mẫu thử độ khít",
   "Save fit test": "Lưu mẫu thử độ khít",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Một bản in nhỏ với năm giá trị quanh giá trị này, mỗi mảnh có ghi giá trị của nó. Hãy nhập giá trị vừa khít nhất."
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Một bản in nhỏ với năm giá trị quanh giá trị này, mỗi mảnh có ghi giá trị của nó. Hãy nhập giá trị vừa khít nhất.",
+  "Not understood: {0} still counts.": "Không hiểu: vẫn dùng {0}.",
+  "Not understood.": "Không hiểu.",
+  "At most {0}.": "Tối đa {0}.",
+  "At least {0}.": "Tối thiểu {0}.",
+  "Unit of length": "Đơn vị đo chiều dài",
+  "Millimetres": "Milimét",
+  "Inches": "Inch"
 }

@@ -312,7 +312,7 @@
   "The selection": "Seleksi",
   "The shape follows your layers, but there is none yet: select something first.": "Bentuknya mengikuti lapisan Anda, tetapi belum ada: pilih sesuatu dulu.",
   "The snail as a coloured relief in a round frame, made with this program": "Siput sebagai relief berwarna dalam bingkai membulat, dibuat dengan program ini",
-  "The tiles are too small for these joints, which need {0} mm.": "Ubin terlalu kecil untuk sambungan ini, yang perlu {0} mm.",
+  "The tiles are too small for these joints, which need {0}.": "Ubin terlalu kecil untuk sambungan ini, yang perlu {0}.",
   "The whole world is in the frame.": "Seluruh dunia ada di dalam bingkai.",
   "There is no place in this link. Open it, and copy the long address.": "Tidak ada tempat dalam tautan ini. Buka, lalu salin alamat panjangnya.",
   "There is no room for magnets.": "Tidak ada ruang untuk magnet.",
@@ -371,7 +371,7 @@
   "own piece": "terpisah",
   "the printer": "printer",
   "{0} from layer {1}": "{0} dari lapisan {1}",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, dengan relief {1} mm",
+  "Ø {0}, with the relief {1}": "Ø {0}, dengan relief {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "“Tebal penutup” adalah jarak transmisi: tebal filamen sampai hanya sepersepuluh cahaya yang tembus. Kartu uji menunjukkan nilai filamen Anda.",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "“{0}” berukuran {1} × {2} mm, melebihi bed."
+  "“{0}” is {1} × {2}, more than the bed holds.": "“{0}” berukuran {1} × {2}, melebihi bed."
 }

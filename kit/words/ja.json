@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "保存と書き出しで作られるファイルの名前。",
   "Fit test": "はめ合いテスト",
   "Save fit test": "はめ合いテストを保存",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "この値を中心に5段階の値を試せる小さなテスト印刷です。各ピースに値が書かれています。いちばんよく合うものの値を入力してください。"
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "この値を中心に5段階の値を試せる小さなテスト印刷です。各ピースに値が書かれています。いちばんよく合うものの値を入力してください。",
+  "Not understood: {0} still counts.": "読み取れません。{0} のままです。",
+  "Not understood.": "読み取れません。",
+  "At most {0}.": "最大 {0} です。",
+  "At least {0}.": "最小 {0} です。",
+  "Unit of length": "長さの単位",
+  "Millimetres": "ミリメートル",
+  "Inches": "インチ"
 }

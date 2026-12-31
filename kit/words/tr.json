@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "Kaydet ve Dışa aktar ile yazılan dosyaların adı.",
   "Fit test": "Geçme testi",
   "Save fit test": "Geçme testini kaydet",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Bu değerin çevresinde beş değer içeren küçük bir baskı; her değer kendi parçasında yazar. En iyi oturanı girin."
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Bu değerin çevresinde beş değer içeren küçük bir baskı; her değer kendi parçasında yazar. En iyi oturanı girin.",
+  "Not understood: {0} still counts.": "Anlaşılmadı: {0} geçerli kalıyor.",
+  "Not understood.": "Anlaşılmadı.",
+  "At most {0}.": "En fazla {0}.",
+  "At least {0}.": "En az {0}.",
+  "Unit of length": "Uzunluk birimi",
+  "Millimetres": "Milimetre",
+  "Inches": "İnç"
 }

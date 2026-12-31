@@ -1,11 +1,12 @@
 // The tools in the header of a page and the menu beside them, the same in every program.
-import { explained } from "./controls.ts";
+import { explained, radios } from "./controls.ts";
 import type { Say } from "./filament.ts";
 import type { iconSet } from "./icons.ts";
 import { button, h } from "./dom.ts";
 import { keysBox, type Key } from "./keys.ts";
 import { LANGUAGES } from "./lang.ts";
 import { covered, languageEntries, nextTheme, shortcuts, theming, type Theme } from "./page.ts";
+import type { LengthUnit } from "../print/lengths.ts";
 import { PRINTERS } from "../print/printers.ts";
 import type { Direction } from "../view/solids.ts";
 import type { OpenWork } from "../work/open.ts";
@@ -172,6 +173,31 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
     /** Greys out undo and redo when there is no step for them. */
     sync,
   };
+}
+
+/** Millimetres or inches, for the settings in the menu; `sync` shows what `get` gives. */
+export function lengthChoice(
+  t: Dress["t"],
+  { get, put }: { get: () => LengthUnit; put: (to: LengthUnit) => void },
+): { element: HTMLElement; sync: () => void } {
+  const all = radios<LengthUnit>(
+    "unit",
+    [
+      { value: "mm", label: t("Millimetres"), inside: document.createTextNode("mm") },
+      { value: "in", label: t("Inches"), inside: document.createTextNode("in") },
+    ],
+    put,
+  );
+  const sync = () => {
+    for (const one of all) one.input.checked = one.value === get();
+  };
+  sync();
+  const element = h(
+    "div",
+    { id: "unit", class: "segments", role: "radiogroup", "aria-label": t("Unit of length") },
+    ...all.map((one) => one.element),
+  );
+  return { element, sync };
 }
 
 /** The list of the printers with known beds; one that is not in it has the value "". */
@@ -350,18 +376,20 @@ export function lookButtons(
     wasOpen = open;
   };
   sync();
+  const element = h(
+    "div",
+    { class: "looks", role: "group", "aria-label": t("Look from") },
+    ...buttons,
+    ...(cut ? [cutter] : []),
+    ...(plain
+      ? [plainButton(icon("plain"), t("Plain view"), t("Plain colours and lines"), plain)]
+      : []),
+  );
+  element.prepend(opener(element, icon("look"), t("Look from")));
   return {
     /** Asks anew whether something can be cut open. */
     sync,
-    element: h(
-      "div",
-      { class: "looks", role: "group", "aria-label": t("Look from") },
-      ...buttons,
-      ...(cut ? [cutter] : []),
-      ...(plain
-        ? [plainButton(icon("plain"), t("Plain view"), t("Plain colours and lines"), plain)]
-        : []),
-    ),
+    element,
     /** Leaves out where nothing is to be seen from, with its key. */
     offer: (directions: readonly Direction[]): void => {
       all.forEach(([from], i) => {
@@ -370,6 +398,38 @@ export function lookButtons(
       });
     },
   };
+}
+
+/** In a narrow view the buttons would cover what is looked at: this one brings them, until one is used. */
+function opener(group: HTMLElement, inside: Node, name: string): HTMLButtonElement {
+  const put = (open: boolean) => {
+    group.classList.toggle("open", open);
+    b.setAttribute("aria-expanded", String(open));
+  };
+  const isOpen = () => group.classList.contains("open");
+  const b = button(
+    inside,
+    () => {
+      put(!isOpen());
+    },
+    { class: "square opener", "aria-label": name, title: name, "aria-expanded": "false" },
+  );
+  const close = () => {
+    if (!isOpen()) return;
+    const inUse = group.contains(document.activeElement);
+    put(false);
+    if (inUse && b.checkVisibility()) b.focus();
+  };
+  group.addEventListener("click", (e) => {
+    if (!b.contains(e.target as Node)) close();
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (!group.contains(e.target as Node)) close();
+  });
+  group.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") close();
+  });
+  return b;
 }
 
 function plainButton(

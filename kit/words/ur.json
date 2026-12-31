@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "محفوظ کرنے اور ایکسپورٹ سے بننے والی فائلوں کا نام۔",
   "Fit test": "فٹ ٹیسٹ",
   "Save fit test": "فٹ ٹیسٹ محفوظ کریں",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "ایک چھوٹا پرنٹ جس میں اس قدر کے آس پاس کی پانچ قدریں ہوتی ہیں؛ ہر ٹکڑے پر اس کی قدر لکھی ہوتی ہے۔ جو سب سے اچھی بیٹھے وہ یہاں درج کریں۔"
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "ایک چھوٹا پرنٹ جس میں اس قدر کے آس پاس کی پانچ قدریں ہوتی ہیں؛ ہر ٹکڑے پر اس کی قدر لکھی ہوتی ہے۔ جو سب سے اچھی بیٹھے وہ یہاں درج کریں۔",
+  "Not understood: {0} still counts.": "سمجھ نہیں آیا: {0} ہی لاگو ہے۔",
+  "Not understood.": "سمجھ نہیں آیا۔",
+  "At most {0}.": "زیادہ سے زیادہ {0}۔",
+  "At least {0}.": "کم از کم {0}۔",
+  "Unit of length": "لمبائی کی اکائی",
+  "Millimetres": "ملی میٹر",
+  "Inches": "انچ"
 }

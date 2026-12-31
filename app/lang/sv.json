@@ -312,7 +312,7 @@
   "The selection": "Markeringen",
   "The shape follows your layers, but there is none yet: select something first.": "Formen följer dina skikt, men det finns inga än: markera något först.",
   "The snail as a coloured relief in a round frame, made with this program": "Snigeln som färgad relief i en rundad ram, gjord med det här programmet",
-  "The tiles are too small for these joints, which need {0} mm.": "Plattorna är för små för de här fogarna, som behöver {0} mm.",
+  "The tiles are too small for these joints, which need {0}.": "Plattorna är för små för de här fogarna, som behöver {0}.",
   "The whole world is in the frame.": "Hela världen är i ramen.",
   "There is no place in this link. Open it, and copy the long address.": "Det finns ingen plats i länken. Öppna den och kopiera den långa adressen.",
   "There is no room for magnets.": "Det finns ingen plats för magneter.",
@@ -371,7 +371,7 @@
   "own piece": "egen del",
   "the printer": "skrivaren",
   "{0} from layer {1}": "{0} från lager {1}",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, med reliefen {1} mm",
+  "Ø {0}, with the relief {1}": "Ø {0}, med reliefen {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "”Täcker vid” är transmissionsavståndet: hur tjockt ett filament måste vara tills bara en tiondel av ljuset kommer igenom. Testkortet visar det för ditt.",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "”{0}” är {1} × {2} mm, mer än byggplattan rymmer."
+  "“{0}” is {1} × {2}, more than the bed holds.": "”{0}” är {1} × {2}, mer än byggplattan rymmer."
 }

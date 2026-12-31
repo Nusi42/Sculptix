@@ -312,7 +312,7 @@
   "The selection": "選択範囲",
   "The shape follows your layers, but there is none yet: select something first.": "形はレイヤーに沿いますが、まだありません。まず何かを選択してください。",
   "The snail as a coloured relief in a round frame, made with this program": "丸みのある額に入ったカタツムリのカラーレリーフ。このプログラムで作成",
-  "The tiles are too small for these joints, which need {0} mm.": "タイルがこの継ぎ手には小さすぎます。{0} mm必要です。",
+  "The tiles are too small for these joints, which need {0}.": "タイルがこの継ぎ手には小さすぎます。{0}必要です。",
   "The whole world is in the frame.": "世界全体が枠に入っています。",
   "There is no place in this link. Open it, and copy the long address.": "このリンクには場所が含まれていません。開いて長いアドレスをコピーしてください。",
   "There is no room for magnets.": "磁石を入れる場所がありません。",
@@ -371,7 +371,7 @@
   "own piece": "別パーツ",
   "the printer": "プリンター",
   "{0} from layer {1}": "{0}（{1}層目から）",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm、レリーフ込みで {1} mm",
+  "Ø {0}, with the relief {1}": "Ø {0}、レリーフ込みで {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "「隠蔽の厚さ」は透過距離のことで、光が10分の1になるまでの厚さです。テストカードで手持ちの値が分かります。",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "「{0}」は{1} × {2} mmで、ベッドに収まりません。"
+  "“{0}” is {1} × {2}, more than the bed holds.": "「{0}」は{1} × {2}で、ベッドに収まりません。"
 }

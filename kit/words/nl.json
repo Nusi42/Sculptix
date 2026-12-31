@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "De naam van de bestanden die Opslaan en Exporteren schrijven.",
   "Fit test": "Pastest",
   "Save fit test": "Pastest opslaan",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Een kleine print met vijf waarden rond deze, elk op het eigen stuk vermeld. Vul de waarde in die het best past."
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Een kleine print met vijf waarden rond deze, elk op het eigen stuk vermeld. Vul de waarde in die het best past.",
+  "Not understood: {0} still counts.": "Niet begrepen: {0} blijft gelden.",
+  "Not understood.": "Niet begrepen.",
+  "At most {0}.": "Hoogstens {0}.",
+  "At least {0}.": "Minstens {0}.",
+  "Unit of length": "Lengte-eenheid",
+  "Millimetres": "Millimeter",
+  "Inches": "Inch"
 }

@@ -36,6 +36,7 @@ import { button, h } from "../kit/ui/dom.ts";
 import { openFile } from "../kit/ui/files.ts";
 import { does, icon } from "./icons.ts";
 import { language, t } from "./lang.ts";
+import { length as printed, sizes } from "./units.ts";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const HEIGHTS = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
@@ -674,8 +675,8 @@ export function askMap(
       const m = metresAcross(v);
       const says =
         laid === "ball"
-          ? `Ø ${length(m)} → Ø ${across} mm`
-          : `${length(m)} × ${length(m * v.tall)} → ${mm} × ${Math.round(mm * v.tall)} mm`;
+          ? `Ø ${length(m)} → Ø ${printed(across)}`
+          : `${length(m)} × ${length(m * v.tall)} → ${sizes([mm, Math.round(mm * v.tall)])}`;
       // It takes another line only at the arrow.
       size.textContent = says.replaceAll(" ", "\u00a0").replace("\u00a0→", " →");
       const point = m / f.w;

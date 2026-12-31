@@ -312,7 +312,7 @@
   "The selection": "التحديد",
   "The shape follows your layers, but there is none yet: select something first.": "الشكل يتبع طبقاتك، لكن لا توجد أي طبقة بعد: حدّد شيئًا أولًا.",
   "The snail as a coloured relief in a round frame, made with this program": "الحلزون كنقش بارز ملوّن في إطار مستدير، صُنع بهذا البرنامج",
-  "The tiles are too small for these joints, which need {0} mm.": "البلاطات أصغر من هذه الوصلات التي تحتاج إلى {0} mm.",
+  "The tiles are too small for these joints, which need {0}.": "البلاطات أصغر من هذه الوصلات التي تحتاج إلى {0}.",
   "The whole world is in the frame.": "العالم كله داخل الإطار.",
   "There is no place in this link. Open it, and copy the long address.": "لا يوجد مكان في هذا الرابط. افتحه وانسخ العنوان الطويل.",
   "There is no room for magnets.": "لا يوجد مكان للمغناطيسات.",
@@ -371,7 +371,7 @@
   "own piece": "قطعة مستقلة",
   "the printer": "الطابعة",
   "{0} from layer {1}": "{0} من الطبقة {1}",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm، ومع النقش {1} mm",
+  "Ø {0}, with the relief {1}": "Ø {0}، ومع النقش {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "«يحجب عند سُمك» هو مسافة نفاذ الضوء: السُّمك اللازم للخيط حتى لا يمر سوى عُشر الضوء. تُظهرها لك بطاقة الاختبار لخيطك.",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "«{0}» مقاسه {1} × {2} mm، وهو أكبر مما يتسع له السرير."
+  "“{0}” is {1} × {2}, more than the bed holds.": "«{0}» مقاسه {1} × {2}، وهو أكبر مما يتسع له السرير."
 }

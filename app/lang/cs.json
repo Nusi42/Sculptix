@@ -312,7 +312,7 @@
   "The selection": "Výběr",
   "The shape follows your layers, but there is none yet: select something first.": "Tvar se řídí vašimi vrstvami, ale zatím žádná není: nejdřív něco vyberte.",
   "The snail as a coloured relief in a round frame, made with this program": "Šnek jako barevný reliéf v zaobleném rámu, vytvořený tímto programem",
-  "The tiles are too small for these joints, which need {0} mm.": "Dlaždice jsou na tyto spoje příliš malé, potřebují {0} mm.",
+  "The tiles are too small for these joints, which need {0}.": "Dlaždice jsou na tyto spoje příliš malé, potřebují {0}.",
   "The whole world is in the frame.": "V rámečku je celý svět.",
   "There is no place in this link. Open it, and copy the long address.": "V tomto odkazu není žádné místo. Otevřete ho a zkopírujte dlouhou adresu.",
   "There is no room for magnets.": "Na magnety není místo.",
@@ -371,7 +371,7 @@
   "own piece": "samostatný díl",
   "the printer": "tiskárna",
   "{0} from layer {1}": "{0} od vrstvy {1}",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, s reliéfem {1} mm",
+  "Ø {0}, with the relief {1}": "Ø {0}, s reliéfem {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "„Kryje od“ je propustná vzdálenost: jak tlustý musí filament být, aby prošla jen desetina světla. Testovací karta to ukáže pro ten váš.",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "„{0}“ má {1} × {2} mm, víc, než se vejde na podložku."
+  "“{0}” is {1} × {2}, more than the bed holds.": "„{0}“ má {1} × {2}, víc, než se vejde na podložku."
 }

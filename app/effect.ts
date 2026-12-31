@@ -4,6 +4,8 @@ import type { Design } from "../engine/design.ts";
 import { clamp, sampleAt, type Grid } from "../engine/raster.ts";
 import { h } from "../kit/ui/dom.ts";
 import type { Preview } from "./worker.ts";
+import { formatLength } from "../kit/print/lengths.ts";
+import { unit } from "./units.ts";
 
 /** Points of the small picture for each pixel of the page. */
 const SHARP = 2;
@@ -299,7 +301,8 @@ function svg(...inside: SVGElement[]): SVGSVGElement {
   e.append(...inside);
   return e as SVGSVGElement;
 }
-const mmText = (v: number) => `${Number(v.toFixed(2))} mm`;
+/** Finer than `length` says it: these are parts of a millimetre. */
+const mmText = (v: number) => `${formatLength(v, unit())} ${unit()}`;
 const text = (x: number, y: number, words: string) =>
   shape("text", { x, y, "text-anchor": "middle" }, words);
 /** A measure between two heights, with a stroke at each end. */

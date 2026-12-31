@@ -25,14 +25,14 @@ export interface Exporting<F extends string> {
   /** Runs what a button asks for, and says what went wrong. */
   act: (work: () => Promise<void>) => void;
   run: (format: F) => Promise<void>;
-  /** A button of the program's own at the beginning, such as one that folds the settings away. */
+  /** A button at the beginning: that of `foldable`, which folds the settings away. */
   first: HTMLElement | undefined;
 }
 
 export function exportArea<F extends string>(footer: HTMLElement, o: Exporting<F>) {
   const { t, formats, name } = o;
   const facts = h("div", { id: "facts", role: "status" });
-  const notes = h("ul", { id: "notes" });
+  const notes = h("ul", { id: "notes", role: "status" });
   const field = h("input", {
     id: "name",
     type: "text",

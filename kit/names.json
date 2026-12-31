@@ -1,6 +1,7 @@
 {
   "names": [
     "#facts",
+    "#fold",
     "#inset",
     "#keys",
     "#menu-box",
@@ -51,6 +52,7 @@
     ".filaments",
     ".file",
     ".floating",
+    ".folded",
     ".group",
     ".guide",
     ".handles",
@@ -70,6 +72,8 @@
     ".model",
     ".name",
     ".number",
+    ".open",
+    ".opener",
     ".opening",
     ".other",
     ".over",
@@ -87,6 +91,7 @@
     ".steps",
     ".swatch",
     ".to-printer",
+    ".told",
     ".tools",
     ".unit",
     ".used",

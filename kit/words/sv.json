@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "Namnet på filerna som Spara och Exportera skriver.",
   "Fit test": "Passningstest",
   "Save fit test": "Spara passningstest",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "En liten utskrift med fem värden kring det här, vart och ett skrivet på sin bit. Ange det som passar bäst."
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "En liten utskrift med fem värden kring det här, vart och ett skrivet på sin bit. Ange det som passar bäst.",
+  "Not understood: {0} still counts.": "Förstås inte: {0} gäller fortfarande.",
+  "Not understood.": "Förstås inte.",
+  "At most {0}.": "Högst {0}.",
+  "At least {0}.": "Minst {0}.",
+  "Unit of length": "Längdenhet",
+  "Millimetres": "Millimeter",
+  "Inches": "Tum"
 }

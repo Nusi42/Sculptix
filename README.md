@@ -130,6 +130,7 @@ possible, or every part on its own; every print bed is a file.
   shows it plainly
 - **Before and after** in a corner of the view while you use a setting, so you see what it does to
   your picture
+- **Millimetres or inches**, as chosen in the “…” menu. Layer heights stay in mm, as in slicers.
 - **Your printer** is chosen once, in the “…” menu, from a list or by the size of its bed, and holds
   for everything you open
 - **Phones**: it works by touch, and the settings fold away to leave room for the view

@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "Nazwa plików, które tworzą Zapisz i Eksportuj.",
   "Fit test": "Test pasowania",
   "Save fit test": "Zapisz test pasowania",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Mały wydruk z pięcioma wartościami zbliżonymi do tej, każda zapisana na swojej części. Wpisz tę, która pasuje najlepiej."
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Mały wydruk z pięcioma wartościami zbliżonymi do tej, każda zapisana na swojej części. Wpisz tę, która pasuje najlepiej.",
+  "Not understood: {0} still counts.": "Niezrozumiałe: nadal obowiązuje {0}.",
+  "Not understood.": "Niezrozumiałe.",
+  "At most {0}.": "Najwyżej {0}.",
+  "At least {0}.": "Co najmniej {0}.",
+  "Unit of length": "Jednostka długości",
+  "Millimetres": "Milimetry",
+  "Inches": "Cale"
 }

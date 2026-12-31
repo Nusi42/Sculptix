@@ -2,15 +2,42 @@
 // it is busy, take files and the usual keys. Texts come translated from the app.
 import { h, typing } from "./dom.ts";
 
-/** Shows a message for a while in `line`; the next one takes its place. */
-export function announcer(line: HTMLElement, forMs: number): (text: string) => void {
+export interface Announcer {
+  /** What stays true whatever changes, such as that nothing can be kept, is `lasting`. */
+  (text: string, lasting?: "lasting"): void;
+  /** Takes the message away, before the next change makes it untrue; not a lasting one. */
+  clear: () => void;
+}
+
+/**
+ * Shows a message for a while in `line`, at the lower edge of the view; the next one takes
+ * its place.
+ */
+export function announcer(line: HTMLElement, forMs: number): Announcer {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  return (text) => {
+  let lasts = false;
+  const hide = () => {
+    clearTimeout(timer);
+    line.hidden = true;
+  };
+  const say = (text: string, lasting?: "lasting") => {
+    lasts = lasting !== undefined;
     line.textContent = text;
     line.hidden = false;
+    // Below the view lies the area with the export, and on a phone the settings below that.
+    const area = document.querySelector("footer")?.getBoundingClientRect();
+    line.style.bottom = area?.height ? `${innerHeight - area.top + 8}px` : "";
     clearTimeout(timer);
-    timer = setTimeout(() => (line.hidden = true), forMs);
+    timer = setTimeout(() => {
+      lasts = false;
+      hide();
+    }, forMs);
   };
+  return Object.assign(say, {
+    clear: () => {
+      if (!lasts) hide();
+    },
+  });
 }
 
 /**

@@ -1,5 +1,7 @@
 // Rulers along the object, so that 60 cm do not look like 15.
 import { h } from "../kit/ui/dom.ts";
+import { MM_PER_INCH } from "../kit/print/lengths.ts";
+import { length, unit } from "./units.ts";
 import type { View } from "./view.ts";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -28,8 +30,9 @@ export class Rulers {
     const [left, right] = [at(x0, y0), at(x1, y0)];
     const mm = (x1 - x0) / Math.max(1, Math.hypot(right[0] - left[0], right[1] - left[1]));
     const off = OFF * mm;
-    // Marks every centimetre, and longer ones every ten; only these when they get too close.
-    const each = [10, 100, 1000].find((v) => v / mm >= CLOSE) ?? 1000;
+    // Marks every centimetre or inch, and longer ones every ten; only these when they get too close.
+    const one = unit() === "in" ? MM_PER_INCH : 10;
+    const each = [one, one * 10, one * 100].find((v) => v / mm >= CLOSE) ?? one * 100;
     const parts: string[] = [];
     const stroke = (...all: [number, number][]) =>
       parts.push(
@@ -44,19 +47,19 @@ export class Rulers {
     stroke([x0, y0 - off], [x1, y0 - off]);
     if (!this.view.showsBall) stroke([x0 - off, y0], [x0 - off, y1]);
     const marks = (long: number) =>
-      Array.from({ length: Math.floor(long / each + 1e-6) + 1 }, (_, i) => i * each);
-    const tall = (v: number) =>
-      off * (v % (each * 10) === 0 ? 0.7 : v % (each * 5) === 0 ? 0.5 : 0.3);
-    for (const v of marks(x1 - x0)) stroke([x0 + v, y0 - off], [x0 + v, y0 - off + tall(v)]);
-    for (const v of this.view.showsBall ? [] : marks(y1 - y0))
-      stroke([x0 - off, y0 + v], [x0 - off + tall(v), y0 + v]);
+      Array.from({ length: Math.floor(long / each + 1e-6) + 1 }, (_, i) => i);
+    const tall = (i: number) => off * (i % 10 === 0 ? 0.7 : i % 5 === 0 ? 0.5 : 0.3);
+    for (const i of marks(x1 - x0))
+      stroke([x0 + i * each, y0 - off], [x0 + i * each, y0 - off + tall(i)]);
+    for (const i of this.view.showsBall ? [] : marks(y1 - y0))
+      stroke([x0 - off, y0 + i * each], [x0 - off + tall(i), y0 + i * each]);
     stroke([x1, y0 - off], [x1, y0 - off * 0.3]);
     if (!this.view.showsBall) stroke([x0 - off, y1], [x0 - off * 0.3, y1]);
     else stroke([x0, y0 - off], [x0, y0 - off * 0.3]);
     this.line.setAttribute("d", parts.join(""));
     const say = (e: HTMLElement, long: number, x: number, y: number) => {
       const [a, b] = at(x, y);
-      const text = `${Math.round(long * 10) / 10} mm`;
+      const text = length(long);
       // All of the number stays in sight, and clear of the buttons in the corner.
       const half = 4 + text.length * 4;
       const [wide, high] = [this.element.clientWidth, this.element.clientHeight];

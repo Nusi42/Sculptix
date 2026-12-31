@@ -44,10 +44,10 @@ import { exportArea, tooLarge } from "../kit/ui/export.ts";
 import { changesText, onBeds, priceField, priceOf, takenText } from "../kit/ui/filament.ts";
 import { keep, keptJson } from "../kit/work/store.ts";
 import EngineWorker from "./worker.ts?worker&inline";
-import { foldable } from "./fold.ts";
+import { foldable } from "../kit/ui/fold.ts";
 import { setDirection } from "../kit/ui/lang.ts";
 import { aboutBox, linkOut } from "../kit/ui/about.ts";
-import { headTools, lookButtons } from "../kit/ui/tools.ts";
+import { headTools, lengthChoice, lookButtons } from "../kit/ui/tools.ts";
 import { CREATOR } from "../kit/ui/creator.ts";
 import { changeLanguage, language, t } from "./lang.ts";
 import ortLicence from "./licences/onnxruntime.txt?raw";
@@ -67,7 +67,7 @@ import {
   rememberStep,
   type Actions,
 } from "./panels.ts";
-import { openFile, saveFile } from "../kit/ui/files.ts";
+import { fileName, openFile, saveFile } from "../kit/ui/files.ts";
 import { pack, readPicture, unpack } from "./platform.ts";
 import {
   change,
@@ -88,6 +88,8 @@ import {
 import { isWriting, shownKey, Tools } from "./tools.ts";
 import { View, type Look } from "./view.ts";
 import type { Answers, Preview, Print, Request, Source } from "./worker.ts";
+import { chooseUnit, length, sizes, unit } from "./units.ts";
+import type { Note } from "../engine/note.ts";
 
 const SOURCE = "https://github.com/Nusi42/Sculptix";
 
@@ -587,11 +589,10 @@ const aims = lookButtons(
 const looks = h(
   "div",
   { id: "looks" },
-  h("div", { class: "looks", role: "group", "aria-label": t("Show") }, ...viewButtons),
+  h("div", { class: "views", role: "group", "aria-label": t("Show") }, ...viewButtons),
   aims.element,
 );
 stage.append(
-  find("toast"),
   rulers.element,
   tools.sketch,
   crop.layer,
@@ -600,9 +601,15 @@ stage.append(
   h("div", { id: "corner" }, zoomBox, lamp),
 );
 type Kind = Format | "depth" | "instructions";
-const folding = foldable(document.querySelector("main") ?? document.body);
+const folding = foldable(document.querySelector("main") ?? document.body, {
+  t,
+  part: "picture",
+  // More where the settings are the work.
+  share: (part) => (part === "colours" || part === "print" ? 0.36 : 0.32),
+});
 /** What files are called; a name that was cleared is no name. */
-const fileName = (): string => work().name.trim() || t("Relief");
+const called = (): string => work().name.trim() || t("Relief");
+const nameOfFile = (): string => fileName(work().name, t("Relief"));
 const area = exportArea<Kind>(find("status"), {
   t,
   formats: [
@@ -784,11 +791,10 @@ async function openAny(file: File): Promise<void> {
   try {
     if (/\.sculptix$/i.test(file.name)) {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      await open(
-        await unpackedWork(bytes, unpack, (names) => {
-          toast(t("Not known to this version, so left out or changed: {0}", names.join(", ")));
-        }),
-      );
+      let lost: string[] = [];
+      await open(await unpackedWork(bytes, unpack, (names) => (lost = names)));
+      if (lost.length > 0)
+        toast(t("Not known to this version, so left out or changed: {0}", lost.join(", ")));
       return;
     }
     const name = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || t("Relief");
@@ -847,7 +853,7 @@ async function openMap(gpx?: Route): Promise<void> {
   const { map: before } = design();
   const chosen = await askMap(
     { mm: MAP_WIDE, across: BALL_WIDE },
-    before ? { name: fileName(), map: before, ball: design().ball } : undefined,
+    before ? { name: called(), map: before, ball: design().ball } : undefined,
     gpx,
   );
   if (!chosen) return;
@@ -946,7 +952,7 @@ async function savePrint(format: Format): Promise<void> {
   if (!print) return;
   const done = busy(t("Writing the file…"));
   try {
-    saveFile(await slow.ask({ do: "save", format, name: fileName(), print, design: design() }));
+    saveFile(await slow.ask({ do: "save", format, name: nameOfFile(), print, design: design() }));
   } finally {
     done();
   }
@@ -1068,7 +1074,7 @@ const actions: Actions = {
             design: { ...design(), style: "areas" },
           }),
         );
-        toast(card.built.notes.map((n) => t(n.text, ...n.values)).join(" "));
+        toast(card.built.notes.map(said).join(" "));
       } finally {
         done();
       }
@@ -1096,14 +1102,14 @@ function toLayer(which: "new" | "current"): void {
 async function exportAs(kind: Kind): Promise<void> {
   if (kind === "depth") {
     if (!preview) return;
-    saveFile(await quick.ask({ do: "depth", heights: preview.heights, name: fileName() }));
+    saveFile(await quick.ask({ do: "depth", heights: preview.heights, name: nameOfFile() }));
     return;
   }
   if (kind !== "instructions") return savePrint(kind);
   await makePrint();
   if (!print) return;
-  const text = instructions(fileName(), named(design()), print, smallPicture(), price);
-  saveFile({ name: `${fileName()}.html`, bytes: new TextEncoder().encode(text) });
+  const text = instructions(called(), named(design()), print, smallPicture(), price);
+  saveFile({ name: `${nameOfFile()}.html`, bytes: new TextEncoder().encode(text) });
 }
 
 // ---- The settings ------------------------------------------------------------------------
@@ -1169,13 +1175,21 @@ const priceRow = priceField(t, (to) => {
 });
 priceRow.show(price);
 
+/** A note of the engine, with the names and lengths of the page in it. */
+const said = ({ text, values }: Note): string =>
+  t(
+    text,
+    ...values.map((v) =>
+      typeof v === "string" ? pieceName(v) : typeof v === "number" ? v : length(v.mm),
+    ),
+  );
+
 /** What it takes of each filament. */
 const grams = h("table", { id: "grams" });
 function sizeOf({ pieces, size }: Print["built"]): string {
-  const mm = (v: number) => Math.round(v * 10) / 10;
-  if (!design().ball || cardShown) return `${size.map(mm).join(" × ")} mm`;
+  if (!design().ball || cardShown) return sizes(size);
   const all = Math.max(...pieces.filter((p) => p.name.endsWith("half")).map((p) => p.size[0]));
-  return t("Ø {0} mm, with the relief {1} mm", mm(design().width / Math.PI), mm(all));
+  return t("Ø {0}, with the relief {1}", length(design().width / Math.PI), length(all));
 }
 /** What is known by now; while a print is made anew, what was known of the last one stays. */
 function showFacts(): void {
@@ -1183,9 +1197,8 @@ function showFacts(): void {
   const { picture, design: s } = work();
   if (!print || !(cardShown || printed === work())) {
     if (print && shown !== "relief") return;
-    const mm = (v: number) => String(Math.round(v * 10) / 10);
     const high = (s.width * picture.height) / picture.width;
-    area.facts([s.ball ? `Ø ${mm(s.width / Math.PI)} mm` : `${mm(s.width)} × ${mm(high)} mm`]);
+    area.facts([s.ball ? `Ø ${length(s.width / Math.PI)}` : sizes([s.width, high])]);
     area.notes([]);
     return;
   }
@@ -1201,7 +1214,7 @@ function showFacts(): void {
   area.notes([
     ...(layout.tooLarge.length > 0 ? [tooLarge(t, head.toPrinter)] : []),
     ...built.notes.map((n) => ({
-      text: t(n.text, ...n.values.map((v) => (typeof v === "string" ? pieceName(v) : v))),
+      text: said(n),
       wrong: false,
     })),
   ]);
@@ -1279,6 +1292,19 @@ aboutBox(about, {
   close: t("Close"),
 });
 const printing = printerRows();
+const units = lengthChoice(t, {
+  get: unit,
+  put: (to) => {
+    chooseUnit(to);
+    showFacts();
+    still(() => {
+      rows.sync(settings);
+    });
+    rows.sync(printing);
+    inset.show();
+    view.draw();
+  },
+});
 const more = h("div", { class: "bar", id: "more" });
 const title = h("h1", {}, "Sculptix");
 const nameTab = brand(title, appIcon);
@@ -1291,7 +1317,7 @@ const opened = start({
   first: sample,
   decode: unpack,
   lost: () => {
-    toast(t("The browser cannot keep your work for the next visit. Use “Save”."));
+    toast(t("The browser cannot keep your work for the next visit. Use “Save”."), "lasting");
   },
 });
 const head = headTools(
@@ -1311,7 +1337,7 @@ const head = headTools(
       run: () => {
         if (!isOpen()) return;
         act(async () => {
-          saveFile({ name: `${fileName()}.sculptix`, bytes: await packedWork() });
+          saveFile({ name: `${nameOfFile()}.sculptix`, bytes: await packedWork() });
         });
       },
     },
@@ -1320,7 +1346,7 @@ const head = headTools(
       change: changeLanguage,
     },
     theme: { storedAs: "Sculptix.theme", shown: () => undefined },
-    settings: [printing, priceRow.element],
+    settings: [units.element, printing, priceRow.element],
     more: [],
     keys: [
       tools.infos.map((i) => [shownKey(i.key), i.name] as const),
@@ -1410,7 +1436,8 @@ page.acceptFiles((file) => {
 
 let lastPicture: Pixels | undefined;
 let buildTimer: ReturnType<typeof setTimeout> | undefined;
-onChange((another) => {
+onChange((another, amended) => {
+  if (!amended) toast.clear();
   if (cardShown) {
     cardShown = false;
     print = printed = undefined;

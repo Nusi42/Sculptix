@@ -66,11 +66,14 @@ export const usualIs = (f: () => Design): void => {
   usual = f;
 };
 
-const listeners = new Set<(another: boolean) => void>();
-/** Runs after every change; `another` after opening something, undo and redo. */
-export const onChange = (f: (another: boolean) => void) => listeners.add(f);
-const tell = (another: boolean) => {
-  for (const f of listeners) f(another);
+const listeners = new Set<(another: boolean, amended: boolean) => void>();
+/**
+ * Runs after every change; `another` after opening something, undo and redo, `amended` when
+ * only something was found out that belongs to what is there.
+ */
+export const onChange = (f: (another: boolean, amended: boolean) => void) => listeners.add(f);
+const tell = (another: boolean, amended = false) => {
+  for (const f of listeners) f(another, amended);
 };
 
 /** Goes on with the work of the last visit, or begins with `first`. */
@@ -92,7 +95,7 @@ export function start(o: {
     },
     fit: onBed,
     changed: (_, by) => {
-      tell(by === "open" || by === "undo" || by === "redo");
+      tell(by === "open" || by === "undo" || by === "redo", by === "amend");
     },
     // Each step may hold a few MB.
     steps: 40,

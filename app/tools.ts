@@ -21,6 +21,8 @@ import { does, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { change, design, isOpen, work } from "./state.ts";
 import type { View } from "./view.ts";
+import { oneStop } from "../kit/ui/onestop.ts";
+import { sizes, unit } from "./units.ts";
 
 type Selecting = "box" | "ellipse" | "lasso" | "pick" | "wand" | "near" | "select";
 export type Tool = "move" | "crop" | Selecting | Brush | "ramp";
@@ -266,16 +268,7 @@ export class Tools {
           }),
         ),
       );
-    // The bar is one stop of the Tab key; the arrows go from tool to tool.
-    this.bar.addEventListener("keydown", (e) => {
-      const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-      if (by === undefined) return;
-      const all = [...this.buttons.values()].filter((b) => !b.hidden);
-      const next = all.at((all.indexOf(e.target as HTMLButtonElement) + by) % all.length);
-      next?.click();
-      next?.focus();
-      e.preventDefault();
-    });
+    oneStop(this.bar, "button");
     // After a click, Space moves the view and does not press the button again.
     for (const box of [this.bar, this.options])
       box.addEventListener("click", (e) => {
@@ -293,10 +286,7 @@ export class Tools {
     this.drop();
     this.clicked = undefined;
     this.tool = tool;
-    for (const [one, b] of this.buttons) {
-      b.setAttribute("aria-pressed", String(one === tool));
-      b.tabIndex = one === tool ? 0 : -1;
-    }
+    for (const [one, b] of this.buttons) b.setAttribute("aria-pressed", String(one === tool));
     this.showHint();
     this.host.view.canvas.dataset.hand = tool;
     this.host.view.brush = [0, 0, 0];
@@ -431,6 +421,8 @@ export class Tools {
       );
     if (selects(tool) || this.selection) parts.push(...this.withSelection());
     this.options.replaceChildren(...parts);
+    for (const group of this.options.querySelectorAll<HTMLElement>(".choice, .bar"))
+      oneStop(group, "button");
   }
 
   private withSelection(): HTMLElement[] {
@@ -705,7 +697,8 @@ export class Tools {
               : [x0, y1 + (y0 - y1) * s];
       });
       const mm = design().width / work().picture.width;
-      text = `${Math.round(Math.abs(x1 - x0) * mm)} × ${Math.round(Math.abs(y1 - y0) * mm)} mm`;
+      const round = (v: number) => (unit() === "mm" ? Math.round(v) : v);
+      text = sizes([round(Math.abs(x1 - x0) * mm), round(Math.abs(y1 - y0) * mm)]);
       const [px, py] = view.placeOf(d.to.x, d.to.y);
       this.measure.setAttribute("x", String(px + 14));
       this.measure.setAttribute("y", String(py + 22));

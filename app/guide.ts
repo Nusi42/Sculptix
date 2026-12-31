@@ -1,4 +1,5 @@
 // What to do at the printer, as a page to print or keep beside it.
+import { sizes } from "./units.ts";
 import { credits } from "./map.ts";
 import { isChanging } from "../kit/print/spool.ts";
 import type { Design } from "../engine/design.ts";
@@ -98,7 +99,7 @@ export function instructions(
     "body",
     {},
     h("h1", {}, name),
-    h("p", {}, `${built.size.map((v) => Math.round(v * 10) / 10).join(" × ")} mm`),
+    h("p", {}, sizes(built.size)),
     h("img", { src: picture, alt: "" }),
     ...part(t("Settings of the slicer"), list(...tips)),
     ...part(

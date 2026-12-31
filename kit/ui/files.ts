@@ -11,6 +11,20 @@ export function saveFile(file: { name: string; bytes: Uint8Array<ArrayBuffer> })
   }, 60_000);
 }
 
+/**
+ * What a file is called, without its ending: what the user typed, with a space in place of
+ * the signs a name cannot have, or `usual`. What was typed stays as it is.
+ */
+export function fileName(typed: string, usual: string): string {
+  const clean = (name: string) =>
+    name
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, " ")
+      .replace(/\s+/g, " ")
+      .replace(/^[ .]+|[ .]+$/g, "");
+  return clean(typed) || clean(usual);
+}
+
 /** A file the user picks; undefined when they cancel. */
 export function openFile(accept: string): Promise<File | undefined> {
   return new Promise((done) => {

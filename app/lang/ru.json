@@ -312,7 +312,7 @@
   "The selection": "Выделение",
   "The shape follows your layers, but there is none yet: select something first.": "Форма повторяет ваши слои, но их ещё нет: сначала что-нибудь выделите.",
   "The snail as a coloured relief in a round frame, made with this program": "Улитка — цветной рельеф в скруглённой раме, сделан в этой программе",
-  "The tiles are too small for these joints, which need {0} mm.": "Плитки слишком малы для этих соединений: нужно {0} мм.",
+  "The tiles are too small for these joints, which need {0}.": "Плитки слишком малы для этих соединений: нужно {0}.",
   "The whole world is in the frame.": "Весь мир в рамке.",
   "There is no place in this link. Open it, and copy the long address.": "В этой ссылке нет места. Откройте её и скопируйте длинный адрес.",
   "There is no room for magnets.": "Для магнитов нет места.",
@@ -371,7 +371,7 @@
   "own piece": "отдельная деталь",
   "the printer": "принтер",
   "{0} from layer {1}": "{0} со слоя {1}",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} мм, с рельефом {1} мм",
+  "Ø {0}, with the relief {1}": "Ø {0}, с рельефом {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "«Кроет с» — это дистанция пропускания: какой толщины должен быть филамент, чтобы проходила лишь десятая часть света. Тестовая карта покажет её для вашего.",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "«{0}» — это {1} × {2} мм, больше, чем вмещает стол."
+  "“{0}” is {1} × {2}, more than the bed holds.": "«{0}» — это {1} × {2}, больше, чем вмещает стол."
 }

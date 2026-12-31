@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "Il nome dei file scritti da Salva ed Esporta.",
   "Fit test": "Prova di accoppiamento",
   "Save fit test": "Salva la prova",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Una piccola stampa con cinque valori intorno a questo, ognuno scritto sul suo pezzo. Inserisci quello che va meglio."
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Una piccola stampa con cinque valori intorno a questo, ognuno scritto sul suo pezzo. Inserisci quello che va meglio.",
+  "Not understood: {0} still counts.": "Non comprensibile: vale ancora {0}.",
+  "Not understood.": "Non comprensibile.",
+  "At most {0}.": "Al massimo {0}.",
+  "At least {0}.": "Almeno {0}.",
+  "Unit of length": "Unità di lunghezza",
+  "Millimetres": "Millimetri",
+  "Inches": "Pollici"
 }

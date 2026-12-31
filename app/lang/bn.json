@@ -312,7 +312,7 @@
   "The selection": "নির্বাচন",
   "The shape follows your layers, but there is none yet: select something first.": "আকৃতিটি আপনার লেয়ার অনুসরণ করে, কিন্তু এখনো কোনো লেয়ার নেই: আগে কিছু নির্বাচন করুন।",
   "The snail as a coloured relief in a round frame, made with this program": "এই প্রোগ্রামে তৈরি গোল ফ্রেমে শামুকের রঙিন রিলিফ",
-  "The tiles are too small for these joints, which need {0} mm.": "এই জোড়ের জন্য টাইলগুলো খুব ছোট, {0} mm দরকার।",
+  "The tiles are too small for these joints, which need {0}.": "এই জোড়ের জন্য টাইলগুলো খুব ছোট, {0} দরকার।",
   "The whole world is in the frame.": "পুরো পৃথিবী ফ্রেমের মধ্যে আছে।",
   "There is no place in this link. Open it, and copy the long address.": "এই লিঙ্কে কোনো জায়গা নেই। এটি খুলে লম্বা ঠিকানাটি কপি করুন।",
   "There is no room for magnets.": "চুম্বকের জন্য জায়গা নেই।",
@@ -371,7 +371,7 @@
   "own piece": "আলাদা টুকরো",
   "the printer": "প্রিন্টার",
   "{0} from layer {1}": "{0}, লেয়ার {1} থেকে",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, রিলিফসহ {1} mm",
+  "Ø {0}, with the relief {1}": "Ø {0}, রিলিফসহ {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "“নিচ ঢাকার পুরুত্ব” হলো ট্রান্সমিশন দূরত্ব: ফিলামেন্ট কতটা পুরু হলে আলোর মাত্র দশ ভাগের এক ভাগ পার হয়। টেস্ট কার্ড আপনার ফিলামেন্টের জন্য এটি দেখায়।",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "“{0}” হলো {1} × {2} mm, যা বেডে ধরে না।"
+  "“{0}” is {1} × {2}, more than the bed holds.": "“{0}” হলো {1} × {2}, যা বেডে ধরে না।"
 }

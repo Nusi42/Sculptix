@@ -23,6 +23,10 @@ export const COMMON = {
     d: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18",
   },
   help: { d: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v5.5M12 7.5v.01" },
+  /** The settings get out of the way, or come back. */
+  fold: { d: "M8 10l4-4 4 4M8 14l4 4 4-4" },
+  /** An eye. */
+  look: { d: "M2 12c5-8 15-8 20 0-5 8-15 8-20 0ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z" },
   // The page's colours: like the system, light, dark.
   auto: { d: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", fill: "M12 3a9 9 0 0 1 0 18Z" },
   light: {

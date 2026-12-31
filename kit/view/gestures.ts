@@ -44,6 +44,8 @@ export const usualDrag = (e: PointerEvent): "turn" | "move" =>
  * reach the document: keys of the app's own there have to look at `defaultPrevented`.
  */
 export function gestures(canvas: HTMLCanvasElement, on: Gestures): void {
+  // Else those who hear the page are not told of it.
+  canvas.setAttribute("role", "application");
   const held = new Map<number, Place>();
   let stroke: Stroke | undefined;
   /** Where the pointer went down, for as long as it may still be a click. */

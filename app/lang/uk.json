@@ -312,7 +312,7 @@
   "The selection": "Виділення",
   "The shape follows your layers, but there is none yet: select something first.": "Форма повторює ваші шари, але їх ще немає: спочатку щось виділіть.",
   "The snail as a coloured relief in a round frame, made with this program": "Равлик — кольоровий рельєф в округлій рамі, зроблений у цій програмі",
-  "The tiles are too small for these joints, which need {0} mm.": "Плитки замалі для цих з'єднань: потрібно {0} мм.",
+  "The tiles are too small for these joints, which need {0}.": "Плитки замалі для цих з'єднань: потрібно {0}.",
   "The whole world is in the frame.": "Увесь світ у рамці.",
   "There is no place in this link. Open it, and copy the long address.": "У цьому посиланні немає місця. Відкрийте його й скопіюйте довгу адресу.",
   "There is no room for magnets.": "Для магнітів немає місця.",
@@ -371,7 +371,7 @@
   "own piece": "окрема деталь",
   "the printer": "принтер",
   "{0} from layer {1}": "{0} з шару {1}",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} мм, з рельєфом {1} мм",
+  "Ø {0}, with the relief {1}": "Ø {0}, з рельєфом {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "«Криє з» — це дистанція пропускання: якої товщини має бути філамент, щоб проходила лише десята частина світла. Тестова карта покаже її для вашого.",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "«{0}» — це {1} × {2} мм, більше, ніж уміщає стіл."
+  "“{0}” is {1} × {2}, more than the bed holds.": "«{0}» — це {1} × {2}, більше, ніж уміщає стіл."
 }

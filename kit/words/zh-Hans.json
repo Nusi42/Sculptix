@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "保存和导出所写文件的名称。",
   "Fit test": "配合测试",
   "Save fit test": "保存配合测试件",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "一个小测试件，包含此值上下共五个数值，每块上都标有对应的值。请输入最合适的那个。"
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "一个小测试件，包含此值上下共五个数值，每块上都标有对应的值。请输入最合适的那个。",
+  "Not understood: {0} still counts.": "无法识别：仍使用 {0}。",
+  "Not understood.": "无法识别。",
+  "At most {0}.": "最大为 {0}。",
+  "At least {0}.": "最小为 {0}。",
+  "Unit of length": "长度单位",
+  "Millimetres": "毫米",
+  "Inches": "英寸"
 }

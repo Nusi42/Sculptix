@@ -312,7 +312,7 @@
   "The selection": "A seleção",
   "The shape follows your layers, but there is none yet: select something first.": "A forma segue suas camadas, mas ainda não há nenhuma: selecione algo primeiro.",
   "The snail as a coloured relief in a round frame, made with this program": "O caracol como relevo colorido em uma moldura arredondada, feito com este programa",
-  "The tiles are too small for these joints, which need {0} mm.": "As placas são pequenas demais para estes encaixes, que precisam de {0} mm.",
+  "The tiles are too small for these joints, which need {0}.": "As placas são pequenas demais para estes encaixes, que precisam de {0}.",
   "The whole world is in the frame.": "O mundo inteiro está na moldura.",
   "There is no place in this link. Open it, and copy the long address.": "Este link não contém nenhum lugar. Abra-o e copie o endereço longo.",
   "There is no room for magnets.": "Não há espaço para ímãs.",
@@ -371,7 +371,7 @@
   "own piece": "peça separada",
   "the printer": "a impressora",
   "{0} from layer {1}": "{0} a partir da camada {1}",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, com o relevo {1} mm",
+  "Ø {0}, with the relief {1}": "Ø {0}, com o relevo {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "“Cobre com” é a distância de transmissão: a espessura que o filamento precisa ter para passar só um décimo da luz. O cartão de teste mostra a do seu.",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "“{0}” tem {1} × {2} mm, mais do que cabe na mesa."
+  "“{0}” is {1} × {2}, more than the bed holds.": "“{0}” tem {1} × {2}, mais do que cabe na mesa."
 }

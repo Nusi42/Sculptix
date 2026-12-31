@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "Назва файлів, які записують «Зберегти» та «Експорт».",
   "Fit test": "Проба зазору",
   "Save fit test": "Зберегти пробу зазору",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Невеликий друк із п’ятьма значеннями навколо цього, кожне написане на своїй деталі. Введіть те, що пасує найкраще."
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Невеликий друк із п’ятьма значеннями навколо цього, кожне написане на своїй деталі. Введіть те, що пасує найкраще.",
+  "Not understood: {0} still counts.": "Незрозуміло: і далі діє {0}.",
+  "Not understood.": "Незрозуміло.",
+  "At most {0}.": "Не більше {0}.",
+  "At least {0}.": "Не менше {0}.",
+  "Unit of length": "Одиниця довжини",
+  "Millimetres": "Міліметри",
+  "Inches": "Дюйми"
 }

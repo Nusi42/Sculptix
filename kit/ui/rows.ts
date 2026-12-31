@@ -4,6 +4,7 @@
 import * as fields from "./controls.ts";
 import { h } from "./dom.ts";
 import type { Say } from "./filament.ts";
+import { formatLength, lengthStep, parseLength, type LengthUnit } from "../print/lengths.ts";
 
 export interface RowOptions {
   /** An explanation, opened by a mark beside the name. */
@@ -17,7 +18,7 @@ export interface RowOptions {
   blocked?: () => string | undefined;
   /**
    * What is really used, with its unit, where that is not what was entered: no more fits,
-   * say. Its line is kept free, so that nothing moves when it comes.
+   * say.
    */
   used?: () => string | undefined;
 }
@@ -31,8 +32,10 @@ export interface NumberRow extends RowOptions {
   /** How many digits after the point are shown at most; as many as `step` has, unless given. */
   digits?: number;
   unit?: string;
-  /** For a small count: − and + beside the field in place of the slider. It is the page's `t`. */
-  count?: Say;
+  /** For a length in mm, in place of `unit`: how it is shown and typed now. */
+  length?: () => LengthUnit;
+  /** For a small count: − and + beside the field in place of the slider. */
+  count?: true;
   /** What is shown is this many times what is kept: 100 for per cent. */
   times?: number;
 }
@@ -40,14 +43,13 @@ type Get<T> = () => T;
 type Put<T> = (v: T) => void;
 type Disabled = HTMLInputElement | HTMLSelectElement | HTMLButtonElement;
 
-/** `helpFor` names the mark beside a setting: "Help: Width". */
 export class Rows {
   private readonly syncs = new Map<HTMLElement, (() => void)[]>();
-  private readonly helpFor: (name: string) => string;
+  private readonly t: Say;
   private count = 0;
 
-  constructor(helpFor: (name: string) => string) {
-    this.helpFor = helpFor;
+  constructor({ t }: { t: Say }) {
+    this.t = t;
   }
 
   /** Remembers how an element shows the state; one with several ways follows them in turn. */
@@ -75,7 +77,7 @@ export class Rows {
 
   /** A mark that opens an explanation, and the explanation. */
   explained(name: string, text: string) {
-    return fields.explained(text, `help${this.count++}`, this.helpFor(name));
+    return fields.explained(text, `help${this.count++}`, this.t("Help: {0}", name));
   }
 
   row(label: string, control: HTMLElement, o: RowOptions = {}): HTMLElement {
@@ -134,7 +136,10 @@ export class Rows {
   number(label: string, get: Get<number>, put: Put<number>, o: NumberRow): HTMLElement {
     const times = o.times ?? 1;
     const digits = o.digits ?? (String(o.step).split(".")[1] ?? "").length;
+    const { length } = o;
+    const text = (v: number) => String(Number((v * times).toFixed(digits)));
     const { element, show } = fields.number({
+      t: this.t,
       id: "",
       label,
       get,
@@ -144,11 +149,15 @@ export class Rows {
       far: o.far ?? o.max,
       step: o.step / times,
       times,
-      text: (v) => String(Number((v * times).toFixed(digits))),
-      unit: () => o.unit ?? "",
+      text: (v) => (length?.() === "in" ? formatLength(v, "in") : text(v)),
+      unit: () => length?.() ?? o.unit ?? "",
+      ...(length && {
+        read: (given: string) => parseLength(given, length()),
+        by: (e: KeyboardEvent) => lengthStep(o.step, length()) * (e.shiftKey ? 10 : 1),
+      }),
       steps: o.count && {
-        less: o.count("{0}: less", label),
-        more: o.count("{0}: more", label),
+        less: this.t("{0}: less", label),
+        more: this.t("{0}: more", label),
         whole: true,
       },
     });
@@ -211,7 +220,7 @@ export class Rows {
 
   /** Something that is on or off. */
   onOff(label: string, get: Get<boolean>, put: Put<boolean>, o: RowOptions = {}): HTMLElement {
-    const input = h("input", { type: "checkbox" });
+    const input = h("input", { type: "checkbox", role: "switch" });
     input.addEventListener("change", () => {
       put(input.checked);
     });

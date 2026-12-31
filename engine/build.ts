@@ -674,7 +674,7 @@ class Maker {
     if (joint !== "none" && smallest < least) {
       joint = "none";
       this.notes.push(
-        note("The tiles are too small for these joints, which need {0} mm.", Math.ceil(least)),
+        note("The tiles are too small for these joints, which need {0}.", { mm: Math.ceil(least) }),
       );
     }
     if (joint === "pins" && s.base < PIN.base) {
@@ -1175,10 +1175,10 @@ export async function build(
     if (!fits(s, p.size[0], p.size[1]))
       notes.push(
         note(
-          "“{0}” is {1} × {2} mm, more than the bed holds.",
+          "“{0}” is {1} × {2}, more than the bed holds.",
           p.name,
-          Math.round(p.size[0]),
-          Math.round(p.size[1]),
+          { mm: Math.round(p.size[0]) },
+          { mm: Math.round(p.size[1]) },
         ),
       );
   }

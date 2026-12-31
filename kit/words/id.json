@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "Nama file yang ditulis oleh Simpan dan Ekspor.",
   "Fit test": "Uji kepasan",
   "Save fit test": "Simpan uji kepasan",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Cetakan kecil dengan lima nilai di sekitar nilai ini, masing-masing tertulis pada potongannya. Masukkan nilai yang paling pas."
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Cetakan kecil dengan lima nilai di sekitar nilai ini, masing-masing tertulis pada potongannya. Masukkan nilai yang paling pas.",
+  "Not understood: {0} still counts.": "Tidak dipahami: {0} tetap berlaku.",
+  "Not understood.": "Tidak dipahami.",
+  "At most {0}.": "Paling banyak {0}.",
+  "At least {0}.": "Paling sedikit {0}.",
+  "Unit of length": "Satuan panjang",
+  "Millimetres": "Milimeter",
+  "Inches": "Inci"
 }

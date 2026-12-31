@@ -1,6 +1,7 @@
 // The controls of a settings panel. They hold no settings: the app hands in what
 // is shown and hears what the user wants. All texts come translated.
 import { button, h } from "./dom.ts";
+import type { Say } from "./filament.ts";
 import { COMMON, draw } from "./icons.ts";
 import { parseColour } from "../print/colour.ts";
 
@@ -78,11 +79,15 @@ export function segments<T extends string>(
   };
 }
 
+let lines = 0;
+
 /**
- * A text box that takes a value on Enter or when left, and marks what it cannot
- * read. What is being typed stays, whenever the rest of the page is shown anew.
+ * A text box that takes a value on Enter or when left. What it cannot read it marks, and
+ * says below the row that the value before still counts. What is being typed stays, whenever
+ * the rest of the page is shown anew.
  */
 export function typed<V>(o: {
+  t: Say;
   id: string;
   described?: string | undefined;
   /** What is set, as text. */
@@ -90,10 +95,29 @@ export function typed<V>(o: {
   /** The value of a text; undefined for one that is none. */
   read: (text: string) => V | undefined;
   put: (value: V) => void;
+  /** Why a text cannot be read, where there is more to say than that. */
+  why?: ((text: string) => string | undefined) | undefined;
+  /** What to say once a value is put that is not quite the one given, such as a limit. */
+  moved?: ((given: V) => string | undefined) | undefined;
+  /** The unit that `text` leaves out. */
+  unit?: (() => string) | undefined;
   /** What the arrow keys do, up is 1. */
   step?: (way: 1 | -1, e: KeyboardEvent) => void;
 }) {
-  const { step } = o;
+  const { step, t } = o;
+  const line = h("p", { class: "told", id: `told${lines++}`, role: "alert" });
+  /** What was set when it was said: another value makes it untrue. */
+  let toldOf = "";
+  const tell = (text: string | undefined) => {
+    line.remove();
+    const both = [o.described, text && line.id].filter(Boolean).join(" ");
+    if (both) element.setAttribute("aria-describedby", both);
+    else element.removeAttribute("aria-describedby");
+    if (!text) return;
+    line.textContent = text;
+    toldOf = o.text();
+    (element.closest(".row") ?? element.parentElement)?.append(line);
+  };
   const element = h("input", {
     type: "text",
     id: o.id,
@@ -105,21 +129,29 @@ export function typed<V>(o: {
   const write = () => {
     element.removeAttribute("aria-invalid");
     element.value = written = o.text();
+    if (line.isConnected && toldOf !== written) tell(undefined);
   };
   element.addEventListener("change", () => {
     if (element.value !== o.text()) {
       const value = o.read(element.value);
       if (value === undefined) {
         element.setAttribute("aria-invalid", "true");
+        const now = [o.text(), o.unit?.()].filter(Boolean).join(" ");
+        const stays = now ? t("Not understood: {0} still counts.", now) : t("Not understood.");
+        tell(o.why?.(element.value) ?? stays);
         return;
       }
       o.put(value);
-    }
+      tell(o.moved?.(value));
+    } else tell(undefined);
     // The value may have been moved to a limit.
     write();
   });
   element.addEventListener("focus", () => {
     element.select();
+  });
+  element.addEventListener("input", () => {
+    tell(undefined);
   });
   if (step)
     element.addEventListener("keydown", (e) => {
@@ -139,6 +171,7 @@ export function typed<V>(o: {
 }
 
 export interface NumberOptions extends Named {
+  t: Say;
   get: () => number;
   put: (value: number) => void;
   min: number;
@@ -177,6 +210,7 @@ export function number(o: NumberOptions) {
     o.put(Math.min(max, Math.max(min, tidy(value))));
   };
   const text = o.text ?? ((value: number) => String(tidy(value * times)));
+  const withUnit = (value: number) => [text(value), o.unit?.()].filter(Boolean).join(" ");
   const read =
     o.read ??
     ((written: string) => {
@@ -189,11 +223,19 @@ export function number(o: NumberOptions) {
     put(steps?.whole ? whole : now + by);
   };
   const box = typed({
+    t: o.t,
     id: o.id,
     described: o.described,
     text: () => text(o.get()),
     read,
     put,
+    unit: o.unit,
+    moved: (given) =>
+      tidy(given) > max
+        ? o.t("At most {0}.", withUnit(max))
+        : tidy(given) < min
+          ? o.t("At least {0}.", withUnit(min))
+          : undefined,
     step: (way, e) => {
       go(way * (o.by?.(e) ?? o.step * (e.shiftKey ? 10 : 1)));
     },
@@ -264,6 +306,7 @@ export function slider(
  * what the picker shows then, and `put` gets "".
  */
 export function colourField(o: {
+  t: Say;
   id: string;
   described?: string | undefined;
   /** For those who hear them, in the page's language. */
@@ -277,6 +320,7 @@ export function colourField(o: {
     o.put(picker.value);
   });
   const { element: text, show } = typed({
+    t: o.t,
     id: o.id,
     described: o.described,
     text: o.now,

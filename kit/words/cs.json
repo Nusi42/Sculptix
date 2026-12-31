@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "Název souborů, které zapisují Uložit a Exportovat.",
   "Fit test": "Zkouška vůle",
   "Save fit test": "Uložit zkoušku vůle",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Malý výtisk s pěti hodnotami kolem této, každá je napsaná na svém dílu. Zadejte tu, která sedí nejlépe."
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "Malý výtisk s pěti hodnotami kolem této, každá je napsaná na svém dílu. Zadejte tu, která sedí nejlépe.",
+  "Not understood: {0} still counts.": "Nesrozumitelné: dál platí {0}.",
+  "Not understood.": "Nesrozumitelné.",
+  "At most {0}.": "Nejvýše {0}.",
+  "At least {0}.": "Nejméně {0}.",
+  "Unit of length": "Jednotka délky",
+  "Millimetres": "Milimetry",
+  "Inches": "Palce"
 }

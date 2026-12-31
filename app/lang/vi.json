@@ -312,7 +312,7 @@
   "The selection": "Vùng chọn",
   "The shape follows your layers, but there is none yet: select something first.": "Hình dạng đi theo các lớp của bạn, nhưng chưa có lớp nào: hãy chọn gì đó trước.",
   "The snail as a coloured relief in a round frame, made with this program": "Phù điêu màu hình ốc sên trong khung bo tròn, làm bằng chương trình này",
-  "The tiles are too small for these joints, which need {0} mm.": "Các ô quá nhỏ cho kiểu ghép này, cần {0} mm.",
+  "The tiles are too small for these joints, which need {0}.": "Các ô quá nhỏ cho kiểu ghép này, cần {0}.",
   "The whole world is in the frame.": "Cả thế giới nằm trong khung.",
   "There is no place in this link. Open it, and copy the long address.": "Liên kết này không có địa điểm. Hãy mở nó và sao chép địa chỉ dài.",
   "There is no room for magnets.": "Không đủ chỗ cho nam châm.",
@@ -371,7 +371,7 @@
   "own piece": "mảnh riêng",
   "the printer": "máy in",
   "{0} from layer {1}": "{0} từ lớp {1}",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, kể cả phù điêu {1} mm",
+  "Ø {0}, with the relief {1}": "Ø {0}, kể cả phù điêu {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "“Độ dày che phủ” là khoảng truyền sáng: nhựa phải dày bao nhiêu để chỉ còn một phần mười ánh sáng lọt qua. Thẻ thử màu cho biết số của bạn.",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "“{0}” có kích thước {1} × {2} mm, lớn hơn bàn in."
+  "“{0}” is {1} × {2}, more than the bed holds.": "“{0}” có kích thước {1} × {2}, lớn hơn bàn in."
 }

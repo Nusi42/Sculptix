@@ -71,6 +71,20 @@ export interface Spool {
   metres: number;
 }
 
+/**
+ * Whether somebody has set these filaments: they are like none of the lists a program begins
+ * with. Only how many there are and their colours count, those along the spool included.
+ * Until then nothing that is added may cost filament changes by itself.
+ */
+export function chosenByUser(
+  filaments: readonly Pick<Spool, "colour" | "cycle">[],
+  usual: readonly (readonly Pick<Spool, "colour" | "cycle">[])[],
+): boolean {
+  const seen = (all: readonly Pick<Spool, "colour" | "cycle">[]) =>
+    JSON.stringify(all.map((f) => (f.cycle.length > 1 ? f.cycle : [f.colour]))).toLowerCase();
+  return usual.every((one) => seen(one) !== seen(filaments));
+}
+
 /** The colour of a spool `metres` after its cycle began; one runs into the next. */
 export function colourAlong({ colour, cycle, metres: each }: Spool, metres: number): Rgb {
   const n = cycle.length;

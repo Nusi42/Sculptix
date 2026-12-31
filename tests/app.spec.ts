@@ -375,7 +375,7 @@ test("a printer for one filament gets a bed for each, whatever is opened", async
   const errors = await open(page);
   await go(page, "relief");
   await page.locator("#settings").getByRole("button", { name: "2", exact: true }).click();
-  await page.getByRole("checkbox", { name: "Print as a piece of its own" }).check();
+  await page.getByRole("switch", { name: "Print as a piece of its own" }).check();
   const spools = page.getByRole("radiogroup", { name: "Filament", exact: true });
   await spools.getByRole("radio", { name: "Terracotta" }).check();
   await go(page, "print");
@@ -1009,6 +1009,10 @@ test("the reset is in the header on the narrowest phone, and its message can be 
   await page.getByRole("radio", { name: "Heart" }).check();
   await page.locator("#reset").click();
   await expect(page.locator("#toast")).toHaveText("Done. Undo brings your design back.");
+  const [message, corner] = await Promise.all(
+    ["#toast", "#corner"].map((of) => page.locator(of).boundingBox()),
+  );
+  expect((message?.y ?? 0) + (message?.height ?? 0)).toBeLessThanOrEqual(corner?.y ?? 0);
   const [text, back] = await page.locator("#toast").evaluate((e) => {
     const { color, backgroundColor } = getComputedStyle(e);
     return [color, backgroundColor].map((c) => (c.match(/\d+/g) ?? []).slice(0, 3).map(Number));
@@ -1253,7 +1257,49 @@ test("a number takes a comma, marks what it cannot read and goes with the arrow 
   await base.fill("abc");
   await base.press("Enter");
   await expect(base).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("alert")).toHaveText("Not understood: 2 mm still counts.");
   expect((await project(page)).design.base).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test("every length is shown and read in inches when somebody asks for them", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "object");
+  await idle(page);
+  await page.locator("#menu").click();
+  await page.getByRole("radio", { name: "Inches" }).check();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#facts")).toContainText("5.91 × 4.43 × 0.35 in");
+  const width = page.getByRole("textbox", { name: "Width", exact: true });
+  await expect(width).toHaveValue("5.9055");
+  await width.fill("6 1/2");
+  await width.press("Enter");
+  expect((await project(page)).design.width).toBeCloseTo(165.1, 5);
+  await expect(page.locator("#stage")).toContainText("6.5 in");
+  // It belongs to the user and not to the work.
+  await page.reload();
+  await go(page, "object");
+  await expect(width).toHaveValue("6.5");
+  expect(errors).toEqual([]);
+});
+
+test("a message goes when a change makes it untrue, and a file gets a name it can have", async ({
+  page,
+}) => {
+  const errors = await open(page);
+  await go(page, "object");
+  await page.getByRole("radio", { name: "Heart" }).check();
+  await page.locator("#reset").click();
+  await expect(page.locator("#toast")).toBeVisible();
+  await page.getByRole("radio", { name: "Circle" }).check();
+  await expect(page.locator("#toast")).toBeHidden();
+  await page.locator("#name").fill("A/B: cat?");
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.keyboard.press("Control+s"),
+  ]);
+  expect(file.suggestedFilename()).toBe("A B cat.sculptix");
+  await expect(page.locator("#name")).toHaveValue("A/B: cat?");
   expect(errors).toEqual([]);
 });
 
@@ -1457,7 +1503,15 @@ for (const [held, width, height] of [
     await expect(page.locator("#name")).toHaveValue("Garden");
     await expect(page.locator("#facts")).toContainText("150 × 112.5 × 9 mm");
     await expect(page.locator("#facts")).not.toContainText("Parts");
-    await expect(page.locator("#looks .looks:last-child button:visible")).toHaveCount(5);
+    const from = page.getByRole("button", { name: "Look from" });
+    if (await from.isVisible()) await from.click();
+    const ways = page.locator("#looks .looks button:not(.opener):visible");
+    await expect(ways).toHaveCount(5);
+    const low = (await page.locator("#stage").boundingBox()) ?? { y: 0, height: 0 };
+    for (const way of await ways.all()) {
+      const box = (await way.boundingBox()) ?? { y: Infinity, height: 0 };
+      expect(box.y + box.height).toBeLessThanOrEqual(low.y + low.height);
+    }
     const cut = await page.evaluate(() => {
       const inside = (e: Element, all: DOMRect) => {
         const b = e.getBoundingClientRect();

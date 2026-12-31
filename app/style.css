@@ -288,7 +288,8 @@ main {
   border-inline-end: 1px solid var(--line);
 }
 #stage {
-  container: stage / inline-size;
+  /* The buttons for the directions, of the kit, ask for the model it holds. */
+  container: stage model / inline-size;
   display: block;
   position: relative;
   min-width: 0;
@@ -350,18 +351,32 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   border: 1px solid var(--line);
   border-radius: 10px;
 }
+/* As high as the view, so that the kit's buttons know when they need a second column. */
 #looks {
   position: absolute;
   top: 10px;
+  bottom: 10px;
+  pointer-events: none;
   inset-inline-end: 10px;
   display: flex;
+  align-items: flex-start;
   gap: 16px;
+}
+#looks button {
+  pointer-events: auto;
+}
+#looks > .views {
+  display: flex;
+  gap: 6px;
+}
+#looks > .views [aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 /* Beside or below the other buttons, wherever these are. */
 #looks > .looks {
   position: static;
-  display: flex;
-  height: auto;
+  max-height: 100%;
 }
 #corner {
   position: absolute;
@@ -568,9 +583,6 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   background: #ffc163;
   box-shadow: 0 0 9px #ffc163;
 }
-#fold {
-  display: none;
-}
 /* The kit's place for it, in a view that fills its cell, and clear of the buttons in the corner. */
 #working {
   position: absolute;
@@ -584,6 +596,9 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   #working {
     bottom: 66px;
   }
+  #toast {
+    margin-bottom: 66px;
+  }
   /* Long words stay in their two lines. */
   #facts {
     font-size: 12px;
@@ -591,18 +606,6 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   #name {
     width: 100px;
   }
-}
-/* Over the view and not over the settings, with all of its width. */
-#toast {
-  position: absolute;
-  z-index: 9;
-  inset-inline: 10px;
-  left: 10px;
-  bottom: 84px;
-  width: fit-content;
-  max-width: none;
-  margin-inline: auto;
-  translate: none;
 }
 /* The words of two buttons, only hidden from the eye. */
 @media (max-width: 1100px) {
@@ -671,13 +674,6 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   main {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) var(--settings, 40%);
-  }
-  .folded main {
-    grid-template-rows: minmax(0, 1fr);
-  }
-  #fold {
-    cursor: ns-resize;
-    touch-action: none;
   }
   #work {
     order: -1;
@@ -805,16 +801,6 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   }
   .row {
     grid-template-columns: minmax(0, 1fr) 150px;
-  }
-}
-@media (max-width: 760px), (max-height: 500px) {
-  #fold {
-    display: grid;
-    flex: none;
-    place-items: center;
-  }
-  .folded #settings {
-    display: none;
   }
 }
 .group:first-child,

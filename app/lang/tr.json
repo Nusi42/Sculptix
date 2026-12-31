@@ -312,7 +312,7 @@
   "The selection": "Seçim",
   "The shape follows your layers, but there is none yet: select something first.": "Şekil katmanlarınızı izler, ama henüz hiç yok: önce bir şey seçin.",
   "The snail as a coloured relief in a round frame, made with this program": "Yuvarlak çerçevede renkli salyangoz kabartması, bu programla yapıldı",
-  "The tiles are too small for these joints, which need {0} mm.": "Karolar bu bağlantılar için çok küçük, {0} mm gerekir.",
+  "The tiles are too small for these joints, which need {0}.": "Karolar bu bağlantılar için çok küçük, {0} gerekir.",
   "The whole world is in the frame.": "Bütün dünya çerçevenin içinde.",
   "There is no place in this link. Open it, and copy the long address.": "Bu bağlantıda bir yer yok. Bağlantıyı açıp uzun adresi kopyalayın.",
   "There is no room for magnets.": "Mıknatıslar için yer yok.",
@@ -371,7 +371,7 @@
   "own piece": "ayrı parça",
   "the printer": "yazıcı",
   "{0} from layer {1}": "{0}, {1}. katmandan",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, kabartmayla {1} mm",
+  "Ø {0}, with the relief {1}": "Ø {0}, kabartmayla {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "“Örtme kalınlığı”, ışık geçirme mesafesidir: ışığın yalnızca onda biri geçene kadar filamentin ne kadar kalın olması gerektiği. Test kartı sizinkini gösterir.",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "“{0}” {1} × {2} mm, tablaya sığandan büyük."
+  "“{0}” is {1} × {2}, more than the bed holds.": "“{0}” {1} × {2}, tablaya sığandan büyük."
 }

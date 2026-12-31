@@ -312,7 +312,7 @@
   "The selection": "De selectie",
   "The shape follows your layers, but there is none yet: select something first.": "De vorm volgt je lagen, maar er zijn er nog geen: selecteer eerst iets.",
   "The snail as a coloured relief in a round frame, made with this program": "De slak als gekleurd reliëf in een ronde lijst, gemaakt met dit programma",
-  "The tiles are too small for these joints, which need {0} mm.": "De tegels zijn te klein voor deze verbindingen, die {0} mm nodig hebben.",
+  "The tiles are too small for these joints, which need {0}.": "De tegels zijn te klein voor deze verbindingen, die {0} nodig hebben.",
   "The whole world is in the frame.": "De hele wereld staat in het kader.",
   "There is no place in this link. Open it, and copy the long address.": "In deze link staat geen plaats. Open hem en kopieer het lange adres.",
   "There is no room for magnets.": "Er is geen ruimte voor magneten.",
@@ -371,7 +371,7 @@
   "own piece": "los onderdeel",
   "the printer": "de printer",
   "{0} from layer {1}": "{0} vanaf laag {1}",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm, met het reliëf {1} mm",
+  "Ø {0}, with the relief {1}": "Ø {0}, met het reliëf {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "‘Dekt vanaf’ is de transmissieafstand: hoe dik een filament moet zijn tot nog maar een tiende van het licht doorkomt. De testkaart toont die voor het jouwe.",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "‘{0}’ is {1} × {2} mm, meer dan op het bed past."
+  "“{0}” is {1} × {2}, more than the bed holds.": "‘{0}’ is {1} × {2}, meer dan op het bed past."
 }

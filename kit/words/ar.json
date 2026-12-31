@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "اسم الملفات التي يكتبها الحفظ والتصدير.",
   "Fit test": "اختبار المقاس",
   "Save fit test": "حفظ اختبار المقاس",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "قطعة اختبار صغيرة بخمس قيم حول هذه القيمة، وكل قيمة مكتوبة على جزئها. أدخل القيمة الأنسب."
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "قطعة اختبار صغيرة بخمس قيم حول هذه القيمة، وكل قيمة مكتوبة على جزئها. أدخل القيمة الأنسب.",
+  "Not understood: {0} still counts.": "غير مفهوم: ما زال {0} ساريًا.",
+  "Not understood.": "غير مفهوم.",
+  "At most {0}.": "{0} على الأكثر.",
+  "At least {0}.": "{0} على الأقل.",
+  "Unit of length": "وحدة الطول",
+  "Millimetres": "مليمتر",
+  "Inches": "بوصة"
 }

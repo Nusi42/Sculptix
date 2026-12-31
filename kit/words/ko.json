@@ -96,5 +96,12 @@
   "The name of the files that Save and Export write.": "저장과 내보내기로 만드는 파일의 이름입니다.",
   "Fit test": "끼움 테스트",
   "Save fit test": "끼움 테스트 저장",
-  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "이 값을 중심으로 다섯 가지 값을 시험하는 작은 출력물입니다. 조각마다 값이 적혀 있습니다. 가장 잘 맞는 값을 입력하세요."
+  "A small print with five values around this one, each written on its piece. Enter the one that fits best.": "이 값을 중심으로 다섯 가지 값을 시험하는 작은 출력물입니다. 조각마다 값이 적혀 있습니다. 가장 잘 맞는 값을 입력하세요.",
+  "Not understood: {0} still counts.": "이해할 수 없습니다. {0} 값이 유지됩니다.",
+  "Not understood.": "이해할 수 없습니다.",
+  "At most {0}.": "최대 {0}입니다.",
+  "At least {0}.": "최소 {0}입니다.",
+  "Unit of length": "길이 단위",
+  "Millimetres": "밀리미터",
+  "Inches": "인치"
 }

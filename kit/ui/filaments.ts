@@ -97,6 +97,7 @@ export function filamentList(o: FilamentList) {
     };
     const steps = cycle.map((_, k) => {
       const colour = colourField({
+        t,
         id: `${o.id}-${i}-turn-${k}`,
         names: () => {
           const pick = t("Colour {0} of {1}", k + 1, called());
@@ -141,6 +142,7 @@ export function filamentList(o: FilamentList) {
     const label = t("Length of a colour");
     const id = `${o.id}-${i}-metres`;
     const long = number({
+      t,
       id,
       label,
       min: 0.05,
@@ -203,6 +205,7 @@ export function filamentList(o: FilamentList) {
     });
     const changes = cycleOf(i).length > 1;
     const colour = colourField({
+      t,
       id: `${o.id}-${i}`,
       names: () => ({
         pick: t("Colour of {0}", called()),

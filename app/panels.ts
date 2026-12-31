@@ -12,6 +12,7 @@ import { BED_LIMITS } from "../kit/work/bed.ts";
 import { choiceRow, group, iconRow, keyed, rows, sets, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
+import { length, sizes, unit } from "./units.ts";
 import { filamentBeds, printerList } from "../kit/ui/tools.ts";
 import {
   bed,
@@ -53,10 +54,10 @@ const d = design;
 
 /** Mountains are higher than what comes from a picture. */
 const depthRows = () => [
-  setting("depth", t("Depth of the relief"), 0.1, { far: 20, unit: "mm", when: () => !d().map }),
+  setting("depth", t("Depth of the relief"), 0.1, { far: 20, length: unit, when: () => !d().map }),
   setting("depth", t("Depth of the relief"), 0.1, {
     far: 60,
-    unit: "mm",
+    length: unit,
     when: () => d().map !== null,
   }),
 ];
@@ -602,11 +603,11 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
             ? { base: 0.8, depth: 2.4, solidBase: s.base, solidDepth: s.depth }
             : { base: s.solidBase, depth: s.solidDepth };
           set({ style, ...thick });
-          const said = [
+          const said: [string, number][] = [
             [t("Thickness of the base"), thick.base],
             [t("Depth of the relief"), thick.depth],
           ];
-          a.say(said.map(([name, v]) => `${name}: ${v} mm`).join(" · "));
+          a.say(said.map(([name, v]) => `${name}: ${length(v)}`).join(" · "));
         },
         { title: text },
       );
@@ -666,9 +667,14 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           narrow: true,
         });
         const { element: from, show } = typed({
+          t,
           id: `band${i}`,
           text: () => String((d().bands[i]?.from ?? 0) + 1),
           read: readNumber,
+          moved: (n) => {
+            if (n < 2) return t("At least {0}.", 2);
+            return n > 2000 ? t("At most {0}.", 2000) : undefined;
+          },
           put: (n) => {
             const v = Math.min(1999, Math.max(1, Math.round(n) - 1));
             put(d().bands.map((o, k) => (k === i ? { ...o, from: v } : o)));
@@ -717,7 +723,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       t("How it is made"),
       true,
       setting("colours", t("Colours"), 1, {
-        count: t,
+        count: true,
         when: () => is("areas", "bands", "layers", "nozzle"),
         far: 24,
         // Of single or melted filaments there are only so many.
@@ -728,16 +734,16 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       }),
       setting("smallest", t("Leave out specks"), 0.1, {
         far: 5,
-        unit: "mm",
+        length: unit,
         when: () => is("areas", "bands", "layers", "nozzle"),
       }),
       setting("skin", t("Thickness of the colours"), 0.1, {
         when: () => is("areas", "nozzle"),
         far: 3,
-        unit: "mm",
+        length: unit,
       }),
       setting("stack", t("Thin layers for a colour"), 1, {
-        count: t,
+        count: true,
         when: () => is("layers"),
         used: () => (stackOf(d()) < d().stack ? String(stackOf(d())) : undefined),
       }),
@@ -877,10 +883,10 @@ export function objectPanel(): HTMLElement {
           (v) => {
             set({ width: v * Math.PI }, "width");
           },
-          { min: 20, max: 900, far: 300, step: 1, digits: 1, unit: "mm", when: () => d().ball },
+          { min: 20, max: 900, far: 300, step: 1, digits: 1, length: unit, when: () => d().ball },
         ),
       ),
-      setting("width", t("Width"), 1, { far: 600, digits: 1, unit: "mm", when: plain }),
+      setting("width", t("Width"), 1, { far: 600, digits: 1, length: unit, when: plain }),
       rows.number(
         t("Height"),
         () => (isOpen() ? (d().width * work().picture.height) / work().picture.width : 100),
@@ -888,11 +894,11 @@ export function objectPanel(): HTMLElement {
           const w = (v * work().picture.width) / work().picture.height;
           set({ width: Math.min(LIMITS.width[1], Math.max(20, w)) }, "height");
         },
-        { min: 20, max: LIMITS.width[1], far: 600, step: 1, digits: 1, unit: "mm", when: plain },
+        { min: 20, max: LIMITS.width[1], far: 600, step: 1, digits: 1, length: unit, when: plain },
       ),
       setting("base", t("Thickness of the base"), 0.1, {
         far: 8,
-        unit: "mm",
+        length: unit,
         when: () => plain() || d().style === "lithophane",
       }),
       ...depthRows(),
@@ -926,12 +932,12 @@ export function objectPanel(): HTMLElement {
         setting("corner", t("Corner radius"), 1, {
           when: () => plain() && d().shape === "rounded",
           far: 60,
-          unit: "mm",
+          length: unit,
           used: () => {
             if (!isOpen()) return undefined;
             const { width, height } = work().picture;
             const most = (d().width * Math.min(1, height / width)) / 2;
-            return d().corner > most ? `${Math.round(most * 10) / 10} mm` : undefined;
+            return d().corner > most ? length(most) : undefined;
           },
         }),
         sets(
@@ -955,12 +961,12 @@ export function objectPanel(): HTMLElement {
         setting("frameWidth", t("Width of the frame"), 0.5, {
           when: () => plain() && d().frame !== "none",
           far: 30,
-          unit: "mm",
+          length: unit,
         }),
         setting("frameHeight", t("Height of the frame"), 0.5, {
           when: () => plain() && d().frame !== "none",
           far: 30,
-          unit: "mm",
+          length: unit,
         }),
         sets(
           "frameFilament",
@@ -1024,11 +1030,11 @@ export function objectPanel(): HTMLElement {
       ),
       setting("magnetWidth", t("Magnet, across"), 0.1, {
         when: () => flat() && d().hang === "magnets",
-        unit: "mm",
+        length: unit,
       }),
       setting("magnetDepth", t("Magnet, thick"), 0.1, {
         when: () => flat() && d().hang === "magnets",
-        unit: "mm",
+        length: unit,
       }),
       sets(
         "stand",
@@ -1054,7 +1060,7 @@ export function printerRows(): HTMLElement {
       (v) => {
         changeBed({ [key]: v });
       },
-      { min: BED_LIMITS[0], max: BED_LIMITS[1], far: 500, step: 1, unit: "mm" },
+      { min: BED_LIMITS[0], max: BED_LIMITS[1], far: 500, step: 1, length: unit },
     );
   const list = printerList(t, choosePrinter);
   const beds = filamentBeds(t, {
@@ -1091,7 +1097,7 @@ export function printPanel(
   // It says which printer all this is for, and leads to it in the menu.
   const which = leading(() => {
     const { printer, bedWidth, bedDepth } = bed();
-    return printer || `${bedWidth} × ${bedDepth} mm`;
+    return printer || sizes([bedWidth, bedDepth]);
   });
   const toPrinter = rows.row(t("Printer"), rows.follows(which.element, which.sync));
   const flat = () => d().bend === 0 && !d().ball;
@@ -1118,10 +1124,10 @@ export function printPanel(
       setting("fineness", t("Finest detail"), 0.05, {
         used: () => {
           const shown = Math.round(finest * 100) / 100;
-          return shown > d().fineness ? `${shown} mm` : undefined;
+          return shown > d().fineness ? length(shown) : undefined;
         },
         far: 1,
-        unit: "mm",
+        length: unit,
         help: t("Smaller values make larger files. Finer than half the nozzle is of no use."),
       }),
       sets(
@@ -1168,12 +1174,12 @@ export function printPanel(
         ),
       ),
       setting("across", t("Tiles side by side"), 1, {
-        count: t,
+        count: true,
         far: 8,
         when: () => flat() && d().split === "own",
       }),
       setting("down", t("Tiles below each other"), 1, {
-        count: t,
+        count: true,
         far: 8,
         when: () => flat() && d().split === "own",
       }),
@@ -1214,7 +1220,7 @@ export function printPanel(
         when: () => thick() || (d().ball && d().style !== "lithophane" && d().halves === "pins"),
         // Pieces of their own need it, too.
         blocked: () => (d().ball || d().layers.some((l) => l.piece) ? undefined : whole()),
-        unit: "mm",
+        length: unit,
         help: t("Also around layers that are pieces of their own."),
       }),
       sets(
@@ -1228,7 +1234,7 @@ export function printPanel(
           { when: () => flat() && d().split !== "none", blocked: whole },
         ),
       ),
-      setting("copies", t("Copies"), 1, { count: t, far: 12 }),
+      setting("copies", t("Copies"), 1, { count: true, far: 12 }),
       sets(
         "apart",
         rows.onOff(

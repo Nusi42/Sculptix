@@ -312,7 +312,7 @@
   "The selection": "选区",
   "The shape follows your layers, but there is none yet: select something first.": "形状随你的层而定，但目前还没有层：请先选择一些内容。",
   "The snail as a coloured relief in a round frame, made with this program": "圆边画框中的彩色蜗牛浮雕，由本程序制作",
-  "The tiles are too small for these joints, which need {0} mm.": "拼块太小，这种连接需要 {0} mm。",
+  "The tiles are too small for these joints, which need {0}.": "拼块太小，这种连接需要 {0}。",
   "The whole world is in the frame.": "整个世界都在框内。",
   "There is no place in this link. Open it, and copy the long address.": "这个链接里没有地点。请打开它并复制长地址。",
   "There is no room for magnets.": "放不下磁铁。",
@@ -371,7 +371,7 @@
   "own piece": "单独件",
   "the printer": "打印机",
   "{0} from layer {1}": "{0}从第 {1} 层起",
-  "Ø {0} mm, with the relief {1} mm": "Ø {0} mm，含浮雕 {1} mm",
+  "Ø {0}, with the relief {1}": "Ø {0}，含浮雕 {1}",
   "“Hides below” is the transmission distance: how thick a filament must be until a tenth of the light gets through. The test card shows it for yours.": "“遮盖厚度”即透光距离：耗材要多厚，透过的光才降到十分之一。测试卡可测出你的耗材数值。",
-  "“{0}” is {1} × {2} mm, more than the bed holds.": "“{0}”为 {1} × {2} mm，超出热床范围。"
+  "“{0}” is {1} × {2}, more than the bed holds.": "“{0}”为 {1} × {2}，超出热床范围。"
 }
