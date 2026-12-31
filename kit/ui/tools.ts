@@ -1,6 +1,7 @@
 // The tools in the header of a page and the menu beside them, the same in every program.
 import type { iconSet } from "./icons.ts";
 import { button, h } from "./dom.ts";
+import { keysBox, type Key } from "./keys.ts";
 import { LANGUAGES } from "./lang.ts";
 import { covered, languageEntries, nextTheme, shortcuts, theming, type Theme } from "./page.ts";
 import { PRINTERS } from "../print/printers.ts";
@@ -30,6 +31,8 @@ export interface Tools {
   /** The program's own buttons; they close the menu. */
   more: readonly HTMLButtonElement[];
   about: HTMLDialogElement;
+  /** The program's own keys for the list of them, in columns; without any an empty list. */
+  keys: readonly (readonly Key[])[];
   /** Says something to the user, already in the page's language. */
   say: (text: string) => void;
 }
@@ -87,11 +90,15 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
     themeButton(dress, o.theme.storedAs, o.theme.shown),
     ...o.settings,
   );
+  const keys = keysBox(t, o.keys);
   const box = h(
     "div",
     { id: "menu-box", hidden: true },
     settings,
     ...o.more,
+    button(t("Keyboard shortcuts"), () => {
+      keys.showModal();
+    }),
     button(t("About"), () => {
       o.about.showModal();
     }),
@@ -146,8 +153,19 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
     redo.disabled = !o.work.canRedo;
   };
   sync();
+  const toPrinter = () => {
+    openMenu(true);
+    box.querySelector<HTMLElement>("#printer")?.focus();
+  };
   return {
     openMenu,
+    /** Opens the menu at the printer, where the program has put `printerList`. */
+    toPrinter,
+    /** A button that says which printer or bed counts and leads there; `sync` it when that changes. */
+    printerButton: (says: () => string) => {
+      const element = button(says(), toPrinter, { class: "to-printer", "aria-haspopup": "true" });
+      return { element, sync: () => (element.textContent = says()) };
+    },
     isMenuOpen,
     /** Greys out undo and redo when there is no step for them. */
     sync,
@@ -225,7 +243,7 @@ function languageList(
 export interface Looks {
   /** The view they are for; their keys count while it is shown. */
   canvas: HTMLElement;
-  /** 1 to 4, or with Shift where the digits alone mean something else. */
+  /** Shift and 1 to 4 do it everywhere; the digits alone too, where they mean nothing else. */
   keys: "digits" | "with Shift";
   look: (from: Direction) => void;
   /**
@@ -234,10 +252,19 @@ export interface Looks {
    * changes. Undefined is for a view that has one look only.
    */
   plain: { storedAs: string; show: (plain: boolean) => void } | undefined;
+  /**
+   * A button that takes the front half away, to look inside. `open` does it; `why` says
+   * why it has no effect now, asked again by `sync`. Undefined is for a view of what has
+   * no inside.
+   */
+  cut: { open: (open: boolean) => void; why: () => string | undefined } | undefined;
 }
 
 /** Buttons that look at the solids from where one wants, and choose how they are shown. */
-export function lookButtons({ icons: { icon }, t }: Dress, { canvas, keys, look, plain }: Looks) {
+export function lookButtons(
+  { icons: { icon }, t }: Dress,
+  { canvas, keys, look, plain, cut }: Looks,
+) {
   const all: [Direction, name: string, tip: string][] = [
     ["home", t("Corner"), t("Look from: corner")],
     ["front", t("Front"), t("Look from: front")],
@@ -245,7 +272,7 @@ export function lookButtons({ icons: { icon }, t }: Dress, { canvas, keys, look,
     ["below", t("Below"), t("Look from: below")],
   ];
   const buttons = all.map(([from, name, tip], i) => {
-    const key = keys === "digits" ? String(i + 1) : `Shift+${i + 1}`;
+    const key = `Shift+${i + 1}`;
     return button(
       icon(from === "home" ? "cube" : from),
       () => {
@@ -266,15 +293,40 @@ export function lookButtons({ icons: { icon }, t }: Dress, { canvas, keys, look,
     if (target instanceof HTMLInputElement && /^(text|number|search)$/.test(target.type)) return;
     // With Shift, each keyboard has other signs on its digits.
     const shifted = e.shiftKey ? /^Digit(\d)$/.exec(e.code)?.[1] : undefined;
-    const i = Number(keys === "digits" ? e.key : shifted) - 1;
+    const i = Number(shifted ?? (keys === "digits" ? e.key : undefined)) - 1;
     const from = all[i];
     if (from && buttons[i]?.hidden === false) look(from[0]);
   });
+  let isOpen = false;
+  const cutter = button(
+    icon("cut"),
+    () => {
+      isOpen = !isOpen;
+      // The cut faces the front.
+      if (isOpen) look("home");
+      sync();
+    },
+    { class: "square", id: "cut", "aria-label": t("Cut open") },
+  );
+  let wasOpen = false;
+  const sync = () => {
+    const why = cut?.why();
+    cutter.disabled = why !== undefined;
+    cutter.title = why ?? t("Takes the front half away, to look inside");
+    const open = isOpen && why === undefined;
+    cutter.setAttribute("aria-pressed", String(open));
+    if (open !== wasOpen) cut?.open(open);
+    wasOpen = open;
+  };
+  sync();
   return {
+    /** Asks anew whether something can be cut open. */
+    sync,
     element: h(
       "div",
       { class: "looks", role: "group", "aria-label": t("Look from") },
       ...buttons,
+      ...(cut ? [cutter] : []),
       ...(plain
         ? [plainButton(icon("plain"), t("Plain view"), t("Plain colours and lines"), plain)]
         : []),

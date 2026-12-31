@@ -13,32 +13,50 @@ export interface Frame {
   delay: number;
 }
 
+/**
+ * By how much each of red, green and blue may differ from what is on the screen before a
+ * pixel is drawn anew. A solid that turns has fine lines all over; most of what they
+ * change from one frame to the next cannot be seen, but would make up most of the file.
+ */
+const UNSEEN = 7;
+
 /** The place in the palette that means "as in the frame before". */
 const SAME = 255;
 
 export function encodeGif(frames: Frame[]): Uint8Array {
   const gif = GIFEncoder();
-  let before: Image | undefined;
+  /** The colours on the screen, as they were when each pixel was drawn last: so nothing drifts. */
+  let shown: Uint8Array | undefined;
   for (const { image, delay } of frames) {
     const { width, height, data } = image;
     const now = new Uint32Array(data.buffer, data.byteOffset, width * height);
-    const old = before && new Uint32Array(before.data.buffer, before.data.byteOffset, now.length);
-    const changed = old ? now.filter((pixel, i) => pixel !== old[i]) : now;
+    const old = shown;
+    const same = (i: number) =>
+      old !== undefined &&
+      Math.abs((data[i * 4] ?? 0) - (old[i * 4] ?? 0)) <= UNSEEN &&
+      Math.abs((data[i * 4 + 1] ?? 0) - (old[i * 4 + 1] ?? 0)) <= UNSEEN &&
+      Math.abs((data[i * 4 + 2] ?? 0) - (old[i * 4 + 2] ?? 0)) <= UNSEEN;
+    const kept = Uint8Array.from(now, (_, i) => Number(same(i)));
+    const changed = now.filter((_, i) => kept[i] === 0);
     const some = changed.length > 0 ? changed : now.slice(0, 1);
     const palette = quantize(new Uint8Array(some.buffer, some.byteOffset, some.byteLength), SAME, {
       format: "rgb565",
     });
     const index = applyPalette(data, palette, "rgb565");
-    if (old) for (let i = 0; i < index.length; i++) if (now[i] === old[i]) index[i] = SAME;
+    for (let i = 0; i < index.length; i++) if (kept[i] === 1) index[i] = SAME;
     while (palette.length < 256) palette.push([0, 0, 0]);
     gif.writeFrame(index, width, height, {
       palette,
       delay,
-      transparent: old !== undefined,
+      transparent: shown !== undefined,
       transparentIndex: SAME,
       dispose: 1, // the next frame is drawn on top of this one
     });
-    before = image;
+    const next = new Uint8Array(data);
+    if (shown)
+      for (let i = 0; i < kept.length; i++)
+        if (kept[i] === 1) next.set(shown.subarray(i * 4, i * 4 + 4), i * 4);
+    shown = next;
   }
   gif.finish();
   return gif.bytes();

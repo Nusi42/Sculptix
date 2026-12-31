@@ -1,0 +1,125 @@
+// The area below the view, the same in every program: what the print is and takes, what is
+// wrong with it, and the name, the format and the button of the files.
+import { button, h } from "./dom.ts";
+import type { Say } from "./filament.ts";
+import { keep, kept } from "../work/store.ts";
+
+/** Something the user should know about what is shown. */
+export interface Note {
+  /** In the page's language. */
+  text: string;
+  /** Whether it cannot be printed like that; otherwise it is a hint. */
+  wrong: boolean;
+  /** A button behind it that leads to where it is set right. */
+  lead?: HTMLButtonElement;
+}
+
+export interface Exporting<F extends string> {
+  t: Say;
+  /** The first one is the usual one; `label` and `tip` in the page's language. */
+  formats: readonly { value: F; label: string; tip?: string }[];
+  /** The chosen format is kept under this name. */
+  storedAs: string;
+  /** `usual` is what the files are called when the user gives no name. */
+  name: { get: () => string; put: (name: string) => void; usual: () => string; tip: string };
+  /** Runs what a button asks for, and says what went wrong. */
+  act: (work: () => Promise<void>) => void;
+  run: (format: F) => Promise<void>;
+  /** A button of the program's own at the beginning, such as one that folds the settings away. */
+  first: HTMLElement | undefined;
+}
+
+export function exportArea<F extends string>(footer: HTMLElement, o: Exporting<F>) {
+  const { t, formats, name } = o;
+  const facts = h("div", { id: "facts", role: "status" });
+  const notes = h("ul", { id: "notes" });
+  const field = h("input", {
+    id: "name",
+    type: "text",
+    dir: "auto",
+    maxlength: 60,
+    autocomplete: "off",
+    spellcheck: "false",
+    "aria-label": t("File name"),
+    title: name.tip,
+  });
+  field.addEventListener("input", () => {
+    name.put(field.value);
+  });
+  const list = h(
+    "select",
+    { id: "format", "aria-label": t("File format"), title: t("File format") },
+    ...formats.map((f) => h("option", { value: f.value, title: f.tip }, f.label)),
+  );
+  const chosen = (value: string | null) => formats.find((f) => f.value === value)?.value;
+  const [usual] = formats;
+  if (!usual) throw new Error("no format to export");
+  list.value = chosen(kept(o.storedAs)) ?? usual.value;
+  list.addEventListener("change", () => {
+    keep(o.storedAs, list.value);
+  });
+  const save = button(
+    t("Export"),
+    () => {
+      o.act(async () => {
+        save.disabled = true;
+        try {
+          await o.run(chosen(list.value) ?? usual.value);
+        } finally {
+          save.disabled = false;
+        }
+      });
+    },
+    { id: "export", class: "main" },
+  );
+  footer.replaceChildren(
+    ...(o.first ? [o.first] : []),
+    facts,
+    h("div", { class: "export" }, field, list, save),
+    notes,
+  );
+  /** What was said last: nothing is read out again that did not change. */
+  let said = "";
+  return {
+    /** What is known by now, each on its line: the size, then what `takenText` says. Empty ones are left out. */
+    facts: (lines: readonly string[]): void => {
+      const all = lines.filter((line) => line !== "");
+      if (said === JSON.stringify(all)) return;
+      said = JSON.stringify(all);
+      facts.replaceChildren(...all.map((line) => h("span", {}, line)));
+    },
+    /** What is wrong comes first. */
+    notes: (all: readonly Note[]): void => {
+      const sorted = [...all.filter((n) => n.wrong), ...all.filter((n) => !n.wrong)];
+      notes.replaceChildren(
+        ...sorted.map((n) =>
+          h(
+            "li",
+            { class: n.wrong ? "failed" : undefined },
+            n.text,
+            ...(n.lead ? [" ", n.lead] : []),
+          ),
+        ),
+      );
+    },
+    /** Shows the name anew. */
+    sync: (): void => {
+      const now = name.get();
+      if (field.value !== now) field.value = now;
+      field.placeholder = name.usual();
+    },
+    /** The format that is chosen now. */
+    format: (): F => chosen(list.value) ?? usual.value,
+    field,
+    button: save,
+  };
+}
+
+/** What does not fit the print bed, with a way to the printer: `toPrinter` is that of `headTools`. */
+export const tooLarge = (t: Say, toPrinter: () => void): Note => ({
+  text: t(
+    "A part is larger than your print bed. Make it smaller, or choose another printer in the menu.",
+  ),
+  wrong: true,
+  lead: button(t("Printer"), toPrinter, { class: "lead", "aria-haspopup": "true" }),
+});

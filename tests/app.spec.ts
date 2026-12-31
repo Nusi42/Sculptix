@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { extname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { PRINTERS } from "../kit/print/printers.ts";
-import { readProject } from "../engine/project.ts";
+import { projectFile } from "../engine/project.ts";
 import { unzip } from "../kit/print/zip.ts";
 import { drawsAll, loseGraphics, plainly, seenIn } from "../kit/testing/graphics.ts";
 import { alike } from "../kit/testing/pictures.ts";
@@ -52,7 +52,7 @@ const exportAs = async (page: Page, format: string) => {
   await page.locator("#export").click();
 };
 const project = async (page: Page) =>
-  readProject((await saved(page, () => page.locator("#store").click())).bytes);
+  projectFile("test").read((await saved(page, () => page.locator("#store").click())).bytes);
 
 /** From the row in the settings to the list in the menu. */
 const choosePrinter = async (page: Page, name: string) => {
@@ -194,7 +194,7 @@ for (const [way, least] of ways)
     await page.locator(".styles button", { hasText: way }).click();
     await idle(page);
     await go(page, "print");
-    expect(await page.locator("#facts tr").count()).toBeGreaterThanOrEqual(least);
+    expect(await page.locator("#grams tr").count()).toBeGreaterThanOrEqual(least);
     const file = await saved(page, () => exportAs(page, "3mf"));
     expect(file.bytes.length).toBeGreaterThan(10_000);
     const guide = await saved(page, () => exportAs(page, "instructions"));
@@ -306,8 +306,8 @@ test("a closed group says how much in it is changed", async ({ page }) => {
 test("in several filaments it is told how often one nozzle changes them", async ({ page }) => {
   const errors = await open(page);
   await go(page, "print");
-  const changes = page.locator("#facts .changes");
-  await expect(changes).toHaveText("");
+  const changes = page.locator("#facts span").nth(2);
+  await expect(changes).toHaveCount(0);
   await go(page, "colours");
   await page.getByRole("button", { name: "Coloured areas" }).click();
   await go(page, "print");
@@ -319,7 +319,7 @@ test("in several filaments it is told how often one nozzle changes them", async 
 test("weight and time are told, and the cost once there is a price", async ({ page }) => {
   const errors = await open(page);
   await go(page, "print");
-  const taken = page.locator("#facts .taken");
+  const taken = page.locator("#facts span").nth(1);
   await expect(taken).toHaveText(/^About \d+ g PLA, \d+ h \d+ min to print$/);
   await page.getByRole("button", { name: "Menu" }).click();
   await page.locator("#price").fill("25,5");
@@ -337,7 +337,7 @@ test("a small print is split when asked, and its tiles click together", async ({
   await go(page, "print");
   await page.getByLabel("Split into tiles").selectOption("own");
   await page.getByRole("radio", { name: "Tabs that click in" }).check();
-  await expect(page.locator("#facts .parts")).toHaveText("Parts: 4");
+  await expect(page.locator("#facts span").first()).toHaveText(/ · Parts: 4$/);
   await page.getByText("Every part on a print bed of its own").click();
   await expect(page.locator("#facts")).toContainText("Parts: 4, on 4 print beds");
   const file = await saved(page, () => exportAs(page, "3mf"));
@@ -766,17 +766,40 @@ test("a set of filaments says that it replaced the changes made by hand", async 
   expect(errors).toEqual([]);
 });
 
-test("the warnings of a print are counted at the top and lie at the end", async ({ page }) => {
+test("what is to be known about a print lies below the view, whatever step it is", async ({
+  page,
+}) => {
   const errors = await open(page);
   await go(page, "object");
   await page.getByRole("radio", { name: "Keyhole for a screw" }).check();
-  await go(page, "print");
   const notes = page.locator("#notes");
   await expect(notes).toContainText("to hold the keyhole");
-  const count = page.getByRole("button", { name: "Notes: 1" });
-  await count.click();
-  await expect(notes).toBeFocused();
+  await go(page, "print");
   await expect(notes).toBeInViewport();
+  await page.getByRole("combobox", { name: "Split into tiles" }).selectOption("none");
+  await choosePrinter(page, "Bambu Lab A1 mini");
+  await go(page, "object");
+  const width = page.getByRole("textbox", { name: "Width", exact: true });
+  await width.fill("400");
+  await width.press("Enter");
+  await expect(notes.locator("li").first()).toContainText("larger than your print bed");
+  await notes.getByRole("button", { name: "Printer" }).click();
+  await expect(page.locator("#printer")).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test("a name that is cleared shows what files are called, and the tab bears the name", async ({
+  page,
+}) => {
+  const errors = await open(page);
+  const name = page.locator("#name");
+  await name.fill("Garden");
+  await expect(page).toHaveTitle("Garden – Sculptix");
+  await name.fill("");
+  await expect(page).toHaveTitle("Sculptix");
+  await expect(name).toHaveAttribute("placeholder", "Relief");
+  await go(page, "print");
+  expect((await saved(page, () => exportAs(page, "3mf"))).name).toBe("Relief.3mf");
   expect(errors).toEqual([]);
 });
 
@@ -819,6 +842,15 @@ test("magnets are seen from behind while they are set", async ({ page }) => {
   const [front, behind] = [await look("Width"), await look("Magnet, across")];
   expect(alike(front, behind, 20)).toBe(false);
   expect(alike(await look("Width"), front)).toBe(true);
+  // Another step is looked at from the front again, too.
+  const stance = () => page.locator("#rulers path").getAttribute("d");
+  const before = await stance();
+  await look("Magnet, across");
+  expect(await stance()).not.toBe(before);
+  await go(page, "relief");
+  await go(page, "object");
+  await idle(page);
+  expect(await stance()).toBe(before);
   expect(errors).toEqual([]);
 });
 
@@ -1137,8 +1169,8 @@ for (const [held, width, height] of [
     await go(page, "object");
     await idle(page);
     await expect(page.locator("#name")).toHaveValue("Garden");
-    await expect(page.locator("#brief")).toContainText("150 × 112.5 mm");
-    await expect(page.locator("#brief")).toContainText("Parts: 1");
+    await expect(page.locator("#facts")).toContainText("150 × 112.5 × 9 mm");
+    await expect(page.locator("#facts")).toContainText("Parts: 1");
     await expect(page.locator("#looks .looks:last-child button:visible")).toHaveCount(5);
     const cut = await page.evaluate(() => {
       const inside = (e: Element, all: DOMRect) => {
@@ -1150,7 +1182,11 @@ for (const [held, width, height] of [
       const whole = document.documentElement.getBoundingClientRect();
       const stage = document.querySelector("#stage")?.getBoundingClientRect() ?? whole;
       return [
-        ...[...document.querySelectorAll("#more > *, #status > *, #looks button")]
+        ...[
+          ...document.querySelectorAll(
+            "#more > *, #status > *, #status .export > *, #looks button",
+          ),
+        ]
           .filter((e) => e.getBoundingClientRect().width > 0 && !inside(e, whole))
           .map((e) => e.outerHTML),
         // The rulers lie around the object.
@@ -1162,7 +1198,7 @@ for (const [held, width, height] of [
     expect(cut).toEqual([]);
     expect(
       await page
-        .locator("#brief span")
+        .locator("#facts span")
         .first()
         .evaluate((e) => e.scrollWidth <= (e.parentElement?.clientWidth ?? 0)),
     ).toBe(true);
@@ -1451,7 +1487,7 @@ test("the website opens at once from its copy, however bad the connection is", a
     if (path === "/") {
       if (how === "silent") return;
       response.setHeader("content-type", "text/html");
-      const html = page0.replace("<title>Sculptix</title>", `<title>${title}</title>`);
+      const html = page0.replace("<html ", `<html data-copy="${title}" `);
       if (how === "well") response.end(html);
       else {
         response.setHeader("content-length", String(Buffer.byteLength(html)));
@@ -1480,7 +1516,7 @@ test("the website opens at once from its copy, however bad the connection is", a
       await plainly(page, "Sculptix.plain");
       await page.goto(at + query, { waitUntil: "commit", timeout: 5000 });
       await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
-      const shown = await page.title();
+      const shown = await page.evaluate(() => document.documentElement.dataset.copy);
       return { page, shown };
     };
     const first = await visit();
@@ -1491,7 +1527,7 @@ test("the website opens at once from its copy, however bad the connection is", a
       first.page.evaluate(async () => {
         const cache = await caches.open("Sculptix");
         const copy = await cache.match("./");
-        return /<title>(.*?)<\/title>/.exec((await copy?.text()) ?? "")?.[1];
+        return /data-copy="(.*?)"/.exec((await copy?.text()) ?? "")?.[1];
       });
     for (how of ["silent", "broken"] as const) expect((await visit("?a")).shown).toBe("Sculptix");
     // What broke off has not spoiled the copy; a newer page shows on the visit after.

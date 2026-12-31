@@ -73,5 +73,20 @@
   "Rainbow": "Веселка",
   "Sunset": "Захід сонця",
   "Ocean": "Океан",
-  "Forest": "Ліс"
+  "Forest": "Ліс",
+  "Export": "Експорт",
+  "File name": "Назва файлу",
+  "File format": "Формат файлу",
+  "Printer": "Принтер",
+  "{0}: less": "{0}: менше",
+  "{0}: more": "{0}: більше",
+  "A part is larger than your print bed. Make it smaller, or choose another printer in the menu.": "Одна з деталей більша за ваш стіл для друку. Зменште її або виберіть у меню інший принтер.",
+  "Keyboard shortcuts": "Сполучення клавіш",
+  "Zoom": "Масштаб",
+  "Turn the view": "Повернути вигляд",
+  "Cut open": "У розрізі",
+  "On the print bed nothing is cut open.": "На столі принтера нічого не розрізається.",
+  "Takes the front half away, to look inside": "Прибирає передню половину, щоб зазирнути всередину",
+  "This file needs a newer version of this program.": "Для цього файлу потрібна новіша версія програми.",
+  "Not known to this version, so left out or changed: {0}": "Невідомо цій версії, тому пропущено або змінено: {0}"
 }

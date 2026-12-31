@@ -43,6 +43,13 @@ export function byId<E extends HTMLElement>(id: string, type: abstract new () =>
   return found;
 }
 
+/** The first element of this kind, where the page has one of it, such as its header. */
+export function byTag<K extends keyof HTMLElementTagNameMap>(tag: K): HTMLElementTagNameMap[K] {
+  const found = document.querySelector(tag);
+  if (!found) throw new Error(`the page has no ${tag}`);
+  return found;
+}
+
 /** Where a pointer is in the drawing's own coordinates, y down; undefined while it is not shown. */
 export const placeIn = (root: SVGSVGElement, e: PointerEvent): DOMPoint | undefined => {
   const m = root.getScreenCTM();

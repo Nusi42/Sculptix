@@ -122,7 +122,7 @@ export function gestures(canvas: HTMLCanvasElement, on: Gestures): void {
   canvas.addEventListener("contextmenu", (e) => {
     e.preventDefault();
   });
-  canvas.addEventListener("keydown", (e) => {
+  const press = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const keys: Record<string, () => void> = {
       ArrowLeft: () => {
@@ -148,5 +148,11 @@ export function gestures(canvas: HTMLCanvasElement, on: Gestures): void {
     if (!act) return;
     e.preventDefault();
     act();
+  };
+  canvas.addEventListener("keydown", press);
+  // Also while nothing on the page has the focus, and no dialog lies over the view.
+  document.addEventListener("keydown", (e) => {
+    if (e.target !== document.body || canvas.clientWidth === 0) return;
+    if (document.querySelector("dialog[open]") === null) press(e);
   });
 }

@@ -35,3 +35,10 @@
   releases are made as `kit/docs/releasing.md` says.
 - **The README's animations** come from `npm run readme:media`, where there are any.
   Look at them before committing.
+- **A file that a release has written opens in every later one, and gives the same thing.**
+  Files hold every setting (or the usual values of a format are frozen in a test), and say
+  their program and format (kit/work/saved.ts). Within a format things are only added: a
+  new setting gets, where a file lacks it, the value that means "as before"; the limits of a
+  number only become wider, and no choice goes. A new name, unit or meaning is a new format
+  with a step, which is never changed after a release. `tests/saved/` holds files as
+  the versions wrote them (kit/testing/saved.ts): never change those of a release.

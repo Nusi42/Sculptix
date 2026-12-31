@@ -17,8 +17,15 @@ header {
   border-bottom: 1px solid var(--line);
 }
 h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 18px;
   margin: 0;
+}
+h1 img {
+  width: 26px;
+  height: 26px;
 }
 header nav,
 .tools {
@@ -88,6 +95,8 @@ header nav,
 }
 /* A phone, upright or sideways: only the icons are seen; the words stay for those who hear them. */
 @media (max-width: 760px), (max-height: 500px) {
+  /* The icon stands for the name. */
+  h1 span,
   .file span {
     position: absolute;
     width: 1px;
@@ -125,8 +134,8 @@ body.over::after {
   background: var(--panel);
   pointer-events: none;
 }
-/* As wide with two digits as with one, so that the text stays where it is. */
-#working .clock:not(:empty) {
+/* Its room is there from the beginning, so that the text stays where it is. */
+#working .clock {
   display: inline-block;
   min-width: 4ch;
   margin-inline-start: 6px;

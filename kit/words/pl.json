@@ -73,5 +73,20 @@
   "Rainbow": "Tęcza",
   "Sunset": "Zachód słońca",
   "Ocean": "Ocean",
-  "Forest": "Las"
+  "Forest": "Las",
+  "Export": "Eksportuj",
+  "File name": "Nazwa pliku",
+  "File format": "Format pliku",
+  "Printer": "Drukarka",
+  "{0}: less": "{0}: mniej",
+  "{0}: more": "{0}: więcej",
+  "A part is larger than your print bed. Make it smaller, or choose another printer in the menu.": "Jedna z części jest większa niż twój stół drukarki. Zmniejsz ją albo wybierz w menu inną drukarkę.",
+  "Keyboard shortcuts": "Skróty klawiszowe",
+  "Zoom": "Powiększenie",
+  "Turn the view": "Obróć widok",
+  "Cut open": "W przekroju",
+  "On the print bed nothing is cut open.": "Na stole drukarki nic nie jest przecinane.",
+  "Takes the front half away, to look inside": "Usuwa przednią połowę, aby zajrzeć do środka",
+  "This file needs a newer version of this program.": "Ten plik wymaga nowszej wersji programu.",
+  "Not known to this version, so left out or changed: {0}": "Nieznane w tej wersji, więc pominięte lub zmienione: {0}"
 }

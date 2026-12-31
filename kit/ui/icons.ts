@@ -37,6 +37,8 @@ export const COMMON = {
     d: "M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 16.5l8-4.5 8 4.5M12 12V3",
     fill: "M12 12l8 4.5-8 4.5-8-4.5Z",
   },
+  /** A cube whose front half is taken away. */
+  cut: { d: "M4 8l8-4.5 8 4.5v8l-8 4.5L4 16ZM4 8l8 4.5L20 8", fill: "M4 8l16 0v8L4 16Z" },
   /** A ball in layers. */
   plain: { d: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18ZM5.5 6h13M3.3 10h17.4M3.3 14h17.4M5.5 18h13" },
 } as const satisfies Record<string, Icon>;

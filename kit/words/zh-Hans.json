@@ -73,5 +73,20 @@
   "Rainbow": "彩虹",
   "Sunset": "日落",
   "Ocean": "海洋",
-  "Forest": "森林"
+  "Forest": "森林",
+  "Export": "导出",
+  "File name": "文件名",
+  "File format": "文件格式",
+  "Printer": "打印机",
+  "{0}: less": "{0}：减少",
+  "{0}: more": "{0}：增加",
+  "A part is larger than your print bed. Make it smaller, or choose another printer in the menu.": "有一个部件比您的打印床大。请将它缩小，或在菜单中选择其他打印机。",
+  "Keyboard shortcuts": "键盘快捷键",
+  "Zoom": "缩放",
+  "Turn the view": "转动视角",
+  "Cut open": "剖开",
+  "On the print bed nothing is cut open.": "在打印床上不显示剖面。",
+  "Takes the front half away, to look inside": "去掉前半部分，以便查看内部",
+  "This file needs a newer version of this program.": "此文件需要本程序的更新版本。",
+  "Not known to this version, so left out or changed: {0}": "此版本不认识以下设置，已略去或更改：{0}"
 }

@@ -190,6 +190,11 @@ top: `changesIn` counts the layers in which a printer with one nozzle has to cha
 
 `.sculptix` is a ZIP. Values are little-endian, row by row from the top left.
 
+A file that a release has written opens in every later one and gives the same thing. `engine/project.ts`
+takes older formats to today's step by step, and names what a file has that this version does not know.
+`tests/saved/` holds files as each version wrote them, and `tests/saved.test.ts` opens every one of
+them; after a new setting, `node tests/saved.test.ts --write` writes those of the version in work.
+
 | Entry          | Content                                                                                                                  |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `project.json` | `format` (1), `program`, `name`, `width`, `height`, size of `depth`, and `design` with all settings (`engine/design.ts`) |

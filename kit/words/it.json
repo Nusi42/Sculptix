@@ -73,5 +73,20 @@
   "Rainbow": "Arcobaleno",
   "Sunset": "Tramonto",
   "Ocean": "Oceano",
-  "Forest": "Bosco"
+  "Forest": "Bosco",
+  "Export": "Esporta",
+  "File name": "Nome del file",
+  "File format": "Formato del file",
+  "Printer": "Stampante",
+  "{0}: less": "{0}: meno",
+  "{0}: more": "{0}: più",
+  "A part is larger than your print bed. Make it smaller, or choose another printer in the menu.": "Una parte è più grande del tuo piano di stampa. Rimpiccioliscila o scegli un’altra stampante nel menu.",
+  "Keyboard shortcuts": "Scorciatoie da tastiera",
+  "Zoom": "Zoom",
+  "Turn the view": "Ruota la vista",
+  "Cut open": "In sezione",
+  "On the print bed nothing is cut open.": "Sul piano di stampa non si taglia nulla.",
+  "Takes the front half away, to look inside": "Toglie la metà anteriore per guardare all'interno",
+  "This file needs a newer version of this program.": "Questo file richiede una versione più recente di questo programma.",
+  "Not known to this version, so left out or changed: {0}": "Sconosciuto a questa versione, quindi omesso o cambiato: {0}"
 }

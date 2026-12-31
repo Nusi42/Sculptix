@@ -73,5 +73,20 @@
   "Rainbow": "Regenboog",
   "Sunset": "Zonsondergang",
   "Ocean": "Oceaan",
-  "Forest": "Bos"
+  "Forest": "Bos",
+  "Export": "Exporteren",
+  "File name": "Bestandsnaam",
+  "File format": "Bestandsformaat",
+  "Printer": "Printer",
+  "{0}: less": "{0}: minder",
+  "{0}: more": "{0}: meer",
+  "A part is larger than your print bed. Make it smaller, or choose another printer in the menu.": "Een onderdeel is groter dan je printbed. Maak het kleiner of kies in het menu een andere printer.",
+  "Keyboard shortcuts": "Sneltoetsen",
+  "Zoom": "Zoom",
+  "Turn the view": "Weergave draaien",
+  "Cut open": "Opengesneden",
+  "On the print bed nothing is cut open.": "Op het printbed wordt niets opengesneden.",
+  "Takes the front half away, to look inside": "Haalt de voorste helft weg om erin te kijken",
+  "This file needs a newer version of this program.": "Dit bestand vraagt een nieuwere versie van dit programma.",
+  "Not known to this version, so left out or changed: {0}": "Onbekend in deze versie, dus weggelaten of gewijzigd: {0}"
 }

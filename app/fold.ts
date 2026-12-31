@@ -5,11 +5,11 @@ import { button } from "../kit/ui/dom.ts";
 
 /** How much of the page the settings take at first: more where they are the work. */
 const SHARES: Record<string, number> = {
-  picture: 0.35,
-  relief: 0.35,
-  colours: 0.4,
-  object: 0.35,
-  print: 0.4,
+  picture: 0.32,
+  relief: 0.32,
+  colours: 0.36,
+  object: 0.32,
+  print: 0.36,
 };
 const LEAST = 0.12;
 const MOST = 0.7;
@@ -21,7 +21,8 @@ export function foldable(main: HTMLElement): {
   /** Another step, which has a size of its own. */
   at: (step: string) => void;
 } {
-  let from: { y: number; moved: boolean } | undefined;
+  /** `below` is how much lies between the finger and the settings. */
+  let from: { y: number; below: number; moved: boolean } | undefined;
   const shares = { ...SHARES };
   let step = "picture";
   const size = () => {
@@ -41,7 +42,8 @@ export function foldable(main: HTMLElement): {
   b.ariaExpanded = "true";
   b.setAttribute("aria-controls", "settings");
   b.addEventListener("pointerdown", (e) => {
-    from = { y: e.clientY, moved: false };
+    const { bottom } = (b.closest("footer") ?? b).getBoundingClientRect();
+    from = { y: e.clientY, below: bottom - e.clientY, moved: false };
     b.setPointerCapture(e.pointerId);
   });
   b.addEventListener("pointermove", (e) => {
@@ -51,7 +53,7 @@ export function foldable(main: HTMLElement): {
     if (getComputedStyle(main).gridTemplateColumns.includes(" ")) return;
     from.moved = true;
     // The button stays under the finger.
-    const share = (box.bottom - e.clientY - b.offsetHeight / 2) / box.height;
+    const share = (box.bottom - e.clientY - from.below) / box.height;
     fold(share < LEAST);
     if (share < LEAST) return;
     shares[step] = Math.min(MOST, share);

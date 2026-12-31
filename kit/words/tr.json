@@ -73,5 +73,20 @@
   "Rainbow": "Gökkuşağı",
   "Sunset": "Gün batımı",
   "Ocean": "Okyanus",
-  "Forest": "Orman"
+  "Forest": "Orman",
+  "Export": "Dışa aktar",
+  "File name": "Dosya adı",
+  "File format": "Dosya biçimi",
+  "Printer": "Yazıcı",
+  "{0}: less": "{0}: azalt",
+  "{0}: more": "{0}: artır",
+  "A part is larger than your print bed. Make it smaller, or choose another printer in the menu.": "Bir parça baskı tablanızdan büyük. Küçültün veya menüden başka bir yazıcı seçin.",
+  "Keyboard shortcuts": "Klavye kısayolları",
+  "Zoom": "Yakınlaştırma",
+  "Turn the view": "Görünümü döndür",
+  "Cut open": "Kesit",
+  "On the print bed nothing is cut open.": "Baskı tablasında hiçbir şey kesilmez.",
+  "Takes the front half away, to look inside": "İçini göstermek için ön yarıyı kaldırır",
+  "This file needs a newer version of this program.": "Bu dosya için programın daha yeni bir sürümü gerekiyor.",
+  "Not known to this version, so left out or changed: {0}": "Bu sürümün tanımadığı, bu yüzden atlanan veya değiştirilen: {0}"
 }

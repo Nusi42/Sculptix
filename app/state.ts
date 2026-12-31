@@ -1,7 +1,7 @@
 // The work: the picture, its depth, the layers, what was done by hand, and the design.
 import { DEFAULTS, LIMITS, type Design, type Layer } from "../engine/design.ts";
 import type { Bed } from "../kit/print/printers.ts";
-import { readProject, writeProject, type Project } from "../engine/project.ts";
+import { projectFile, type Project } from "../engine/project.ts";
 import type { Grid, Pixels } from "../engine/raster.ts";
 import { browserStore } from "../kit/work/database.ts";
 import { OpenWork } from "../kit/work/open.ts";
@@ -18,6 +18,7 @@ export interface Work {
   design: Design;
 }
 
+const projects = projectFile(VERSION);
 let opened: OpenWork<Work> | undefined;
 
 // ---- The printer ---------------------------------------------------------------------
@@ -84,7 +85,7 @@ export function start(o: {
     key: "last",
     earlier: undefined,
     first: o.first,
-    pack: (w) => writeProject(projectOf(w)),
+    pack: (w) => projects.write(projectOf(w)),
     unpack: (packed) => {
       if (!(packed instanceof Uint8Array)) throw new Error("no work");
       return unpackedWork(packed as Uint8Array<ArrayBuffer>, o.decode);
@@ -144,11 +145,17 @@ const projectOf = (w: Work): Project => ({
   labels: w.labels,
   edit: w.edit,
 });
-export const packedWork = (): Promise<Uint8Array<ArrayBuffer>> => writeProject(projectOf(work()));
+export const packedWork = (): Promise<Uint8Array<ArrayBuffer>> => projects.write(projectOf(work()));
 
 type Decode = (picture: Uint8Array<ArrayBuffer>, w: number, h: number) => Promise<Pixels>;
-export async function unpackedWork(bytes: Uint8Array<ArrayBuffer>, decode: Decode): Promise<Work> {
-  const p = await readProject(bytes);
+/** `lost` is told the names of what the file had that this version does not know. */
+export async function unpackedWork(
+  bytes: Uint8Array<ArrayBuffer>,
+  decode: Decode,
+  lost: (names: string[]) => void = () => undefined,
+): Promise<Work> {
+  const p = await projects.read(bytes);
+  if (p.lost.length > 0) lost(p.lost);
   const picture = await decode(p.picture, p.width, p.height);
   const { name, design: d, depth, labels, edit } = p;
   return { name, picture, packed: p.picture, depth, labels, edit, design: d };

@@ -73,5 +73,20 @@
   "Rainbow": "قوس قزح",
   "Sunset": "غروب آفتاب",
   "Ocean": "سمندر",
-  "Forest": "جنگل"
+  "Forest": "جنگل",
+  "Export": "ایکسپورٹ کریں",
+  "File name": "فائل کا نام",
+  "File format": "فائل کی قسم",
+  "Printer": "پرنٹر",
+  "{0}: less": "{0}: کم کریں",
+  "{0}: more": "{0}: بڑھائیں",
+  "A part is larger than your print bed. Make it smaller, or choose another printer in the menu.": "ایک حصہ آپ کے پرنٹ بیڈ سے بڑا ہے۔ اسے چھوٹا کریں، یا مینو میں دوسرا پرنٹر منتخب کریں۔",
+  "Keyboard shortcuts": "کی بورڈ شارٹ کٹ",
+  "Zoom": "زوم",
+  "Turn the view": "منظر گھمائیں",
+  "Cut open": "کٹا ہوا",
+  "On the print bed nothing is cut open.": "پرنٹ بیڈ پر کچھ کاٹ کر نہیں دکھایا جاتا۔",
+  "Takes the front half away, to look inside": "اندر دیکھنے کے لیے سامنے کا آدھا حصہ ہٹاتا ہے",
+  "This file needs a newer version of this program.": "اس فائل کے لیے اس پروگرام کا نیا ورژن چاہیے۔",
+  "Not known to this version, so left out or changed: {0}": "اس ورژن کو معلوم نہیں، اس لیے چھوڑ دیا یا بدل دیا گیا: {0}"
 }

@@ -73,5 +73,20 @@
   "Rainbow": "Duha",
   "Sunset": "Západ slunce",
   "Ocean": "Oceán",
-  "Forest": "Les"
+  "Forest": "Les",
+  "Export": "Exportovat",
+  "File name": "Název souboru",
+  "File format": "Formát souboru",
+  "Printer": "Tiskárna",
+  "{0}: less": "{0}: méně",
+  "{0}: more": "{0}: více",
+  "A part is larger than your print bed. Make it smaller, or choose another printer in the menu.": "Jeden díl je větší než vaše tisková podložka. Zmenšete ho, nebo v nabídce zvolte jinou tiskárnu.",
+  "Keyboard shortcuts": "Klávesové zkratky",
+  "Zoom": "Přiblížení",
+  "Turn the view": "Otočit pohled",
+  "Cut open": "V řezu",
+  "On the print bed nothing is cut open.": "Na tiskové podložce se nic nerozřezává.",
+  "Takes the front half away, to look inside": "Odebere přední polovinu, aby bylo vidět dovnitř",
+  "This file needs a newer version of this program.": "Tento soubor vyžaduje novější verzi programu.",
+  "Not known to this version, so left out or changed: {0}": "Tato verze to nezná, proto vynecháno nebo změněno: {0}"
 }

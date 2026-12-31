@@ -31,6 +31,8 @@ export interface NumberRow extends RowOptions {
   /** How many digits after the point are shown at most; as many as `step` has, unless given. */
   digits?: number;
   unit?: string;
+  /** For a small count: − and + beside the field in place of the slider. It is the page's `t`. */
+  count?: Say;
   /** What is shown is this many times what is kept: 100 for per cent. */
   times?: number;
 }
@@ -79,7 +81,8 @@ export class Rows {
     const field = control.matches("input,select,button")
       ? control
       : (control.querySelector<HTMLElement>("input:not([type=range]),select") ?? control);
-    const id = `row${this.count++}`;
+    // One that has an id of its own is found by it elsewhere.
+    const id = field.id || `row${this.count++}`;
     if (!many) field.id = id;
     const { blocked, used, when } = o;
     const help = o.help === undefined && !blocked ? undefined : this.explained(label, o.help ?? "");
@@ -141,6 +144,11 @@ export class Rows {
       times,
       text: (v) => String(Number((v * times).toFixed(digits))),
       unit: () => o.unit ?? "",
+      steps: o.count && {
+        less: o.count("{0}: less", label),
+        more: o.count("{0}: more", label),
+        whole: true,
+      },
     });
     return this.row(label, this.follows(element, show), o);
   }

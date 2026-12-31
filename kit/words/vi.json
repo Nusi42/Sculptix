@@ -73,5 +73,20 @@
   "Rainbow": "Cầu vồng",
   "Sunset": "Hoàng hôn",
   "Ocean": "Đại dương",
-  "Forest": "Rừng"
+  "Forest": "Rừng",
+  "Export": "Xuất tệp",
+  "File name": "Tên tệp",
+  "File format": "Định dạng tệp",
+  "Printer": "Máy in",
+  "{0}: less": "{0}: giảm",
+  "{0}: more": "{0}: tăng",
+  "A part is larger than your print bed. Make it smaller, or choose another printer in the menu.": "Có một phần lớn hơn bàn in của bạn. Hãy thu nhỏ nó hoặc chọn máy in khác trong menu.",
+  "Keyboard shortcuts": "Phím tắt",
+  "Zoom": "Thu phóng",
+  "Turn the view": "Xoay góc nhìn",
+  "Cut open": "Mặt cắt",
+  "On the print bed nothing is cut open.": "Trên bàn in không có gì bị cắt.",
+  "Takes the front half away, to look inside": "Bỏ nửa phía trước để nhìn vào bên trong",
+  "This file needs a newer version of this program.": "Tệp này cần phiên bản mới hơn của chương trình.",
+  "Not known to this version, so left out or changed: {0}": "Phiên bản này không biết, nên đã bỏ qua hoặc thay đổi: {0}"
 }

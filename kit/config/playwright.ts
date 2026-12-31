@@ -46,5 +46,6 @@ export const recordings: PlaywrightTestConfig = {
     viewport: { width: 1280, height: 740 },
     locale: "en-GB",
     colorScheme: "light",
+    launchOptions: GPU,
   },
 };

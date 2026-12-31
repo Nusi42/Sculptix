@@ -39,8 +39,10 @@ import { gramsSaid, instructions, pieceName } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { Desk, Superseded } from "../kit/work/desk.ts";
 import { changesIn, takenBy } from "../engine/amounts.ts";
+import { brand } from "../kit/ui/brand.ts";
+import { exportArea, tooLarge } from "../kit/ui/export.ts";
 import { changesText, onBeds, priceField, priceOf, takenText } from "../kit/ui/filament.ts";
-import { keep, kept, keptJson } from "../kit/work/store.ts";
+import { keep, keptJson } from "../kit/work/store.ts";
 import EngineWorker from "./worker.ts?worker&inline";
 import { foldable } from "./fold.ts";
 import { setDirection } from "../kit/ui/lang.ts";
@@ -331,12 +333,13 @@ const inset = new Inset({
       }
     return effect.of(row, first, design(), preview);
   },
-  gone: () => {
-    inUse = undefined;
-    if (turnedFrom) view.stance = turnedFrom;
-    turnedFrom = undefined;
-  },
+  gone: turnBack,
 });
+function turnBack(): void {
+  inUse = undefined;
+  if (turnedFrom) view.stance = turnedFrom;
+  turnedFrom = undefined;
+}
 // Who turns the object by hand looks at it as they like.
 stage.addEventListener("pointerdown", () => (turnedFrom = undefined), true);
 stage.append(inset.element, working);
@@ -467,7 +470,7 @@ cutSlider.disabled = true;
 let cutAll = true;
 const cutBox = h(
   "div",
-  { id: "cut" },
+  { id: "up-to" },
   h("label", {}, h("span", {}, t("Up to layer")), cutSlider),
   cutText,
 );
@@ -539,6 +542,8 @@ const aims = lookButtons(
         view.plain = plain;
       },
     },
+    // A relief is solid.
+    cut: undefined,
   },
 );
 const looks = h(
@@ -557,37 +562,32 @@ stage.append(
 );
 type Kind = Format | "depth" | "instructions";
 const folding = foldable(document.querySelector("main") ?? document.body);
-const formats = h(
-  "select",
-  { id: "format", "aria-label": t("What to export") },
-  ...(
-    [
-      ["3mf", "3MF"],
-      ["stl", "STL"],
-      ["obj", "OBJ"],
-      ["depth", t("Depth map")],
-      ["instructions", t("Instructions")],
-    ] satisfies [Kind, string][]
-  ).map(([value, name]) => h("option", { value }, name)),
-);
-/** The format stays the one that was used last. */
-const FORMAT = "Sculptix.format";
-if ([...formats.options].some((o) => o.value === kept(FORMAT))) formats.value = kept(FORMAT) ?? "";
-formats.addEventListener("change", () => {
-  keep(FORMAT, formats.value);
-});
-const exportButton = button(
-  icon("save"),
-  () => {
-    exportAs(formats.value as Kind);
+/** What files are called; a name that was cleared is no name. */
+const fileName = (): string => work().name.trim() || t("Relief");
+const area = exportArea<Kind>(find("status"), {
+  t,
+  formats: [
+    { value: "3mf", label: "3MF" },
+    { value: "stl", label: "STL" },
+    { value: "obj", label: "OBJ" },
+    { value: "depth", label: t("Depth map") },
+    { value: "instructions", label: t("Instructions") },
+  ],
+  storedAs: "Sculptix.format",
+  name: {
+    get: () => (isOpen() ? work().name : ""),
+    put: (name) => {
+      change({ name }, "name");
+    },
+    usual: () => t("Relief"),
+    tip: t("File name"),
   },
-  { id: "export", class: "main" },
-);
-exportButton.append(h("span", {}, t("Export")));
-const brief = h("span", { id: "brief", class: "unit" });
-find("options-bar").append(tools.options, cutBox);
+  act,
+  run: exportAs,
+  first: folding.button,
+});
+find("options-bar").append(tools.options, cutBox, tools.hint);
 find("tool-column").append(tools.bar);
-find("status").append(folding.button, tools.hint, brief, formats, exportButton);
 aimLamp(view.lamp.turn, view.lamp.tilt);
 
 function show(what: Shown): void {
@@ -596,12 +596,14 @@ function show(what: Shown): void {
     cardShown = false;
     print = printed = undefined;
   }
+  if (what !== shown) turnBack();
   shown = what;
   view.mode = what === "relief" ? "relief" : "pieces";
   document.body.classList.toggle("pieces", what !== "relief");
   showButtons();
   if (what === "relief") view.draw();
   else if (isOpen()) act(makePrint);
+  showFacts();
 }
 
 // On a phone, held either way, the bar above the view is empty most of the time: the buttons go there then.
@@ -629,24 +631,6 @@ function showButtons(): void {
 
 const partsOn = (parts: number, beds: number): string =>
   [t("Parts: {0}", parts), onBeds(beds, t)].filter(Boolean).join(", ");
-let briefParts = "";
-function showBrief(): void {
-  const { picture, design: s } = work();
-  const mm = (v: number) => String(Math.round(v * 10) / 10);
-  const size = s.ball
-    ? `Ø ${mm(s.width / Math.PI)} mm`
-    : `${mm(s.width)} × ${mm((s.width * picture.height) / picture.width)} mm`;
-  const parts = print && printed === work() && !cardShown ? print : undefined;
-  const count = parts?.built.pieces.reduce((n, p) => n + p.count, 0) ?? 0;
-  // What was so far stays until the new is known, or all beside it would jump.
-  if (parts) briefParts = partsOn(count * s.copies, parts.layout.plates);
-  brief.replaceChildren(
-    h("span", {}, size),
-    ...(briefParts ? [h("i", {}, " · ")] : []),
-    h("span", { class: parts ? "" : "old" }, briefParts),
-  );
-}
-
 // ---- What can be done ------------------------------------------------------------------
 
 const depths = new WeakMap<Pixels, Promise<Grid>>();
@@ -762,7 +746,11 @@ async function openAny(file: File): Promise<void> {
   try {
     if (/\.sculptix$/i.test(file.name)) {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      await open(await unpackedWork(bytes, unpack));
+      await open(
+        await unpackedWork(bytes, unpack, (names) => {
+          toast(t("Not known to this version, so left out or changed: {0}", names.join(", ")));
+        }),
+      );
       return;
     }
     const name = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || t("Relief");
@@ -819,7 +807,7 @@ async function openMap(gpx?: Route): Promise<void> {
   const { map: before } = design();
   const chosen = await askMap(
     { mm: MAP_WIDE, across: BALL_WIDE },
-    before ? { name: work().name, map: before, ball: design().ball } : undefined,
+    before ? { name: fileName(), map: before, ball: design().ball } : undefined,
     gpx,
   );
   if (!chosen) return;
@@ -920,7 +908,7 @@ async function savePrint(format: Format): Promise<void> {
   if (!print) return;
   const done = busy(t("Writing the file…"));
   try {
-    saveFile(await slow.ask({ do: "save", format, name: work().name, print, design: design() }));
+    saveFile(await slow.ask({ do: "save", format, name: fileName(), print, design: design() }));
   } finally {
     done();
   }
@@ -964,10 +952,6 @@ const actions: Actions = {
     act(() => rearrange(...ways[how]));
   },
   crop: toCrop,
-  toPrinter: () => {
-    head.openMenu(true);
-    printing.querySelector("select")?.focus();
-  },
   say: toast,
   openDepth: () => {
     act(async () => {
@@ -1065,19 +1049,17 @@ function toLayer(which: "new" | "current"): void {
   tools.flash(mask);
 }
 
-function exportAs(kind: Kind): void {
-  act(async () => {
-    if (kind === "depth") {
-      if (!preview) return;
-      saveFile(await quick.ask({ do: "depth", heights: preview.heights, name: work().name }));
-      return;
-    }
-    if (kind !== "instructions") return savePrint(kind);
-    await makePrint();
-    if (!print) return;
-    const text = instructions(work().name, named(design()), print, smallPicture(), price);
-    saveFile({ name: `${work().name}.html`, bytes: new TextEncoder().encode(text) });
-  });
+async function exportAs(kind: Kind): Promise<void> {
+  if (kind === "depth") {
+    if (!preview) return;
+    saveFile(await quick.ask({ do: "depth", heights: preview.heights, name: fileName() }));
+    return;
+  }
+  if (kind !== "instructions") return savePrint(kind);
+  await makePrint();
+  if (!print) return;
+  const text = instructions(fileName(), named(design()), print, smallPicture(), price);
+  saveFile({ name: `${fileName()}.html`, bytes: new TextEncoder().encode(text) });
 }
 
 // ---- The settings ------------------------------------------------------------------------
@@ -1093,7 +1075,10 @@ function showLegend(): void {
       if (preview?.counts[i]) used.add(tone.shares?.join() ?? tone.filament);
     });
   if (s.style !== "bands") used.add(s.bodyFilament);
-  facts.style.setProperty("--slots", String(s.style === "one" ? 1 : used.size));
+  const slots = s.style === "one" ? 1 : used.size;
+  grams.style.setProperty("--slots", String(slots));
+  // The view keeps its size when it is known how often the filament changes.
+  find("status").style.setProperty("--lines", String(slots > 1 ? 3 : 2));
   const dot = (colour: string) => h("i", { class: "dot", style: `background:${colour}` });
   const total = preview.counts.reduce((a, b) => a + b, 0) || 1;
   const items: HTMLElement[] = [];
@@ -1140,81 +1125,53 @@ const priceRow = priceField(t, (to) => {
 });
 priceRow.show(price);
 
-const facts = h("div", { id: "facts", role: "status" });
-/** What is to be known about the print; the facts at the top say how much there is. */
-const notes = h("ul", { id: "notes", tabindex: -1, hidden: true });
+/** What it takes of each filament. */
+const grams = h("table", { id: "grams" });
 function sizeOf({ pieces, size }: Print["built"]): string {
   const mm = (v: number) => Math.round(v * 10) / 10;
   if (!design().ball || cardShown) return `${size.map(mm).join(" × ")} mm`;
   const all = Math.max(...pieces.filter((p) => p.name.endsWith("half")).map((p) => p.size[0]));
   return t("Ø {0} mm, with the relief {1} mm", mm(design().width / Math.PI), mm(all));
 }
+/** What is known by now; while a print is made anew, what was known of the last one stays. */
 function showFacts(): void {
-  if (!print) return;
-  showBrief();
+  if (!isOpen()) return;
+  const { picture, design: s } = work();
+  if (!print || !(cardShown || printed === work())) {
+    if (print && shown !== "relief") return;
+    const mm = (v: number) => String(Math.round(v * 10) / 10);
+    const high = (s.width * picture.height) / picture.width;
+    area.facts([s.ball ? `Ø ${mm(s.width / Math.PI)} mm` : `${mm(s.width)} × ${mm(high)} mm`]);
+    area.notes([]);
+    return;
+  }
   const { built, layout } = print;
-  const s = design();
   const pieces = built.pieces.reduce((n, p) => n + p.count, 0);
   const many = cardShown ? 1 : s.copies;
   const taken = takenBy(built, s, many, layout.plates);
-  const toNotes = button(
-    icon("warning"),
-    () => {
-      notes.scrollIntoView({ block: "center" });
-      notes.focus({ preventScroll: true });
-    },
-    {
-      "aria-label": t("Notes: {0}", built.notes.length),
-      title: t("Notes: {0}", built.notes.length),
-    },
-  );
-  toNotes.append(String(built.notes.length));
-  facts.replaceChildren(
-    h("b", {}, sizeOf(built)),
-    h(
-      "div",
-      { class: "parts" },
-      h("span", {}, partsOn(pieces * many, layout.plates)),
-      ...(built.notes.length > 0 ? [toNotes] : []),
-    ),
-    h(
-      "div",
-      { class: "taken" },
-      h("div", {}, takenText(taken.all, price, t)),
-      h("div", { class: "changes" }, changesText(print.changes, t)),
-    ),
-    h(
-      "table",
-      {},
-      ...built.slots.map((slot, i) =>
-        h(
-          "tr",
-          {},
-          h("td", {}, h("i", { class: "dot", style: `background:${slot.colour}` }), slot.name),
-          h("td", {}, gramsSaid(taken.slots[i])),
-        ),
+  area.facts([
+    `${sizeOf(built)} · ${partsOn(pieces * many, layout.plates)}`,
+    takenText(taken.all, price, t),
+    changesText(print.changes, t),
+  ]);
+  area.notes([
+    ...(layout.tooLarge.length > 0 ? [tooLarge(t, head.toPrinter)] : []),
+    ...built.notes.map((n) => ({
+      text: t(n.text, ...n.values.map((v) => (typeof v === "string" ? pieceName(v) : v))),
+      wrong: false,
+    })),
+  ]);
+  grams.replaceChildren(
+    ...built.slots.map((slot, i) =>
+      h(
+        "tr",
+        {},
+        h("td", {}, h("i", { class: "dot", style: `background:${slot.colour}` }), slot.name),
+        h("td", {}, gramsSaid(taken.slots[i])),
       ),
     ),
   );
-  notes.hidden = built.notes.length === 0;
-  notes.replaceChildren(
-    ...built.notes.map((n) =>
-      h("li", {}, t(n.text, ...n.values.map((v) => (typeof v === "string" ? pieceName(v) : v)))),
-    ),
-  );
 }
-
-const panels: Record<Step, HTMLElement> = {
-  picture: picturePanel(actions),
-  relief: reliefPanel(actions),
-  colours: coloursPanel(actions, legend),
-  object: objectPanel(),
-  print: printPanel(facts, notes, actions),
-};
-settings.setAttribute("aria-label", t("Settings"));
-settings.append(...Object.values(panels));
-/** Everything that shows the settings anew goes through this: the control in use stays put. */
-const still = page.steady(settings);
 
 const stepButtons = STEPS.map(([value, name], i) => {
   const b = button(
@@ -1248,10 +1205,6 @@ function go(to: Step): void {
 
 // ---- The head ------------------------------------------------------------------------------
 
-const nameField = h("input", { type: "text", id: "name", maxlength: 60, "aria-label": t("Name") });
-nameField.addEventListener("change", () => {
-  change({ name: nameField.value.trim() || t("Relief") }, "name");
-});
 const about = find<HTMLDialogElement>("about");
 aboutBox(about, {
   name: "Sculptix",
@@ -1279,52 +1232,12 @@ aboutBox(about, {
   ],
   close: t("Close"),
 });
-const keysBox = h("dialog", { id: "keys", "aria-labelledby": "keys-title" });
-{
-  const table = (...rows: (readonly [string, string])[]) =>
-    h(
-      "table",
-      {},
-      ...rows.map(([key, name]) => h("tr", {}, h("td", {}, h("kbd", {}, key)), h("td", {}, name))),
-    );
-  keysBox.append(
-    h("h2", { id: "keys-title" }, t("Keyboard shortcuts")),
-    h(
-      "div",
-      { class: "columns" },
-      table(...tools.infos.map((i) => [shownKey(i.key), i.name] as const)),
-      table(
-        ["1 – 5", t("Steps")],
-        ["Ctrl+A", t("Select everything")],
-        ["Ctrl+D", t("Select nothing")],
-        ["I", t("Invert")],
-        ["Ctrl+J", t("New layer")],
-        ["[  ]", t("Size of the brush")],
-        ["{  }", t("Selection smaller, larger")],
-        ["+  −", t("Zoom")],
-        ["0", t("Show all of it")],
-        ["Shift+1–4", t("Look from")],
-        ["\\", t("Hold to see the picture")],
-        ["Ctrl+O", t("Open")],
-        ["Ctrl+S", t("Save")],
-        ["Ctrl+Z", t("Undo")],
-        ["Ctrl+Y", t("Redo")],
-      ),
-    ),
-    button(
-      t("Close"),
-      () => {
-        keysBox.close();
-      },
-      { class: "main" },
-    ),
-  );
-}
-document.body.append(keysBox);
 const printing = printerRows();
-const more = h("div", { class: "bar", id: "more" }, nameField);
+const more = h("div", { class: "bar", id: "more" });
+const title = h("h1", {}, "Sculptix");
+const nameTab = brand(title, appIcon);
 find("head").append(
-  h("h1", {}, h("img", { src: appIcon, alt: "" }), "Sculptix"),
+  title,
   h("nav", { id: "steps", "aria-label": t("Steps") }, ...stepButtons),
   more,
 );
@@ -1352,7 +1265,7 @@ const head = headTools(
       run: () => {
         if (!isOpen()) return;
         act(async () => {
-          saveFile({ name: `${work().name}.sculptix`, bytes: await packedWork() });
+          saveFile({ name: `${fileName()}.sculptix`, bytes: await packedWork() });
         });
       },
     },
@@ -1362,15 +1275,37 @@ const head = headTools(
     },
     theme: { storedAs: "Sculptix.theme", shown: () => undefined },
     settings: [printing, priceRow.element],
-    more: [
-      button(t("Keyboard shortcuts"), () => {
-        keysBox.showModal();
-      }),
+    more: [],
+    keys: [
+      tools.infos.map((i) => [shownKey(i.key), i.name] as const),
+      [
+        ["1 – 5", t("Steps")],
+        ["Ctrl+A", t("Select everything")],
+        ["Ctrl+D", t("Select nothing")],
+        ["I", t("Invert")],
+        ["Ctrl+J", t("New layer")],
+        ["[  ]", t("Size of the brush")],
+        ["{  }", t("Selection smaller, larger")],
+        ["0", t("Show all of it")],
+        ["\\", t("Hold to see the picture")],
+      ],
     ],
     about,
     say: toast,
   },
 );
+const panels: Record<Step, HTMLElement> = {
+  picture: picturePanel(actions),
+  relief: reliefPanel(actions),
+  colours: coloursPanel(actions, legend),
+  object: objectPanel(),
+  print: printPanel(grams, head.printerButton),
+};
+settings.setAttribute("aria-label", t("Settings"));
+settings.append(...Object.values(panels));
+/** Everything that shows the settings anew goes through this: the control in use stays put. */
+const still = page.steady(settings);
+
 document.addEventListener("keydown", (e) => {
   // The view has used it already.
   if (e.defaultPrevented || page.covered() || !isOpen()) return;
@@ -1400,7 +1335,6 @@ function plainKey(e: KeyboardEvent): void {
   else if (e.key === "-") farther();
   else if (e.key === "0") view.fit();
   else if (e.key === "Home") view.aim(shown === "relief" ? "front" : "home");
-  else if (e.key === "?") keysBox.showModal();
   else if (e.key === "\\") {
     if (!e.repeat && shown === "relief") {
       before = look;
@@ -1436,12 +1370,13 @@ onChange((another) => {
     if (w.picture !== lastPicture) tools.select(undefined);
   }
   lastPicture = w.picture;
-  showBrief();
+  showFacts();
   still(() => {
     rows.sync(settings);
   });
   rows.sync(printing);
-  nameField.value = w.name;
+  area.sync();
+  nameTab(w.name);
   head.sync();
   act(showPreview);
   if (w.design.source === "ai" && !w.depth) act(findDepth);

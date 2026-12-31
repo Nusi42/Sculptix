@@ -4,7 +4,7 @@ import { DEFAULTS, readDesign, type Design } from "./design.ts";
 import { changesOf, platesAs, writeDepthPng } from "./files.ts";
 import { SETS } from "./filaments.ts";
 import { platesOf } from "./plates.ts";
-import { readProject, writeProject } from "./project.ts";
+import { projectFile } from "./project.ts";
 import { grid } from "./raster.ts";
 import { sample } from "./sample.ts";
 import { readStl } from "../kit/print/stl.ts";
@@ -89,13 +89,14 @@ test("a project comes back as it was", async () => {
     labels,
     edit,
   };
-  const back = await readProject(await writeProject(p));
+  const projects = projectFile("1.0.0");
+  const back = await projects.read(await projects.write(p));
   assert.deepEqual(back.design, p.design);
   assert.deepEqual(back.labels, labels);
   assert.deepEqual(back.picture, p.picture);
   assert.ok(Math.abs(back.edit[77] + 0.25) < 1e-4);
   assert.ok(back.depth && Math.abs(back.depth.at[30 * 80 + 40] - depth.at[30 * 80 + 40]) < 1e-4);
-  await assert.rejects(readProject(await zip([{ name: "x", bytes: Uint8Array.of(1) }])));
+  await assert.rejects(projects.read(await zip([{ name: "x", bytes: Uint8Array.of(1) }])));
 });
 
 test("a design from elsewhere is made possible", () => {

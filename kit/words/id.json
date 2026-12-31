@@ -73,5 +73,20 @@
   "Rainbow": "Pelangi",
   "Sunset": "Senja",
   "Ocean": "Laut",
-  "Forest": "Hutan"
+  "Forest": "Hutan",
+  "Export": "Ekspor",
+  "File name": "Nama file",
+  "File format": "Format file",
+  "Printer": "Printer",
+  "{0}: less": "{0}: kurangi",
+  "{0}: more": "{0}: tambah",
+  "A part is larger than your print bed. Make it smaller, or choose another printer in the menu.": "Ada bagian yang lebih besar dari alas cetak Anda. Perkecil, atau pilih printer lain di menu.",
+  "Keyboard shortcuts": "Pintasan papan ketik",
+  "Zoom": "Zoom",
+  "Turn the view": "Putar tampilan",
+  "Cut open": "Terpotong",
+  "On the print bed nothing is cut open.": "Di alas cetak tidak ada yang dipotong.",
+  "Takes the front half away, to look inside": "Menghilangkan separuh bagian depan untuk melihat ke dalam",
+  "This file needs a newer version of this program.": "File ini memerlukan versi program yang lebih baru.",
+  "Not known to this version, so left out or changed: {0}": "Tidak dikenal versi ini, jadi dilewati atau diubah: {0}"
 }

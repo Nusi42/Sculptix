@@ -2,3 +2,5 @@
 HISTORY.md
 # Local notes, never committed.
 *.local.md
+# Files as the versions wrote them (kit/testing/saved.ts).
+tests/saved/

@@ -146,6 +146,11 @@ export interface NumberOptions extends Named {
   step: number;
   /** Where the slider ends, if there is to be one; more can be typed, up to `max`. */
   far?: number | undefined;
+  /**
+   * Buttons for one less and one more in place of the slider, for counts and other coarse
+   * steps, with their names. `whole` goes to the next whole number from one in between.
+   */
+  steps?: { less: string; more: string; whole: boolean } | undefined;
   /** What is shown is this many times what is kept: 100 for per cent. */
   times?: number;
   unit?: () => string;
@@ -167,7 +172,7 @@ export function readNumber(text: string): number | undefined {
 
 /** A number with its unit, and with a slider if it says how `far` that goes. */
 export function number(o: NumberOptions) {
-  const { min, max, far, times = 1 } = o;
+  const { min, max, far, steps, times = 1 } = o;
   const put = (value: number) => {
     o.put(Math.min(max, Math.max(min, tidy(value))));
   };
@@ -178,6 +183,11 @@ export function number(o: NumberOptions) {
       const n = readNumber(written);
       return n === undefined ? undefined : n / times;
     });
+  const go = (by: number) => {
+    const now = o.get();
+    const whole = by > 0 ? Math.floor(now) + Math.max(1, by) : Math.ceil(now) - Math.max(1, -by);
+    put(steps?.whole ? whole : now + by);
+  };
   const box = typed({
     id: o.id,
     described: o.described,
@@ -185,16 +195,34 @@ export function number(o: NumberOptions) {
     read,
     put,
     step: (way, e) => {
-      put(o.get() + way * (o.by?.(e) ?? o.step * (e.shiftKey ? 10 : 1)));
+      go(way * (o.by?.(e) ?? o.step * (e.shiftKey ? 10 : 1)));
     },
   });
   const range =
-    far === undefined
+    far === undefined || steps
       ? undefined
       : slider({ label: o.label, min, max: Math.min(far, max), step: o.step }, put);
   const unit = h("span", { class: "unit" });
+  // Tab passes them: the arrow keys do the same in the field.
+  const one = (sign: string, name: string, by: number) =>
+    button(
+      sign,
+      () => {
+        go(by);
+        box.show();
+      },
+      { tabindex: -1, "aria-label": name },
+    );
   return {
-    element: h("span", { class: "number" }, ...(range ? [range.element] : []), box.element, unit),
+    element: steps
+      ? h(
+          "span",
+          { class: "number steps" },
+          one("−", steps.less, -o.step),
+          box.element,
+          one("+", steps.more, o.step),
+        )
+      : h("span", { class: "number" }, ...(range ? [range.element] : []), box.element, unit),
     input: box.element,
     show: () => {
       box.show();

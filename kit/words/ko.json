@@ -73,5 +73,20 @@
   "Rainbow": "무지개",
   "Sunset": "노을",
   "Ocean": "바다",
-  "Forest": "숲"
+  "Forest": "숲",
+  "Export": "내보내기",
+  "File name": "파일 이름",
+  "File format": "파일 형식",
+  "Printer": "프린터",
+  "{0}: less": "{0}: 줄이기",
+  "{0}: more": "{0}: 늘리기",
+  "A part is larger than your print bed. Make it smaller, or choose another printer in the menu.": "출력 베드보다 큰 부품이 있습니다. 크기를 줄이거나 메뉴에서 다른 프린터를 선택하세요.",
+  "Keyboard shortcuts": "키보드 단축키",
+  "Zoom": "확대/축소",
+  "Turn the view": "보기 돌리기",
+  "Cut open": "단면",
+  "On the print bed nothing is cut open.": "프린트 베드에서는 단면을 표시하지 않습니다.",
+  "Takes the front half away, to look inside": "앞쪽 절반을 없애 안쪽을 보여 줍니다",
+  "This file needs a newer version of this program.": "이 파일을 열려면 이 프로그램의 더 새로운 버전이 필요합니다.",
+  "Not known to this version, so left out or changed: {0}": "이 버전에 없어서 빠지거나 바뀐 항목: {0}"
 }

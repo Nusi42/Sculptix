@@ -181,6 +181,31 @@ dialog {
   border: 1px solid var(--line);
   border-radius: 10px;
 }
+#keys .columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0 24px;
+}
+#keys td:first-child {
+  width: 110px;
+}
+#keys td {
+  padding: 3px 8px 3px 0;
+}
+kbd {
+  font: inherit;
+  white-space: pre;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--field);
+}
+/* Beside its label, as every other value. */
+.row > .to-printer {
+  grid-column: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 dialog > .main {
   margin-top: 12px;
 }
@@ -266,6 +291,11 @@ dialog pre {
   gap: 8px;
   padding: 9px 0 9px 12px;
 }
+.spools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .spools > button {
   display: flex;
   align-items: center;
@@ -294,6 +324,15 @@ dialog pre {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+/* Beside the name of a setting five of them are one line: no choice, and four filaments. */
+.row > .filament-picks:not([popover]) {
+  gap: 1px;
+}
+.row > .filament-picks:not([popover]) .filament-face {
+  width: 31px;
+  height: 31px;
+  padding: 3px;
 }
 .filament-picks > label {
   position: relative;

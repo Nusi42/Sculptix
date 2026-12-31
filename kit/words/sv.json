@@ -73,5 +73,20 @@
   "Rainbow": "Regnbåge",
   "Sunset": "Solnedgång",
   "Ocean": "Hav",
-  "Forest": "Skog"
+  "Forest": "Skog",
+  "Export": "Exportera",
+  "File name": "Filnamn",
+  "File format": "Filformat",
+  "Printer": "Skrivare",
+  "{0}: less": "{0}: mindre",
+  "{0}: more": "{0}: mer",
+  "A part is larger than your print bed. Make it smaller, or choose another printer in the menu.": "En del är större än din skrivarbädd. Gör den mindre eller välj en annan skrivare i menyn.",
+  "Keyboard shortcuts": "Kortkommandon",
+  "Zoom": "Zoom",
+  "Turn the view": "Vrid vyn",
+  "Cut open": "Uppskuren",
+  "On the print bed nothing is cut open.": "På byggplattan skärs inget upp.",
+  "Takes the front half away, to look inside": "Tar bort den främre halvan så att insidan syns",
+  "This file needs a newer version of this program.": "Den här filen kräver en nyare version av programmet.",
+  "Not known to this version, so left out or changed: {0}": "Okänt för den här versionen, därför utelämnat eller ändrat: {0}"
 }

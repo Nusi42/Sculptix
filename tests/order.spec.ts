@@ -60,12 +60,12 @@ const PAIRS = ["Width", "Height"];
 
 /** Lets the page find rows, use what is in them and say what has moved. */
 function helpers(): void {
-  const UNITS = "summary,.row,.buttons,.styles,.layer,.band,.filament-list > li,p,#facts";
+  const UNITS = "summary,.row,.buttons,.styles,.layer,.band,.filament-list > li,p,#grams";
   const root = () => document.querySelector<HTMLElement>("#settings")!;
   const seen = (e: Element) => e.checkVisibility() && e.getBoundingClientRect().height > 0;
   const nameOf = (e: Element) =>
-    // The facts say something new, but stay as high.
-    e.id === "facts"
+    // What it takes is something new, but stays as high.
+    e.id === "grams"
       ? "the facts"
       : // What a closed group says beside its title is no part of its name.
         (
@@ -242,7 +242,7 @@ test("the settings of a print stay in place while its facts are computed", async
   await page.locator("[data-step=print]").click();
   const top = async () => (await page.locator(".to-printer").boundingBox())?.y;
   const before = await top();
-  await expect(page.locator("#facts b")).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator("#grams tr")).toBeVisible({ timeout: 40_000 });
   expect(await top()).toBe(before);
 });
 

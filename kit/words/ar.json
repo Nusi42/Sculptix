@@ -73,5 +73,20 @@
   "Rainbow": "قوس قزح",
   "Sunset": "غروب",
   "Ocean": "محيط",
-  "Forest": "غابة"
+  "Forest": "غابة",
+  "Export": "تصدير",
+  "File name": "اسم الملف",
+  "File format": "صيغة الملف",
+  "Printer": "الطابعة",
+  "{0}: less": "{0}: إنقاص",
+  "{0}: more": "{0}: زيادة",
+  "A part is larger than your print bed. Make it smaller, or choose another printer in the menu.": "أحد الأجزاء أكبر من سرير الطباعة لديك. صغّره أو اختر طابعة أخرى في القائمة.",
+  "Keyboard shortcuts": "اختصارات لوحة المفاتيح",
+  "Zoom": "التكبير",
+  "Turn the view": "تدوير العرض",
+  "Cut open": "مقطوع",
+  "On the print bed nothing is cut open.": "على طاولة الطباعة لا يُقطع شيء.",
+  "Takes the front half away, to look inside": "يزيل النصف الأمامي لرؤية الداخل",
+  "This file needs a newer version of this program.": "يتطلب هذا الملف إصدارًا أحدث من هذا البرنامج.",
+  "Not known to this version, so left out or changed: {0}": "غير معروف لهذا الإصدار، لذا حُذف أو غُيّر: {0}"
 }

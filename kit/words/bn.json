@@ -73,5 +73,20 @@
   "Rainbow": "রংধনু",
   "Sunset": "সূর্যাস্ত",
   "Ocean": "সমুদ্র",
-  "Forest": "বন"
+  "Forest": "বন",
+  "Export": "এক্সপোর্ট করুন",
+  "File name": "ফাইলের নাম",
+  "File format": "ফাইল ফরম্যাট",
+  "Printer": "প্রিন্টার",
+  "{0}: less": "{0}: কমান",
+  "{0}: more": "{0}: বাড়ান",
+  "A part is larger than your print bed. Make it smaller, or choose another printer in the menu.": "একটি অংশ আপনার প্রিন্ট বেডের চেয়ে বড়। এটি ছোট করুন, অথবা মেনুতে অন্য প্রিন্টার বেছে নিন।",
+  "Keyboard shortcuts": "কিবোর্ড শর্টকাট",
+  "Zoom": "জুম",
+  "Turn the view": "ভিউ ঘোরান",
+  "Cut open": "কেটে দেখুন",
+  "On the print bed nothing is cut open.": "প্রিন্ট বেডে কিছু কেটে দেখানো হয় না।",
+  "Takes the front half away, to look inside": "ভেতরটা দেখতে সামনের অর্ধেক সরিয়ে দেয়",
+  "This file needs a newer version of this program.": "এই ফাইলের জন্য এই প্রোগ্রামের নতুন সংস্করণ দরকার।",
+  "Not known to this version, so left out or changed: {0}": "এই সংস্করণের অজানা, তাই বাদ দেওয়া বা বদলানো হয়েছে: {0}"
 }

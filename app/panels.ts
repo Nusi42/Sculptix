@@ -30,7 +30,6 @@ export interface Actions {
   openMap: () => void;
   rearrange: (how: "right" | "left" | "mirror" | "upside") => void;
   crop: () => void;
-  toPrinter: () => void;
   openDepth: () => void;
   askDepth: () => void;
   splitByDepth: (count: number) => void;
@@ -712,6 +711,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       t("How it is made"),
       true,
       setting("colours", t("Colours"), 1, {
+        count: t,
         when: () => is("areas", "bands", "layers", "nozzle"),
         far: 24,
         // Of single or melted filaments there are only so many.
@@ -731,6 +731,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
         unit: "mm",
       }),
       setting("stack", t("Thin layers for a colour"), 1, {
+        count: t,
         when: () => is("layers"),
         used: () => (stackOf(d()) < d().stack ? String(stackOf(d())) : undefined),
       }),
@@ -1070,17 +1071,16 @@ export const rememberStep = (step: number): void => {
   finest = step;
 };
 
-export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): HTMLElement {
+export function printPanel(
+  grams: HTMLElement,
+  leading: (says: () => string) => { element: HTMLElement; sync: () => void },
+): HTMLElement {
   // It says which printer all this is for, and leads to it in the menu.
-  const which = button("", a.toPrinter, { class: "to-printer" });
-  const toPrinter = rows.row(
-    t("Printer"),
-    rows.follows(which, () => {
-      const { printer, bedWidth, bedDepth } = bed();
-      which.textContent = printer || `${bedWidth} × ${bedDepth} mm`;
-      which.setAttribute("aria-label", `${t("Printer")}: ${which.textContent}`);
-    }),
-  );
+  const which = leading(() => {
+    const { printer, bedWidth, bedDepth } = bed();
+    return printer || `${bedWidth} × ${bedDepth} mm`;
+  });
+  const toPrinter = rows.row(t("Printer"), rows.follows(which.element, which.sync));
   const flat = () => d().bend === 0 && !d().ball;
   const whole = () => {
     if (!isOpen()) return undefined;
@@ -1094,7 +1094,7 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
   return h(
     "div",
     {},
-    facts,
+    grams,
     group(
       "printer",
       t("Printer"),
@@ -1155,10 +1155,12 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
         ),
       ),
       setting("across", t("Tiles side by side"), 1, {
+        count: t,
         far: 8,
         when: () => flat() && d().split === "own",
       }),
       setting("down", t("Tiles below each other"), 1, {
+        count: t,
         far: 8,
         when: () => flat() && d().split === "own",
       }),
@@ -1213,7 +1215,7 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
           { when: () => flat() && d().split !== "none", blocked: whole },
         ),
       ),
-      setting("copies", t("Copies"), 1, { far: 12 }),
+      setting("copies", t("Copies"), 1, { count: t, far: 12 }),
       sets(
         "apart",
         rows.onOff(
@@ -1239,7 +1241,5 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
         ),
       ),
     ),
-    // They come and go with what is computed, so nothing lies below them.
-    notes,
   );
 }

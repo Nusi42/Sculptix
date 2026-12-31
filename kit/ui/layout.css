@@ -31,10 +31,14 @@ main {
 }
 footer {
   grid-row: 3;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  align-content: start;
   gap: 4px 14px;
+  max-height: 40dvh;
+  overflow-y: auto;
   padding: 10px 14px;
   background: var(--panel);
   border-top: 1px solid var(--line);
@@ -43,20 +47,63 @@ footer {
   display: flex;
   gap: 6px;
 }
+#facts {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  /* Two lines from the start, so that the view keeps its size. */
+  min-height: 2.8em;
+}
+#notes {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding-inline-start: 18px;
+}
+#notes:empty {
+  display: none;
+}
+#notes .failed {
+  color: var(--wrong);
+}
+#notes .lead {
+  min-height: 0;
+  padding: 1px 8px;
+  color: var(--text);
+}
+#name {
+  width: 170px;
+  min-width: 0;
+}
+/* Beside each other the facts would have no room: they lie above the rest. */
+@container (max-width: 560px) {
+  #facts {
+    order: -1;
+    flex-basis: 100%;
+    font-size: 12px;
+  }
+  .export,
+  #name {
+    flex: 1;
+  }
+}
 /* A phone: the stage on top, the settings below it. */
 @media (max-width: 760px) {
   main {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 46dvh minmax(0, 1fr);
+    grid-template-rows: minmax(46dvh, max-content) minmax(0, 1fr);
   }
+  /* However much there is to say below it, the view stays large enough to look at. */
   #stage {
     order: -1;
+    grid-template-rows: auto minmax(30dvh, 1fr) auto;
   }
   #settings {
     border: 0;
     border-top: 1px solid var(--line);
   }
   footer {
-    grid-template-columns: minmax(0, 1fr);
+    max-height: 30dvh;
   }
 }
