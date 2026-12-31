@@ -1081,8 +1081,9 @@ test("the website loads the AI from beside the page and asks nobody else", async
   }
 });
 
-const PARTS = 3;
-for (const [name, viewport, part] of [0, 1, 2].flatMap(
+// Each part has to end in its time on a busy computer, too.
+const PARTS = 6;
+for (const [name, viewport, part] of [0, 1, 2, 3, 4, 5].flatMap(
   (nth) =>
     [
       ["phone", { width: 360, height: 740 }, nth],
@@ -1200,8 +1201,8 @@ test("on a phone the settings fold away and take the size they are dragged to", 
   await context.close();
 });
 
-for (const part of [0, 1, 2])
-  test(`every text has room, in any language, on any screen: ${part + 1} of 3`, async ({
+for (const part of [0, 1, 2, 3, 4, 5])
+  test(`every text has room, in any language, on any screen: ${part + 1} of ${PARTS}`, async ({
     browser,
   }) => {
     test.setTimeout(100_000);
@@ -1212,7 +1213,7 @@ for (const part of [0, 1, 2])
       .locator("#language option")
       .evaluateAll((o) => o.map((e) => (e as HTMLOptionElement).value));
     const wrong: string[] = [];
-    for (const language of all.filter((_, i) => i % 3 === part)) {
+    for (const language of all.filter((_, i) => i % PARTS === part)) {
       await page.evaluate((l) => {
         localStorage.setItem("Sculptix.language", l);
       }, language);
