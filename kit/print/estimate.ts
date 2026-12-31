@@ -9,7 +9,9 @@ const START = 360;
 export const MATERIALS = { PLA: 1.24, PETG: 1.27, ASA: 1.07 } as const;
 export type Material = keyof typeof MATERIALS;
 /** The area a filament of 1.75 mm is cut through at, in mm². */
-const THREAD = Math.PI * 0.875 ** 2;
+export const THREAD = Math.PI * 0.875 ** 2;
+/** As many filaments as bits can say which of them a layer has. */
+export const MOST_FILAMENTS = 31;
 
 /**
  * What is laid down for a solid, in mm³: thin walls are solid, thick blocks mostly hollow.
@@ -87,7 +89,7 @@ export function changedTo(has: readonly number[]): number[][] {
   let last = 0;
   return Array.from(has, (now = 0) => {
     if (now === 0) return [];
-    const all = Array.from({ length: 31 }, (_, i) => i).filter((i) => now & (1 << i));
+    const all = Array.from({ length: MOST_FILAMENTS }, (_, i) => i).filter((i) => now & (1 << i));
     const held = last !== 0 && all.includes(last - 1);
     const order = held ? [last - 1, ...all.filter((i) => i !== last - 1)] : all;
     const first = last === 0;
@@ -110,7 +112,7 @@ export function filamentChanges(
 ): number {
   let sum = 0;
   for (const bodies of beds) {
-    const wrong = bodies.find((b) => !(b.filament >= 0 && b.filament < 31));
+    const wrong = bodies.find((b) => !(b.filament >= 0 && b.filament < MOST_FILAMENTS));
     if (wrong) throw new Error(`cannot count changes to filament ${wrong.filament}`);
     if (new Set(bodies.map((b) => b.filament)).size < 2) continue;
     // Which filaments each layer has, a bit for each.

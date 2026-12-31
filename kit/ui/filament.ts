@@ -1,4 +1,5 @@
 // What the filament costs, and what a print takes of it, said the same way in every program.
+import { readNumber, typed } from "./controls.ts";
 import { h } from "./dom.ts";
 import { CHANGE, type Estimate } from "../print/estimate.ts";
 
@@ -7,28 +8,35 @@ export type Say = (text: string, ...values: (string | number)[]) => string;
 
 /** The price of 1 kg in whatever money, out of what was typed or kept; 0 when nobody said. */
 export function priceOf(given: unknown): number {
-  const n = typeof given === "string" ? Number(given.trim().replace(",", ".")) : given;
+  const n = typeof given === "string" ? readNumber(given.replace(/\p{Sc}/gu, "")) : given;
   return typeof n === "number" && n > 0 && n < 1e6 ? n : 0;
 }
 
 /** The field for the price, for the settings in the menu. `show` puts a price into it. */
-export function priceField(t: (text: string) => string, change: (price: number) => void) {
-  const input = h("input", {
+export function priceField(t: Say, change: (price: number) => void) {
+  let now = 0;
+  const { element: input, show } = typed({
+    t,
     id: "price",
-    type: "text",
-    inputmode: "decimal",
-    autocomplete: "off",
+    text: () => (now > 0 ? String(now) : ""),
+    read: (text) => {
+      const price = priceOf(text);
+      // Nothing, or 0, is no price; anything else has to be one.
+      return price > 0 || text.trim() === "" || readNumber(text) === 0 ? price : undefined;
+    },
+    put: (price) => {
+      now = price;
+      change(price);
+    },
   });
-  const show = (price: number) => {
-    input.value = price > 0 ? String(price) : "";
+  const name = h("label", { for: "price" }, t("Filament: price per kg"));
+  return {
+    element: h("div", { class: "price" }, name, input),
+    show: (price: number) => {
+      now = price;
+      show();
+    },
   };
-  input.addEventListener("change", () => {
-    const price = priceOf(input.value);
-    show(price);
-    change(price);
-  });
-  const element = h("label", { class: "price" }, h("span", {}, t("Filament: price per kg")), input);
-  return { element, show };
 }
 
 /** "on 3 print beds", to go behind the number of parts; "" when one is enough. */

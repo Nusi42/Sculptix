@@ -56,6 +56,8 @@ export interface Built {
   size: [number, number, number];
   /** Where it is cut into tiles. */
   cuts: Cuts;
+  /** How its tiles hold together, and whether each has its number on the back; not of one piece. */
+  tiles?: { joint: Design["joint"]; numbered: boolean };
 }
 
 export interface Work {
@@ -66,6 +68,15 @@ export interface Work {
   labels: Uint8Array;
   /** Its texture steers where seams go. */
   light: Grid;
+}
+
+/** The space of a tile, with its joints. */
+interface Tile {
+  name: string;
+  space: Manifold;
+  window: Window;
+  joint: Design["joint"];
+  numbered: boolean;
 }
 
 /** How exact flat places are kept, in mm. */
@@ -94,6 +105,8 @@ export function tabShape(): { tab: Vec2[]; pocket: Vec2[] } {
 }
 /** Outlines that nowhere bend inwards. */
 const CONVEX = new Set(["rectangle", "rounded", "circle", "oval", "hexagon", "arch"]);
+/** So thick at least are the keys and tabs between tiles. */
+const LEDGE = 0.8;
 const PIN = { width: 2, deep: 8, base: 3.4, every: 50 };
 
 /** What a design needs so that it works: a base thick enough for what goes into its back. */
@@ -110,7 +123,7 @@ export function settled(from: Design): { design: Design; notes: Note[] } {
   };
   if (s.style !== "lithophane" && s.bend === 0) {
     if (s.hang === "keyhole")
-      need(KEYHOLE.base, note("The base is 3.6 mm thick to hold the keyhole."));
+      need(KEYHOLE.base, note("The base is {0} thick to hold the keyhole.", { mm: KEYHOLE.base }));
     if (s.hang === "magnets")
       need(s.magnetDepth + 0.8, note("The base is thicker than set to cover the magnets."));
   }
@@ -638,27 +651,26 @@ class Maker {
   }
 
   /** The space that tile number `wanted` takes, with the joints to its neighbours. */
-  tile(
-    cuts: Cuts,
-    size: Window,
-    top: number,
-    wanted: number,
-  ): { name: string; space: Manifold; window: Window } {
+  tile(cuts: Cuts, size: Window, top: number, wanted: number): Tile {
     const { s, k } = this;
     const xs = [size.x0 - 5, ...cuts.x, size.x1 + 5];
     const ys = [size.y0 - 5, ...cuts.y, size.y1 + 5];
     const deep = s.base - KEY.cover;
     let joint = jointOf(s);
-    if (joint === "keys" && deep < 0.8) {
+    if (joint === "keys" && deep < LEDGE - 1e-6) {
       joint = "none";
       this.notes.push(
-        note("The base is too thin for keys between the tiles: make it 1.6 mm or more."),
+        note("The base is too thin for keys between the tiles: make it {0} or more.", {
+          mm: LEDGE + KEY.cover,
+        }),
       );
     }
-    if (joint === "click" && deep < 0.8) {
+    if (joint === "click" && deep < LEDGE - 1e-6) {
       joint = "none";
       this.notes.push(
-        note("The base is too thin for tabs between the tiles: make it 1.6 mm or more."),
+        note("The base is too thin for tabs between the tiles: make it {0} or more.", {
+          mm: LEDGE + KEY.cover,
+        }),
       );
     }
     const form = joint === "click" ? TAB : KEY;
@@ -680,7 +692,9 @@ class Maker {
     if (joint === "pins" && s.base < PIN.base) {
       joint = "none";
       this.notes.push(
-        note("The base is too thin for pins between the tiles: make it 3.4 mm or more."),
+        note("The base is too thin for pins between the tiles: make it {0} or more.", {
+          mm: PIN.base,
+        }),
       );
     }
     const solid = this.outline.offset(-3, "Round").toPolygons();
@@ -770,7 +784,9 @@ class Maker {
     ];
     // Rows are counted from the top, as one reads.
     const name = cols * rows > 1 ? `${rows - row}-${col + 1}` : "";
-    if (name !== "" && s.base >= 1.2 && s.style !== "lithophane") {
+    // What is thin or lit from behind stays without.
+    const numbered = name !== "" && s.base >= 1.2 && s.style !== "lithophane";
+    if (numbered) {
       const marks = [
         ...figures(name, 7, 1).map((l) => l.map(([x, y]): Vec2 => [x, y - 6])),
         ...figures("^", 7, 1).map((l) => l.map(([x, y]): Vec2 => [x, y + 6])),
@@ -780,7 +796,7 @@ class Maker {
     }
     const R = TAB.long + 2;
     const window = { x0: x0 - R, y0: y0 - R, x1: x1 + R, y1: y1 + R };
-    return { name, space, window };
+    return { name, space, window, joint, numbered };
   }
 
   /** A foot with a slot that the object leans in, and how it is seen with the object in it. */
@@ -938,7 +954,10 @@ function drawn(
   for (const { name: layer, own, space: inner, pocket } of inlaysOf(plan)) {
     let bodies = each(rest, (b) => b.intersect(inner));
     rest = each(rest, (b) => b.subtract(pocket));
-    if (own !== undefined) bodies = new Map([...bodies.values()].map((b) => [own, b]));
+    if (own !== undefined)
+      bodies = new Map(
+        bodies.size > 0 ? [[own, plan.m.k.Manifold.union([...bodies.values()])]] : [],
+      );
     if (bodies.size > 0) inlaid.push({ name: `${layer} ${name}`.trim(), bodies });
   }
   return [...(rest.size > 0 ? [{ name: `Relief ${name}`.trim(), bodies: rest }] : []), ...inlaid];
@@ -1130,6 +1149,7 @@ export async function build(
   const count = s.ball ? 0 : (cuts.x.length + 1) * (cuts.y.length + 1);
   const slots: Slot[] = [];
   const pieces: Piece[] = [];
+  let tiles: Built["tiles"];
   for (let n = nth; n < count; n += of) {
     // The kernel never gives memory back, so each tile gets a new one.
     if (n > nth) {
@@ -1137,7 +1157,9 @@ export async function build(
       plan = planned(k, work, notes);
     }
     const { m } = plan;
-    const tile = count > 1 ? m.tile(cuts, size, top, n) : { name: "", window: m.whole() };
+    const cut = count > 1 ? m.tile(cuts, size, top, n) : undefined;
+    if (cut) tiles = { joint: cut.joint, numbered: cut.numbered };
+    const tile = cut ?? { name: "", window: m.whole() };
     for (const { name, bodies } of drawn(plan, tile)) {
       let list = [...bodies];
       if (s.bend > 0) list = list.map(([slot, b]) => [slot, bent(b, m.wide, s.bend)]);
@@ -1190,6 +1212,7 @@ export async function build(
       ? [2 * plan.m.radius, 2 * plan.m.radius, 2 * plan.m.radius]
       : [size.x1 - size.x0, size.y1 - size.y0, top],
     cuts,
+    ...(tiles && { tiles }),
   };
 }
 
@@ -1207,7 +1230,8 @@ export function gathered(shares: readonly Built[]): Built {
       parts: p.parts.map((part) => ({ ...part, slot: slotIn(slots, share.slots[part.slot]) })),
     }));
   const notes = once(shares.flatMap((share) => share.notes));
-  return { pieces, slots, notes, size: shares[0].size, cuts: shares[0].cuts };
+  const { size, cuts, tiles } = shares[0];
+  return { pieces, slots, notes, size, cuts, ...(tiles && { tiles }) };
 }
 
 /** The place of a filament among those of the print, at the end if it is new. */

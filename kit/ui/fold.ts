@@ -8,6 +8,8 @@ import { COMMON, draw } from "./icons.ts";
 /** Dragged to less than this share of the page they fold; more than the other they never take. */
 const LEAST = 0.12;
 const MOST = 0.7;
+/** The settings lie below the view, as in layout.css. */
+const BELOW = "(max-width: 760px)";
 
 export interface Folding {
   t: Say;
@@ -50,7 +52,7 @@ export function foldable(main: HTMLElement, { t, part, share }: Folding) {
   b.addEventListener("pointermove", (e) => {
     if (from?.id !== e.pointerId || (!from.moved && Math.abs(e.clientY - from.y) < 8)) return;
     // Beside the view there is nothing to size.
-    if (getComputedStyle(main).gridTemplateColumns.includes(" ")) return;
+    if (!matchMedia(BELOW).matches) return;
     from.moved = true;
     const box = main.getBoundingClientRect();
     // The button stays under the finger.

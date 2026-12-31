@@ -3,7 +3,12 @@
 /** What makes another button the one that Tab reaches. */
 const WATCHED = ["hidden", "disabled", "aria-pressed", "aria-checked"];
 
-const usable = (e: HTMLElement) => !e.matches(":disabled") && !e.closest("[hidden]");
+/** Whether it can be used once the group is seen: that may be hidden with all around it now. */
+const usableIn = (group: HTMLElement) => (e: HTMLElement) => {
+  for (let at: Element | null = e; at && at !== group; at = at.parentElement)
+    if (at.hasAttribute("hidden")) return false;
+  return !e.matches(":disabled");
+};
 const isChosen = (e: HTMLElement) => e.ariaPressed === "true" || e.ariaChecked === "true";
 
 /**
@@ -12,6 +17,7 @@ const isChosen = (e: HTMLElement) => e.ariaPressed === "true" || e.ariaChecked =
  * focus; up and down go to the nearest in the next row, wherever that lies on the page.
  */
 export function oneStop(group: HTMLElement, items: string): void {
+  const usable = usableIn(group);
   const all = () => [...group.querySelectorAll<HTMLElement>(items)];
   const sync = () => {
     const list = all();

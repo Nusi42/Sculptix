@@ -60,6 +60,10 @@ footer {
   /* Two lines from the start, so that the view keeps its size. */
   min-height: 2.8em;
 }
+/* Only there to be read out. */
+.noted {
+  display: contents;
+}
 #notes {
   flex: 1 0 100%;
   box-sizing: border-box;

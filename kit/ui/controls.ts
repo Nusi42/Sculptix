@@ -108,15 +108,20 @@ export function typed<V>(o: {
   const line = h("p", { class: "told", id: `told${lines++}`, role: "alert" });
   /** What was set when it was said: another value makes it untrue. */
   let toldOf = "";
-  const tell = (text: string | undefined) => {
+  const tell = (text: string | undefined, wrong = false) => {
     line.remove();
-    const both = [o.described, text && line.id].filter(Boolean).join(" ");
-    if (both) element.setAttribute("aria-describedby", both);
+    // What else describes it is the program's.
+    const others = (element.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .filter((id) => id !== "" && id !== line.id);
+    const all = [...others, ...(text ? [line.id] : [])];
+    if (all.length > 0) element.setAttribute("aria-describedby", all.join(" "));
     else element.removeAttribute("aria-describedby");
     if (!text) return;
     line.textContent = text;
+    line.classList.toggle("wrong", wrong);
     toldOf = o.text();
-    (element.closest(".row") ?? element.parentElement)?.append(line);
+    (element.closest(".row, li") ?? element.parentElement)?.append(line);
   };
   const element = h("input", {
     type: "text",
@@ -129,16 +134,19 @@ export function typed<V>(o: {
   const write = () => {
     element.removeAttribute("aria-invalid");
     element.value = written = o.text();
-    if (line.isConnected && toldOf !== written) tell(undefined);
+    // Nor is there anything wrong any more.
+    const untrue = toldOf !== written || line.classList.contains("wrong");
+    if (line.isConnected && untrue) tell(undefined);
   };
   element.addEventListener("change", () => {
     if (element.value !== o.text()) {
       const value = o.read(element.value);
       if (value === undefined) {
         element.setAttribute("aria-invalid", "true");
-        const now = [o.text(), o.unit?.()].filter(Boolean).join(" ");
+        const kept = o.text();
+        const now = kept && [kept, o.unit?.()].filter(Boolean).join(" ");
         const stays = now ? t("Not understood: {0} still counts.", now) : t("Not understood.");
-        tell(o.why?.(element.value) ?? stays);
+        tell(o.why?.(element.value) ?? stays, true);
         return;
       }
       o.put(value);
@@ -210,7 +218,12 @@ export function number(o: NumberOptions) {
     o.put(Math.min(max, Math.max(min, tidy(value))));
   };
   const text = o.text ?? ((value: number) => String(tidy(value * times)));
-  const withUnit = (value: number) => [text(value), o.unit?.()].filter(Boolean).join(" ");
+  /** For a message; what is shown as a word, or as nothing, is a number there. */
+  const withUnit = (value: number) => {
+    const shown = text(value);
+    const said = /\d/.test(shown) ? shown : String(tidy(value * times));
+    return [said, o.unit?.()].filter(Boolean).join(" ");
+  };
   const read =
     o.read ??
     ((written: string) => {
@@ -230,12 +243,12 @@ export function number(o: NumberOptions) {
     read,
     put,
     unit: o.unit,
-    moved: (given) =>
-      tidy(given) > max
-        ? o.t("At most {0}.", withUnit(max))
-        : tidy(given) < min
-          ? o.t("At least {0}.", withUnit(min))
-          : undefined,
+    moved: (given) => {
+      const limit = tidy(given) > max ? max : tidy(given) < min ? min : undefined;
+      // The limit as it is shown may lie a little beyond itself.
+      if (limit === undefined || text(given) === text(limit)) return undefined;
+      return o.t(limit === max ? "At most {0}." : "At least {0}.", withUnit(limit));
+    },
     step: (way, e) => {
       go(way * (o.by?.(e) ?? o.step * (e.shiftKey ? 10 : 1)));
     },

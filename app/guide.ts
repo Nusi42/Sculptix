@@ -89,11 +89,16 @@ export function instructions(
     ]);
   const mixing = built.slots.some((x) => x.shares);
   const body = s.filaments[s.bodyFilament];
-  const joint = s.style === "lithophane" ? "none" : s.joint;
+  const joint = built.tiles?.joint;
   const tiles = built.pieces.filter((p) => /^Relief \d+-\d+$/.test(p.name));
   const grid = tiles.map((p) => (/(\d+)-(\d+)/.exec(p.name) ?? []).slice(1).map(Number));
   const rows = Math.max(0, ...grid.map(([r]) => r));
   const cols = Math.max(0, ...grid.map(([, c]) => c));
+
+  // As its pieces stand on the bed, without what is only for them.
+  const tallest = Math.max(
+    ...built.pieces.filter((p) => !/^(Stand|Pin)$/.test(p.name)).map((p) => p.size[2]),
+  );
 
   const main = h(
     "body",
@@ -200,8 +205,7 @@ export function instructions(
           h(
             "p",
             {},
-            // As in the engine, which leaves the numbers off what is thin or lit from behind.
-            s.base >= 1.2 && s.style !== "lithophane"
+            built.tiles?.numbered
               ? t(
                   "This is how the tiles lie, seen from the front. The number is on the back of each; the arrow points up.",
                 )
@@ -253,9 +257,7 @@ export function instructions(
     built.pieces.some((p) => !/^(Relief|Stand|Test card|Upper half|Lower half|Pin)/.test(p.name))
       ? [h("p", {}, t("Glue the layers that are pieces of their own into their pockets."))]
       : []),
-    ...(layersIn(built.size[2], s) > 0
-      ? [h("p", {}, t("The object has about {0} layers.", layersIn(built.size[2], s)))]
-      : []),
+    h("p", {}, t("The object has about {0} layers.", layersIn(tallest, s))),
     // Whoever shows a map has to say whose data it is.
     ...(s.map ? [h("p", {}, t("Map"), ": ", credits())] : []),
   );

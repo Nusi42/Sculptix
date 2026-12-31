@@ -21,6 +21,7 @@ import { does, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { change, design, isOpen, work } from "./state.ts";
 import type { View } from "./view.ts";
+import { covered } from "../kit/ui/page.ts";
 import { oneStop } from "../kit/ui/onestop.ts";
 import { sizes, unit } from "./units.ts";
 
@@ -612,7 +613,7 @@ export class Tools {
     };
     addEventListener("keydown", (e) => {
       // An open dialog has its own keys, Escape above all.
-      if (isWriting(e.target) || !this.canUse() || document.querySelector("dialog[open]")) return;
+      if (isWriting(e.target) || !this.canUse() || covered() || e.defaultPrevented) return;
       // Some keyboards need the third level for brackets.
       const third = e.getModifierState("AltGraph");
       if (!third && (e.ctrlKey || e.metaKey || e.altKey)) return;
@@ -633,6 +634,8 @@ export class Tools {
         if (selection) this.select(grown(selection, work().picture.width, by * this.reach()));
       } else if (e.key === "i" && this.selection) this.select(this.selection.map((v) => 1 - v));
       else if (e.key === "Escape") {
+        // The frame of the crop goes first, see crop.ts.
+        if (this.tool === "crop") return;
         // First what is being done, then the selection.
         if (this.working || this.draft) this.drop();
         else this.select(undefined);

@@ -1,11 +1,11 @@
 // The colours of what is printed from a filament that changes its colour along the spool:
 // how much of it each layer takes, and which colours come out there.
 import { colourAlong, type Spool } from "./colour.ts";
-import { changedTo, INFILL } from "./estimate.ts";
+import { changedTo, INFILL, MOST_FILAMENTS, THREAD } from "./estimate.ts";
 import type { Triangles } from "./stl.ts";
 
 /** What a metre of filament 1.75 mm thick holds, in mm³. */
-const METRE = 1000 * Math.PI * 0.875 ** 2;
+const METRE = 1000 * THREAD;
 
 /** How wide one printed line is, in mm. */
 export const LINE = 0.42;
@@ -128,7 +128,7 @@ export function layerColours(
   purged: number,
 ): (Runs | undefined)[] {
   const out: (Runs | undefined)[] = parts.map(() => undefined);
-  const wrong = parts.find((p) => !(p.filament >= 0 && p.filament < 31));
+  const wrong = parts.find((p) => !(p.filament >= 0 && p.filament < MOST_FILAMENTS));
   if (wrong) throw new Error(`cannot follow filament ${wrong.filament}`);
   const changes = beds.map((bed) => {
     const has: number[] = [];

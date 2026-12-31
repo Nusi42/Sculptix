@@ -265,6 +265,16 @@ export const LIMITS = {
 
 export const MOST_LAYERS = 24;
 export const MOST_FILAMENTS = 16;
+/** Of the filament, that somebody sets by hand. */
+export const MOST_CHANGES = 40;
+/** The last layer, counted from 1, before which the filament can change. */
+export const LAST_LAYER = 2000;
+
+/** Filament changes in which every one changes something, and the first is where the print begins. */
+export const tidyBands = (bands: readonly Band[]): Band[] =>
+  bands
+    .filter((b, i) => b.filament !== bands[i - 1]?.filament)
+    .map((b, i) => (i === 0 ? { ...b, from: 0 } : b));
 
 const COLOUR = /^#[0-9a-f]{6}$/;
 type Loose = Record<string, unknown>;
@@ -365,10 +375,10 @@ export function readDesign(from: unknown): Design {
     });
   out.layers = layers.length > 0 ? layers : DEFAULTS.layers;
   out.bands = list(given.bands)
-    .slice(0, 40)
+    .slice(0, MOST_CHANGES)
     .map((b) => ({
       filament: Math.round(number(b.filament, 0, most, 0)),
-      from: Math.round(number(b.from, 0, 2000, 0)),
+      from: Math.round(number(b.from, 0, LAST_LAYER, 0)),
     }))
     .sort((a, b) => a.from - b.from);
   return out as unknown as Design;

@@ -473,6 +473,25 @@ test("the world becomes a ball of two halves", async ({ page }) => {
   await page.getByRole("radio", { name: "Flat" }).check();
   await expect(page.getByRole("textbox", { name: "Width" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Ball" })).toBeEnabled();
+  await page.getByRole("radio", { name: "Ball" }).check();
+  // A picture opened afterwards has nothing of the map.
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [80, 40];
+    canvas.getContext("2d")?.fillRect(20, 10, 30, 20);
+    return canvas.toDataURL().split(",")[1];
+  });
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator("#open").click();
+  await (
+    await chooser
+  ).setFiles({ name: "box.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await expect(page.locator("#name")).toHaveValue("box");
+  await page.locator("[data-step=object]").click();
+  const form = page.getByRole("radiogroup", { name: "Form" });
+  await expect(form.getByRole("radio", { name: "Flat" })).toBeChecked();
+  await expect(page.getByRole("textbox", { name: "Width" })).toHaveValue("150");
+  await expect(page.getByRole("textbox", { name: "Depth of the relief" })).toHaveValue("7");
   expect(errors).toEqual([]);
 });
 

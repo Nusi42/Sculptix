@@ -20,7 +20,7 @@ const FACTORS: Record<string, number> = {
  */
 export function parseLength(text: string, unit: LengthUnit): number | undefined {
   const m =
-    /^(-?)(?:(\d+)[\s-]+)?(\d*[.,]?\d+|\d+[.,])(?:\s*\/\s*(\d+))?\s*(mm|cm|inches|inch|in|"|″)?$/i.exec(
+    /^([+-]?)(?:(\d+)[\s-]+)?(\d*[.,]?\d+|\d+[.,])(?:\s*\/\s*(\d+))?\s*(mm|cm|inches|inch|in|"|″)?$/i.exec(
       text.trim(),
     );
   if (!m) return undefined;
@@ -38,10 +38,23 @@ export function parseLength(text: string, unit: LengthUnit): number | undefined 
 export const roughLength = (mm: number, unit: LengthUnit): string =>
   unit === "mm" ? `${Number(mm.toFixed(1))} mm` : `${Number((mm / MM_PER_INCH).toFixed(2))} in`;
 
+/** Lengths that belong together, with the unit once: "150 × 112.5 mm". */
+export const roughSize = (all: readonly number[], unit: LengthUnit): string =>
+  all
+    .map((mm) => roughLength(mm, unit))
+    .join(" × ")
+    .replaceAll(` ${unit} ×`, " ×");
+
 /** A length without its unit, rounded to what a printer can tell apart. */
 export const formatLength = (mm: number, unit: LengthUnit): string =>
   unit === "mm" ? String(Number(mm.toFixed(2))) : String(Number((mm / MM_PER_INCH).toFixed(4)));
 
 /** How far an arrow key goes, in mm: `step` of them, or a fraction of an inch that is about as fine. */
 export const lengthStep = (step: number, unit: LengthUnit): number =>
-  unit === "mm" ? step : (step >= 1 ? 1 / 16 : 1 / 128) * MM_PER_INCH;
+  unit === "mm" ? step : inInches(step) * MM_PER_INCH;
+const inInches = (step: number): number => {
+  if (step >= 1) return 1 / 16;
+  if (step >= 0.5) return 1 / 64;
+  // Finer than rulers go: thousandths.
+  return Math.max(1, Math.round((step / MM_PER_INCH) * 1000)) / 1000;
+};

@@ -469,6 +469,10 @@ test("the test card, the depth map and the STL are saved", async ({ page }) => {
     page.getByRole("button", { name: "Test card", exact: true }).click(),
   );
   expect(card.name).toBe("Test card.3mf");
+  // What is exported afterwards is the relief again.
+  const relief = await saved(page, () => exportAs(page, "3mf"));
+  expect(relief.name).toBe("Snail.3mf");
+  await expect(page.locator("#facts")).toContainText("150 × 112.5");
   await go(page, "print");
   const png = await saved(page, () => exportAs(page, "depth"));
   expect(png.bytes[24]).toBe(16);
@@ -1259,6 +1263,73 @@ test("a number takes a comma, marks what it cannot read and goes with the arrow 
   await expect(base).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByRole("alert")).toHaveText("Not understood: 2 mm still counts.");
   expect((await project(page)).design.base).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test("what is done while a picture is turned or cropped stays", async ({ page }) => {
+  const errors = await open(page);
+  const before = await project(page);
+  const turn = page.getByRole("button", { name: "Turn", exact: true });
+  await turn.evaluate((b: HTMLButtonElement) => {
+    b.click();
+    b.click();
+  });
+  await idle(page);
+  const p = await project(page);
+  expect([p.width, p.height]).toEqual([before.width, before.height]);
+  expect(Buffer.from(p.picture).equals(Buffer.from(before.picture))).toBe(false);
+  await turn.evaluate((b: HTMLButtonElement) => {
+    b.click();
+    const name = document.querySelector<HTMLInputElement>("#name");
+    if (!name) throw new Error("no name");
+    name.value = "Meanwhile";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    name.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await idle(page);
+  await expect(page.locator("#name")).toHaveValue("Meanwhile");
+  const last = await project(page);
+  expect([last.name, last.width]).toEqual(["Meanwhile", before.height]);
+  expect(errors).toEqual([]);
+});
+
+test("Escape leaves the crop and nothing else, and a dialog keeps the keys", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "relief");
+  await page.keyboard.press("Control+a");
+  await expect(page.locator("#to-layer")).toBeEnabled();
+  await page.keyboard.press("c");
+  await expect(page.locator("#apply-crop")).toBeVisible();
+  await page.locator("#menu").click();
+  await page.getByRole("button", { name: "About" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page.locator("#apply-crop")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#apply-crop")).toBeHidden();
+  await expect(page.locator("#to-layer")).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test("filament changes by hand say their limits, and which lie above the print", async ({
+  page,
+}) => {
+  const errors = await open(page);
+  await go(page, "colours");
+  await page.getByRole("button", { name: "Filament painting" }).click();
+  await idle(page);
+  await page.getByLabel("Find the best changes").uncheck();
+  const all = page.locator(".band");
+  const second = all.nth(1).getByRole("textbox", { name: "From layer" });
+  await second.fill("1");
+  await second.press("Enter");
+  await expect(all.nth(1)).toContainText("At least 2.");
+  await expect(second).toHaveValue("2");
+  await expect(second).toBeFocused();
+  const last = all.last().getByRole("textbox", { name: "From layer" });
+  await last.fill("1500");
+  await last.press("Enter");
+  await expect(all.last()).toContainText(/The object has about \d+ layers\./);
   expect(errors).toEqual([]);
 });
 

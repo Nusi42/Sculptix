@@ -44,7 +44,7 @@ void main() { place = at; normal = up.xyz; gl_Position = view * stand * vec4(at,
 /** A print is cut into at most one tile more than this, each way. */
 const MOST_SEAMS = 32;
 
-/** Two directions across the one the layers grew. The same in `runsIn`. */
+/** Two directions across the one the layers grew. The same as `a_across` in the shader `RUNS`. */
 function acrossOf([x, y, z]: Readonly<V3>): [V3, V3] {
   const [p, q, r] = Math.abs(x) < 0.7 ? [0, z, -y] : [-z, 0, x];
   const long = Math.hypot(p, q, r);

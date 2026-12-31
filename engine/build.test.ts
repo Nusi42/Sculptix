@@ -122,6 +122,10 @@ test("tiles too small for their joints get none, and that is told", async () => 
   const { built } = await made({ split: "own", across: 4, down: 4, joint: "click" });
   sound(built);
   assert.ok(built.notes.some((n) => n.text.includes("too small")));
+  assert.deepEqual(built.tiles, { joint: "none", numbered: true });
+  const thin = await made({ split: "own", across: 2, down: 1, joint: "keys", base: 1 });
+  assert.deepEqual(thin.built.tiles, { joint: "none", numbered: false });
+  assert.equal((await made({})).built.tiles, undefined);
 });
 
 test("frame, hanging, stand, shapes and bending give closed solids", async () => {
@@ -148,6 +152,24 @@ test("a layer can be a piece of its own that fits its pocket", async () => {
   sound(built);
   const own = built.pieces.find((p) => p.name === "Ball");
   assert.ok(own && own.size[0] < 41 && own.size[0] > 38, String(own?.size[0]));
+});
+
+test("a layer as a piece of one filament keeps all of itself, the frame on it included", async () => {
+  // The right half, up to the edge and under the frame.
+  const half = Uint8Array.from({ length: 80 * 60 }, (_, i) => (i % 80 >= 40 ? 1 : 0));
+  const layers = (filament: number) => [
+    plainLayer("Background"),
+    { ...plainLayer("Half"), piece: true, filament },
+  ];
+  const volume = async (part: Partial<Design>) => {
+    const { built } = await made({ filaments, frame: "flat", ...part }, undefined, half);
+    sound(built);
+    const own = built.pieces.find((p) => p.name === "Half");
+    return own?.parts.reduce((sum, p) => sum + p.volume, 0) ?? 0;
+  };
+  const alike = await volume({ layers: layers(-1), frameFilament: 1 });
+  const own = await volume({ layers: layers(2), frameFilament: 1 });
+  assert.ok(alike > 5000 && Math.abs(own / alike - 1) < 0.01, `${own} and ${alike}`);
 });
 
 test("pieces of another filament get beds of their own when the printer cannot change it", async () => {
@@ -217,6 +239,7 @@ test("tiles built apart are the same print as tiles built together", async () =>
   assert.ok(whole.pieces.length > 3);
   assert.deepEqual(brief(built), brief(whole));
   assert.deepEqual(built.slots, whole.slots);
+  assert.deepEqual(built.tiles, whole.tiles);
 });
 
 test("a ball is two closed halves as large as said, in colours, too", async () => {

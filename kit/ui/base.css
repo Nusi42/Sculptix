@@ -140,7 +140,7 @@ nav button[aria-pressed="true"] {
   font-size: 12px;
   text-align: end;
 }
-.row:has([aria-invalid]) > .told {
+.told.wrong {
   color: var(--wrong);
 }
 input[type="checkbox"] {
@@ -329,8 +329,16 @@ dialog pre {
 }
 .in-turn > li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+.in-turn > li > .swatch {
+  flex: 1;
+  min-width: 0;
+}
+.in-turn > li > .told {
+  flex: 1 0 100%;
 }
 /* A filament to choose, by its colour. */
 .filament-picks {

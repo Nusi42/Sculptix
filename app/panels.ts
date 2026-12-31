@@ -1,8 +1,18 @@
 // The settings, in the order the work goes: picture, relief, colours, object, print.
-import { LIMITS, MOST_FILAMENTS, MOST_LAYERS, type Design, type Layer } from "../engine/design.ts";
+import {
+  LAST_LAYER,
+  LIMITS,
+  MOST_CHANGES,
+  MOST_FILAMENTS,
+  MOST_LAYERS,
+  tidyBands,
+  type Design,
+  type Layer,
+} from "../engine/design.ts";
 import { isChanging } from "../kit/print/spool.ts";
 import { guessedDistance, plain, SETS, type Filament } from "../engine/filaments.ts";
-import { stackOf } from "../engine/paint.ts";
+import { layersIn, stackOf } from "../engine/paint.ts";
+import { clamp } from "../engine/raster.ts";
 import { inOnePiece } from "../engine/plates.ts";
 import { plainLayer } from "../engine/relief.ts";
 import { readNumber, typed } from "../kit/ui/controls.ts";
@@ -12,7 +22,7 @@ import { BED_LIMITS } from "../kit/work/bed.ts";
 import { choiceRow, group, iconRow, keyed, rows, sets, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
-import { length, sizes, unit } from "./units.ts";
+import { exactly, length, sizes, unit } from "./units.ts";
 import { filamentBeds, printerList } from "../kit/ui/tools.ts";
 import {
   bed,
@@ -472,9 +482,9 @@ function removeFilament(i: number): void {
     bodyFilament: afterRemoval(s.bodyFilament, i, 0),
     frameFilament: moved(s.frameFilament),
     layers: s.layers.map((l) => ({ ...l, filament: moved(l.filament) })),
-    bands: s.bands
-      .filter((b) => b.filament !== i)
-      .map((b) => ({ ...b, filament: moved(b.filament) })),
+    bands: tidyBands(
+      s.bands.filter((b) => b.filament !== i).map((b) => ({ ...b, filament: moved(b.filament) })),
+    ),
   });
 }
 
@@ -607,7 +617,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
             [t("Thickness of the base"), thick.base],
             [t("Depth of the relief"), thick.depth],
           ];
-          a.say(said.map(([name, v]) => `${name}: ${length(v)}`).join(" · "));
+          a.say(said.map(([name, v]) => `${name}: ${exactly(v)}`).join(" · "));
         },
         { title: text },
       );
@@ -645,7 +655,8 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
   let bandsMade = "";
   rows.follows(bands, () => {
     bands.hidden = !(is("bands") && !d().autoBands);
-    const key = JSON.stringify(d().bands.map((b) => b.from));
+    // A field stays in use while its number changes.
+    const key = String(d().bands.length);
     if (bands.hidden || key === bandsMade) return;
     bandsMade = key;
     rows.forget(bands);
@@ -673,35 +684,52 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           read: readNumber,
           moved: (n) => {
             if (n < 2) return t("At least {0}.", 2);
-            return n > 2000 ? t("At most {0}.", 2000) : undefined;
+            return n > LAST_LAYER ? t("At most {0}.", LAST_LAYER) : undefined;
           },
           put: (n) => {
-            const v = Math.min(1999, Math.max(1, Math.round(n) - 1));
+            const v = clamp(Math.round(n), 2, LAST_LAYER) - 1;
             put(d().bands.map((o, k) => (k === i ? { ...o, from: v } : o)));
           },
         });
         from.setAttribute("aria-label", t("From layer"));
         from.disabled = i === 0;
         show();
+        const above = h("p", { class: "used" });
+        const tell = () => {
+          const layers = layersIn(d().base + d().depth, d());
+          const beyond = (d().bands[i]?.from ?? 0) >= layers;
+          above.textContent = beyond ? t("The object has about {0} layers.", layers) : "";
+        };
         return h(
           "div",
           { class: "band" },
           h("span", {}, t("From layer")),
-          from,
+          rows.follows(from, () => {
+            show();
+            tell();
+          }),
           rows.follows(which.element, which.sync),
           button(
             icon("remove"),
             () => {
-              put(d().bands.filter((_, k) => k !== i));
+              put(tidyBands(d().bands.filter((_, k) => k !== i)));
             },
             { class: "square", "aria-label": t("Take this change out"), disabled: i === 0 },
           ),
+          above,
         );
       }),
-      button(t("Add a change"), () => {
-        const after = d().bands.at(-1)?.from ?? 0;
-        put([...d().bands, { filament: 0, from: after + 4 }]);
-      }),
+      button(
+        t("Add a change"),
+        () => {
+          const { from = 0, filament = 0 } = d().bands.at(-1) ?? {};
+          const next = { filament: (filament + 1) % d().filaments.length, from: from + 4 };
+          put([...d().bands, { ...next, from: Math.min(next.from, LAST_LAYER - 1) }]);
+        },
+        d().bands.length < MOST_CHANGES
+          ? {}
+          : { disabled: true, title: t("At most {0}.", MOST_CHANGES) },
+      ),
     );
   });
   return h(
@@ -892,9 +920,17 @@ export function objectPanel(): HTMLElement {
         () => (isOpen() ? (d().width * work().picture.height) / work().picture.width : 100),
         (v) => {
           const w = (v * work().picture.width) / work().picture.height;
-          set({ width: Math.min(LIMITS.width[1], Math.max(20, w)) }, "height");
+          set({ width: clamp(w, ...LIMITS.width) }, "height");
         },
-        { min: 20, max: LIMITS.width[1], far: 600, step: 1, digits: 1, length: unit, when: plain },
+        {
+          min: LIMITS.width[0],
+          max: LIMITS.width[1],
+          far: 600,
+          step: 1,
+          digits: 1,
+          length: unit,
+          when: plain,
+        },
       ),
       setting("base", t("Thickness of the base"), 0.1, {
         far: 8,
@@ -1123,8 +1159,7 @@ export function printPanel(
       setting("first", t("First layer"), 0.01, { far: 0.4, unit: "mm" }),
       setting("fineness", t("Finest detail"), 0.05, {
         used: () => {
-          const shown = Math.round(finest * 100) / 100;
-          return shown > d().fineness ? length(shown) : undefined;
+          return finest > d().fineness + 0.005 ? exactly(finest) : undefined;
         },
         far: 1,
         length: unit,
@@ -1140,7 +1175,7 @@ export function printPanel(
           },
           {
             when: () => ["areas", "layers", "nozzle", "bands"].includes(d().style),
-            help: t("Slicers put one on the bed when colours change. It gets the back 45 mm."),
+            help: t("Slicers put one on the bed when colours change. It gets a strip at the back."),
           },
         ),
       ),

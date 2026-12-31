@@ -127,6 +127,8 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
   );
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || !isMenuOpen()) return;
+    // For the listeners of the program: it means nothing else then.
+    e.preventDefault();
     openMenu(false);
     menu.focus();
   });
@@ -427,7 +429,11 @@ function opener(group: HTMLElement, inside: Node, name: string): HTMLButtonEleme
     if (!group.contains(e.target as Node)) close();
   });
   group.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") close();
+    if (e.key !== "Escape" || !isOpen()) return;
+    // It means nothing else then.
+    e.preventDefault();
+    e.stopPropagation();
+    close();
   });
   return b;
 }

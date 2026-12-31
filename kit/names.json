@@ -71,6 +71,7 @@
     ".menu-settings",
     ".model",
     ".name",
+    ".noted",
     ".number",
     ".open",
     ".opener",
@@ -97,7 +98,8 @@
     ".used",
     ".wide",
     ".word",
-    ".words"
+    ".words",
+    ".wrong"
   ],
   "gone": {}
 }

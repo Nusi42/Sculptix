@@ -43,8 +43,13 @@ export interface Made {
 }
 
 /** The ball as a print. */
-export async function made(part: Partial<Design> = {}, share?: Share): Promise<Made> {
-  const { picture, depth, labels } = ball();
+export async function made(
+  part: Partial<Design> = {},
+  share?: Share,
+  other?: Uint8Array,
+): Promise<Made> {
+  const { picture, depth, labels: usual } = ball();
+  const labels = other ?? usual;
   const s = design(part);
   const own = settled(s).design;
   const seen = adjusted(picture, own);

@@ -9,6 +9,11 @@ export interface Box {
   width: number;
   height: number;
 }
+/** Where a part of a drawing is seen in what the handles lie in. */
+export function boxOf(part: Element, within: Element): Box {
+  const [all, one] = [within.getBoundingClientRect(), part.getBoundingClientRect()];
+  return { x: one.x - all.x, y: one.y - all.y, width: one.width, height: one.height };
+}
 /** Which sides a handle pulls: -1 is the left or upper one, 1 the right or lower one, 0 none. */
 export type Pulled = readonly [across: -1 | 0 | 1, down: -1 | 0 | 1];
 

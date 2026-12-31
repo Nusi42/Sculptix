@@ -182,6 +182,10 @@ input[type="color"] {
   align-items: center;
   gap: 6px;
 }
+.band > .used,
+.band > .told {
+  grid-column: 1 / -1;
+}
 .wish {
   width: 30px;
   padding: 0;

@@ -32,7 +32,7 @@ export interface Exporting<F extends string> {
 export function exportArea<F extends string>(footer: HTMLElement, o: Exporting<F>) {
   const { t, formats, name } = o;
   const facts = h("div", { id: "facts", role: "status" });
-  const notes = h("ul", { id: "notes", role: "status" });
+  const notes = h("ul", { id: "notes" });
   const field = h("input", {
     id: "name",
     type: "text",
@@ -76,10 +76,12 @@ export function exportArea<F extends string>(footer: HTMLElement, o: Exporting<F
     ...(o.first ? [o.first] : []),
     facts,
     h("div", { class: "export" }, field, list, save),
-    notes,
+    // Around the list, which stays one for those who hear it.
+    h("div", { class: "noted", role: "status" }, notes),
   );
   /** What was said last: nothing is read out again that did not change. */
   let said = "";
+  let noted = "[]";
   return {
     /** What is known by now, each on its line: the size, then what `takenText` says. Empty ones are left out. */
     facts: (lines: readonly string[]): void => {
@@ -88,9 +90,12 @@ export function exportArea<F extends string>(footer: HTMLElement, o: Exporting<F
       said = JSON.stringify(all);
       facts.replaceChildren(...all.map((line) => h("span", {}, line)));
     },
-    /** What is wrong comes first. */
+    /** What is wrong comes first. One that says the same as before stays, with its `lead`. */
     notes: (all: readonly Note[]): void => {
       const sorted = [...all.filter((n) => n.wrong), ...all.filter((n) => !n.wrong)];
+      const now = JSON.stringify(sorted.map((n) => [n.text, n.wrong, n.lead?.textContent]));
+      if (noted === now) return;
+      noted = now;
       notes.replaceChildren(
         ...sorted.map((n) =>
           h(

@@ -4,6 +4,7 @@ import { clamp } from "../engine/raster.ts";
 import { handles } from "../kit/ui/chosen.ts";
 import { follow, h, svg } from "../kit/ui/dom.ts";
 import { does } from "./icons.ts";
+import { covered } from "../kit/ui/page.ts";
 import { t } from "./lang.ts";
 import { work } from "./state.ts";
 import type { View } from "./view.ts";
@@ -82,7 +83,8 @@ export class Crop {
     this.inside.addEventListener("dblclick", apply);
     // Also while the list of proportions has the focus; a button has its own Enter.
     addEventListener("keydown", (e) => {
-      if (!this.active || (e.key !== "Enter" && e.key !== "Escape")) return;
+      if (!this.active || covered() || e.defaultPrevented) return;
+      if (e.key !== "Enter" && e.key !== "Escape") return;
       if (e.target instanceof HTMLButtonElement && e.key === "Enter") return;
       if (e.target instanceof HTMLInputElement) return;
       e.preventDefault();

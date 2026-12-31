@@ -5,7 +5,7 @@ import { clamp, sampleAt, type Grid } from "../engine/raster.ts";
 import { h } from "../kit/ui/dom.ts";
 import type { Preview } from "./worker.ts";
 import { formatLength } from "../kit/print/lengths.ts";
-import { unit } from "./units.ts";
+import { exactly } from "./units.ts";
 
 /** Points of the small picture for each pixel of the page. */
 const SHARP = 2;
@@ -248,7 +248,7 @@ function surface(
     canvas.getContext("2d")?.putImageData(data, 0, 0);
     return canvas;
   };
-  return figure([one(Math.min(mm, step)), one(step)], ["", mmText(step)]);
+  return figure([one(Math.min(mm, step)), one(step)], ["", exactly(step)]);
 }
 
 /** The heights along the line whose shape changes most: before thin, now filled. */
@@ -301,8 +301,6 @@ function svg(...inside: SVGElement[]): SVGSVGElement {
   e.append(...inside);
   return e as SVGSVGElement;
 }
-/** Finer than `length` says it: these are parts of a millimetre. */
-const mmText = (v: number) => `${formatLength(v, unit())} ${unit()}`;
 const text = (x: number, y: number, words: string) =>
   shape("text", { x, y, "text-anchor": "middle" }, words);
 /** A measure between two heights, with a stroke at each end. */
@@ -318,11 +316,11 @@ function playDrawing(play: number): SVGSVGElement {
     shape("path", { class: "gap", d: `${key(gap)}Z` }),
     shape("path", { class: "body", d: `M0 0H99V45L160 28V102L99 85V130H0Z` }),
     shape("path", { class: "dim", d: `M${160 + gap} 65h22M138 65h22` }),
-    text(215, 70, mmText(play)),
+    text(215, 70, exactly(play)),
   );
 }
 
-/** A slope as it is printed: in steps, one for each layer. */
+/** A slope as it is printed: in steps, one for each layer, whose height is in mm in every slicer. */
 function stepsDrawing(layer: number, measured: number, first = false): SVGSVGElement {
   // 2.4 mm of the print over the height of the drawing.
   const scale = HIGH / 2.4;
@@ -342,7 +340,7 @@ function stepsDrawing(layer: number, measured: number, first = false): SVGSVGEle
     shape("path", { class: "body", d: `${steps.join("")}H${WIDE}V${HIGH}Z` }),
     ...(first ? [shape("path", { class: "lit", d: `M60 ${HIGH}V${high}H${WIDE}V${HIGH}Z` })] : []),
     upright(44, low, high),
-    text(60, 24, mmText(measured)),
+    text(60, 24, `${formatLength(measured, "mm")} mm`),
   );
 }
 
@@ -358,6 +356,6 @@ function skinDrawing(skin: number): SVGSVGElement {
       d: `M0 50${hill(50)}V${50 + deep}C190 ${50 + deep} 180 ${20 + deep} 130 ${20 + deep}S70 ${50 + deep} 0 ${50 + deep}Z`,
     }),
     upright(130, 20, 20 + deep),
-    text(200, 24, mmText(skin)),
+    text(200, 24, exactly(skin)),
   );
 }

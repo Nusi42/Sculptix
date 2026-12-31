@@ -1,9 +1,13 @@
 // What the page of every program does around its own work: say something, show that
 // it is busy, take files and the usual keys. Texts come translated from the app.
 import { h, typing } from "./dom.ts";
+import { kept } from "../work/store.ts";
 
 export interface Announcer {
-  /** What stays true whatever changes, such as that nothing can be kept, is `lasting`. */
+  /**
+   * What stays true whatever changes, such as that nothing can be kept, is `lasting`: `clear`
+   * leaves it for its time.
+   */
   (text: string, lasting?: "lasting"): void;
   /** Takes the message away, before the next change makes it untrue; not a lasting one. */
   clear: () => void;
@@ -88,12 +92,19 @@ export function progress(line: HTMLElement): (text: string) => () => void {
 export type Theme = "auto" | "light" | "dark";
 export const THEMES = ["auto", "light", "dark"] as const;
 
+const darkSystem = () => matchMedia("(prefers-color-scheme: dark)");
+/** Whether the page is dark, also before `theming` has set it; `storedAs` is where the choice is kept. */
+export function isDark(storedAs: string): boolean {
+  const theme = document.documentElement.dataset.theme ?? kept(storedAs);
+  return theme === "dark" || (theme !== "light" && darkSystem().matches);
+}
+
 /**
  * Lets the page follow the chosen colours, and the system's with "auto": it sets
  * `data-theme` and tells `shown`. What it returns shows another choice.
  */
 export function theming(chosen: Theme, shown: (dark: boolean) => void): (theme: Theme) => void {
-  const system = matchMedia("(prefers-color-scheme: dark)");
+  const system = darkSystem();
   let now = chosen;
   const show = () => {
     const dark = now === "auto" ? system.matches : now === "dark";

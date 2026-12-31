@@ -32,7 +32,7 @@ export interface NumberRow extends RowOptions {
   /** How many digits after the point are shown at most; as many as `step` has, unless given. */
   digits?: number;
   unit?: string;
-  /** For a length in mm, in place of `unit`: how it is shown and typed now. */
+  /** For a length in mm, in place of `unit`: how it is shown and typed now, as exactly as it is kept. */
   length?: () => LengthUnit;
   /** For a small count: − and + beside the field in place of the slider. */
   count?: true;
@@ -43,10 +43,12 @@ type Get<T> = () => T;
 type Put<T> = (v: T) => void;
 type Disabled = HTMLInputElement | HTMLSelectElement | HTMLButtonElement;
 
+/** For the ids, which are of the page: it may have several of these. */
+let count = 0;
+
 export class Rows {
   private readonly syncs = new Map<HTMLElement, (() => void)[]>();
   private readonly t: Say;
-  private count = 0;
 
   constructor({ t }: { t: Say }) {
     this.t = t;
@@ -77,7 +79,7 @@ export class Rows {
 
   /** A mark that opens an explanation, and the explanation. */
   explained(name: string, text: string) {
-    return fields.explained(text, `help${this.count++}`, this.t("Help: {0}", name));
+    return fields.explained(text, `help${count++}`, this.t("Help: {0}", name));
   }
 
   row(label: string, control: HTMLElement, o: RowOptions = {}): HTMLElement {
@@ -86,7 +88,7 @@ export class Rows {
       ? control
       : (control.querySelector<HTMLElement>("input:not([type=range]),select") ?? control);
     // One that has an id of its own is found by it elsewhere.
-    const id = field.id || `row${this.count++}`;
+    const id = field.id || `row${count++}`;
     if (!many) field.id = id;
     const { blocked, used, when } = o;
     const help = o.help === undefined && !blocked ? undefined : this.explained(label, o.help ?? "");
@@ -149,7 +151,10 @@ export class Rows {
       far: o.far ?? o.max,
       step: o.step / times,
       times,
-      text: (v) => (length?.() === "in" ? formatLength(v, "in") : text(v)),
+      text: (v) =>
+        length && (length() === "in" || o.digits === undefined)
+          ? formatLength(v, length())
+          : text(v),
       unit: () => length?.() ?? o.unit ?? "",
       ...(length && {
         read: (given: string) => parseLength(given, length()),
@@ -204,11 +209,7 @@ export class Rows {
     put: Put<T>,
     o: RowOptions = {},
   ): HTMLElement {
-    const { element, show } = fields.segments(
-      { id: `choice${this.count++}`, label },
-      [...options],
-      put,
-    );
+    const { element, show } = fields.segments({ id: `choice${count++}`, label }, [...options], put);
     return this.row(
       label,
       this.follows(element, () => {

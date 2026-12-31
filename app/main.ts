@@ -12,6 +12,8 @@ import { plain } from "../engine/filaments.ts";
 import type { Format } from "../engine/files.ts";
 import { outlineOf } from "../engine/outline.ts";
 import { layersIn, topOf } from "../engine/paint.ts";
+import { LEAST } from "../engine/crop.ts";
+import { inOnePiece } from "../engine/plates.ts";
 import {
   brightness,
   clamp,
@@ -259,10 +261,10 @@ const stopPrint = (): void => {
 };
 
 async function printOf(from: Source): Promise<Print> {
-  const { design: s, picture } = from;
-  const high = (s.width * picture.height) / picture.width;
-  const tiled =
-    s.split === "own" || (s.split === "fit" && (s.width > s.bedWidth || high > s.bedDepth));
+  const { picture } = from;
+  // As the engine makes it.
+  const { design: s } = settled(from.design);
+  const tiled = !inOnePiece(s, (s.width * picture.height) / picture.width);
   stopHelpers();
   const all = [slow, ...helpers];
   // A ball has two halves.
@@ -344,7 +346,7 @@ function explain(name = "", help = ""): void {
   clearTimeout(explaining);
   explained.hidden = name === "" || !phone.matches;
   explained.replaceChildren(h("b", {}, name), help && ` ${help}`);
-  explaining = setTimeout(explain, 2500 + 45 * help.length);
+  if (name) explaining = setTimeout(explain, 2500 + 45 * help.length);
 }
 stage.addEventListener(
   "pointerdown",
@@ -384,7 +386,7 @@ stage.append(inset.element, working, explained);
 let newest = 0;
 async function makePrint(): Promise<void> {
   const w = work();
-  if (printed === w && print) {
+  if (printed === w && print && !cardShown) {
     showScene();
     return;
   }
@@ -407,6 +409,7 @@ async function newPrint(w: Work): Promise<void> {
   try {
     print = await printOf(sourceOf(w));
     printed = w;
+    cardShown = false;
     showScene();
     still(showFacts);
   } finally {
@@ -732,6 +735,12 @@ async function workOn(
       curve: DEFAULTS.curve,
       map: null,
       shape: now.shape === "subject" ? "rectangle" : now.shape,
+      // Nor what a map begins with.
+      ...(now.map && {
+        ...{ ball: false, width: DEFAULTS.width, depth: DEFAULTS.depth },
+        ...{ source: DEFAULTS.source, style: DEFAULTS.style },
+        base: now.style === "lithophane" ? now.solidBase : now.base,
+      }),
       ...more,
     },
   };
@@ -899,29 +908,45 @@ async function sample(): Promise<Work> {
 }
 
 /** Crops, turns or mirrors the picture and everything that lies on it, as one step. */
-async function rearrange(...all: Rearrange[]): Promise<void> {
+function rearrange(...all: Rearrange[]): Promise<void> {
+  const { picture } = work();
+  const framed = all.some((how) => how.do === "crop");
+  const next = arranging.then(async () => {
+    // A frame fits only the picture that it was drawn on.
+    if (!framed || work().picture === picture) await rearrangeNow(all);
+  });
+  arranging = next.catch(() => undefined);
+  return next;
+}
+/** One after the other, as each goes on with what the last one made. */
+let arranging: Promise<void> = Promise.resolve();
+const after = (w: Work, all: readonly Rearrange[]) =>
+  all.reduce<Work | undefined>((next, how) => next && moved(next, how), w);
+
+async function rearrangeNow(all: readonly Rearrange[]): Promise<void> {
   const w = work();
-  let next: Work = w;
-  for (const how of all) {
-    const one = moved(next, how);
-    if (!one) {
-      toast(t("That would leave too little of the picture."));
-      return;
-    }
-    next = one;
+  let next = after(w, all);
+  if (!next) {
+    toast(t("That would leave too little of the picture."));
+    return;
   }
-  const { picture, depth } = next;
-  // The AI would see the cut picture otherwise: with less around it, it knows less.
-  if (depth) depths.set(picture, Promise.resolve(depth));
+  const { picture } = next;
   const packed = await pack(picture);
+  const now = work();
+  // Something else was opened meanwhile.
+  if (now.picture !== w.picture) return;
+  // What was set meanwhile stays.
+  if (now !== w) next = after(now, all) ?? next;
+  // The AI would see the cut picture otherwise: with less around it, it knows less.
+  if (next.depth) depths.set(picture, Promise.resolve(next.depth));
   tools.select(undefined);
-  change({ ...next, packed });
+  change({ ...next, picture, packed });
   view.fitAll();
 }
 function moved(w: Work, how: Rearrange): Work | undefined {
   const { width, height } = w.picture;
   const size = sizeAfter(width, height, how);
-  if (size.width < 16 || size.height < 16) return undefined;
+  if (size.width < LEAST || size.height < LEAST) return undefined;
   const picture: Pixels = { ...size, data: rearranged(w.picture.data, width, height, how, 4) };
   const depth = w.depth && {
     ...size,

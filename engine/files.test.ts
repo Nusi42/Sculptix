@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULTS, readDesign, type Design } from "./design.ts";
+import { DEFAULTS, readDesign, tidyBands, type Design } from "./design.ts";
 import { changesOf, platesAs, writeDepthPng } from "./files.ts";
 import { SETS } from "./filaments.ts";
 import { platesOf } from "./plates.ts";
@@ -121,6 +121,16 @@ test("a design from elsewhere is made possible", () => {
   assert.equal(odd.bodyFilament, 0);
   assert.equal(odd.layers[0].piece, false);
   assert.deepEqual(odd.bands, [{ filament: 0, from: 3 }]);
+});
+
+test("filament changes that change nothing go, and the first is where the print begins", () => {
+  const band = (filament: number, from: number) => ({ filament, from });
+  assert.deepEqual(tidyBands([band(0, 10), band(0, 14), band(1, 20), band(0, 30)]), [
+    band(0, 0),
+    band(1, 20),
+    band(0, 30),
+  ]);
+  assert.deepEqual(tidyBands([]), []);
 });
 
 test("the sample has a picture and its depth", () => {
