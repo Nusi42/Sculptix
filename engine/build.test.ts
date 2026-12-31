@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { testCard } from "./card.ts";
 import { DEFAULTS, type Design } from "./design.ts";
 import { SETS } from "./filaments.ts";
-import { bedFor, layOut } from "./plates.ts";
+import { bedFor, platesOf } from "./plates.ts";
 import { plainLayer } from "./relief.ts";
 import { design, made, volumeOf, wasm } from "./testing.ts";
 import { loadKernel } from "../kit/print/kernel.ts";
@@ -61,9 +61,9 @@ for (const joint of ["keys", "click", "pins", "none"] as const)
     assert.ok(built.pieces.filter((p) => p.name.startsWith("Relief")).length >= 2);
     for (const p of built.pieces) assert.ok(p.size[0] <= 62 && p.size[1] <= 62, p.name);
     assert.ok(Math.abs(v / whole - 1) < 0.08, `${v} of ${whole}`);
-    const layout = layOut(built.pieces, bedFor(s), 1);
+    const layout = platesOf(built.pieces, s);
     assert.equal(
-      layout.placed.length,
+      layout.items.length,
       built.pieces.reduce((n, p) => n + p.count, 0),
     );
   });
@@ -100,8 +100,8 @@ test("a print is split into as many tiles as asked for, each on its own plate if
   sound(built);
   assert.equal(built.pieces.length, 6);
   assert.deepEqual(built.notes, []);
-  assert.equal(layOut(built.pieces, bedFor(s), 2, s.apart).plates, 12);
-  assert.equal(layOut(built.pieces, bedFor(s)).plates, 1);
+  assert.equal(platesOf(built.pieces, { ...s, copies: 2 }).plates, 12);
+  assert.equal(platesOf(built.pieces, { ...s, apart: false }).plates, 1);
 });
 
 test("tabs lie free in the next tile, and catch when it is pulled away", async () => {
@@ -151,38 +151,28 @@ test("a layer can be a piece of its own that fits its pocket", async () => {
   assert.ok(own && own.size[0] < 41 && own.size[0] > 38, String(own?.size[0]));
 });
 
-test("the pieces on a plate do not touch and stay on it", () => {
+test("copies lie on the plates, in front of the prime tower", () => {
   const pieces = [
-    [100, 80],
-    [60, 150],
-    [40, 40],
-    [150, 30],
-  ].map(([w, d], i) => ({
-    name: String(i),
-    parts: [],
-    count: 1,
-    size: [w, d, 5] as [number, number, number],
-  }));
-  const { placed, plates } = layOut(pieces, { width: 200, depth: 200 }, 3);
-  assert.equal(placed.length, 12);
-  const box = placed.map((p) => {
-    const [w, d] = pieces[p.piece].size;
-    const [a, b] = p.turned ? [d, w] : [w, d];
-    return { plate: p.plate, x0: p.x, y0: p.y, x1: p.x + a, y1: p.y + b };
-  });
-  for (const a of box) {
-    assert.ok(a.x0 >= -1e-6 && a.y0 >= -1e-6 && a.x1 <= 200 + 1e-6 && a.y1 <= 200 + 1e-6);
-    for (const b of box)
-      if (a !== b && a.plate === b.plate)
-        assert.ok(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0);
+    { size: [100, 80, 5] as [number, number, number], count: 1 },
+    { size: [150, 30, 5] as [number, number, number], count: 2 },
+  ];
+  const s = design({ style: "areas", filaments, bedWidth: 200, bedDepth: 200, copies: 3 });
+  const { items, bed, tooLarge } = platesOf(pieces, s);
+  assert.equal(items.length, 9);
+  assert.equal(bed.bedDepth, 155);
+  assert.deepEqual(tooLarge, []);
+  for (const { thing, turned, x, y } of items) {
+    const [w, d] = pieces[thing].size;
+    // Turned around 0, 0, a piece reaches to the left of it.
+    const box = turned ? [x - d, y, x, y + w] : [x, y, x + w, y + d];
+    assert.ok(box[0] >= 0 && box[1] >= 0 && box[2] <= 200 && box[3] <= 155, box.join());
   }
-  assert.ok(plates <= 5, String(plates));
 });
 
 test("colour changes leave room for a prime tower", () => {
-  assert.equal(bedFor(design()).depth, DEFAULTS.bedDepth);
-  assert.equal(bedFor(design({ style: "areas" })).depth, DEFAULTS.bedDepth - 45);
-  assert.equal(bedFor(design({ style: "bands", change: "hand" })).depth, DEFAULTS.bedDepth);
+  assert.equal(bedFor(design()).bedDepth, DEFAULTS.bedDepth);
+  assert.equal(bedFor(design({ style: "areas" })).bedDepth, DEFAULTS.bedDepth - 45);
+  assert.equal(bedFor(design({ style: "bands", change: "hand" })).bedDepth, DEFAULTS.bedDepth);
 });
 
 test("the test card has a field for every filament and thickness", async () => {

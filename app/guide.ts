@@ -172,9 +172,9 @@ export function instructions(name: string, s: Design, print: Print, picture: str
         [t("Plate"), t("Parts")],
         Array.from({ length: layout.plates }, (_, n) => [
           String(n + 1),
-          layout.placed
+          layout.items
             .filter((p) => p.plate === n)
-            .map((p) => pieceName(built.pieces[p.piece].name))
+            .map((p) => pieceName(built.pieces[p.thing].name))
             .join(", "),
         ]),
       ),

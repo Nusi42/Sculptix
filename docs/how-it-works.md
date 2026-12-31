@@ -155,6 +155,10 @@ places are thinned out by at most 0.015 mm.
 **Finest detail** is how far apart the points of the printed surface are. It is no finer than half a
 point of the picture, and a tile gets at most 420 000 points; the row says what is used.
 
+**Plates**: the pieces lie on as few beds as possible (`kit/print/plates.ts`), close together around the
+middle and turned by a quarter where that helps. The view, the files and the instructions use the same
+places. `engine/plates.ts` says how much of the bed is free and how often each piece is printed.
+
 **Tiles** are as many as the bed needs, or as many as you set. Joints need tiles of some size,
 33 mm for keys and 43 mm for tabs when a print is cut both ways; smaller tiles get none, and that
 is told. Upright prints are split, too, with tiles no higher than the bed is wide or deep.

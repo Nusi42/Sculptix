@@ -8,7 +8,7 @@ import { Pictures } from "../kit/view/pictures.ts";
 import { bandsOf, type Bands, type Body, type Scene as Drawing } from "../kit/view/studio.ts";
 import { sharesOf } from "../kit/print/colour.ts";
 import { clamp, sampleAt, type Grid, type Pixels } from "../engine/raster.ts";
-import type { Placed } from "../engine/plates.ts";
+import { stand, type bedsOf, type Placed } from "../kit/print/plates.ts";
 import type { Piece } from "../engine/build.ts";
 
 type V3 = [number, number, number];
@@ -172,9 +172,8 @@ interface Batch extends Mesh {
 
 export interface Scene {
   pieces: readonly Piece[];
-  placed: readonly Placed[];
-  plates: number;
-  bed: { width: number; depth: number };
+  items: readonly Placed[];
+  beds: ReturnType<typeof bedsOf>;
   colours: readonly Colour[];
   /** The heights of the first layer and the others, in mm. */
   first: number;
@@ -380,9 +379,9 @@ export class View {
     if (this.lines) discard(gl, this.lines);
     const lines: number[] = [];
     if (!scene.together)
-      for (let n = 0; n < scene.plates; n++) {
-        const [x, y] = this.plateAt(n);
-        const { width: w, depth: d } = scene.bed;
+      for (const { middle, size } of scene.beds) {
+        const [w, d] = size;
+        const [x, y] = [middle[0] - w / 2, middle[1] - d / 2];
         for (let i = 0; i <= w + 0.01; i += w / Math.round(w / 20))
           lines.push(x + i, y, 0, x + i, y + d, 0);
         for (let i = 0; i <= d + 0.01; i += d / Math.round(d / 20))
@@ -397,14 +396,6 @@ export class View {
     if (this.bands) gl.deleteTexture(this.bands.picture);
     this.bands = scene.along && bandsOf(gl, scene.along);
     this.draw();
-  }
-
-  /** The corner of a plate; they lie side by side, about as many as below each other. */
-  private plateAt(n: number): [number, number] {
-    if (!this.scene) return [0, 0];
-    const cols = Math.ceil(Math.sqrt(this.scene.plates));
-    const { width, depth } = this.scene.bed;
-    return [(n % cols) * width * 1.12, -Math.floor(n / cols) * depth * 1.12];
   }
 
   get showsBall(): boolean {
@@ -436,11 +427,11 @@ export class View {
       const middle: V3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, 0];
       return { middle, wide: max[0] - min[0], high: max[1] - min[1] };
     }
-    const cols = Math.ceil(Math.sqrt(s.plates));
-    const rows = Math.ceil(s.plates / cols);
-    const wide = s.bed.width * (cols + (cols - 1) * 0.12);
-    const high = s.bed.depth * (rows + (rows - 1) * 0.12);
-    return { middle: [wide / 2, s.bed.depth - high / 2, 0], wide, high };
+    // The beds lie around 0, 0.
+    const [wide, high] = [0, 1].map(
+      (a) => 2 * Math.max(...s.beds.map((b) => b.middle[a] + b.size[a] / 2)),
+    );
+    return { middle: [0, 0, 0], wide, high };
   }
 
   /** What the object covers, in mm, unless its pieces lie on the plates. */
@@ -558,13 +549,7 @@ export class View {
     const lamp = this.lampFor(turn);
     return {
       ...this.bodies(s),
-      beds: s.together
-        ? []
-        : Array.from({ length: s.plates }, (_, n) => {
-            const [x, y] = this.plateAt(n);
-            const { width, depth } = s.bed;
-            return { middle: [x + width / 2, y + depth / 2], size: [width, depth] } as const;
-          }),
+      beds: s.together ? [] : s.beds,
       square: 10,
       table: sharesOf(getComputedStyle(canvas).getPropertyValue("--table").trim()),
       glowing: [0, 0, 0],
@@ -610,9 +595,7 @@ export class View {
             box: undefined,
           });
     }
-    return bodies.length > 0
-      ? { bodies, low, high }
-      : { bodies, low: [0, 0, 0], high: [s.bed.width, s.bed.depth, 0] };
+    return bodies.length > 0 ? { bodies, low, high } : { bodies, low: [0, 0, 0], high: [1, 1, 0] };
   }
 
   /** Which piece stands where: together as one object, or on the plates. */
@@ -625,16 +608,7 @@ export class View {
               ? [{ piece, stand: p.pose }]
               : [],
         )
-      : s.placed.map((p) => {
-          const [x, y] = this.plateAt(p.plate);
-          const deep = s.pieces[p.piece].size[1];
-          return {
-            piece: p.piece,
-            stand: p.turned
-              ? [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, x + p.x + deep, y + p.y, 0, 1]
-              : [...STAYS.slice(0, 12), x + p.x, y + p.y, 0, 1],
-          };
-        });
+      : s.items.map((i) => ({ piece: i.thing, stand: [...stand(i, s.beds[i.plate])] }));
   }
 
   private paint(): void {

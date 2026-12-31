@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { DEFAULTS, readDesign, type Design } from "./design.ts";
 import { changesOf, platesAs, writeDepthPng } from "./files.ts";
 import { SETS } from "./filaments.ts";
-import { bedFor, layOut } from "./plates.ts";
+import { platesOf } from "./plates.ts";
 import { readProject, writeProject } from "./project.ts";
 import { grid } from "./raster.ts";
 import { sample } from "./sample.ts";
@@ -14,7 +14,7 @@ import { unzip, zip } from "../kit/print/zip.ts";
 const text = (b: Uint8Array | undefined) => new TextDecoder().decode(b);
 const files = async (part: Partial<Design>, format: "3mf" | "stl" | "obj") => {
   const { s, built, paint } = await made(part);
-  const layout = layOut(built.pieces, bedFor(s), s.copies);
+  const layout = platesOf(built.pieces, s);
   return {
     s,
     built,

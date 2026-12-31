@@ -5,7 +5,8 @@ import appIcon from "./public/icon.svg?inline";
 import ownLicence from "../LICENSE?raw";
 import { rgbOf, sharesOf } from "../kit/print/colour.ts";
 import { gathered, settled } from "../engine/build.ts";
-import { bedFor, layOut } from "../engine/plates.ts";
+import { platesOf } from "../engine/plates.ts";
+import { bedsOf } from "../kit/print/plates.ts";
 import { DEFAULTS, LIMITS, type Design, type Layer, type MapOrigin } from "../engine/design.ts";
 import { plain } from "../engine/filaments.ts";
 import type { Format } from "../engine/files.ts";
@@ -265,7 +266,7 @@ async function printOf(from: Source): Promise<Print> {
     // They would keep their memory.
     stopHelpers();
     const built = gathered(shares.map((p) => p.built));
-    const layout = layOut(built.pieces, bedFor(s), s.copies, s.apart);
+    const layout = platesOf(built.pieces, s);
     return { built, layout, bands: shares[0].bands };
   } catch (e) {
     // Without one share the others are of no use.
@@ -405,9 +406,9 @@ function showScene(): void {
   view.setScene({
     pieces: built.pieces,
     cuts: built.cuts,
-    placed: layout.placed,
-    plates: layout.plates,
-    bed: { width: s.bedWidth, depth: s.bedDepth },
+    items: layout.items,
+    // The whole bed, with the strip for a prime tower.
+    beds: bedsOf({ plates: layout.plates, bed: s }),
     colours,
     together: shown === "object" && built.pieces.some((p) => p.at ?? p.name.endsWith("half")),
     first: s.first,

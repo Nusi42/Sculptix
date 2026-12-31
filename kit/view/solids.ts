@@ -10,7 +10,7 @@ import { program, survivesLoss, webgl } from "./program.ts";
 import type { Ready } from "./ready.ts";
 import { lens, multiply, onCanvas, type Matrix } from "./space.ts";
 import { Pictures } from "./pictures.ts";
-import type { Plane, Scene } from "./studio.ts";
+import type { Bed, Plane, Scene } from "./studio.ts";
 
 const VERTEX = `#version 300 es
 uniform mat4 view; uniform float nearer;
@@ -67,8 +67,8 @@ export interface Shown extends Ready {
 export interface Ground {
   /** How wide its squares are, in mm. */
   square: number;
-  /** A print bed around 0, 0, wide and deep, in mm; undefined is a grid a little larger than the solids. */
-  bed: readonly [number, number] | undefined;
+  /** The print beds they lie on, see `bedsOf`; none is a grid a little larger than the solids. */
+  beds: readonly Bed[];
   /** How high the layers of the print are, in mm. */
   layer: number;
   /** The sizes beside are those of all solids together, or of the first one. */
@@ -211,7 +211,9 @@ export class SolidsView {
     if (this.floor) discard(gl, this.floor);
     this.floor = upload(
       gl,
-      ground.bed ? bed(ground.bed, ground.square) : grid(Math.max(wide, deep) / 2, ground.square),
+      ground.beds.length > 0
+        ? bedLines(ground.beds, ground.square)
+        : grid(Math.max(wide, deep) / 2, ground.square),
     );
     this.draw();
   }
@@ -428,7 +430,7 @@ export class SolidsView {
       low: this.lowest,
       high: this.highest,
       square: ground?.square ?? 10,
-      beds: ground?.bed ? [{ middle: [0, 0], size: ground.bed }] : [],
+      beds: ground?.beds ?? [],
       table: colour("--table"),
       glowing: colour("--part-glow"),
       lens: this.lens(aspect),
@@ -438,7 +440,9 @@ export class SolidsView {
       tilt: this.tilt,
       lamp: undefined,
       lines: (view) => {
-        this.paintLines(view, colour("--soft"), this.sizes);
+        // A print bed is dark in every theme.
+        const onBed = (ground?.beds.length ?? 0) > 0;
+        this.paintLines(view, onBed ? [0.85, 0.85, 0.85] : colour("--soft"), this.sizes);
       },
     };
   }
@@ -598,17 +602,21 @@ function boundsOf(positions: Float32Array): { min: V3; max: V3 } {
   return { min, max };
 }
 
-/** The lines of a print bed, from its middle on, with its rim. */
-function bed([wide, deep]: readonly [number, number], square: number): Float32Array {
-  const [x, y] = [wide / 2, deep / 2];
-  const lines = (half: number) => {
-    const n = Math.floor(half / square - 1e-6);
-    return [-half, ...Array.from({ length: 2 * n + 1 }, (_, i) => (i - n) * square), half];
-  };
-  return new Float32Array([
-    ...lines(x).flatMap((v) => [v, -y, -0.05, v, y, -0.05]),
-    ...lines(y).flatMap((v) => [-x, v, -0.05, x, v, -0.05]),
-  ]);
+/** The lines of print beds, each from its middle on, with its rim. */
+function bedLines(beds: readonly Bed[], square: number): Float32Array {
+  return new Float32Array(
+    beds.flatMap(({ middle: [mx, my], size }) => {
+      const [x, y] = [size[0] / 2, size[1] / 2];
+      const lines = (half: number) => {
+        const n = Math.floor(half / square - 1e-6);
+        return [-half, ...Array.from({ length: 2 * n + 1 }, (_, i) => (i - n) * square), half];
+      };
+      return [
+        ...lines(x).flatMap((v) => [mx + v, my - y, -0.05, mx + v, my + y, -0.05]),
+        ...lines(y).flatMap((v) => [mx - x, my + v, -0.05, mx + x, my + v, -0.05]),
+      ];
+    }),
+  );
 }
 
 /** The lines of the grid the solids stand on, one square wider than they are. */

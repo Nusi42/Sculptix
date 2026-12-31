@@ -2,7 +2,7 @@
 import type { Built } from "./build.ts";
 import type { Design } from "./design.ts";
 import { topOf } from "./paint.ts";
-import type { Layout, Placed } from "./plates.ts";
+import type { Layout, Placed } from "../kit/print/plates.ts";
 import { crc32, zip, type ZipEntry } from "../kit/print/zip.ts";
 import { writeObj } from "../kit/print/obj.ts";
 import { writeStl, type Triangles } from "../kit/print/stl.ts";
@@ -29,11 +29,11 @@ export function changesOf(s: Design, built: Built, bands: Design["bands"]): Chan
 }
 
 /** A body where it lies on its plate. */
-function moved(mesh: Triangles, at: Placed, depth: number): Triangles {
+function moved(mesh: Triangles, at: Placed): Triangles {
   const from = mesh.positions;
   const positions = new Float32Array(from.length);
   for (let i = 0; i < from.length; i += 3) {
-    positions[i] = at.turned ? at.x + depth - from[i + 1] : at.x + from[i];
+    positions[i] = at.turned ? at.x - from[i + 1] : at.x + from[i];
     positions[i + 1] = at.turned ? at.y + from[i] : at.y + from[i + 1];
     positions[i + 2] = from[i + 2];
   }
@@ -57,25 +57,18 @@ export async function platesAs(
   }));
   const filaments = built.slots.map(({ name, colour }, i) => ({ number: i + 1, name, colour }));
   for (let plate = 0; plate < layout.plates; plate++) {
-    const placed = layout.placed.filter((p) => p.plate === plate);
+    const items = layout.items.filter((p) => p.plate === plate);
     const title = layout.plates > 1 ? `${name} plate ${plate + 1}` : name;
     if (format === "3mf") {
-      const items = placed.map(({ piece, turned, x, y }) => ({
-        thing: piece,
-        turned,
-        // Turned a quarter, the piece's depth is on the left of its corner.
-        x: turned ? x + built.pieces[piece].size[1] : x,
-        y,
-      }));
       out.push({
         name: `${title}.3mf`,
         bytes: await write3mf({ program: PROGRAM, title, filaments, things, items, changes }),
       });
       continue;
     }
-    const bodies = placed.flatMap((at) =>
-      built.pieces[at.piece].parts.map((part) => ({
-        ...moved(part, at, built.pieces[at.piece].size[1]),
+    const bodies = items.flatMap((at) =>
+      built.pieces[at.thing].parts.map((part) => ({
+        ...moved(part, at),
         name: part.name,
         slot: part.slot,
       })),

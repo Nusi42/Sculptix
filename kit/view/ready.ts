@@ -18,6 +18,27 @@ export const readyForView = (solid: Triangles): Ready => ({
   edges: sharpEdges(solid),
 });
 
+/** The same where `stand` turns and moves it to; the triangles are shared. */
+export function moved<T extends Ready>(solid: T, stand: readonly number[]): T {
+  const turn = <A extends Float32Array | Int16Array>(from: A, step: number, by: number): A => {
+    const out = from.slice() as A;
+    for (let i = 0; i < from.length; i += step)
+      for (let a = 0; a < 3; a++)
+        out[i + a] =
+          (stand[a] ?? 0) * (from[i] ?? 0) +
+          (stand[a + 4] ?? 0) * (from[i + 1] ?? 0) +
+          (stand[a + 8] ?? 0) * (from[i + 2] ?? 0) +
+          by * (stand[a + 12] ?? 0);
+    return out;
+  };
+  return {
+    ...solid,
+    positions: turn(solid.positions, 3, 1),
+    ups: turn(solid.ups, 4, 0),
+    edges: turn(solid.edges, 3, 1),
+  };
+}
+
 /** The same faces, with a corner of its own on each side of an edge. */
 export function rounded({
   positions: p,

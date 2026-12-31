@@ -2,7 +2,7 @@
 // shows both before anything is built.
 import type { Design } from "./design.ts";
 import { outlineOf } from "./outline.ts";
-import { bedFor } from "./plates.ts";
+import { bedFor, fits, MARGIN } from "./plates.ts";
 import { clamp, type Grid } from "./raster.ts";
 
 /** Dovetails, which end so far below the surface. */
@@ -11,7 +11,6 @@ export const KEY = { neck: 7, head: 11, long: 6, every: 45, cover: 0.8 };
 export const TAB = { neck: 8, head: 9.2, long: 14, every: 60, thick: 1.6, barb: 0.6, play: 0.25 };
 /** A loop to hang it reaches this far over the top. */
 export const LOOP = { up: 1.6, wide: 5.2 };
-const MARGIN = 4;
 /** The most points a surface is built from. */
 const MOST_POINTS = 420_000;
 
@@ -24,12 +23,6 @@ export interface Cuts {
 /** What holds the tiles together. A lithophane is too thin, and light would show it. */
 export const jointOf = (s: Design): Design["joint"] =>
   s.style === "lithophane" ? "none" : s.joint;
-
-export function fits(s: Design, w: number, h: number): boolean {
-  const bed = bedFor(s);
-  const [a, b] = [bed.width - 2 * MARGIN, bed.depth - 2 * MARGIN];
-  return (w <= a && h <= b) || (h <= a && w <= b);
-}
 
 export interface Pictured {
   design: Design;
@@ -103,8 +96,8 @@ export function cutsOf(from: Pictured): Cuts {
     });
   };
   const beds = [
-    [bed.width, bed.depth],
-    [bed.depth, bed.width],
+    [bed.bedWidth, bed.bedDepth],
+    [bed.bedDepth, bed.bedWidth],
   ].map(([bw, bd]) => ({
     bw,
     bd,

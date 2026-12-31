@@ -15,7 +15,8 @@ import {
   type Paint,
   type Tone,
 } from "../engine/paint.ts";
-import { bedFor, layOut, type Layout } from "../engine/plates.ts";
+import { platesOf } from "../engine/plates.ts";
+import type { Layout } from "../kit/print/plates.ts";
 import { brightness, grid, type Grid, type Pixels } from "../engine/raster.ts";
 import { gainOf, shapeOf } from "../engine/relief.ts";
 import { sample } from "../engine/sample.ts";
@@ -131,15 +132,12 @@ function preview(from: Source): Preview {
   return { shape, heights, picture, seen, bands, tones, counts, error, along, cuts, step };
 }
 
-const placed = (built: Built, s: Design): Layout =>
-  layOut(built.pieces, bedFor(s), s.copies, s.apart);
-
 async function print(from: Source, share: Share): Promise<Print> {
   const { design, notes, paint, heights, light } = prepared(from);
   const work = { design, heights, paint, light, labels: from.labels };
   const built = await build(await wasm, work, share);
   built.notes.unshift(...notes);
-  return { built, layout: placed(built, design), bands: paint.bands };
+  return { built, layout: platesOf(built.pieces, design), bands: paint.bands };
 }
 
 async function run(r: Request): Promise<Answers[keyof Answers]> {
@@ -156,7 +154,7 @@ async function run(r: Request): Promise<Answers[keyof Answers]> {
     }
     case "card": {
       const built = await testCard(await wasm, r.design);
-      return { built, layout: placed(built, { ...r.design, copies: 1 }), bands: [] };
+      return { built, layout: platesOf(built.pieces, { ...r.design, copies: 1 }), bands: [] };
     }
     case "save": {
       const { built, layout, bands } = r.print;
