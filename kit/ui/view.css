@@ -38,6 +38,10 @@
   display: flex;
   gap: 6px;
 }
+.looks [aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 /* On a phone the other corner has switches of the program's own. */
 @media (max-width: 760px) {
   .looks {

@@ -1,5 +1,5 @@
 // For a program's page tests.
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 /** Takes the graphics card away from a canvas and gives it back. */
 export const loseGraphics = (view: Locator): Promise<void> =>
@@ -18,3 +18,20 @@ export const loseGraphics = (view: Locator): Promise<void> =>
     card.restoreContext();
     await back;
   });
+
+/**
+ * Shows solids plainly from the start, unless the page is told otherwise. Tests run many
+ * pages at once without a graphics card: there the look of a print takes seconds.
+ * `storedAs` is the name `lookButtons` keeps the choice under.
+ */
+export async function plainly(page: Page, storedAs: string): Promise<void> {
+  await page.addInitScript((name) => {
+    if (localStorage.getItem(name) === null) localStorage.setItem(name, "true");
+  }, storedAs);
+}
+
+/** What a view of solids shows, once it is as good as it gets, without the buttons over it. */
+export async function seenIn(view: Locator): Promise<Buffer> {
+  await view.and(view.page().locator('[data-drawn="true"]')).waitFor({ timeout: 30_000 });
+  return view.screenshot({ style: ".looks { visibility: hidden }" });
+}

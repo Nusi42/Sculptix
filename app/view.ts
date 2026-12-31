@@ -744,8 +744,6 @@ export class View {
 
   aim(from: Direction): void {
     const relief = this.mode === "relief";
-    // A relief hangs on the wall, and there is nothing to see from above or from below.
-    if (relief && (from === "top" || from === "below")) return;
     const looks: Record<Direction, { turn: number; tilt: number }> = {
       home: relief ? { turn: -0.5, tilt: 0.38 } : START,
       front: { turn: 0, tilt: 0 },

@@ -219,50 +219,92 @@ function languageList(
   return list;
 }
 
-/**
- * Buttons that look at the solids from where one wants, and their keys while the view is
- * shown: 1 to 4, or with Shift where the digits alone mean something else.
- */
-export function lookButtons(
-  { icons: { icon }, t }: Dress,
-  canvas: HTMLElement,
-  keys: "digits" | "with Shift",
-  look: (from: Direction) => void,
-): HTMLElement {
+export interface Looks {
+  /** The view they are for; their keys count while it is shown. */
+  canvas: HTMLElement;
+  /** 1 to 4, or with Shift where the digits alone mean something else. */
+  keys: "digits" | "with Shift";
+  look: (from: Direction) => void;
+  /**
+   * A button that shows plain colours and lines instead of what comes off the printer.
+   * The choice is kept under `storedAs`, and `show` hears of it at once and whenever it
+   * changes. Undefined is for a view that has one look only.
+   */
+  plain: { storedAs: string; show: (plain: boolean) => void } | undefined;
+}
+
+/** Buttons that look at the solids from where one wants, and choose how they are shown. */
+export function lookButtons({ icons: { icon }, t }: Dress, { canvas, keys, look, plain }: Looks) {
   const all: [Direction, name: string, tip: string][] = [
     ["home", t("Corner"), t("Look from: corner")],
     ["front", t("Front"), t("Look from: front")],
     ["top", t("Top"), t("Look from: top")],
     ["below", t("Below"), t("Look from: below")],
   ];
+  const buttons = all.map(([from, name, tip], i) => {
+    const key = keys === "digits" ? String(i + 1) : `Shift+${i + 1}`;
+    return button(
+      icon(from === "home" ? "cube" : from),
+      () => {
+        look(from);
+      },
+      {
+        class: "square",
+        "aria-label": name,
+        "aria-keyshortcuts": key,
+        title: `${tip} (${key})`,
+      },
+    );
+  });
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || covered() || canvas.clientWidth === 0) return;
     const { target } = e;
     if (target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) return;
     if (target instanceof HTMLInputElement && /^(text|number|search)$/.test(target.type)) return;
     // With Shift, each keyboard has other signs on its digits.
-    const digit =
-      keys === "digits" ? e.key : e.shiftKey ? /^Digit(\d)$/.exec(e.code)?.[1] : undefined;
-    const from = all[Number(digit) - 1];
-    if (from) look(from[0]);
+    const shifted = e.shiftKey ? /^Digit(\d)$/.exec(e.code)?.[1] : undefined;
+    const i = Number(keys === "digits" ? e.key : shifted) - 1;
+    const from = all[i];
+    if (from && buttons[i]?.hidden === false) look(from[0]);
   });
-  return h(
-    "div",
-    { class: "looks", role: "group", "aria-label": t("Look from") },
-    ...all.map(([from, name, tip], i) => {
-      const key = keys === "digits" ? String(i + 1) : `Shift+${i + 1}`;
-      return button(
-        icon(from === "home" ? "cube" : from),
-        () => {
-          look(from);
-        },
-        {
-          class: "square",
-          "aria-label": name,
-          "aria-keyshortcuts": key,
-          title: `${tip} (${key})`,
-        },
-      );
-    }),
+  return {
+    element: h(
+      "div",
+      { class: "looks", role: "group", "aria-label": t("Look from") },
+      ...buttons,
+      ...(plain
+        ? [plainButton(icon("plain"), t("Plain view"), t("Plain colours and lines"), plain)]
+        : []),
+    ),
+    /** Leaves out where nothing is to be seen from, with its key. */
+    offer: (directions: readonly Direction[]): void => {
+      all.forEach(([from], i) => {
+        const one = buttons[i];
+        if (one) one.hidden = !directions.includes(from);
+      });
+    },
+  };
+}
+
+function plainButton(
+  inside: Node,
+  name: string,
+  tip: string,
+  { storedAs, show }: NonNullable<Looks["plain"]>,
+): HTMLButtonElement {
+  const put = (plain: boolean) => {
+    toggle.setAttribute("aria-pressed", String(plain));
+    show(plain);
+  };
+  const toggle = button(
+    inside,
+    () => {
+      const plain = toggle.getAttribute("aria-pressed") !== "true";
+      keep(storedAs, String(plain));
+      put(plain);
+    },
+    { class: "square", id: "plain", "aria-label": name, title: tip },
   );
+  put(kept(storedAs) === "true");
+  return toggle;
 }

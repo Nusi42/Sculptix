@@ -1,13 +1,15 @@
 // A 3D view of solids: turned, moved and brought closer, with their sizes beside them,
-// the ground they stand on, and what is under the pointer. Drawn only when something changed.
+// the ground they stand on, and what is under the pointer: as they come off the printer, or
+// plainly. Drawn only when something changed.
 import { rgbOf } from "../print/colour.ts";
-import type { Triangles } from "../print/stl.ts";
 import { h } from "../ui/dom.ts";
 import { gestures, usualDrag, type Place } from "./gestures.ts";
-import { cleared, discard, upload, type Mesh } from "./meshes.ts";
+import { cleared, discard, fitted, upload, type Mesh } from "./meshes.ts";
 import { firstHit, regionAt, type Region, type Solid } from "./pick.ts";
 import { program, survivesLoss, webgl } from "./program.ts";
+import type { Ready } from "./ready.ts";
 import { lens, multiply, onCanvas, type Matrix } from "./space.ts";
+import { Studio, type Scene } from "./studio.ts";
 
 const VERTEX = `#version 300 es
 uniform mat4 view; uniform float nearer;
@@ -16,13 +18,21 @@ void main() { place = at; gl_Position = view * vec4(at, 1.0); gl_Position.z -= n
 // The face's direction comes from its slope on the screen: no normals to send.
 const FRAGMENT = `#version 300 es
 precision highp float;
-uniform vec3 colour; uniform vec3 eye; uniform bool lit;
+uniform vec3 colour; uniform vec3 eye; uniform bool lit; uniform vec4 cut;
 // What the pointer is on: how much of the other colour, and the box it is within.
 uniform float glow; uniform vec3 glowing; uniform bool boxed; uniform vec3 middle; uniform mat3 box;
 in vec3 place; out vec4 pixel;
 void main() {
+  gl_FragDepth = gl_FragCoord.z;
+  if (dot(place, cut.xyz) > cut.w) discard;
   if (!lit) { pixel = vec4(colour, 1.0); return; }
   vec3 n = normalize(cross(dFdx(place), dFdy(place)));
+  // The inside of a face is only seen first through the cut: there the cut itself is
+  // shown. A bit nearer, as another solid may begin just where this one ends.
+  if (!gl_FrontFacing && cut.xyz != vec3(0)) {
+    gl_FragDepth -= 1e-5;
+    n = cut.xyz;
+  }
   vec3 v = normalize(eye - place);
   float key = max(dot(n, normalize(vec3(-0.35, -0.55, 0.9))), 0.0);
   float head = max(dot(n, v), 0.0);
@@ -44,11 +54,12 @@ export interface Look {
 }
 export type Direction = "home" | "front" | "top" | "below";
 
-export interface Shown extends Triangles {
+/** Made by `readyForView`, best where the solid is, off the page's thread. */
+export interface Shown extends Ready {
   /** `#rrggbb`, or the name of a colour of the page, such as `--part`. */
   colour: string;
-  /** The lines drawn over it, see `sharpEdges`: best made where the solid is, off the page's thread. */
-  edges: Float32Array;
+  /** The way its layers grew; upwards, unless it was printed lying. */
+  grew?: Readonly<V3>;
   /** What a place on it can belong to. */
   regions?: readonly Region[];
 }
@@ -57,6 +68,8 @@ export interface Ground {
   square: number;
   /** A print bed around 0, 0, wide and deep, in mm; undefined is a grid a little larger than the solids. */
   bed: readonly [number, number] | undefined;
+  /** How high the layers of the print are, in mm. */
+  layer: number;
   /** The sizes beside are those of all solids together, or of the first one. */
   measured: "all" | "first";
 }
@@ -65,7 +78,10 @@ interface Drawn {
   faces: Mesh;
   lines: Mesh;
   colour: string;
+  grew: Readonly<V3>;
 }
+/** Which way a plane looks, and how far from 0, 0, 0 it lies that way, in mm. */
+export type Plane = readonly [x: number, y: number, z: number, far: number];
 
 /** A place on a solid, and what it belongs to there. */
 export interface Hit {
@@ -85,13 +101,19 @@ export class SolidsView {
   choose: (hit: Hit, by: { touch: boolean }) => void = () => undefined;
   /** Writes a length in mm the way the user reads it; without it no sizes are shown. Draw again when that changed. */
   measure: ((mm: number) => string) | undefined;
+  /** Shows plain colours and lines, instead of what comes off the printer. */
+  private isPlain = false;
+  private cutAt: Plane | undefined;
   /** Parts that are chosen already. */
   private chosen: readonly number[] = [];
   private aim: Aim | undefined;
   private pointer: Place | undefined;
   private parts: (Shown & Solid)[] = [];
+  /** Of what is measured, and of all. */
   private low: V3 = [0, 0, 0];
   private high: V3 = [0, 0, 0];
+  private lowest: V3 = [0, 0, 0];
+  private highest: V3 = [0, 0, 0];
   private sizes: Mesh | undefined;
   /** Width, depth and height, written beside their lines. */
   private readonly labels = [0, 1, 2].map(() =>
@@ -100,6 +122,9 @@ export class SolidsView {
   private readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGL2RenderingContext;
   private program: WebGLProgram;
+  private studio: Studio;
+  /** The next picture of the same view, that makes it better. */
+  private next: ReturnType<typeof setTimeout> | undefined;
   /** What is shown, to make it again when the graphics card was away. */
   private shown: { solids: readonly Shown[]; ground: Ground } | undefined;
   private drawn: Drawn[] = [];
@@ -112,6 +137,10 @@ export class SolidsView {
   private middle: V3 = [0, 0, 0];
   private radius = 50;
   private queued = false;
+  private quiet = true;
+  private following = false;
+  /** Counts what was drawn anew, so a picture of an older view is given up. */
+  private turned = 0;
 
   /** `home` is how they are looked at first, and after a double click. */
   constructor(canvas: HTMLCanvasElement, home: Look) {
@@ -122,8 +151,10 @@ export class SolidsView {
     this.gl = gl;
     const make = () => program(gl, VERTEX, FRAGMENT, ["at"]);
     this.program = make();
+    this.studio = new Studio(gl);
     survivesLoss(canvas, () => {
       this.program = make();
+      this.studio = new Studio(gl);
       this.drawn = [];
       this.floor = this.sizes = undefined;
       if (this.shown) this.show(this.shown.solids, this.shown.ground);
@@ -135,6 +166,22 @@ export class SolidsView {
     }).observe(canvas);
   }
 
+  get plain(): boolean {
+    return this.isPlain;
+  }
+  set plain(to: boolean) {
+    this.isPlain = to;
+    this.draw();
+  }
+  /** What lies beyond this plane is cut away, and the cut is shown filled. */
+  get cut(): Plane | undefined {
+    return this.cutAt;
+  }
+  set cut(to: Plane | undefined) {
+    this.cutAt = to;
+    this.draw();
+  }
+
   /** Shows these instead, looked at as before. */
   show(solids: readonly Shown[], ground: Ground): void {
     const { gl } = this;
@@ -143,10 +190,11 @@ export class SolidsView {
       discard(gl, d.faces);
       discard(gl, d.lines);
     }
-    this.drawn = solids.map(({ positions, triangles, edges, colour }) => ({
-      faces: upload(gl, positions, triangles),
+    this.drawn = solids.map(({ positions, triangles, ups, edges, colour, grew }) => ({
+      faces: upload(gl, positions, triangles, ups),
       lines: upload(gl, edges),
       colour,
+      grew: grew ?? [0, 0, 1],
     }));
     const parts = solids.map((s) => ({ ...s, ...boundsOf(s.positions) }));
     this.parts = parts;
@@ -159,6 +207,7 @@ export class SolidsView {
       ([x = 0, y = 0, z = 0]) => [x, y, z] as V3,
     ) as [V3, V3];
     const first = ground.measured === "first" ? parts[0] : undefined;
+    [this.lowest, this.highest] = [low, high];
     this.low = first?.min ?? low;
     this.high = first?.max ?? high;
     this.middle = low.map((v, a) => (v + (high[a] ?? 0)) / 2) as V3;
@@ -176,7 +225,7 @@ export class SolidsView {
   mark(parts: readonly number[]): void {
     if (parts.join() === this.chosen.join()) return;
     this.chosen = parts;
-    this.draw();
+    this.draw(true);
   }
 
   /** What lies under a point of the screen. */
@@ -188,21 +237,34 @@ export class SolidsView {
     const v = (1 - ((p.y - top) / height) * 2) * reach;
     const [right, up, back] = this.axes();
     const way = back.map((b, i) => (right[i] ?? 0) * u + (up[i] ?? 0) * v - b) as V3;
-    const hit = firstHit(this.parts, this.eye(), way);
+    const { cutAt: cut } = this;
+    const hit = firstHit(
+      this.parts,
+      this.eye(),
+      way,
+      cut && (([x, y, z]) => x * cut[0] + y * cut[1] + z * cut[2] > cut[3]),
+    );
     if (!hit) return undefined;
     const region = regionAt(this.parts[hit.part]?.regions ?? [], hit.place);
     return { part: hit.part, ...(region && { region }) };
   }
 
-  /** Highlights what the pointer is on, once before the next frame. */
+  /** Highlights what the pointer is on. */
   private follow(): void {
     const { pointer, canvas } = this;
     this.pointer = undefined;
     if (!pointer) return;
     const hit = this.under(pointer);
-    this.aim = hit && this.aimAt(hit);
+    this.aimed(hit && this.aimAt(hit));
     canvas.title = this.aim?.title ?? "";
     canvas.classList.toggle("aimed", this.aim !== undefined);
+  }
+
+  private aimed(aim: Aim | undefined): void {
+    const { aim: before } = this;
+    const same = aim?.parts.join() === before?.parts.join() && aim?.region === before?.region;
+    this.aim = aim;
+    if (!same) this.draw(true);
   }
 
   look(direction: Direction): void {
@@ -218,14 +280,47 @@ export class SolidsView {
     this.draw();
   }
 
-  /** Draws once before the next frame, however often it is asked. */
-  draw(): void {
+  /** Draws once before the next frame, however often it is asked; `quiet` when little changed. */
+  draw(quiet = false): void {
+    this.canvas.dataset.drawn = "false";
+    this.quiet &&= quiet;
     if (this.queued) return;
     this.queued = true;
     requestAnimationFrame(() => {
-      this.queued = false;
+      // Pointing at something else asks again, for this same picture.
       this.follow();
+      this.queued = false;
+      clearTimeout(this.next);
+      this.turned++;
+      this.studio.begin(this.quiet);
+      this.quiet = true;
+      this.placeSizes();
       this.paint();
+    });
+  }
+
+  /** Draws it, and goes on for as long as that makes it better. */
+  private paint(): void {
+    const { turned } = this;
+    if (this.isPlain) {
+      this.paintPlain();
+      this.canvas.dataset.drawn = "true";
+      return;
+    }
+    const size = fitted(this.canvas);
+    if (!size || this.gl.isContextLost()) return;
+    const from = performance.now();
+    this.studio.draw(this.scene(size), ...size);
+    requestAnimationFrame(() => {
+      if (turned !== this.turned) return;
+      this.studio.took(performance.now() - from);
+      const { wait } = this.studio;
+      if (wait === undefined) this.canvas.dataset.drawn = "true";
+      else if (wait === 0) this.paint();
+      else
+        this.next = setTimeout(() => {
+          this.paint();
+        }, wait);
     });
   }
 
@@ -272,11 +367,15 @@ export class SolidsView {
     ];
   }
 
-  /** Draws them, each with a stroke at its ends, and puts their labels beside them. */
-  private paintSizes(eye: V3, seen: Matrix, measure: (mm: number) => string): void {
-    const { gl, canvas } = this;
+  /** Makes them, each with a stroke at its ends, and puts their labels beside them. */
+  private placeSizes(): void {
+    const { gl, canvas, measure } = this;
+    if (this.sizes) discard(gl, this.sizes);
+    this.sizes = undefined;
+    if (!measure || canvas.clientWidth === 0) return;
     const tick = this.radius * 0.025;
-    const lines = this.rulers(eye);
+    const lines = this.rulers(this.eye());
+    const seen = multiply(this.lens(canvas.clientWidth / canvas.clientHeight), this.camera());
     const points = lines.flatMap(([from, to], i) => {
       const across: V3 = i === 0 ? [0, tick, 0] : [tick, 0, 0];
       const ends = [from, to].flatMap((p) =>
@@ -284,10 +383,7 @@ export class SolidsView {
       );
       return [...from, ...to, ...ends];
     });
-    if (this.sizes) discard(gl, this.sizes);
     this.sizes = upload(gl, new Float32Array(points));
-    gl.bindVertexArray(this.sizes.array);
-    gl.drawArrays(gl.LINES, 0, this.sizes.count);
     lines.forEach(([from, to], i) => {
       const label = this.labels[i];
       if (!label) return;
@@ -298,6 +394,88 @@ export class SolidsView {
       label.style.left = `${(a[0] + b[0]) / 2}px`;
       label.style.top = `${(a[1] + b[1]) / 2}px`;
     });
+  }
+
+  /** How near and how far there is something to see. */
+  private get range(): [near: number, far: number] {
+    const far = this.distance;
+    return [Math.max(1, far - this.radius * 4), far + this.radius * 6];
+  }
+  private lens(aspect: number): number[] {
+    return lens(FIELD_OF_VIEW, aspect, ...this.range);
+  }
+  /** Brings the world before the eye. */
+  private camera(): number[] {
+    const axes = this.axes();
+    const eye = this.eye();
+    const away = (axis: V3) => -axis.reduce((sum, a, i) => sum + a * (eye[i] ?? 0), 0);
+    return [...[0, 1, 2].flatMap((c) => [...axes.map((a) => a[c] ?? 0), 0]), ...axes.map(away), 1];
+  }
+
+  /** How much of the other colour a part has, and where. */
+  private glow(i: number) {
+    const { aim } = this;
+    if (aim?.parts.includes(i) !== true)
+      return { glow: this.chosen.includes(i) ? 0.45 : 0, box: undefined };
+    if (!aim.region) return { glow: 0.7, box: undefined };
+    const { middle, half } = aim.region;
+    // Its sides become 1: each half divided by its length twice.
+    const sides = half.flatMap((side) => {
+      const long = side.reduce((sum, n) => sum + n * n, 0);
+      return side.map((n) => n / long);
+    });
+    return { glow: 0.7, box: { middle, sides } };
+  }
+
+  private colours(): (name: string) => V3 {
+    const style = getComputedStyle(this.canvas);
+    return (name) => rgb(name.startsWith("--") ? style.getPropertyValue(name) : name);
+  }
+
+  private scene([width, height]: readonly [number, number]): Scene {
+    const { ground } = this.shown ?? {};
+    const colour = this.colours();
+    return {
+      bodies: this.drawn.map((d, i) => ({
+        faces: d.faces,
+        colour: colour(d.colour),
+        grew: d.grew,
+        ...this.glow(i),
+      })),
+      low: this.lowest,
+      high: this.highest,
+      layer: ground?.layer ?? 0.2,
+      square: ground?.square ?? 10,
+      bed: ground?.bed,
+      table: colour("--table"),
+      glowing: colour("--part-glow"),
+      lens: this.lens(width / height),
+      camera: this.camera(),
+      eye: this.eye(),
+      turn: this.turn,
+      tilt: this.tilt,
+      cut: this.cutAt,
+      lines: (view) => {
+        this.paintLines(view, colour("--soft"), this.sizes);
+      },
+    };
+  }
+
+  private at(name: string): WebGLUniformLocation | null {
+    return this.gl.getUniformLocation(this.program, name);
+  }
+
+  private paintLines(view: Matrix, colour: V3, lines: Mesh | undefined): void {
+    const { gl } = this;
+    if (!lines) return;
+    gl.useProgram(this.program);
+    gl.uniformMatrix4fv(this.at("view"), false, view);
+    gl.uniform4f(this.at("cut"), 0, 0, 0, 1);
+    gl.uniform1i(this.at("lit"), 0);
+    gl.uniform1f(this.at("nearer"), 0);
+    gl.uniform3fv(this.at("colour"), colour);
+    gl.bindVertexArray(lines.array);
+    gl.drawArrays(gl.LINES, 0, lines.count);
   }
 
   /** Right, up and back of the camera in the world. */
@@ -311,77 +489,59 @@ export class SolidsView {
     ];
   }
 
-  private paint(): void {
+  private paintPlain(): void {
     const { gl, canvas } = this;
     if (!cleared(gl, canvas)) return;
-
-    const [right, up, back] = this.axes();
-    const far = this.distance;
-    const eye = this.eye();
-    const away = (axis: V3) => -axis.reduce((sum, a, i) => sum + a * (eye[i] ?? 0), 0);
-    const camera = [right, up, back];
-    const view: number[] = [0, 1, 2].flatMap((c) => [...camera.map((a) => a[c] ?? 0), 0]);
-    view.push(...camera.map(away), 1);
-    const near = Math.max(1, far - this.radius * 4);
-    const end = far + this.radius * 6;
+    const colour = this.colours();
+    const seen = multiply(this.lens(canvas.width / canvas.height), this.camera());
     gl.useProgram(this.program);
-    const at = (name: string) => gl.getUniformLocation(this.program, name);
-    const seen = multiply(lens(FIELD_OF_VIEW, canvas.width / canvas.height, near, end), view);
-    gl.uniformMatrix4fv(at("view"), false, seen);
-    gl.uniform3fv(at("eye"), eye);
-    const style = getComputedStyle(canvas);
-    const colour = (name: string) => {
-      gl.uniform3fv(at("colour"), rgb(style.getPropertyValue(name)));
+    gl.uniformMatrix4fv(this.at("view"), false, seen);
+    gl.uniform3fv(this.at("eye"), this.eye());
+    gl.uniform4fv(this.at("cut"), this.cutAt ?? [0, 0, 0, 1]);
+    gl.uniform1i(this.at("lit"), 1);
+    gl.uniform1f(this.at("nearer"), 0);
+    gl.uniform3fv(this.at("glowing"), colour("--part-glow"));
+    const faces = () => {
+      for (const [i, d] of this.drawn.entries()) {
+        const { glow, box } = this.glow(i);
+        gl.uniform1i(this.at("boxed"), box ? 1 : 0);
+        if (box) {
+          gl.uniform3fv(this.at("middle"), [...box.middle]);
+          gl.uniformMatrix3fv(this.at("box"), false, box.sides);
+        }
+        gl.uniform1f(this.at("glow"), glow);
+        gl.uniform3fv(this.at("colour"), colour(d.colour));
+        gl.bindVertexArray(d.faces.array);
+        gl.drawElements(gl.TRIANGLES, d.faces.count, gl.UNSIGNED_INT, 0);
+      }
     };
+    faces();
     // Lines are drawn nearer by about the size of a pixel where they are: enough
     // to lie on their faces, too little to show through a thin wall.
-    const nearer = (0.0009 * 2 * end * near) / (end - near);
-    const lit = (on: boolean) => {
-      gl.uniform1i(at("lit"), on ? 1 : 0);
-      gl.uniform1f(at("nearer"), on ? 0 : nearer);
-    };
-    lit(true);
-    gl.uniform3fv(at("glowing"), rgb(style.getPropertyValue("--part-glow")));
-    const { aim } = this;
-    if (aim?.region) {
-      const { middle, half } = aim.region;
-      gl.uniform3fv(at("middle"), [...middle]);
-      // Its sides become 1: each half divided by its length twice.
-      gl.uniformMatrix3fv(
-        at("box"),
-        false,
-        half.flatMap((side) => {
-          const long = side.reduce((sum, n) => sum + n * n, 0);
-          return side.map((n) => n / long);
-        }),
-      );
-    }
-    for (const [i, d] of this.drawn.entries()) {
-      const aimed = aim?.parts.includes(i) === true;
-      gl.uniform1i(at("boxed"), aimed && aim.region ? 1 : 0);
-      gl.uniform1f(at("glow"), aimed ? 0.7 : this.chosen.includes(i) ? 0.45 : 0);
-      if (d.colour.startsWith("--")) colour(d.colour);
-      else gl.uniform3fv(at("colour"), rgb(d.colour));
-      gl.bindVertexArray(d.faces.array);
-      gl.drawElements(gl.TRIANGLES, d.faces.count, gl.UNSIGNED_INT, 0);
-    }
-    lit(false);
-    colour("--part-edge");
+    const [near, end] = this.range;
+    gl.uniform1i(this.at("lit"), 0);
+    gl.uniform1f(this.at("nearer"), (0.0009 * 2 * end * near) / (end - near));
+    gl.uniform3fv(this.at("colour"), colour("--part-edge"));
+    gl.depthMask(false);
     for (const d of this.drawn) {
       gl.bindVertexArray(d.lines.array);
       gl.drawArrays(gl.LINES, 0, d.lines.count);
     }
+    gl.depthMask(true);
+    if (this.cutAt) {
+      // The cut hides the lines on the far side of what is cut.
+      gl.enable(gl.CULL_FACE);
+      gl.cullFace(gl.FRONT);
+      gl.depthFunc(gl.EQUAL);
+      gl.uniform1i(this.at("lit"), 1);
+      gl.uniform1f(this.at("nearer"), 0);
+      faces();
+      gl.disable(gl.CULL_FACE);
+      gl.depthFunc(gl.LESS);
+    }
     // From below, the grid would lie in front of the feet.
-    if (this.floor && this.tilt >= 0) {
-      gl.uniform1f(at("nearer"), 0);
-      colour("--bed-line");
-      gl.bindVertexArray(this.floor.array);
-      gl.drawArrays(gl.LINES, 0, this.floor.count);
-    }
-    if (this.measure) {
-      colour("--soft");
-      this.paintSizes(eye, seen, this.measure);
-    }
+    if (this.tilt >= 0) this.paintLines(seen, colour("--bed-line"), this.floor);
+    this.paintLines(seen, colour("--soft"), this.sizes);
     gl.bindVertexArray(null);
   }
 
@@ -425,10 +585,16 @@ export class SolidsView {
       hover: (e) => {
         this.pointer = e && { x: e.clientX, y: e.clientY };
         if (!e) {
-          this.aim = undefined;
+          this.aimed(undefined);
           canvas.title = "";
+        } else if (!this.following) {
+          // Once before the next frame, however far the pointer went.
+          this.following = true;
+          requestAnimationFrame(() => {
+            this.following = false;
+            this.follow();
+          });
         }
-        this.draw();
       },
       twice: () => {
         this.look("home");

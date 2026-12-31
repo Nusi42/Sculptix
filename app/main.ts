@@ -544,15 +544,23 @@ canvas.setAttribute(
     "3D view. Drag to turn, scroll to zoom, right-drag to move; arrow keys and plus and minus work too.",
   ),
 );
-const aims = lookButtons({ icons: { icon, does }, t }, canvas, "with Shift", (from) => {
-  view.aim(from);
-});
-aims.classList.add("panel");
+const aims = lookButtons(
+  { icons: { icon, does }, t },
+  {
+    canvas,
+    keys: "with Shift",
+    look: (from) => {
+      view.aim(from);
+    },
+    plain: undefined,
+  },
+);
+aims.element.classList.add("panel");
 const looks = h(
   "div",
   { id: "looks" },
   h("div", { class: "panel", role: "group", "aria-label": t("Show") }, ...viewButtons),
-  aims,
+  aims.element,
 );
 stage.append(
   find("toast"),
@@ -619,7 +627,7 @@ function showButtons(): void {
   const now = shown === "relief" ? look : shown;
   for (const b of viewButtons) b.setAttribute("aria-pressed", String(b.dataset.value === now));
   // A relief is a picture on the wall: only from the front and the corner is there something to see.
-  for (const b of [...aims.children].slice(2)) (b as HTMLElement).hidden = shown === "relief";
+  aims.offer(shown === "relief" ? ["home", "front"] : ["home", "front", "top", "below"]);
   cutBox.hidden = shown === "relief";
   tools.options.hidden = shown !== "relief";
   placeLooks();

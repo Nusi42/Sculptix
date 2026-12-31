@@ -37,6 +37,8 @@ export const COMMON = {
     d: "M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 16.5l8-4.5 8 4.5M12 12V3",
     fill: "M12 12l8 4.5-8 4.5-8-4.5Z",
   },
+  /** A ball in layers. */
+  plain: { d: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18ZM5.5 6h13M3.3 10h17.4M3.3 14h17.4M5.5 18h13" },
 } as const satisfies Record<string, Icon>;
 
 /** The kit's icons and an app's own, which win where the names are the same. */

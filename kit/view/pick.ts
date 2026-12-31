@@ -54,11 +54,12 @@ export interface Solid extends Triangles {
   max: Vec3;
 }
 
-/** The first face a ray meets: its part and the place on it. */
+/** The first face a ray meets: its part and the place on it. What `gone` says is cut away. */
 export function firstHit(
   parts: readonly Solid[],
   from: Vec3,
   way: Vec3,
+  gone: (place: Vec3) => boolean = () => false,
 ): { part: number; place: Vec3 } | undefined {
   let best = Infinity;
   let part = -1;
@@ -90,7 +91,8 @@ export function firstHit(
       const v = (dx * qx + dy * qy + dz * qz) / det;
       if (v < 0 || u + v > 1) continue;
       const t = (vx * qx + vy * qy + vz * qz) / det;
-      if (t > 0 && t < best) [best, part] = [t, index];
+      if (t > 0 && t < best && !gone([from[0] + dx * t, from[1] + dy * t, from[2] + dz * t]))
+        [best, part] = [t, index];
     }
   });
   if (part < 0) return undefined;

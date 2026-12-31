@@ -1,0 +1,582 @@
+// Solids as they come off the printer: layers, sheen and soft shadows, on a table or a
+// print bed. While the view moves, one picture is drawn at once. At rest many are averaged,
+// each from a place a little beside and with other light: that smooths the edges and
+// softens the shadows.
+import type { Mesh } from "./meshes.ts";
+import { program } from "./program.ts";
+import { multiply, type Matrix } from "./space.ts";
+
+type V3 = readonly [number, number, number];
+
+/** How many pictures the finished one is made of, and after how many it may do on a slow device. */
+const PICTURES = 48;
+const ENOUGH = 8;
+/** How long a slow device may go on, in ms. */
+const PATIENCE = 2500;
+/** The shadows are pictures of this size. */
+const SHADOW = 1536;
+
+const CUT = "uniform vec4 cut;";
+const DEPTH_VERTEX = `in vec3 at; uniform mat4 light; out vec3 place;
+void main() { place = at; gl_Position = light * vec4(at, 1); }`;
+const DEPTH_FRAGMENT = `precision highp float; in vec3 place;
+#ifdef CUT
+${CUT}
+void main() { if (dot(place, cut.xyz) > cut.w) discard; }
+#else
+void main() {}
+#endif`;
+
+const VERTEX = `in vec3 at; in vec4 up;
+uniform mat4 view; out vec3 place; out vec3 normal;
+void main() { place = at; normal = up.xyz; gl_Position = view * vec4(at, 1); }`;
+
+const FRAGMENT = `precision highp float; precision highp sampler2DShadow;
+in vec3 place; in vec3 normal;
+uniform mat4 sunView, skyView;
+uniform vec3 colour, eye, sun, sky, centre, table;
+uniform sampler2DShadow sunMap, skyMap;
+uniform float skyShadow, off, reach, over;
+uniform vec4 layers; // the way they grew, and how high one is
+uniform float low; // where the first one lies, that way
+uniform bool ground; uniform vec2 bed; uniform float square; // half a bed; none is a table
+uniform float glow; uniform vec3 glowing; uniform bool boxed; uniform vec3 middle; uniform mat3 box;
+#ifdef CUT
+${CUT}
+#endif
+out vec4 pixel;
+
+float lit(sampler2DShadow map, mat4 to, vec3 p, vec3 n, float far) {
+  vec4 q = to * vec4(p + n * far, 1);
+  return texture(map, q.xyz * 0.5 + 0.5);
+}
+float grain(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z);
+}
+/** A line at every step, as wide as said, that fades where it gets finer than the screen. */
+float line(vec2 p, float every, float wide) {
+  vec2 w = max(fwidth(p), 1e-5); vec2 d = abs(fract(p / every - 0.5) - 0.5) * every;
+  vec2 on = (1.0 - smoothstep(vec2(wide * 0.5), vec2(wide * 0.5) + w, d)) * min(vec2(1), wide / w);
+  return max(on.x, on.y) * (1.0 - smoothstep(0.2, 0.5, max(w.x, w.y) / every));
+}
+/** What a studio looks like in a mirror: a wide lamp, a window, a bright floor. */
+vec3 studio(vec3 d, float rough) {
+  float soft = 0.08 + rough * 0.9;
+  vec3 all = mix(vec3(0.20, 0.19, 0.18), vec3(0.62, 0.65, 0.70), smoothstep(-0.5, 0.9, d.z * over));
+  float lamp = smoothstep(1.0 - soft, 1.0, dot(d, sun));
+  vec3 across = normalize(cross(sun, vec3(0, 0, 1)));
+  float window = (1.0 - smoothstep(0.35, 0.35 + soft, abs(d.z - 0.25))) * smoothstep(0.55 - soft, 0.75, dot(d, across));
+  return all + vec3(2.6, 2.5, 2.35) * lamp / (1.0 + rough * 3.0) + vec3(0.8, 0.9, 1.0) * window;
+}
+void main() {
+  vec3 p = place, n = normalize(normal), own;
+#ifdef CUT
+  gl_FragDepth = gl_FragCoord.z;
+  if (!ground) {
+    if (dot(p, cut.xyz) > cut.w) discard;
+    // The inside of a face is only seen first through the cut: there the cut itself is
+    // shown. A bit nearer, as another solid may begin just where this one ends.
+    if (!gl_FrontFacing) {
+      vec3 d = p - eye;
+      p = eye + d * (cut.w - dot(cut.xyz, eye)) / dot(cut.xyz, d);
+      n = cut.xyz;
+      gl_FragDepth -= 1e-5;
+    }
+  }
+#endif
+  vec3 v = normalize(eye - p);
+  float rough, bump = 1.0, alpha = 1.0;
+  if (ground) {
+    n = vec3(0, 0, 1);
+    if (bed.x > 0.0) {
+      vec2 q = abs(p.xy) - bed + 6.0;
+      float edge = length(max(q, 0.0)) - 6.0;
+      alpha = 1.0 - smoothstep(-0.5, 0.5, edge / max(fwidth(edge), 1e-4));
+      if (alpha <= 0.0) discard;
+      float fine = 1.0 - smoothstep(0.15, 0.8, fwidth(p.x) + fwidth(p.y));
+      own = vec3(0.060, 0.058, 0.055) * (1.0 + 0.55 * fine * (grain(floor(p.xy * 5.0)) - 0.5));
+      own = mix(own, vec3(0.20), 0.6 * line(p.xy, square, 0.3));
+      own = mix(own, vec3(0.34), 0.6 * line(p.xy, square * 5.0, 0.45));
+      rough = 0.62;
+    } else {
+      own = pow(table, vec3(2.2));
+      own *= mix(1.0, own.g < 0.3 ? 1.9 : 0.7, line(p.xy, square, 0.35));
+      alpha = 1.0 - smoothstep(0.55, 1.45, length(p.xy - centre.xy) / reach);
+      rough = 0.75;
+    }
+  } else {
+    vec3 q = abs((p - middle) * box);
+    bool on = !boxed || max(q.x, max(q.y, q.z)) <= 1.0;
+    own = pow(mix(colour, glowing, on ? glow : 0.0), vec3(2.2));
+    vec3 grew = layers.xyz;
+    float side = smoothstep(0.02, 0.35, 1.0 - abs(dot(n, grew)));
+    // Round strands on top of each other.
+    float f = (dot(p, grew) - low) / layers.w, w = fwidth(f), seen = 1.0 - smoothstep(0.45, 1.3, w);
+    float t = fract(f) * 2.0 - 1.0;
+    float strand = floor(f);
+    // Strands beside each other on what lies flat, crosswise from layer to layer.
+    vec3 a = normalize(abs(grew.x) < 0.7 ? cross(grew, vec3(1, 0, 0)) : cross(grew, vec3(0, 1, 0)));
+    vec3 across = normalize(a + cross(grew, a) * (mod(strand, 2.0) * 2.0 - 1.0));
+    float g = dot(p, across) / 0.42, wg = fwidth(g);
+    float seenFlat = (1.0 - smoothstep(0.22, 0.75, wg)) * (1.0 - side);
+    float tg = fract(g) * 2.0 - 1.0;
+    n = normalize(n + grew * 0.95 * t * t * t * side * seen + across * 0.35 * tg * tg * tg * seenFlat);
+    bump = 1.0 - 0.42 * pow(abs(t), 5.0) * side * seen - 0.2 * pow(abs(tg), 6.0) * seenFlat;
+    bump *= 1.0 - 0.09 * side * (1.0 - seen);
+    own *= 1.0 + side * (0.07 * (grain(vec2(strand, 3.0)) - 0.5) * seen
+      + 0.06 * (grain(vec2(floor(strand / 4.0), 9.0)) - 0.5) * (1.0 - smoothstep(0.45, 1.3, w / 4.0)));
+    rough = mix(0.46, 0.34, seen);
+  }
+  float s = max(dot(n, sun), 0.0) * lit(sunMap, sunView, p, n, off);
+  float open = skyShadow > 0.0 ? max(dot(n, sky), 0.0) * lit(skyMap, skyView, p, n, off * 1.4) * 2.0 : 1.0;
+  float dome = 0.5 + 0.5 * n.z * over;
+  vec3 up = mix(vec3(0.46) * dome, vec3(0.80) * open * 0.62 + 0.10 * dome, skyShadow);
+  vec3 bounce = vec3(0.13, 0.12, 0.11) * (0.6 - 0.4 * n.z * over);
+  float facing = max(dot(n, v), 0.0);
+  vec3 light = vec3(1.62, 1.56, 1.46) * s + up * vec3(0.95, 1.0, 1.08) + bounce + 0.10 * facing;
+  // The sheen of plastic; layers smear it upright.
+  float fresnel = 0.04 + 0.5 * pow(1.0 - facing, 5.0) * (1.0 - rough);
+  vec3 h = normalize(sun + v);
+  float a = rough * rough, d = max(dot(n, h), 0.0); d = d * d * (a * a - 1.0) + 1.0;
+  float shine = a * a / (3.1416 * d * d) * 0.25;
+  float shade = mix(1.0, clamp(open + 0.35, 0.0, 1.0), skyShadow * 0.6);
+  vec3 all = own * light * bump + fresnel * studio(reflect(-v, n), rough) * shade * bump + 0.36 * shine * s;
+  all *= 0.92;
+  all = all * (1.0 + all / 6.0) / (1.0 + all * 0.42);
+  pixel = vec4(pow(clamp(all, 0.0, 1.0), vec3(1.0 / 2.2)) * alpha, alpha);
+}`;
+const FULL_VERTEX = `out vec2 uv; uniform float part;
+void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); uv = p * part; gl_Position = vec4(p * 2.0 - 1.0, 0, 1); }`;
+const FULL_FRAGMENT = `precision highp float; in vec2 uv; uniform sampler2D from; out vec4 pixel;
+void main() { pixel = texture(from, uv); }`;
+
+/** A solid as it is drawn. */
+export interface Body {
+  faces: Mesh;
+  /** Red, green and blue from 0 to 1. */
+  colour: V3;
+  /** The way its layers grew. */
+  grew: V3;
+  /** How much of the other colour it has, and the box that is limited to. */
+  glow: number;
+  box: { middle: V3; sides: readonly number[] } | undefined;
+}
+
+export interface Scene {
+  bodies: readonly Body[];
+  /** How far they reach. */
+  low: V3;
+  high: V3;
+  layer: number;
+  square: number;
+  bed: readonly [number, number] | undefined;
+  table: V3;
+  glowing: V3;
+  lens: Matrix;
+  camera: Matrix;
+  eye: V3;
+  turn: number;
+  tilt: number;
+  /** What lies beyond this plane is cut away: which way it looks, and how far from 0, 0, 0 it is. */
+  cut: readonly [number, number, number, number] | undefined;
+  /** Draws lines into the picture, with the view they are seen in. */
+  lines: (view: Matrix) => void;
+}
+
+interface Picture {
+  frame: WebGLFramebuffer;
+  picture: WebGLTexture;
+}
+interface Targets {
+  width: number;
+  height: number;
+  many: WebGLFramebuffer;
+  buffers: WebGLRenderbuffer[];
+  /** The newest picture, the one drawn at once, and the average of the others. */
+  one: Picture;
+  first: Picture;
+  sum: Picture;
+}
+interface Made {
+  program: WebGLProgram;
+  at: (name: string) => WebGLUniformLocation | null;
+}
+
+const unit = ([x, y, z]: V3): V3 => {
+  const long = Math.hypot(x, y, z) || 1;
+  return [x / long, y / long, z / long];
+};
+const cross = (a: V3, b: V3): V3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/** Numbers that fill 0 to 1 evenly however many are taken. */
+export function even(i: number, base: number): number {
+  let [share, sum] = [1, 0];
+  for (let n = i; n > 0; n = Math.floor(n / base)) {
+    share /= base;
+    sum += share * (n % base);
+  }
+  return sum;
+}
+
+/** What a light sees that shines from `from` on a ball. */
+function shining(from: V3, middle: V3, r: number): number[] {
+  const z = unit(from);
+  const x = unit(cross(Math.abs(z[2]) > 0.999 ? [0, 1, 0] : [0, 0, 1], z));
+  const y = cross(z, x);
+  const eye: V3 = [middle[0] + z[0] * r, middle[1] + z[1] * r, middle[2] + z[2] * r];
+  // prettier-ignore
+  const camera = [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1];
+  // prettier-ignore
+  return multiply([1 / r, 0, 0, 0, 0, 1 / r, 0, 0, 0, 0, -1 / r, 0, 0, 0, -1, 1], camera);
+}
+
+export class Studio {
+  private readonly gl: WebGL2RenderingContext;
+  private readonly made = new Map<string, Made>();
+  private readonly maps: Picture[];
+  private readonly floor: { array: WebGLVertexArrayObject; buffer: WebGLBuffer };
+  private readonly averages: boolean;
+  private targets: Targets | undefined;
+  /** How many pictures there are of what is shown, and since when, in ms. */
+  private done = 0;
+  private since = 0;
+  /** Whether the old picture stays until the new one is good. */
+  private quiet = false;
+  /** How long one picture takes in ms, and how fine it may be for that while it moves. */
+  private cost = 16;
+  private share = 1;
+  /** How much of its width the picture drawn at once fills. */
+  private filled = 1;
+
+  constructor(gl: WebGL2RenderingContext) {
+    this.gl = gl;
+    this.averages = gl.getExtension("EXT_color_buffer_float") !== null;
+    this.maps = [0, 1].map(() => {
+      const picture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, picture);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW, SHADOW);
+      for (const [k, v] of [
+        [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+        [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+        [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+        [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE],
+        [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL],
+      ] as const)
+        gl.texParameteri(gl.TEXTURE_2D, k, v);
+      const frame = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, picture, 0);
+      return { frame, picture };
+    });
+    const array = gl.createVertexArray();
+    const buffer = gl.createBuffer();
+    gl.bindVertexArray(array);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    this.floor = { array, buffer };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  /** Begins anew. `quiet` is for a small change of what is shown, such as another colour. */
+  begin(quiet: boolean): void {
+    this.quiet = quiet && this.averages && this.done > ENOUGH && this.cost < 40;
+    this.done = 0;
+  }
+
+  /** How long to wait for the next picture, in ms; undefined when this one is as good as it gets. */
+  get wait(): number | undefined {
+    if (!this.averages || this.done >= PICTURES) return undefined;
+    if (this.done > ENOUGH && performance.now() - this.since > PATIENCE) return undefined;
+    // On a slow device not while it is still being turned.
+    return this.done === 1 && this.cost > 30 ? 160 : 0;
+  }
+
+  /** The time from one picture to the next says how much the device can do. */
+  took(ms: number): void {
+    this.cost += (Math.min(ms, 200) - this.cost) * 0.25;
+    if (this.done !== 1) return;
+    if (this.cost > 32) this.share = Math.max(0.5, this.share * 0.92);
+    else if (this.cost < 20) this.share = Math.min(1, this.share * 1.05);
+  }
+
+  /** The next picture, on a canvas as large as given. */
+  draw(scene: Scene, width: number, height: number): void {
+    const { gl } = this;
+    const n = this.done++;
+    if (n === 0) this.since = performance.now();
+    if (n === 0 && this.quiet) return;
+    const targets = this.targetsFor(width, height);
+    const share = n === 0 ? this.share : 1;
+    if (n === 0) this.filled = share;
+    const [w, h] = [Math.round(width * share), Math.round(height * share)];
+    this.paint(scene, n, targets.many, w, h);
+    const into = n === 0 ? targets.first : targets.one;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, targets.many);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, into.frame);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    if (n > 0) this.copy(targets.one, targets.sum.frame, 1 / n, 1, width, height);
+    const waits = this.quiet && n < ENOUGH;
+    if (!waits) {
+      // The first one makes way for the better ones bit by bit.
+      const good = this.quiet ? 1 : Math.min(1, n / (ENOUGH + 4));
+      if (good < 1) this.copy(targets.first, null, 1, this.filled, width, height);
+      if (good > 0) this.copy(targets.sum, null, good, 1, width, height);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindVertexArray(null);
+    gl.viewport(0, 0, width, height);
+  }
+
+  private with(kind: "main" | "depth" | "full", cut: boolean): Made {
+    const { gl } = this;
+    const name = `${kind}${cut}`;
+    let made = this.made.get(name);
+    if (!made) {
+      const [vertex, fragment, places] = {
+        main: [VERTEX, FRAGMENT, ["at", "up"]] as const,
+        depth: [DEPTH_VERTEX, DEPTH_FRAGMENT, ["at"]] as const,
+        full: [FULL_VERTEX, FULL_FRAGMENT, []] as const,
+      }[kind];
+      const head = `#version 300 es\n${cut ? "#define CUT\n" : ""}`;
+      const one = program(gl, head + vertex, head + fragment, places);
+      const known = new Map<string, WebGLUniformLocation | null>();
+      made = {
+        program: one,
+        at: (uniform) => {
+          let place = known.get(uniform);
+          if (place === undefined)
+            known.set(uniform, (place = gl.getUniformLocation(one, uniform)));
+          return place;
+        },
+      };
+      this.made.set(name, made);
+    }
+    gl.useProgram(made.program);
+    return made;
+  }
+
+  private targetsFor(width: number, height: number): Targets {
+    const { gl, targets } = this;
+    if (targets?.width === width && targets.height === height) return targets;
+    if (targets) {
+      gl.deleteFramebuffer(targets.many);
+      for (const buffer of targets.buffers) gl.deleteRenderbuffer(buffer);
+      for (const { frame, picture } of [targets.one, targets.first, targets.sum]) {
+        gl.deleteFramebuffer(frame);
+        gl.deleteTexture(picture);
+      }
+    }
+    const picture = (format: number): Picture => {
+      const texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, format, width, height);
+      // Halves of a float may not be blended when they are drawn larger.
+      const filter = format === gl.RGBA8 ? gl.LINEAR : gl.NEAREST;
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const frame = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      return { frame, picture: texture };
+    };
+    const many = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, many);
+    const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) as number);
+    const buffers = (
+      [
+        [gl.RGBA8, gl.COLOR_ATTACHMENT0],
+        [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT],
+      ] as const
+    ).map(([format, place]) => {
+      const buffer = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, width, height);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, place, gl.RENDERBUFFER, buffer);
+      return buffer;
+    });
+    this.targets = {
+      width,
+      height,
+      many,
+      buffers,
+      one: picture(gl.RGBA8),
+      first: picture(gl.RGBA8),
+      sum: picture(this.averages ? gl.RGBA16F : gl.RGBA8),
+    };
+    return this.targets;
+  }
+
+  private shadow(map: Picture | undefined, scene: Scene, light: readonly number[]): void {
+    const { gl } = this;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, map?.frame ?? null);
+    gl.viewport(0, 0, SHADOW, SHADOW);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(1.5, 3);
+    const { at } = this.with("depth", scene.cut !== undefined);
+    gl.uniformMatrix4fv(at("light"), false, light);
+    if (scene.cut) gl.uniform4fv(at("cut"), scene.cut);
+    for (const { faces } of scene.bodies) {
+      gl.bindVertexArray(faces.array);
+      gl.drawElements(gl.TRIANGLES, faces.count, gl.UNSIGNED_INT, 0);
+    }
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+  }
+
+  /** The solids and what they stand on, with the light of the picture `n`. */
+  private paint(
+    scene: Scene,
+    n: number,
+    frame: WebGLFramebuffer,
+    width: number,
+    height: number,
+  ): void {
+    const { gl } = this;
+    const { low, high, turn, tilt, bed, cut } = scene;
+    const middle: V3 = [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2];
+    const r =
+      1.05 * Math.max(1, Math.hypot(high[0] - low[0], high[1] - low[1], high[2] - low[2]) / 2);
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+
+    // The lamp turns with the eye, so the side that is seen is never the dark one; and it
+    // sinks with it, to light what is looked at from below.
+    const sinks = Math.min(1, Math.max(0, -tilt / 0.5));
+    const over = 1 - 2 * sinks;
+    const lamp = turn - Math.PI / 2 - 0.68 + 0.16 * (even(n, 2) - 0.5);
+    const rise = (0.86 + 0.16 * (even(n, 3) - 0.5)) * over;
+    const sun: V3 = [
+      Math.cos(lamp) * Math.cos(rise),
+      Math.sin(lamp) * Math.cos(rise),
+      Math.sin(rise),
+    ];
+    const [a, z] = [2 * Math.PI * even(n + 1, 5), even(n + 1, 7)];
+    const flat = Math.sqrt(1 - z * z);
+    const sky: V3 = [
+      Math.cos(a) * flat,
+      Math.sin(a) * flat,
+      Math.max(0.05, z) * (over < 0 ? -1 : 1),
+    ];
+    const [sunView, skyView] = [shining(sun, middle, r), shining(sky, middle, r)];
+    this.shadow(this.maps[0], scene, sunView);
+    if (n > 0) this.shadow(this.maps[1], scene, skyView);
+
+    // Moved by a part of a pixel.
+    const lens = [...scene.lens];
+    if (n > 0) {
+      lens[8] = (lens[8] ?? 0) + (2 * (even(n, 2) - 0.5)) / width;
+      lens[9] = (lens[9] ?? 0) + (2 * (even(n, 3) - 0.5)) / height;
+    }
+    const view = multiply(lens, scene.camera);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const { at } = this.with("main", cut !== undefined);
+    if (cut) gl.uniform4fv(at("cut"), cut);
+    gl.uniformMatrix4fv(at("view"), false, view);
+    gl.uniformMatrix4fv(at("sunView"), false, sunView);
+    gl.uniformMatrix4fv(at("skyView"), false, skyView);
+    for (const [name, value] of [
+      ["eye", scene.eye],
+      ["sun", sun],
+      ["sky", sky],
+      ["centre", middle],
+      ["table", scene.table],
+      ["glowing", scene.glowing],
+    ] as const)
+      gl.uniform3fv(at(name), value);
+    gl.uniform1f(at("skyShadow"), n === 0 ? 0 : 1);
+    // As far as two points of a shadow's picture: no face throws one on itself.
+    gl.uniform1f(at("off"), Math.max(0.2, (4 * r) / SHADOW));
+    gl.uniform1f(at("reach"), 1.35 * r);
+    gl.uniform1f(at("over"), over);
+    gl.uniform1f(at("square"), scene.square);
+    gl.uniform2f(at("bed"), (bed?.[0] ?? 0) / 2, (bed?.[1] ?? 0) / 2);
+    this.maps.forEach(({ picture }, i) => {
+      gl.activeTexture(gl.TEXTURE0 + i);
+      gl.bindTexture(gl.TEXTURE_2D, picture);
+      gl.uniform1i(at(i === 0 ? "sunMap" : "skyMap"), i);
+    });
+    gl.uniform1i(at("ground"), 0);
+    for (const { faces, colour, grew, glow, box } of scene.bodies) {
+      gl.uniform3fv(at("colour"), colour);
+      gl.uniform4f(at("layers"), ...grew, scene.layer);
+      gl.uniform1f(at("low"), grew[2] > 0.5 ? low[2] : 0);
+      gl.uniform1f(at("glow"), glow);
+      gl.uniform1i(at("boxed"), box ? 1 : 0);
+      if (box) {
+        gl.uniform3fv(at("middle"), box.middle);
+        gl.uniformMatrix3fv(at("box"), false, box.sides);
+      }
+      gl.bindVertexArray(faces.array);
+      gl.drawElements(gl.TRIANGLES, faces.count, gl.UNSIGNED_INT, 0);
+    }
+    // From below, the ground would hide the feet.
+    if (tilt >= 0) this.paintGround(scene, middle, r, at("ground"));
+    scene.lines(view);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  private paintGround(
+    { low, bed }: Scene,
+    middle: V3,
+    r: number,
+    ground: WebGLUniformLocation | null,
+  ): void {
+    const { gl, floor } = this;
+    const far = 2.1 * r;
+    const [x0, y0, x1, y1] = bed
+      ? [-bed[0] / 2 - 1, -bed[1] / 2 - 1, bed[0] / 2 + 1, bed[1] / 2 + 1]
+      : [middle[0] - far, middle[1] - far, middle[0] + far, middle[1] + far];
+    const z = low[2] - 0.05;
+    gl.bindVertexArray(floor.array);
+    gl.bindBuffer(gl.ARRAY_BUFFER, floor.buffer);
+    // prettier-ignore
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([x0, y0, z, x1, y0, z, x0, y1, z, x1, y1, z]), gl.DYNAMIC_DRAW);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform1i(ground, 1);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.BLEND);
+  }
+
+  /** Lays a picture over another, `strong` from 0 to 1; `part` says how much of its width it fills. */
+  private copy(
+    from: Picture,
+    to: WebGLFramebuffer | null,
+    strong: number,
+    part: number,
+    width: number,
+    height: number,
+  ): void {
+    const { gl } = this;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to);
+    gl.viewport(0, 0, width, height);
+    gl.disable(gl.DEPTH_TEST);
+    if (strong < 1) {
+      gl.enable(gl.BLEND);
+      gl.blendColor(0, 0, 0, strong);
+      gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+    }
+    const { at } = this.with("full", false);
+    gl.uniform1f(at("part"), part);
+    gl.uniform1i(at("from"), 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, from.picture);
+    gl.bindVertexArray(null);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+  }
+}
