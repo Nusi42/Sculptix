@@ -4,6 +4,8 @@
   container: model / inline-size;
   position: relative;
   min-height: 0;
+  /* Close by, a size may lie outside the view: it must not make the page larger. */
+  overflow: clip;
 }
 .model > #view {
   position: absolute;

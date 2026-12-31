@@ -597,7 +597,7 @@ function show(what: Shown): void {
   }
   if (what !== shown) turnBack();
   shown = what;
-  view.mode = what === "relief" ? "relief" : "pieces";
+  view.mode = what;
   document.body.classList.toggle("pieces", what !== "relief");
   showButtons();
   if (what === "relief") view.draw();
@@ -726,7 +726,7 @@ function resetAll(): boolean {
     ...usual,
     ...{ filaments, printer, bedWidth, bedDepth, oneFilament, layer, first, fineness, tower },
   };
-  view.fit();
+  view.fitAll();
   const same = (Object.keys(next) as (keyof Design)[]).every(
     (key) => JSON.stringify(next[key]) === JSON.stringify(now[key]),
   );
@@ -872,7 +872,7 @@ async function rearrange(...all: Rearrange[]): Promise<void> {
   const packed = await pack(picture);
   tools.select(undefined);
   change({ ...next, packed });
-  view.fit();
+  view.fitAll();
 }
 function moved(w: Work, how: Rearrange): Work | undefined {
   const { width, height } = w.picture;
@@ -1189,14 +1189,15 @@ const stepButtons = STEPS.map(([value, name], i) => {
 });
 
 function go(to: Step): void {
-  for (const [name, panel] of Object.entries(panels)) panel.hidden = name !== to;
   for (const b of stepButtons) {
     if (b.dataset.step === to) b.setAttribute("aria-current", "step");
     else b.removeAttribute("aria-current");
   }
-  settings.scrollTop = 0;
-  folding.at(to);
   step = to;
+  still(() => {
+    for (const [name, panel] of Object.entries(panels)) panel.hidden = name !== to;
+    folding.at(to);
+  });
   tools.offer(to === "object" || to === "print" ? "none" : to);
   look = to === "picture" ? "picture" : to === "colours" ? "print" : "clay";
   showPaint();
@@ -1303,8 +1304,14 @@ const panels: Record<Step, HTMLElement> = {
 };
 settings.setAttribute("aria-label", t("Settings"));
 settings.append(...Object.values(panels));
-/** Everything that shows the settings anew goes through this: the control in use stays put. */
-const still = page.steady(settings);
+const steady = page.steady(settings);
+/**
+ * Everything that shows the settings anew goes through this: the control in use stays put,
+ * and each step comes back scrolled as it was left.
+ */
+const still = (made: () => void): void => {
+  steady(made, step);
+};
 
 document.addEventListener("keydown", (e) => {
   // The view has used it already.
@@ -1367,7 +1374,10 @@ onChange((another) => {
   if (another) {
     if (tools.tool === "crop") tools.choose("move");
     // Undo leaves the selection as long as it fits.
-    if (w.picture !== lastPicture) tools.select(undefined);
+    if (w.picture !== lastPicture) {
+      tools.select(undefined);
+      view.fitAll();
+    }
   }
   lastPicture = w.picture;
   showFacts();

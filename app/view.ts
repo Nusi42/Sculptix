@@ -207,7 +207,8 @@ export class View {
   private scene: Scene | undefined;
   private asked = false;
 
-  mode: "relief" | "pieces" = "relief";
+  /** What is shown: each is looked at in its own way, which it keeps. */
+  mode: "relief" | "object" | "plates" = "relief";
   /** The picture itself, straight from the front and without any light. */
   flat = false;
   /** Runs after each time the view was drawn. */
@@ -230,7 +231,8 @@ export class View {
   private cameras = {
     relief: { turn: 0, tilt: 0, away: 1, x: 0, y: 0, fit: 0 },
     flat: { turn: 0, tilt: 0, away: 1, x: 0, y: 0, fit: 0 },
-    pieces: { ...START, away: 1, x: 0, y: 0, fit: 0 },
+    object: { ...START, away: 1, x: 0, y: 0, fit: 0 },
+    plates: { ...START, away: 1, x: 0, y: 0, fit: 0 },
   };
   private get cam() {
     return this.cameras[this.mode === "relief" && this.flat ? "flat" : this.mode];
@@ -405,7 +407,7 @@ export class View {
   get showsBall(): boolean {
     const s = this.scene;
     return (
-      this.mode === "pieces" &&
+      this.mode !== "relief" &&
       s?.together === true &&
       s.pieces.some((p) => p.name.endsWith("half"))
     );
@@ -440,7 +442,7 @@ export class View {
 
   /** What the object covers, in mm, unless its pieces lie on the plates. */
   get extent(): { x0: number; y0: number; x1: number; y1: number } | undefined {
-    if (this.mode === "pieces" ? !this.scene?.together : this.flat || !this.heights)
+    if (this.mode !== "relief" ? !this.scene?.together : this.flat || !this.heights)
       return undefined;
     const { middle, wide, high } = this.bounds();
     const [x, y] = [middle[0] - wide / 2, middle[1] - high / 2];
@@ -525,7 +527,7 @@ export class View {
     this.asked = true;
     requestAnimationFrame(() => {
       this.asked = false;
-      if (this.mode === "pieces" && this.scene && !this.isPlain) {
+      if (this.mode !== "relief" && this.scene && !this.isPlain) {
         this.pictures.begin(false);
       } else {
         this.pictures.stop();
@@ -806,6 +808,12 @@ export class View {
   /** All of it, from where one looks already. */
   fit(): void {
     Object.assign(this.cam, { away: 1, x: 0, y: 0 });
+    this.draw();
+  }
+
+  /** All of everything, also of what is not shown now. */
+  fitAll(): void {
+    for (const c of Object.values(this.cameras)) Object.assign(c, { away: 1, x: 0, y: 0 });
     this.draw();
   }
 

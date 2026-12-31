@@ -9,7 +9,7 @@ import { cleared, discard, upload, type Mesh } from "./meshes.ts";
 import { firstHit, regionAt, type Region, type Solid } from "./pick.ts";
 import { program, survivesLoss, webgl } from "./program.ts";
 import type { Ready } from "./ready.ts";
-import { lens, multiply, onCanvas, type Matrix } from "./space.ts";
+import { inSight, lens, multiply, onCanvas, type Matrix } from "./space.ts";
 import { Pictures } from "./pictures.ts";
 import { runsOf, RUNS, type Bands, type Bed, type Plane, type Scene } from "./studio.ts";
 
@@ -145,7 +145,11 @@ export class SolidsView {
   private program: WebGLProgram;
   private readonly pictures: Pictures;
   /** What is shown, to make it again when the graphics card was away. */
-  private shown: { solids: readonly Shown[]; ground: Ground } | undefined;
+  private shown: { solids: readonly Shown[]; ground: Ground; of: string } | undefined;
+  /** How everything else that was shown was looked at last. */
+  private readonly looked = new Map<string, Look & { zoom: number; pan: V3 }>();
+  /** Whether other solids may lie out of sight. */
+  private unseen = false;
   private drawn: Drawn[] = [];
   private floor: Mesh | undefined;
   private turn: number;
@@ -177,7 +181,7 @@ export class SolidsView {
       this.pictures.renew();
       this.drawn = [];
       this.floor = this.sizes = undefined;
-      if (this.shown) this.show(this.shown.solids, this.shown.ground);
+      if (this.shown) this.show(this.shown.solids, this.shown.ground, this.shown.of);
     });
     canvas.after(...this.labels);
     this.listen();
@@ -202,10 +206,24 @@ export class SolidsView {
     this.draw();
   }
 
-  /** Shows these instead, looked at as before. */
-  show(solids: readonly Shown[], ground: Ground): void {
+  /**
+   * Shows these instead. `of` names what they belong to, such as a part of the program with
+   * a button of its own: each is looked at as it was the last time, from the corner at first.
+   */
+  show(solids: readonly Shown[], ground: Ground, of: string): void {
     const { gl } = this;
-    this.shown = { solids, ground };
+    if (this.shown && this.shown.of !== of) {
+      const { turn, tilt, zoom, pan } = this;
+      this.looked.set(this.shown.of, { turn, tilt, zoom, pan });
+      ({
+        turn: this.turn,
+        tilt: this.tilt,
+        zoom: this.zoom,
+        pan: this.pan,
+      } = this.looked.get(of) ?? { ...CORNER, zoom: 1, pan: [0, 0, 0] });
+    }
+    this.shown = { solids, ground, of };
+    this.unseen = solids.length > 0;
     for (const d of this.drawn) {
       discard(gl, d.faces);
       discard(gl, d.lines);
@@ -317,6 +335,7 @@ export class SolidsView {
       // Pointing at something else asks again, for this same picture.
       this.follow();
       this.queued = false;
+      this.find();
       this.placeSizes();
       const { quiet } = this;
       this.quiet = true;
@@ -328,6 +347,17 @@ export class SolidsView {
       this.paintPlain();
       this.canvas.dataset.drawn = "true";
     });
+  }
+
+  /** Goes back to the middle where other solids than before are not in sight at all. */
+  private find(): void {
+    const { canvas } = this;
+    if (!this.unseen || canvas.clientWidth === 0 || canvas.clientHeight === 0) return;
+    this.unseen = false;
+    const seen = multiply(this.lens(canvas.clientWidth / canvas.clientHeight), this.camera());
+    if (inSight(seen, this.lowest, this.highest)) return;
+    this.zoom = 1;
+    this.pan = [0, 0, 0];
   }
 
   private get distance(): number {

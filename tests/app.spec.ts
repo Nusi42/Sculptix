@@ -712,6 +712,47 @@ test("the wheel zooms to the pointer, and 0 shows all again", async ({ page }) =
   expect(errors).toEqual([]);
 });
 
+test("each part keeps its own view and its place in the settings", async ({ page }) => {
+  const errors = await open(page);
+  // So low that the settings have to be scrolled.
+  await page.setViewportSize({ width: 1280, height: 520 });
+  const fit = page.locator("#fit");
+  const settings = page.locator("#settings");
+  const scrolled = () => settings.evaluate((e) => Math.round(e.scrollTop));
+  await go(page, "object");
+  await page.locator("#view").focus();
+  await page.keyboard.press("+");
+  await page.keyboard.press("+");
+  await expect(fit).not.toHaveText("100 %");
+  const near = (await fit.textContent()) ?? "";
+  await settings.evaluate((e) => (e.scrollTop = 120));
+  expect(await scrolled()).toBe(120);
+
+  await go(page, "print");
+  await expect(fit).toHaveText("100 %");
+  expect(await scrolled()).toBe(0);
+  await page.locator("#view").focus();
+  await page.keyboard.press("-");
+  await expect(fit).not.toHaveText("100 %");
+  const far = (await fit.textContent()) ?? "";
+
+  await go(page, "object");
+  await expect(fit).toHaveText(near);
+  expect(await scrolled()).toBe(120);
+  await go(page, "print");
+  await expect(fit).toHaveText(far);
+
+  // Another picture is seen as a whole, wherever one looks.
+  await page.locator("[data-step=picture]").click();
+  await page.getByRole("button", { name: "Try the snail" }).click();
+  await idle(page);
+  await go(page, "object");
+  await expect(fit).toHaveText("100 %");
+  await go(page, "print");
+  await expect(fit).toHaveText("100 %");
+  expect(errors).toEqual([]);
+});
+
 test("the mouse turns and moves the view, with a brush in hand, too", async ({ page }) => {
   const errors = await open(page);
   await go(page, "relief");

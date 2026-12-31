@@ -16,7 +16,7 @@ const SAMPLES = { each: 4, most: 256 };
 export interface Laid {
   /** In mm³. */
   all: Float32Array;
-  /** Which share of it is the outermost line, all that is seen of a wall. */
+  /** Which share of it is one line around the outside, all that is seen of a wall. */
   outer: Float32Array;
 }
 
@@ -32,6 +32,11 @@ export interface Runs {
    */
   data: Uint8Array;
 }
+
+/** Directions a layer is measured in: the way around it is π times how wide it is on average. */
+const WAYS = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 8).map(
+  (turn) => [Math.cos(turn), Math.sin(turn)] as const,
+);
 
 export const isChanging = (f: Pick<Spool, "cycle"> | undefined): boolean =>
   (f?.cycle.length ?? 0) > 1;
@@ -51,6 +56,8 @@ export function byLayer(
   for (let i = 2; i < p.length; i += 3) top = Math.max(top, p[i] ?? 0);
   const area = new Float32Array(Math.max(1, Math.ceil(top / layer - 1e-3)));
   const outline = new Float32Array(area.length);
+  // How far each layer reaches in each direction, forwards and backwards.
+  const reach = new Float32Array(area.length * WAYS.length * 2).fill(-Infinity);
   for (let i = 0; i < t.length; i += 3) {
     const at = [0, 1, 2].map((k) => 3 * (t[i + k] ?? 0));
     const z = at.map((a) => p[a + 2] ?? 0);
@@ -71,6 +78,12 @@ export function byLayer(
         found++;
       }
       if (found !== 2) continue;
+      WAYS.forEach(([x, y], k) => {
+        const at = 2 * (n * WAYS.length + k);
+        const far = upX * x + upY * y;
+        reach[at] = Math.max(reach[at] ?? 0, far);
+        reach[at + 1] = Math.max(reach[at + 1] ?? 0, -far);
+      });
       area[n] = (area[n] ?? 0) + (upX * downY - upY * downX) / 2;
       outline[n] = (outline[n] ?? 0) + Math.hypot(upX - downX, upY - downY);
     }
@@ -89,9 +102,15 @@ export function byLayer(
         return walls + skin + (all - walls - skin) * INFILL;
       });
   const sum = out.reduce((a, v) => a + v, 0);
+  /** Once around the outside, without the holes: a hollow part has two surfaces or more. */
+  const around = (n: number) => {
+    const from = 2 * n * WAYS.length;
+    const wide = reach.subarray(from, from + 2 * WAYS.length).reduce((sum, v) => sum + v, 0);
+    return Math.max(0, Math.min(outline[n] ?? 0, (Math.PI * wide) / WAYS.length));
+  };
   return {
     all: out.map((v) => (sum > 0 ? (v / sum) * laid : 0)),
-    outer: out.map((v, n) => (vase || v <= 0 ? 1 : Math.min(1, ((outline[n] ?? 0) * LINE) / v))),
+    outer: out.map((v, n) => (vase || v <= 0 ? 1 : Math.min(1, (around(n) * LINE) / v))),
   };
 }
 

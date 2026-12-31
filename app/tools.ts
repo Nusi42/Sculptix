@@ -540,7 +540,7 @@ export class Tools {
         if (view.mode === "relief" && view.flat) return moves || this.turning ? "move" : "nothing";
         if (this.turning) return "turn";
         if (moves) return "move";
-        return this.tool === "move" || view.mode === "pieces" ? "turn" : "nothing";
+        return this.tool === "move" || view.mode !== "relief" ? "turn" : "nothing";
       },
       turn: (dx, dy) => {
         view.orbit(dx, dy);
@@ -562,7 +562,7 @@ export class Tools {
       },
       twice: () => {
         if (this.draft?.kind === "lasso") this.close();
-        else if (view.mode === "pieces") view.aim("home");
+        else if (view.mode !== "relief") view.aim("home");
         else if (this.tool === "move") view.aim("front");
       },
     });

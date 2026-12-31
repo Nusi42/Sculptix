@@ -38,3 +38,22 @@ export function onCanvas(
   const w = row(3);
   return [((row(0) / w + 1) / 2) * clientWidth, ((1 - row(1) / w) / 2) * clientHeight];
 }
+
+/** Whether something of a box can be seen: not all of it lies beyond one edge of the picture. */
+export function inSight(
+  view: Matrix,
+  low: readonly [x: number, y: number, z: number],
+  high: readonly [x: number, y: number, z: number],
+): boolean {
+  const corners = Array.from({ length: 8 }, (_, n) => {
+    const place = [...low.map((v, a) => ((n >> a) & 1 ? (high[a] ?? 0) : v)), 1];
+    const row = (r: number) => place.reduce((sum, v, i) => sum + v * (view[r + i * 4] ?? 0), 0);
+    return { x: row(0), y: row(1), w: row(3) };
+  });
+  return ![
+    ({ x, w }: { x: number; y: number; w: number }) => x > w,
+    ({ x, w }: { x: number; y: number; w: number }) => x < -w,
+    ({ y, w }: { x: number; y: number; w: number }) => y > w,
+    ({ y, w }: { x: number; y: number; w: number }) => y < -w,
+  ].some((beyond) => corners.every(beyond));
+}

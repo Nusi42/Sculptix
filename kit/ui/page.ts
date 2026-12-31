@@ -178,8 +178,13 @@ export function keepOffline(): void {
  * drop it from under the pointer. The panel keeps as much room at its end as that takes,
  * until it is scrolled away. No cure for rows that come and go above a control: what
  * decides belongs above what it decides.
+ *
+ * `of` names whose settings the panel shows after the change. When these are others than
+ * before, it is scrolled to where they were last, at first to their beginning.
  */
-export function steady(panel: HTMLElement): (change: () => void) => void {
+export function steady(panel: HTMLElement): (change: () => void, of: string) => void {
+  const scrolled = new Map<string, number>();
+  let shown: string | undefined;
   let used: Element | undefined;
   let spare = 0;
   const keep = (px: number) => {
@@ -196,7 +201,16 @@ export function steady(panel: HTMLElement): (change: () => void) => void {
     if (panel.scrollTop <= 0) keep(0);
     else if (below() > 1) keep(spare - below());
   });
-  return (change) => {
+  return (change, of) => {
+    if (shown !== undefined && shown !== of) {
+      scrolled.set(shown, panel.scrollTop);
+      shown = of;
+      change();
+      keep(0);
+      panel.scrollTop = scrolled.get(of) ?? 0;
+      return;
+    }
+    shown = of;
     const top = () => (used?.isConnected && used.checkVisibility() ? used : undefined);
     const one = top();
     const before = one?.getBoundingClientRect().top;
