@@ -467,7 +467,7 @@ const STYLE_ICONS: Record<Design["style"], IconName> = {
 export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
   const mine = filamentList({
     id: "filament",
-    label: t("My filaments"),
+    label: t("Filaments in the printer"),
     icons: { icon },
     t,
     all: () => d().filaments,
@@ -609,7 +609,11 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       const layers = d().layers.map((l) => ({ ...l, filament: -1 }));
       const byHand = !d().autoBands && d().style === "bands";
       set({ filaments, bodyFilament: 0, frameFilament: -1, layers, bands: [], autoBands: true });
-      if (byHand) a.say(t("Your own filament changes were replaced. Undo brings them back."));
+      a.say(
+        byHand
+          ? t("Your own filament changes were replaced. Undo brings them back.")
+          : t("Undo brings it back."),
+      );
     },
   );
   const bands = h("div", { class: "bands" });
@@ -677,7 +681,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
     about,
     group(
       "my-filaments",
-      t("My filaments"),
+      t("Filaments in the printer"),
       true,
       presets,
       filaments,
@@ -1071,7 +1075,7 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
     ),
     group(
       "plates",
-      t("Plates"),
+      t("Print bed"),
       true,
       rows.shownWhen(
         h("p", { class: "help" }, t("Bent objects are not split and have no pieces of their own.")),
@@ -1146,7 +1150,7 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
       ),
       setting("copies", t("Copies"), 1, { far: 12 }),
       rows.onOff(
-        t("Every part on a plate of its own"),
+        t("Every part on a print bed of its own"),
         () => d().apart,
         (apart) => {
           set({ apart });

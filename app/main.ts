@@ -39,8 +39,8 @@ import { gramsSaid, instructions, pieceName, takenSaid } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { Desk, Superseded } from "../kit/work/desk.ts";
 import { takenBy } from "../engine/amounts.ts";
-import { priceField, priceOf } from "../kit/ui/filament.ts";
-import { keep, keptJson } from "../kit/work/store.ts";
+import { onBeds, priceField, priceOf } from "../kit/ui/filament.ts";
+import { keep, kept, keptJson } from "../kit/work/store.ts";
 import EngineWorker from "./worker.ts?worker&inline";
 import { foldable } from "./fold.ts";
 import { setDirection } from "../kit/ui/lang.ts";
@@ -377,7 +377,7 @@ let running: { of: Work; made: Promise<void> } | undefined;
 
 async function newPrint(w: Work): Promise<void> {
   started = performance.now();
-  const done = busy(t("Making the parts…"));
+  const done = busy(t("Building the parts…"));
   stage.classList.toggle("old", print !== undefined);
   // Large prints take a while, and it helps to see that something goes on.
   const own = started;
@@ -436,7 +436,7 @@ const VIEWS: [ViewName, IconName, string][] = [
   ["picture", "picture", t("Picture")],
   ["print", "printed", t("Printed")],
   ["object", "plate", t("Object")],
-  ["plates", "plates", t("Plates")],
+  ["plates", "plates", t("Print bed")],
 ];
 const setLook = (to: Look): void => {
   look = to;
@@ -566,11 +566,10 @@ const aims = lookButtons(
     },
   },
 );
-aims.element.classList.add("panel");
 const looks = h(
   "div",
   { id: "looks" },
-  h("div", { class: "panel", role: "group", "aria-label": t("Show") }, ...viewButtons),
+  h("div", { class: "looks", role: "group", "aria-label": t("Show") }, ...viewButtons),
   aims.element,
 );
 stage.append(
@@ -596,6 +595,12 @@ const formats = h(
     ] satisfies [Kind, string][]
   ).map(([value, name]) => h("option", { value }, name)),
 );
+/** The format stays the one that was used last. */
+const FORMAT = "Sculptix.format";
+if ([...formats.options].some((o) => o.value === kept(FORMAT))) formats.value = kept(FORMAT) ?? "";
+formats.addEventListener("change", () => {
+  keep(FORMAT, formats.value);
+});
 const exportButton = button(
   icon("save"),
   () => {
@@ -647,6 +652,8 @@ function showButtons(): void {
   stage.classList.toggle("flat", view.flat && shown === "relief");
 }
 
+const partsOn = (parts: number, beds: number): string =>
+  [t("Parts: {0}", parts), onBeds(beds, t)].filter(Boolean).join(", ");
 let briefParts = "";
 function showBrief(): void {
   const { picture, design: s } = work();
@@ -657,7 +664,7 @@ function showBrief(): void {
   const parts = print && printed === work() && !cardShown ? print : undefined;
   const count = parts?.built.pieces.reduce((n, p) => n + p.count, 0) ?? 0;
   // What was so far stays until the new is known, or all beside it would jump.
-  if (parts) briefParts = t("Parts: {0}. Plates: {1}.", count * s.copies, parts.layout.plates);
+  if (parts) briefParts = partsOn(count * s.copies, parts.layout.plates);
   brief.replaceChildren(
     h("span", {}, size),
     ...(briefParts ? [h("i", {}, " · ")] : []),
@@ -1024,7 +1031,7 @@ const actions: Actions = {
   },
   testCard: () => {
     act(async () => {
-      const done = busy(t("Making the parts…"));
+      const done = busy(t("Building the parts…"));
       try {
         const card = await slow.ask({ do: "card", design: named(design()) });
         show("plates");
@@ -1177,7 +1184,7 @@ function showFacts(): void {
     h(
       "div",
       { class: "parts" },
-      h("span", {}, t("Parts: {0}. Plates: {1}.", pieces * many, layout.plates)),
+      h("span", {}, partsOn(pieces * many, layout.plates)),
       ...(built.notes.length > 0 ? [toNotes] : []),
     ),
     h("div", { class: "taken" }, takenSaid(taken, price)),
@@ -1415,6 +1422,7 @@ addEventListener("keyup", (e) => {
   before = undefined;
 });
 
+document.body.dataset.drop = t("Drop a design or a picture");
 page.acceptFiles((file) => {
   act(() => openAny(file));
 });

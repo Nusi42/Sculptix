@@ -175,9 +175,9 @@ export function instructions(
         )
       : []),
     ...part(
-      t("Plates"),
+      t("Print bed"),
       table(
-        [t("Plate"), t("Parts")],
+        [t("No."), t("Parts")],
         Array.from({ length: layout.plates }, (_, n) => [
           String(n + 1),
           layout.items

@@ -5,11 +5,11 @@
 @import "../kit/ui/inset.css";
 /* app/main.ts always sets one of the two; pale reliefs need a darker ground in the light. */
 :root[data-theme="dark"] {
+  --ground: var(--back);
   --glow: #2d323b;
 }
 :root[data-theme="light"] {
-  --back: #847e73;
-  --soft: #5d636c;
+  --ground: #847e73;
   --glow: #a39c90;
 }
 body {
@@ -29,8 +29,8 @@ button.main,
   color: var(--on-accent);
 }
 button[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--accent) 22%, var(--field));
   border-color: var(--accent);
+  color: var(--accent);
 }
 button.square {
   display: grid;
@@ -331,7 +331,11 @@ input[type="color"] {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 40%, var(--glow), var(--back) 75%);
+  background: radial-gradient(circle at 50% 40%, var(--glow), var(--ground) 75%);
+}
+/* The object and the print bed look as in the sister programs. */
+.pieces #stage {
+  background: var(--back);
 }
 .pieces #tool-column {
   display: none;
@@ -388,13 +392,13 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   top: 10px;
   inset-inline-end: 10px;
   display: flex;
-  gap: 8px;
+  gap: 16px;
 }
 /* Beside or below the other buttons, wherever these are. */
 #looks > .looks {
   position: static;
-  flex-direction: row;
-  gap: 0;
+  display: flex;
+  height: auto;
 }
 #corner {
   position: absolute;
@@ -472,9 +476,6 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   position: static;
   margin-inline-start: auto;
 }
-#options-bar > #looks .panel {
-  border: 0;
-}
 .pieces #hint {
   visibility: hidden;
 }
@@ -511,14 +512,8 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   fill: none;
   stroke: #ffffff;
 }
-#rulers text {
-  fill: #ffffff;
-  font-size: 13px;
-  text-anchor: middle;
-  dominant-baseline: middle;
-  paint-order: stroke;
-  stroke: var(--back);
-  stroke-width: 5px;
+.pieces #rulers path {
+  stroke: var(--soft);
 }
 #sketch path {
   fill: none;
@@ -647,18 +642,6 @@ body:not([data-busy]) #busy {
   to {
     rotate: 1turn;
   }
-}
-/* The kit covers the whole page; here the view says enough. */
-body.over::after {
-  content: none;
-}
-body.over #stage::after {
-  content: "";
-  position: absolute;
-  inset: 10px;
-  border: 3px dashed var(--accent);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 .columns {
   display: flex;

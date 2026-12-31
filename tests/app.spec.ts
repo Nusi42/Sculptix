@@ -200,6 +200,27 @@ for (const [way, least] of ways)
     expect(errors).toEqual([]);
   });
 
+test("the format is kept, and a file held over the page is told where to go", async ({ page }) => {
+  const errors = await open(page);
+  const format = page.locator("#status select");
+  await format.selectOption("obj");
+  await page.reload();
+  await expect(format).toHaveValue("obj");
+  await page.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(["x"], "x.png"));
+    document.body.dispatchEvent(
+      new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer }),
+    );
+  });
+  await expect(page.locator("body")).toHaveClass(/\bover\b/);
+  await expect(page.locator("body")).toHaveAttribute("data-drop", "Drop a design or a picture");
+  // Over the whole page, as in the kit's style.
+  const shown = () => getComputedStyle(document.body, "::after").content;
+  expect(await page.evaluate(shown)).toBe('"Drop a design or a picture"');
+  expect(errors).toEqual([]);
+});
+
 test("a filament without a name goes by its number, and what is open stays so", async ({
   page,
 }) => {
@@ -251,7 +272,7 @@ test("large prints are split, one file for each plate", async ({ page }) => {
   await width.fill("220");
   await width.press("Enter");
   await go(page, "print");
-  await expect(page.locator("#facts")).toContainText("Plates: 2");
+  await expect(page.locator("#facts")).toContainText("on 2 print beds");
   const file = await saved(page, () => exportAs(page, "3mf"));
   expect(file.name).toBe("Snail.zip");
   expect([...(await unzip(file.bytes)).keys()]).toContain("Snail plate 2.3mf");
@@ -279,9 +300,9 @@ test("a small print is split when asked, and its tiles click together", async ({
   await go(page, "print");
   await page.getByLabel("Split into tiles").selectOption("own");
   await page.getByRole("radio", { name: "Tabs that click in" }).check();
-  await expect(page.locator("#facts")).toContainText("Parts: 4. Plates: 1.");
-  await page.getByText("Every part on a plate of its own").click();
-  await expect(page.locator("#facts")).toContainText("Parts: 4. Plates: 4.");
+  await expect(page.locator("#facts .parts")).toHaveText("Parts: 4");
+  await page.getByText("Every part on a print bed of its own").click();
+  await expect(page.locator("#facts")).toContainText("Parts: 4, on 4 print beds");
   const file = await saved(page, () => exportAs(page, "3mf"));
   expect((await unzip(file.bytes)).size).toBe(4);
   expect(errors).toEqual([]);
@@ -296,7 +317,9 @@ test("a lithophane 2 m wide is split into plates by itself", async ({ page }) =>
   await width.fill("2000");
   await width.press("Enter");
   await go(page, "print");
-  await expect(page.locator("#facts")).toContainText("Parts: 63. Plates: 63.", { timeout: 60_000 });
+  await expect(page.locator("#facts")).toContainText("Parts: 63, on 63 print beds", {
+    timeout: 60_000,
+  });
   await expect(page.locator("#notes")).toBeHidden();
   await expect(page.getByLabel("Split into tiles")).toBeVisible();
   expect(errors).toEqual([]);
@@ -789,13 +812,13 @@ test("rulers tell how large the print is", async ({ page }) => {
   // The picture itself has no size yet.
   await expect(rulers).toBeHidden();
   await go(page, "relief");
-  await expect(rulers.locator("text")).toHaveText(["150 mm", "112.5 mm"]);
+  await expect(rulers.locator(".size")).toHaveText(["150 mm", "112.5 mm"]);
   await go(page, "object");
   const width = page.getByRole("textbox", { name: "Width" });
   await width.fill("600");
   await width.press("Enter");
   await go(page, "relief");
-  await expect(rulers.locator("text")).toHaveText(["600 mm", "450 mm"]);
+  await expect(rulers.locator(".size")).toHaveText(["600 mm", "450 mm"]);
   await go(page, "print");
   await expect(rulers).toBeHidden();
   expect(errors).toEqual([]);
@@ -1018,23 +1041,25 @@ test("Shift and a digit look from another side, and the height is told exactly",
   await idle(page);
   await expect(page.getByRole("textbox", { name: "Height", exact: true })).toHaveValue("112.5");
   const seen = () => page.locator("#view").screenshot();
+  // Drawn again, a pixel may be off by a few of 255.
+  const same = (a: Buffer, b: Buffer) => alike(a, b, 4);
   // A new print fades in.
   let corner = await seen();
   await expect
     .poll(async () => {
       const last = corner;
       corner = await seen();
-      return corner.equals(last);
+      return same(corner, last);
     })
     .toBe(true);
   for (const key of ["Digit2", "Digit3", "Digit4"]) {
     await page.keyboard.press(`Shift+${key}`);
-    await expect.poll(async () => (await seen()).equals(corner), key).toBe(false);
+    await expect.poll(async () => same(await seen(), corner), key).toBe(false);
   }
   // The step stays, and the first key goes back to the corner.
   await expect(page.locator("[data-step=object]")).toHaveAttribute("aria-current", "step");
   await page.keyboard.press("Shift+Digit1");
-  await expect.poll(async () => (await seen()).equals(corner)).toBe(true);
+  await expect.poll(async () => same(await seen(), corner)).toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -1072,7 +1097,7 @@ for (const [held, width, height] of [
     await expect(page.locator("#name")).toHaveValue("Garden");
     await expect(page.locator("#brief")).toContainText("150 × 112.5 mm");
     await expect(page.locator("#brief")).toContainText("Parts: 1");
-    await expect(page.locator("#looks .looks button:visible")).toHaveCount(5);
+    await expect(page.locator("#looks .looks:last-child button:visible")).toHaveCount(5);
     const cut = await page.evaluate(() => {
       const inside = (e: Element, all: DOMRect) => {
         const b = e.getBoundingClientRect();
