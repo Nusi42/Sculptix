@@ -1,6 +1,13 @@
 # Sculptix Release History
 DISCLAIMER: These release notes are AI generated and might contain incorrect statements.
 
+## v1.3.1 — 2026-12-31
+
+- **Improved: A new filament starts in a colour you can tell apart.** **Add a filament** no longer always gives grey. It picks a common colour unlike those you already have, where there is one.
+- **Improved: The file name field explains itself.** Point at it and it says that this is the name of the files **Save** and **Export** write.
+
+🎬 "Toto, I've a feeling we're not in Kansas anymore." — The Wizard of Oz (1939)
+
 ## v1.3.0 — 2026-12-31
 
 - **New: See your print as it comes off the printer.** The Object and Print bed views show layers, sheen and soft shadows. **Plain view** switches back to plain colours and lines. Look from the corner, front, top or below, also with Shift+1 to Shift+4.
