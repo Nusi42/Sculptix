@@ -12,7 +12,7 @@ import { BED_LIMITS } from "../kit/work/bed.ts";
 import { choiceRow, group, iconRow, keyed, rows, sets, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
-import { printerList } from "../kit/ui/tools.ts";
+import { filamentBeds, printerList } from "../kit/ui/tools.ts";
 import {
   bed,
   change,
@@ -1052,6 +1052,12 @@ export function printerRows(): HTMLElement {
       { min: BED_LIMITS[0], max: BED_LIMITS[1], far: 500, step: 1, unit: "mm" },
     );
   const list = printerList(t, choosePrinter);
+  const beds = filamentBeds(t, {
+    get: () => bed().oneFilament,
+    put: (oneFilament) => {
+      changeBed({ oneFilament });
+    },
+  });
   return h(
     "div",
     { class: "rows", id: "printing" },
@@ -1063,6 +1069,7 @@ export function printerRows(): HTMLElement {
     ),
     size("bedWidth", t("Print bed width")),
     size("bedDepth", t("Print bed depth")),
+    rows.follows(beds.element, beds.sync),
   );
 }
 

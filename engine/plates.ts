@@ -1,5 +1,5 @@
 // What the pieces of a design have to do with the print beds; the kit lays them out.
-import { fitsBed, layOut, type Layout } from "../kit/print/plates.ts";
+import { fitsBed, layOut, sortOf, type Layout } from "../kit/print/plates.ts";
 import type { Bed } from "../kit/print/printers.ts";
 import type { Piece } from "./build.ts";
 import type { Design } from "./design.ts";
@@ -35,12 +35,16 @@ export function inOnePiece(s: Design, high: number): boolean {
 
 /** The pieces on their plates, as often as the design says. */
 export const platesOf = (
-  pieces: readonly Pick<Piece, "size" | "count">[],
+  pieces: readonly Pick<Piece, "size" | "count" | "parts">[],
   s: Design,
   { copies, apart }: Pick<Design, "copies" | "apart"> = s,
 ): Layout =>
   layOut(
-    pieces.map(({ size: [w, d], count }) => ({ low: [0, 0], high: [w, d], count: count * copies })),
+    pieces.map(({ size: [w, d], count, parts }) => ({
+      ...{ low: [0, 0], high: [w, d], count: count * copies },
+      // A mixing nozzle makes all its colours of the same filaments.
+      ...(s.oneFilament && s.style !== "nozzle" && { sort: sortOf(parts.map((p) => p.slot)) }),
+    })),
     bedFor(s),
     { apart },
   );

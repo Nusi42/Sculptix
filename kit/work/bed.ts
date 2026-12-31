@@ -8,8 +8,15 @@ export const USUAL_BED: Bed = { bedWidth: 250, bedDepth: 250 };
 /** The sides a bed can have, in mm. */
 export const BED_LIMITS = [60, 1000] as const;
 
-/** A bed, and the name of its printer in the list; empty when it is not that of one. */
-export type OwnBed = Bed & { printer: string };
+export type OwnBed = Bed & {
+  /** The name of its printer in the list; empty when it is not that of one. */
+  printer: string;
+  /** The printer does not change the filament by itself: every filament gets a bed of its own. */
+  oneFilament: boolean;
+};
+
+/** What a design from elsewhere was laid out for; one that does not say so has no `oneFilament`. */
+export type BedOfDesign = Bed & Partial<Pick<OwnBed, "oneFilament">>;
 
 export class UserBed {
   private own: OwnBed | undefined;
@@ -28,17 +35,17 @@ export class UserBed {
     return this.own;
   }
   /** The bed that counts now: the chosen one, or that of a design from elsewhere, or the usual one. */
-  now(ofDesign?: Bed): OwnBed {
+  now(ofDesign?: BedOfDesign): OwnBed {
     if (this.own) return { ...this.own, printer: printerOf(this.own) };
-    const { bedWidth, bedDepth } = ofDesign ?? USUAL_BED;
-    return { bedWidth, bedDepth, printer: "" };
+    const { bedWidth, bedDepth, oneFilament = false }: BedOfDesign = ofDesign ?? USUAL_BED;
+    return { bedWidth, bedDepth, printer: "", oneFilament };
   }
   /** Takes the printer of that name with its bed; "" keeps the bed and is no printer of the list. */
-  choose(printer: string, ofDesign?: Bed): void {
+  choose(printer: string, ofDesign?: BedOfDesign): void {
     this.set({ ...this.now(ofDesign), ...bedOf(printer), printer });
   }
   /** The printer comes back with its size. */
-  change(part: Partial<Bed>, ofDesign?: Bed): void {
+  change(part: Partial<Omit<OwnBed, "printer">>, ofDesign?: BedOfDesign): void {
     this.set({ ...(this.own ?? this.now(ofDesign)), ...part });
   }
 
@@ -52,10 +59,13 @@ export class UserBed {
 /** It may be of another version, or something else. */
 function read(from: unknown): OwnBed | undefined {
   const raw = (typeof from === "object" && from !== null ? from : {}) as Record<string, unknown>;
-  const { bedWidth, bedDepth, printer } = raw;
+  const { bedWidth, bedDepth, printer, oneFilament } = raw;
   const within = (v: unknown): v is number =>
     typeof v === "number" && v >= BED_LIMITS[0] && v <= BED_LIMITS[1];
   return within(bedWidth) && within(bedDepth)
-    ? { bedWidth, bedDepth, printer: typeof printer === "string" ? printer : "" }
+    ? {
+        ...{ bedWidth, bedDepth, printer: typeof printer === "string" ? printer : "" },
+        oneFilament: oneFilament === true,
+      }
     : undefined;
 }

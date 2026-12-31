@@ -1,6 +1,5 @@
 // The work: the picture, its depth, the layers, what was done by hand, and the design.
 import { DEFAULTS, LIMITS, type Design, type Layer } from "../engine/design.ts";
-import type { Bed } from "../kit/print/printers.ts";
 import { projectFile, type Project } from "../engine/project.ts";
 import type { Grid, Pixels } from "../engine/raster.ts";
 import { browserStore } from "../kit/work/database.ts";
@@ -35,7 +34,7 @@ export const bed = (): OwnBed => mine.now(design());
 export const choosePrinter = (name: string): void => {
   mine.choose(name, design());
 };
-export const changeBed = (part: Partial<Bed>): void => {
+export const changeBed = (part: Partial<Omit<OwnBed, "printer">>): void => {
   mine.change(part, design());
 };
 /** The work as it is made on the user's printer. */
@@ -46,7 +45,8 @@ function onBed(w: Work): Work {
     !chosen ||
     (s.printer === chosen.printer &&
       s.bedWidth === chosen.bedWidth &&
-      s.bedDepth === chosen.bedDepth)
+      s.bedDepth === chosen.bedDepth &&
+      s.oneFilament === chosen.oneFilament)
   )
     return w;
   return { ...w, design: { ...s, ...chosen } };

@@ -152,6 +152,12 @@ export function misfits(root, { gone, messages, languages }) {
   }
   out.push(...looseDocuments(root));
 
+  // A sample that only lies in this folder is missing in every other.
+  for (const f of git("ls-files", "-z", "-oi", "--exclude-standard", "--", "tests/saved").split(
+    "\0",
+  ))
+    if (f !== "") out.push(`${f} is ignored by git: samples of saved files belong into it`);
+
   // The guards let this address through because it is public: the README says which it is.
   const { website } = tracked.includes("kit.config.json")
     ? JSON.parse(read("kit.config.json"))

@@ -140,6 +140,8 @@ export interface Design {
   printer: string;
   bedWidth: number;
   bedDepth: number;
+  /** The printer does not change the filament by itself: pieces of others get other beds. */
+  oneFilament: boolean;
   /** What does not fit the bed, into as many tiles as set, or never. */
   split: Choice<"split">;
   /** How many tiles, when set. */
@@ -207,6 +209,7 @@ export const DEFAULTS: Design = {
   printer: "",
   bedWidth: 250,
   bedDepth: 250,
+  oneFilament: false,
   split: "fit",
   across: 2,
   down: 2,

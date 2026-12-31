@@ -61,8 +61,8 @@ every other push and names the command to use. Never push with
 ## What the repository holds
 
 Code and text only. `kit/tools/check-clean.mjs` refuses binary files other than
-the README's pictures (`npm run readme:media` records them), and files over
-512 KiB. Models and pictures by others do not belong here: tests make what they
+the README's pictures (`npm run readme:media` records them) and samples of saved
+files in `tests/saved/`, whose ZIPs it opens, and files over 512 KiB. Models and pictures by others do not belong here: tests make what they
 need.
 
 The repository is public: commit only what anyone who clones it needs to

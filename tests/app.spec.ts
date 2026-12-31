@@ -367,6 +367,33 @@ test("a small print is split when asked, and its tiles click together", async ({
   expect(errors).toEqual([]);
 });
 
+test("a printer for one filament gets a bed for each, whatever is opened", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "relief");
+  await page.locator("#settings").getByRole("button", { name: "2", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Print as a piece of its own" }).check();
+  const spools = page.getByRole("radiogroup", { name: "Filament", exact: true });
+  await spools.getByRole("radio", { name: "Terracotta" }).check();
+  await go(page, "print");
+  await expect(page.locator("#facts span").first()).toHaveText(/ · Parts: 2$/);
+  await page.getByRole("button", { name: "Menu" }).click();
+  const beds = page.getByRole("switch", { name: "A print bed for each filament" });
+  await expect(beds).not.toBeChecked();
+  await beds.check();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#facts")).toContainText("Parts: 2, on 2 print beds");
+  const guide = await saved(page, () => exportAs(page, "instructions"));
+  expect(new TextDecoder().decode(guide.bytes)).toMatch(/<th>Filament<\/th>.*Terracotta/s);
+  // It belongs to the printer: a reset and the next visit keep it.
+  await page.locator("#reset").click();
+  await expect.poll(async () => (await project(page)).design.oneFilament).toBe(true);
+  await page.reload();
+  await expect(page.locator("#name")).toHaveValue("Snail", { timeout: 20_000 });
+  await page.getByRole("button", { name: "Menu" }).click();
+  await expect(beds).toBeChecked();
+  expect(errors).toEqual([]);
+});
+
 test("a lithophane 2 m wide is split into plates by itself", async ({ page }) => {
   const errors = await open(page);
   await go(page, "colours");

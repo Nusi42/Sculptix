@@ -720,11 +720,12 @@ usualIs(() => {
 /** Everything as at the start but the picture, the printer and the filaments. */
 function resetAll(): boolean {
   const { design: now, labels: was, edit } = work();
-  const { filaments, layer, first, fineness, tower, printer, bedWidth, bedDepth } = now;
+  const { filaments, layer, first, fineness, tower } = now;
+  const { printer, bedWidth, bedDepth, oneFilament } = now;
   const { labels, design: usual } = atStart();
   const next = {
     ...usual,
-    ...{ filaments, printer, bedWidth, bedDepth, layer, first, fineness, tower },
+    ...{ filaments, printer, bedWidth, bedDepth, oneFilament, layer, first, fineness, tower },
   };
   view.fit();
   const same = (Object.keys(next) as (keyof Design)[]).every(

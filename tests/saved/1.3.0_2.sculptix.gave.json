@@ -142,6 +142,7 @@
       "printer": "Prusa XL",
       "bedWidth": 3000,
       "bedDepth": 3000,
+      "oneFilament": true,
       "split": "own",
       "across": 20,
       "down": 20,

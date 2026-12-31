@@ -142,6 +142,7 @@
       "printer": "",
       "bedWidth": 60,
       "bedDepth": 60,
+      "oneFilament": false,
       "split": "own",
       "across": 1,
       "down": 1,

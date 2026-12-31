@@ -1,4 +1,6 @@
 // The tools in the header of a page and the menu beside them, the same in every program.
+import { explained } from "./controls.ts";
+import type { Say } from "./filament.ts";
 import type { iconSet } from "./icons.ts";
 import { button, h } from "./dom.ts";
 import { keysBox, type Key } from "./keys.ts";
@@ -190,6 +192,35 @@ export function printerList(t: Dress["t"], change: (to: string) => void): HTMLSe
     change(list.value);
   });
   return list;
+}
+
+/**
+ * The row below the printer that asks for a bed for each filament, `oneFilament` of `UserBed`;
+ * `layOut` keeps them apart by `sort`.
+ */
+export function filamentBeds(
+  t: Say,
+  { get, put }: { get: () => boolean; put: (to: boolean) => void },
+): { element: HTMLElement; sync: () => void } {
+  const id = "one-filament";
+  const label = t("A print bed for each filament");
+  const input = h("input", { type: "checkbox", role: "switch", id });
+  input.addEventListener("change", () => {
+    put(input.checked);
+  });
+  const { mark, more } = explained(
+    t(
+      "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.",
+    ),
+    `${id}-help`,
+    t("Help: {0}", label),
+  );
+  const sync = () => {
+    input.checked = get();
+  };
+  sync();
+  const name = h("div", { class: "name" }, h("label", { for: id }, label), mark);
+  return { element: h("div", { class: "row" }, name, input, more), sync };
 }
 
 /** Goes through the colours: like the system, light, dark. The page follows at once. */

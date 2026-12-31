@@ -88,5 +88,7 @@
   "On the print bed nothing is cut open.": "پرنٹ بیڈ پر کچھ کاٹ کر نہیں دکھایا جاتا۔",
   "Takes the front half away, to look inside": "اندر دیکھنے کے لیے سامنے کا آدھا حصہ ہٹاتا ہے",
   "This file needs a newer version of this program.": "اس فائل کے لیے اس پروگرام کا نیا ورژن چاہیے۔",
-  "Not known to this version, so left out or changed: {0}": "اس ورژن کو معلوم نہیں، اس لیے چھوڑ دیا یا بدل دیا گیا: {0}"
+  "Not known to this version, so left out or changed: {0}": "اس ورژن کو معلوم نہیں، اس لیے چھوڑ دیا یا بدل دیا گیا: {0}",
+  "A print bed for each filament": "ہر فلامنٹ کے لیے الگ پرنٹ بیڈ",
+  "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "ان پرنٹرز کے لیے جو خود فلامنٹ نہیں بدلتے۔ کئی فلامنٹ سے بنے ایک حصے کو پھر بھی تبدیلی درکار ہے۔"
 }

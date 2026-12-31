@@ -71,6 +71,13 @@ export function instructions(
       : [t("Keep the layer height the same all the way: the colours depend on it.")]),
   ];
   const own = (i: number) => built.slots[i];
+  // Whoever changes the spool from bed to bed has to know which one each needs.
+  const sorted = s.oneFilament && s.style !== "nozzle" && built.slots.length > 1;
+  const filamentsOn = (plate: number) => {
+    const things = layout.items.filter((p) => p.plate === plate).map((p) => p.thing);
+    const slots = new Set(things.flatMap((i) => built.pieces[i].parts.map((x) => x.slot)));
+    return h("span", {}, ...[...slots].flatMap((i) => [swatch(own(i).colour), `${own(i).name} `]));
+  };
   const changes = bands
     .slice(1)
     .map((b, i) => [
@@ -175,13 +182,14 @@ export function instructions(
     ...part(
       t("Print bed"),
       table(
-        [t("No."), t("Parts")],
+        [t("No."), t("Parts"), ...(sorted ? [t("Filament")] : [])],
         Array.from({ length: layout.plates }, (_, n) => [
           String(n + 1),
           layout.items
             .filter((p) => p.plate === n)
             .map((p) => pieceName(built.pieces[p.thing].name))
             .join(", "),
+          ...(sorted ? [filamentsOn(n)] : []),
         ]),
       ),
     ),

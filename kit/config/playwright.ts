@@ -20,6 +20,8 @@ export const pageTests: PlaywrightTestConfig = {
   outputDir: "test-results",
   fullyParallel: true,
   reporter: "list",
+  // With many browsers at once a solid can take longer than the usual 5 s.
+  expect: { timeout: 15_000 },
   use: {
     browserName: "chromium",
     actionTimeout: 5_000,

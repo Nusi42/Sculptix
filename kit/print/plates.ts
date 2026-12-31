@@ -11,7 +11,19 @@ export interface Footprint {
   low: XY;
   high: XY;
   count?: number;
+  /**
+   * Things of different sorts never lie on one plate, for printers that do not change the
+   * filament by themselves; `sortOf` makes one of the filaments. Without it all may lie together.
+   */
+  sort?: string;
 }
+
+/** The `sort` of a thing that is made of these filaments, given by their numbers. */
+export const sortOf = (filaments: Iterable<number>): string =>
+  [...new Set(filaments)]
+    .sort((a, b) => a - b)
+    .map((n) => String(n).padStart(3, "0"))
+    .join("+");
 
 /** A thing on one of the plates, which begin at 0, 0 each. */
 export interface Placed extends Item {
@@ -121,6 +133,23 @@ function lie(
   return { plates: plates.length, lying };
 }
 
+/** The same for one sort after the other, each on plates of its own. */
+function lieSorted(
+  all: readonly { thing: number; sort: string; w: number; h: number }[],
+  bed: Bed,
+  apart: boolean,
+): { plates: number; lying: Lying[] } {
+  let plates = 0;
+  const lying: Lying[] = [];
+  const sorts = [...Map.groupBy(all, (t) => t.sort)].sort(([a], [b]) => (a < b ? -1 : 1));
+  for (const [, own] of sorts) {
+    const on = lie(own, bed, apart);
+    for (const l of on.lying) lying.push({ ...l, plate: l.plate + plates });
+    plates += on.plates;
+  }
+  return { plates, lying };
+}
+
 /** Whether it fits as it is, with the margin: what is alone on a plate is then not turned. */
 const hasRoom = (w: number, h: number, { bedWidth, bedDepth }: Bed) =>
   w + 2 * EDGE <= bedWidth + 0.01 && h + 2 * EDGE <= bedDepth + 0.01;
@@ -151,7 +180,7 @@ function close(
 /**
  * Lays the things on as few plates as it can, the largest first, and all of a plate around
  * its middle. Without a bed they lie on one that is about square and just large enough.
- * `apart` gives every thing a plate of its own.
+ * `apart` gives every thing a plate of its own. The plates of a `sort` follow each other.
  */
 export function layOut(
   things: readonly Footprint[],
@@ -159,12 +188,15 @@ export function layOut(
   { apart = false }: { apart?: boolean } = {},
 ): Layout {
   const all = things
-    .flatMap(({ low, high, count = 1 }, thing) =>
-      Array.from({ length: count }, () => ({ thing, w: high[0] - low[0], h: high[1] - low[1] })),
+    .flatMap(({ low, high, count = 1, sort = "" }, thing) =>
+      Array.from({ length: count }, () => ({
+        ...{ thing, sort },
+        ...{ w: high[0] - low[0], h: high[1] - low[1] },
+      })),
     )
     .sort((a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || b.w * b.h - a.w * a.h);
   const { bed, lying, plates } = known
-    ? { bed: known, ...lie(all, known, apart) }
+    ? { bed: known, ...lieSorted(all, known, apart) }
     : { ...close(all, 0, undefined), plates: 1 };
   const items: Placed[] = [];
   for (let plate = 0; plate < plates; plate++) {

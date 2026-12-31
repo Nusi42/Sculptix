@@ -88,5 +88,7 @@
   "On the print bed nothing is cut open.": "プリントベッドでは断面を表示しません。",
   "Takes the front half away, to look inside": "手前半分を取り除いて中を見せます",
   "This file needs a newer version of this program.": "このファイルを開くには、このプログラムの新しいバージョンが必要です。",
-  "Not known to this version, so left out or changed: {0}": "このバージョンにはないため、省略または変更した項目：{0}"
+  "Not known to this version, so left out or changed: {0}": "このバージョンにはないため、省略または変更した項目：{0}",
+  "A print bed for each filament": "フィラメントごとにベッドを分ける",
+  "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "フィラメントを自動で交換しないプリンター向けです。複数のフィラメントでできた1つの部品には、それでも交換が必要です。"
 }

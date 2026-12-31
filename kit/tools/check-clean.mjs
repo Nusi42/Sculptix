@@ -12,8 +12,11 @@
 //
 // Rules:
 // 1. Only UTF-8 text files of the kinds listed below, plus the README's
-//    pictures. In any other encoding a private word would not be found.
-// 2. No file over 512 KiB, apart from the lock file; no picture over 4 MiB.
+//    pictures and the samples of saved files (tests/saved/), which may be a
+//    ZIP: each entry is read. In any other encoding a private word would not
+//    be found.
+// 2. No file over 512 KiB, apart from the lock file; no picture over 4 MiB, no
+//    sample that is a ZIP over 64 KiB.
 // 3. No match of the private patterns (lib/private-patterns.mjs), in a
 //    file's name or text. The patterns live outside the repository; the master
 //    and its work folders must have them, a plain clone passes without.
@@ -38,6 +41,7 @@ import {
   pushedRange,
   remoteArg,
 } from "./lib/push-plan.mjs";
+import { MAX_SAMPLE, SAMPLE, wholeZip } from "./lib/saved-sample.mjs";
 import { findSecrets } from "./lib/secrets.mjs";
 
 const TEXT =
@@ -83,6 +87,30 @@ const textOf = (bytes) => {
 const isPicture = (bytes) =>
   ["89504e47", "47494638"].includes(bytes.subarray(0, 4).toString("hex"));
 
+/** Searches bytes of any kind for words in every encoding they are likely to have. */
+const checkBytes = (bytes, where) => {
+  const text = textOf(bytes);
+  if (text !== undefined) return check(text, where);
+  // UTF-16 begins at an even or at an odd place. Read from a copy: Node 26 breaks its
+  // memory when it reads UTF-16 from an odd address.
+  const wide = (from) => Buffer.from(bytes.subarray(from)).toString("utf16le");
+  const found = [bytes.toString("latin1"), bytes.toString("utf8"), wide(0), wide(1)];
+  for (const as of found) check(as, where);
+};
+/** Checks a sample of a saved file that is no text, and all it holds. */
+const checkSample = (bytes, where) => {
+  const entries = wholeZip(bytes);
+  if (!entries) return problems.push(`${where}: neither text nor a ZIP that can be read in full`);
+  if (bytes.length > MAX_SAMPLE)
+    problems.push(`${where}: ${bytes.length} bytes, more than ${MAX_SAMPLE}`);
+  checkBytes(bytes, where);
+  for (const { name, data } of entries) {
+    check(name, `${where} (name of an entry)`);
+    if (data.subarray(0, 2).toString("latin1") === "PK") checkSample(data, `${where}!${name}`);
+    else checkBytes(data, `${where}!${name}`);
+  }
+};
+
 /** Checks the content of a file, and that it is what its name says. */
 const checkContent = (name, bytes, where) => {
   if (PICTURES.test(name)) {
@@ -90,11 +118,12 @@ const checkContent = (name, bytes, where) => {
     return;
   }
   const text = textOf(bytes);
-  if (text === undefined) problems.push(`${where}: not UTF-8 text, so it cannot be checked`);
+  if (text === undefined && SAMPLE.test(name) && !TEXT.test(name)) checkSample(bytes, where);
+  else if (text === undefined) problems.push(`${where}: not UTF-8 text, so it cannot be checked`);
   else check(text, where);
 };
 const isKnown = (name) =>
-  PICTURES.test(name) || TEXT.test(name) || NAMED.has(name.split("/").pop());
+  PICTURES.test(name) || SAMPLE.test(name) || TEXT.test(name) || NAMED.has(name.split("/").pop());
 
 /** What an annotated tag says, and who made it; also of a tag that points to a tag. */
 function checkTag(sha) {

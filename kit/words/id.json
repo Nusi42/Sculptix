@@ -88,5 +88,7 @@
   "On the print bed nothing is cut open.": "Di alas cetak tidak ada yang dipotong.",
   "Takes the front half away, to look inside": "Menghilangkan separuh bagian depan untuk melihat ke dalam",
   "This file needs a newer version of this program.": "File ini memerlukan versi program yang lebih baru.",
-  "Not known to this version, so left out or changed: {0}": "Tidak dikenal versi ini, jadi dilewati atau diubah: {0}"
+  "Not known to this version, so left out or changed: {0}": "Tidak dikenal versi ini, jadi dilewati atau diubah: {0}",
+  "A print bed for each filament": "Satu alas cetak per filamen",
+  "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "Untuk printer yang tidak mengganti filamen sendiri. Bagian dari beberapa filamen tetap memerlukan penggantian."
 }

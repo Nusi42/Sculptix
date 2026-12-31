@@ -88,5 +88,7 @@
   "On the print bed nothing is cut open.": "在列印床上不顯示剖面。",
   "Takes the front half away, to look inside": "移除前半部分，以便查看內部",
   "This file needs a newer version of this program.": "此檔案需要本程式的更新版本。",
-  "Not known to this version, so left out or changed: {0}": "此版本無法辨識以下設定，已略去或變更：{0}"
+  "Not known to this version, so left out or changed: {0}": "此版本無法辨識以下設定，已略去或變更：{0}",
+  "A print bed for each filament": "每種線材單獨一個列印板",
+  "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "適用於不能自動更換線材的印表機。由多種線材組成的單一零件仍然需要更換。"
 }

@@ -5,6 +5,8 @@ dist/
 *.step
 *.obj
 *.sculptix
+# Files as each version wrote them, kept as a test.
+!/tests/saved/*.sculptix
 # The checkout's role (kit/tools/lib/checkout-role.mjs): never committed.
 .env.local
 

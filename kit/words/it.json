@@ -88,5 +88,7 @@
   "On the print bed nothing is cut open.": "Sul piano di stampa non si taglia nulla.",
   "Takes the front half away, to look inside": "Toglie la metà anteriore per guardare all'interno",
   "This file needs a newer version of this program.": "Questo file richiede una versione più recente di questo programma.",
-  "Not known to this version, so left out or changed: {0}": "Sconosciuto a questa versione, quindi omesso o cambiato: {0}"
+  "Not known to this version, so left out or changed: {0}": "Sconosciuto a questa versione, quindi omesso o cambiato: {0}",
+  "A print bed for each filament": "Un piano per ogni filamento",
+  "For printers that do not change the filament by themselves. A piece of several filaments still needs the change.": "Per stampanti che non cambiano il filamento da sole. Un pezzo di più filamenti richiede comunque il cambio."
 }

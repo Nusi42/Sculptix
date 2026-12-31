@@ -150,10 +150,28 @@ test("a layer can be a piece of its own that fits its pocket", async () => {
   assert.ok(own && own.size[0] < 41 && own.size[0] > 38, String(own?.size[0]));
 });
 
+test("pieces of another filament get beds of their own when the printer cannot change it", async () => {
+  const { built, s } = await made({
+    filaments,
+    layers: [plainLayer("Background"), { ...plainLayer("Ball"), piece: true, filament: 2 }],
+    copies: 2,
+  });
+  const beds = (part: Partial<Design>) => {
+    const { plates, items } = platesOf(built.pieces, { ...s, ...part });
+    return { plates, on: items.map((i) => [i.plate, built.pieces[i.thing].parts[0].slot]) };
+  };
+  assert.equal(beds({}).plates, 1);
+  const { plates, on } = beds({ oneFilament: true });
+  assert.equal(plates, 2);
+  // Both copies of a filament are on the same one.
+  assert.deepEqual(new Set(on.map(String)), new Set(["0,0", "1,1"]));
+  assert.equal(beds({ oneFilament: true, style: "nozzle" }).plates, 1);
+});
+
 test("copies lie on the plates, in front of the prime tower", () => {
   const pieces = [
-    { size: [100, 80, 5] as [number, number, number], count: 1 },
-    { size: [150, 30, 5] as [number, number, number], count: 2 },
+    { size: [100, 80, 5] as [number, number, number], count: 1, parts: [] },
+    { size: [150, 30, 5] as [number, number, number], count: 2, parts: [] },
   ];
   const s = design({ style: "areas", filaments, bedWidth: 200, bedDepth: 200, copies: 3 });
   const { items, bed, tooLarge } = platesOf(pieces, s);
