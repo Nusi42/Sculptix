@@ -1,6 +1,13 @@
 # Sculptix Release History
 DISCLAIMER: These release notes are AI generated and might contain incorrect statements.
 
+## v1.4.0 — 2026-12-31
+
+- **New: Click the relief to choose a layer.** In Relief, with **Turn the view** in hand and more than one layer, a click on a part shows the settings of the layer that lies there.
+- **Improved: You can crop with a finger.** The corners and sides of the crop frame have new, easier handles, large enough for touch. **Esc** while you pull one puts the frame back as it was.
+
+🎬 "I'll be right here." — E.T. the Extra-Terrestrial (1982)
+
 ## v1.3.2 — 2026-12-31
 
 - **New: A “Slightly glossy” finish for filaments,** for plain PLA or PETG that shines a little. The Object and Print bed views show it.
