@@ -1,6 +1,6 @@
 // What the filament costs, and what a print takes of it, said the same way in every program.
 import { h } from "./dom.ts";
-import type { Estimate } from "../print/estimate.ts";
+import { CHANGE, type Estimate } from "../print/estimate.ts";
 
 /** The page's `t`, which puts the values in their places. */
 export type Say = (text: string, ...values: (string | number)[]) => string;
@@ -49,4 +49,22 @@ export function takenText({ weight, time }: Estimate, price: number, t: Say): st
   ].join(", ");
   if (/\{\d\}/.test(text)) throw new Error("this t does not put values in their places");
   return text;
+}
+
+/**
+ * "Filament changes with one nozzle: about 600, for 240 g and 19 h more", out of what
+ * `filamentChanges` counts; "" without any, and only how many while they take little.
+ */
+export function changesText(times: number, t: Say): string {
+  if (times < 1) return "";
+  const about = Number(times.toPrecision(2));
+  const hours = Math.round((about * CHANGE.minutes) / 60);
+  return hours < 1
+    ? t("Filament changes with one nozzle: about {0}", about)
+    : t(
+        "Filament changes with one nozzle: about {0}, for {1} g and {2} h more",
+        about,
+        Number((about * CHANGE.grams).toPrecision(2)),
+        hours,
+      );
 }

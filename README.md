@@ -122,7 +122,7 @@ possible, or every part on its own; every plate is a file.
 - **Shapes**: rectangle, rounded, circle, oval, hexagon, heart, arch, or around the thing itself
 - **Balls**: the earth from the map, or any picture of a whole planet or moon, in two halves that printed pins hold in place
 - **Frames**, keyholes, magnets, a loop, a stand, or bent up to almost a whole cylinder
-- **Weight, time and cost** of a print, roughly, before you slice it
+- **Weight, time and cost** of a print, roughly, before you slice it, and how often one nozzle changes the filament
 - **Print beds** with keys, tabs that click in or pins between tiles, copies, and room for the prime tower
 - **Rulers** along the object, and the cuts of a large print drawn on it right away
 - **A look as printed**, with layers, sheen and soft shadows, on the table or on its plates; a button

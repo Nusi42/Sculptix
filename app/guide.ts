@@ -6,9 +6,9 @@ import { layersIn, topOf } from "../engine/paint.ts";
 import { h } from "../kit/ui/dom.ts";
 import { language, t } from "./lang.ts";
 import type { Print } from "./worker.ts";
-import { takenBy, type Taken } from "../engine/amounts.ts";
+import { takenBy } from "../engine/amounts.ts";
 import type { Estimate } from "../kit/print/estimate.ts";
-import { takenText } from "../kit/ui/filament.ts";
+import { changesText, takenText } from "../kit/ui/filament.ts";
 
 const STYLE = `body{font:15px/1.5 system-ui,sans-serif;max-width:820px;margin:32px auto;padding:0 20px;color:#22252a}
 h1{margin:0 0 4px}h2{margin:28px 0 8px;font-size:18px}img{max-width:100%;max-height:300px;border-radius:8px}
@@ -18,9 +18,6 @@ pre{background:#f4f2ee;padding:10px;border-radius:6px;overflow:auto}li{margin:4p
 
 const mm = (v: number) => String(Math.round(v * 100) / 100);
 
-/** What the whole print takes, with the price of 1 kg of filament where one is known. */
-export const takenSaid = ({ all, slots }: Taken, price: number): string =>
-  [takenText(all, price, t), ...(slots.length > 1 ? [t("plus filament changes")] : [])].join(", ");
 /** Rounded up, so that nothing is said to take none. */
 export const gramsSaid = ({ weight }: Estimate): string => `≈ ${Math.ceil(weight)} g`;
 
@@ -108,7 +105,8 @@ export function instructions(
           `≈ ${Math.ceil(taken.slots[i].metres)} m`,
         ]),
       ),
-      h("p", {}, takenSaid(taken, price)),
+      h("p", {}, takenText(taken.all, price, t)),
+      h("p", {}, changesText(print.changes, t)),
     ),
     ...(changes.length > 0
       ? part(

@@ -1,26 +1,27 @@
 // The steps that undo takes back. It holds whatever the app hands in, such as its
 // whole work, and never changes it; where that is kept is the app's business.
 
+/** In ms: a pull at a slider is one step, coming back to it later another. */
+const TOGETHER = 1000;
+
 export class History<T> {
   private back: T[] = [];
   private forth: T[] = [];
   private last = { tag: "", at: 0 };
   private readonly steps: number;
-  private readonly together: number;
 
   /**
-   * `steps` is how many are kept. Changes with the same tag are one step when no
-   * more than `together` milliseconds lie between them, `Infinity` for however long.
+   * `steps` is how many are kept. Changes with the same tag are one step when they follow
+   * each other within a second.
    */
-  constructor(o: { steps: number; together: number }) {
+  constructor(o: { steps: number }) {
     this.steps = o.steps;
-    this.together = o.together;
   }
 
   /** Before a change: `before` is how it was. An empty tag always makes a step. */
   push(before: T, tag: string): void {
     const at = performance.now();
-    if (tag === "" || tag !== this.last.tag || at - this.last.at > this.together) {
+    if (tag === "" || tag !== this.last.tag || at - this.last.at > TOGETHER) {
       this.back.push(before);
       if (this.back.length > this.steps) this.back.shift();
     }

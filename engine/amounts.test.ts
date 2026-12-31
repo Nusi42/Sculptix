@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { takenBy } from "./amounts.ts";
+import { changesIn, takenBy } from "./amounts.ts";
 import type { Design } from "./design.ts";
 import { SETS } from "./filaments.ts";
+import { platesOf } from "./plates.ts";
 import { made } from "./testing.ts";
 
 const taken = async (part: Partial<Design>, copies = 1) => {
@@ -32,4 +33,21 @@ test("copies count, and the filaments add up to the whole", async () => {
   assert.ok(Math.abs(sum - one.all.weight) < 0.01);
   assert.ok(Math.abs(three.all.weight - 3 * one.all.weight) < 0.01);
   assert.ok(Math.abs(three.all.time - 3 * one.all.time) < 0.01);
+});
+
+test("one nozzle changes the filament once a plate, however many copies share it", async () => {
+  const times = async (part: Partial<Design>) => {
+    const { built, s } = await made(part);
+    return changesIn(built, platesOf(built.pieces, s), s);
+  };
+  const areas: Partial<Design> = {
+    style: "areas",
+    filaments: [...SETS["Red, yellow, blue, white"]],
+  };
+  const one = await times(areas);
+  assert.ok(one > 0);
+  assert.equal(await times({ ...areas, copies: 2 }), one);
+  assert.equal(await times({ ...areas, copies: 2, apart: true }), 2 * one);
+  assert.equal(await times({}), 0);
+  assert.equal(await times({ ...areas, style: "bands", change: "hand" }), 0);
 });

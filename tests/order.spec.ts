@@ -26,7 +26,7 @@ const WAYS: Way[] = [
     name: "a changing filament",
     step: "colours",
     shows: "preview",
-    first: [["Start with a set", "Rainbow spool"]],
+    first: ["More about Stone", "Rainbow"],
   },
   { name: "coloured areas", step: "colours", shows: "preview", first: ["Coloured areas"] },
   { name: "filament painting", step: "colours", shows: "preview", first: ["Filament painting"] },
@@ -67,7 +67,13 @@ function helpers(): void {
     // The facts say something new, but stay as high.
     e.id === "facts"
       ? "the facts"
-      : (e.querySelector(".name > label, .name > span") ?? e).textContent.trim().slice(0, 40);
+      : // What a closed group says beside its title is no part of its name.
+        (
+          (e.matches("summary") ? e.firstChild : e.querySelector(".name > label, .name > span")) ??
+          e
+        )
+          .textContent!.trim()
+          .slice(0, 40);
   const valueOf = (e: Element) =>
     [...e.querySelectorAll<HTMLInputElement>("input, select")]
       .filter(seen)

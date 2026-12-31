@@ -64,5 +64,14 @@
   "Finish": "Поверхня",
   "Matt": "Матова",
   "Silk": "Шовкова",
-  "Translucent": "Напівпрозора"
+  "Translucent": "Напівпрозора",
+  "Filament changes with one nozzle: about {0}": "Змін філаменту з одним соплом: близько {0}",
+  "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "Змін філаменту з одним соплом: близько {0}, ще {1} г і {2} год",
+  "Done. Undo brings your design back.": "Готово. «Скасувати» поверне ваш проєкт.",
+  "{0} changed": "Змінено: {0}",
+  "Ready spools": "Готові котушки",
+  "Rainbow": "Веселка",
+  "Sunset": "Захід сонця",
+  "Ocean": "Океан",
+  "Forest": "Ліс"
 }

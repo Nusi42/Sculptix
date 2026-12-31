@@ -64,5 +64,14 @@
   "Finish": "Wykończenie",
   "Matt": "Matowe",
   "Silk": "Jedwabiste",
-  "Translucent": "Półprzezroczyste"
+  "Translucent": "Półprzezroczyste",
+  "Filament changes with one nozzle: about {0}": "Zmiany filamentu z jedną dyszą: około {0}",
+  "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "Zmiany filamentu z jedną dyszą: około {0}, dodatkowo {1} g i {2} h",
+  "Done. Undo brings your design back.": "Gotowe. „Cofnij” przywraca Twój projekt.",
+  "{0} changed": "Zmieniono: {0}",
+  "Ready spools": "Gotowe szpule",
+  "Rainbow": "Tęcza",
+  "Sunset": "Zachód słońca",
+  "Ocean": "Ocean",
+  "Forest": "Las"
 }

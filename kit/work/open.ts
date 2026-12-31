@@ -22,9 +22,8 @@ export interface Opening<W> {
   fit: (work: W) => W;
   /** Runs after every change; `before` is how it was, `by` what changed it. */
   changed: (before: W, by: Way) => void;
-  /** How many steps undo takes back, and within how many ms the same change again is one step. */
+  /** How many steps undo takes back; the same change again within a second is one. */
   steps: number;
-  together: number;
   /** How many ms it stays unchanged before it is kept: 0, unless packing takes long. */
   quiet: number;
   /** Runs once, when the browser does not keep the work. */
@@ -45,7 +44,7 @@ export class OpenWork<W extends object> {
 
   private constructor(o: Opening<W>) {
     this.o = o;
-    this.history = new History<W>({ steps: o.steps, together: o.together });
+    this.history = new History<W>({ steps: o.steps });
     this.ready = this.begin();
     // Who does not wait for it is not told; `open` and `start` hear of it.
     this.ready.catch(() => undefined);

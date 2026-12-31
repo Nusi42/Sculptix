@@ -7,12 +7,22 @@ import { plainLayer } from "../engine/relief.ts";
 import { readNumber, typed } from "../kit/ui/controls.ts";
 import { afterRemoval, filamentChoice, filamentList } from "../kit/ui/filaments.ts";
 import { button, h } from "../kit/ui/dom.ts";
-import { choiceRow, group, iconRow, keyed, rows, setting } from "./controls.ts";
+import { BED_LIMITS } from "../kit/work/bed.ts";
+import { choiceRow, group, iconRow, keyed, rows, sets, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
-import { bedOf } from "../kit/print/printers.ts";
 import { printerList } from "../kit/ui/tools.ts";
-import { bed, change, chooseBed, design, isOpen, set, setLayer, work } from "./state.ts";
+import {
+  bed,
+  change,
+  changeBed,
+  choosePrinter,
+  design,
+  isOpen,
+  set,
+  setLayer,
+  work,
+} from "./state.ts";
 
 export interface Actions {
   openPicture: () => void;
@@ -292,37 +302,43 @@ export function reliefPanel(a: Actions): HTMLElement {
       t("Shape"),
       true,
       h("div", { class: "buttons" }, does("depthmap", t("Use a depth map…"), a.openDepth)),
-      iconRow(
-        t("Depth from"),
-        [
-          ["ai", "ai", t("AI")],
-          ["brightness", "light", t("Brightness")],
-          ["flat", "flat", t("Nothing")],
-        ],
-        () => d().source,
-        (source) => {
-          set({ source });
-          if (source === "ai") a.askDepth();
-        },
-        {
-          when: () => !d().map,
-          blocked: fromColours,
-          help: t(
-            "The AI guesses how near everything is. Brightness makes light places high. With nothing you start from a flat plate.",
-          ),
-        },
+      sets(
+        "source",
+        iconRow(
+          t("Depth from"),
+          [
+            ["ai", "ai", t("AI")],
+            ["brightness", "light", t("Brightness")],
+            ["flat", "flat", t("Nothing")],
+          ],
+          () => d().source,
+          (source) => {
+            set({ source });
+            if (source === "ai") a.askDepth();
+          },
+          {
+            when: () => !d().map,
+            blocked: fromColours,
+            help: t(
+              "The AI guesses how near everything is. Brightness makes light places high. With nothing you start from a flat plate.",
+            ),
+          },
+        ),
       ),
-      iconRow(
-        t("Depth from"),
-        [
-          ["ai", "map", t("Map")],
-          ["flat", "flat", t("Nothing")],
-        ],
-        () => d().source,
-        (source) => {
-          set({ source });
-        },
-        { when: () => d().map !== null },
+      sets(
+        "source",
+        iconRow(
+          t("Depth from"),
+          [
+            ["ai", "map", t("Map")],
+            ["flat", "flat", t("Nothing")],
+          ],
+          () => d().source,
+          (source) => {
+            set({ source });
+          },
+          { when: () => d().map !== null },
+        ),
       ),
       ...depthRows(),
       setting("lean", t("Lean back"), 1, {
@@ -356,13 +372,16 @@ export function reliefPanel(a: Actions): HTMLElement {
         blocked: fromColours,
         help: t("Makes level steps, as if glued from sheets. 0 makes none."),
       }),
-      rows.onOff(
-        t("Turn inside out"),
-        () => d().invert,
-        (invert) => {
-          set({ invert });
-        },
-        { blocked: fromColours },
+      sets(
+        "invert",
+        rows.onOff(
+          t("Turn inside out"),
+          () => d().invert,
+          (invert) => {
+            set({ invert });
+          },
+          { blocked: fromColours },
+        ),
       ),
       h("div", { class: "buttons" }, does("restore", t("Undo all sculpting"), a.clearEdits)),
     ),
@@ -612,7 +631,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       a.say(
         byHand
           ? t("Your own filament changes were replaced. Undo brings them back.")
-          : t("Undo brings it back."),
+          : t("Done. Undo brings your design back."),
       );
     },
   );
@@ -715,53 +734,65 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
         when: () => is("layers"),
         used: () => (stackOf(d()) < d().stack ? String(stackOf(d())) : undefined),
       }),
-      choiceRow(
-        t("Heights"),
-        [
-          ["picture", t("from the colours")],
-          ["relief", t("from the relief")],
-        ],
-        () => d().follow,
-        (follow) => {
-          set({ follow });
-        },
-        {
-          when: () => is("bands"),
-          help: t(
-            "From the colours the picture looks best; from the relief the bands run around the sculpture.",
-          ),
-        },
+      sets(
+        "follow",
+        choiceRow(
+          t("Heights"),
+          [
+            ["picture", t("from the colours")],
+            ["relief", t("from the relief")],
+          ],
+          () => d().follow,
+          (follow) => {
+            set({ follow });
+          },
+          {
+            when: () => is("bands"),
+            help: t(
+              "From the colours the picture looks best; from the relief the bands run around the sculpture.",
+            ),
+          },
+        ),
       ),
-      choiceRow(
-        t("Who changes the filament"),
-        [
-          ["printer", t("the printer")],
-          ["hand", t("I do")],
-        ],
-        () => d().change,
-        (by) => {
-          set({ change: by });
-        },
-        { when: () => is("bands") },
+      sets(
+        "change",
+        choiceRow(
+          t("Who changes the filament"),
+          [
+            ["printer", t("the printer")],
+            ["hand", t("I do")],
+          ],
+          () => d().change,
+          (by) => {
+            set({ change: by });
+          },
+          { when: () => is("bands") },
+        ),
       ),
-      rows.onOff(
-        t("Find the best changes"),
-        () => d().autoBands,
-        (autoBands) => {
-          set({ autoBands, ...(!autoBands && lastBands.length > 0 && { bands: lastBands }) });
-        },
-        { when: () => is("bands") },
+      sets(
+        "autoBands",
+        rows.onOff(
+          t("Find the best changes"),
+          () => d().autoBands,
+          (autoBands) => {
+            set({ autoBands, ...(!autoBands && lastBands.length > 0 && { bands: lastBands }) });
+          },
+          { when: () => is("bands") },
+        ),
       ),
       bands,
-      filamentRow(
-        "base-filament",
-        t("Filament of the base"),
-        undefined,
-        () => d().bodyFilament,
-        (bodyFilament) => {
-          set({ bodyFilament });
-        },
-        () => !is("bands"),
+      sets(
+        "bodyFilament",
+        filamentRow(
+          "base-filament",
+          t("Filament of the base"),
+          undefined,
+          () => d().bodyFilament,
+          (bodyFilament) => {
+            set({ bodyFilament });
+          },
+          () => !is("bands"),
+        ),
       ),
       wish,
       setting("cutOff", t("Cut off before the print"), 0.05, {
@@ -802,39 +833,45 @@ export function objectPanel(): HTMLElement {
       t("Size"),
       true,
       // First, as it decides about nearly all that follows.
-      iconRow(
-        t("Form"),
-        [
-          ["flat", "plate", t("Flat")],
-          ["ball", "way-ball", t("Ball")],
-        ],
-        () => (d().ball ? "ball" : "flat"),
-        (form) => {
-          const ball = form === "ball";
-          if (ball === d().ball) return;
-          // The width goes all around the ball then, and it is seen from close by.
-          const by = ball ? 2 : 0.5;
-          const { width, depth } = d();
-          set({
-            ball,
-            width: Math.min(LIMITS.width[1], Math.max(LIMITS.width[0], width * by)),
-            depth: Math.min(LIMITS.depth[1], Math.max(LIMITS.depth[0], depth / by)),
-          });
-        },
-        {
-          blocked: partial,
-          help: t(
-            "A ball is printed as two halves. It suits pictures twice as wide as high that show all of a planet or moon.",
-          ),
-        },
+      sets(
+        "ball",
+        iconRow(
+          t("Form"),
+          [
+            ["flat", "plate", t("Flat")],
+            ["ball", "way-ball", t("Ball")],
+          ],
+          () => (d().ball ? "ball" : "flat"),
+          (form) => {
+            const ball = form === "ball";
+            if (ball === d().ball) return;
+            // The width goes all around the ball then, and it is seen from close by.
+            const by = ball ? 2 : 0.5;
+            const { width, depth } = d();
+            set({
+              ball,
+              width: Math.min(LIMITS.width[1], Math.max(LIMITS.width[0], width * by)),
+              depth: Math.min(LIMITS.depth[1], Math.max(LIMITS.depth[0], depth / by)),
+            });
+          },
+          {
+            blocked: partial,
+            help: t(
+              "A ball is printed as two halves. It suits pictures twice as wide as high that show all of a planet or moon.",
+            ),
+          },
+        ),
       ),
-      rows.number(
-        t("Diameter"),
-        () => d().width / Math.PI,
-        (v) => {
-          set({ width: v * Math.PI }, "width");
-        },
-        { min: 20, max: 900, far: 300, step: 1, digits: 1, unit: "mm", when: () => d().ball },
+      sets(
+        "width",
+        rows.number(
+          t("Diameter"),
+          () => d().width / Math.PI,
+          (v) => {
+            set({ width: v * Math.PI }, "width");
+          },
+          { min: 20, max: 900, far: 300, step: 1, digits: 1, unit: "mm", when: () => d().ball },
+        ),
       ),
       setting("width", t("Width"), 1, { far: 600, digits: 1, unit: "mm", when: plain }),
       rows.number(
@@ -858,23 +895,26 @@ export function objectPanel(): HTMLElement {
         "outline",
         t("Outline"),
         true,
-        iconRow(
-          t("Shape"),
-          [
-            ["rectangle", "rectangle", t("Rectangle")],
-            ["rounded", "rounded", t("Rounded")],
-            ["circle", "circle", t("Circle")],
-            ["oval", "oval", t("Oval")],
-            ["hexagon", "hexagon", t("Hexagon")],
-            ["heart", "heart", t("Heart")],
-            ["arch", "arch", t("Arch")],
-            ["subject", "subject", t("Around my layers")],
-          ],
-          () => d().shape,
-          (shape) => {
-            set({ shape });
-          },
-          { when: plain },
+        sets(
+          "shape",
+          iconRow(
+            t("Shape"),
+            [
+              ["rectangle", "rectangle", t("Rectangle")],
+              ["rounded", "rounded", t("Rounded")],
+              ["circle", "circle", t("Circle")],
+              ["oval", "oval", t("Oval")],
+              ["hexagon", "hexagon", t("Hexagon")],
+              ["heart", "heart", t("Heart")],
+              ["arch", "arch", t("Arch")],
+              ["subject", "subject", t("Around my layers")],
+            ],
+            () => d().shape,
+            (shape) => {
+              set({ shape });
+            },
+            { when: plain },
+          ),
         ),
         setting("corner", t("Corner radius"), 1, {
           when: () => plain() && d().shape === "rounded",
@@ -887,20 +927,23 @@ export function objectPanel(): HTMLElement {
             return d().corner > most ? `${Math.round(most * 10) / 10} mm` : undefined;
           },
         }),
-        iconRow(
-          t("Frame"),
-          [
-            ["none", "frame-none", t("None")],
-            ["flat", "frame-flat", t("Flat")],
-            ["round", "frame-round", t("Round")],
-            ["bevel", "frame-bevel", t("Bevelled")],
-            ["stepped", "frame-stepped", t("Stepped")],
-          ],
-          () => d().frame,
-          (frame) => {
-            set({ frame });
-          },
-          { when: plain },
+        sets(
+          "frame",
+          iconRow(
+            t("Frame"),
+            [
+              ["none", "frame-none", t("None")],
+              ["flat", "frame-flat", t("Flat")],
+              ["round", "frame-round", t("Round")],
+              ["bevel", "frame-bevel", t("Bevelled")],
+              ["stepped", "frame-stepped", t("Stepped")],
+            ],
+            () => d().frame,
+            (frame) => {
+              set({ frame });
+            },
+            { when: plain },
+          ),
         ),
         setting("frameWidth", t("Width of the frame"), 0.5, {
           when: () => plain() && d().frame !== "none",
@@ -912,23 +955,26 @@ export function objectPanel(): HTMLElement {
           far: 30,
           unit: "mm",
         }),
-        filamentRow(
-          "frame-filament",
-          t("Filament of the frame"),
-          {
-            label: t("as the base"),
-            icon: () => icon("plate"),
-            colours: () => {
-              const f = d().filaments[d().bodyFilament];
-              // Painted, it has the colours of the bands.
-              return d().style === "bands" ? [] : f.cycle.length > 1 ? f.cycle : [f.colour];
+        sets(
+          "frameFilament",
+          filamentRow(
+            "frame-filament",
+            t("Filament of the frame"),
+            {
+              label: t("as the base"),
+              icon: () => icon("plate"),
+              colours: () => {
+                const f = d().filaments[d().bodyFilament];
+                // Painted, it has the colours of the bands.
+                return d().style === "bands" ? [] : f.cycle.length > 1 ? f.cycle : [f.colour];
+              },
             },
-          },
-          () => d().frameFilament,
-          (frameFilament) => {
-            set({ frameFilament });
-          },
-          () => plain() && d().frame !== "none",
+            () => d().frameFilament,
+            (frameFilament) => {
+              set({ frameFilament });
+            },
+            () => plain() && d().frame !== "none",
+          ),
         ),
       ),
       plain,
@@ -951,19 +997,22 @@ export function objectPanel(): HTMLElement {
       ),
       keyed(
         "hang",
-        iconRow(
-          t("To hang it"),
-          [
-            ["none", "none", t("Nothing")],
-            ["keyhole", "keyhole", t("Keyhole for a screw")],
-            ["magnets", "magnets", t("Holes for magnets")],
-            ["loop", "loop", t("Loop")],
-          ],
-          () => d().hang,
-          (hang) => {
-            set({ hang });
-          },
-          { when: flat },
+        sets(
+          "hang",
+          iconRow(
+            t("To hang it"),
+            [
+              ["none", "none", t("Nothing")],
+              ["keyhole", "keyhole", t("Keyhole for a screw")],
+              ["magnets", "magnets", t("Holes for magnets")],
+              ["loop", "loop", t("Loop")],
+            ],
+            () => d().hang,
+            (hang) => {
+              set({ hang });
+            },
+            { when: flat },
+          ),
         ),
       ),
       setting("magnetWidth", t("Magnet, across"), 0.1, {
@@ -974,13 +1023,16 @@ export function objectPanel(): HTMLElement {
         when: () => flat() && d().hang === "magnets",
         unit: "mm",
       }),
-      rows.onOff(
-        t("Print a stand"),
-        () => d().stand,
-        (stand) => {
-          set({ stand });
-        },
-        { when: () => flat() || d().ball },
+      sets(
+        "stand",
+        rows.onOff(
+          t("Print a stand"),
+          () => d().stand,
+          (stand) => {
+            set({ stand });
+          },
+          { when: () => flat() || d().ball },
+        ),
       ),
     ),
   );
@@ -993,13 +1045,11 @@ export function printerRows(): HTMLElement {
       label,
       () => bed()[key],
       (v) => {
-        chooseBed({ [key]: v });
+        changeBed({ [key]: v });
       },
-      { min: LIMITS[key][0], max: LIMITS[key][1], far: 500, step: 1, unit: "mm" },
+      { min: BED_LIMITS[0], max: BED_LIMITS[1], far: 500, step: 1, unit: "mm" },
     );
-  const list = printerList(t, (printer) => {
-    chooseBed({ printer, ...bedOf(printer) });
-  });
+  const list = printerList(t, choosePrinter);
   return h(
     "div",
     { class: "rows", id: "printing" },
@@ -1061,16 +1111,19 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
         unit: "mm",
         help: t("Smaller values make larger files. Finer than half the nozzle is of no use."),
       }),
-      rows.onOff(
-        t("Room for a prime tower"),
-        () => d().tower,
-        (tower) => {
-          set({ tower });
-        },
-        {
-          when: () => ["areas", "layers", "nozzle", "bands"].includes(d().style),
-          help: t("Slicers put one on the bed when colours change. It gets the back 45 mm."),
-        },
+      sets(
+        "tower",
+        rows.onOff(
+          t("Room for a prime tower"),
+          () => d().tower,
+          (tower) => {
+            set({ tower });
+          },
+          {
+            when: () => ["areas", "layers", "nozzle", "bands"].includes(d().style),
+            help: t("Slicers put one on the bed when colours change. It gets the back 45 mm."),
+          },
+        ),
       ),
     ),
     group(
@@ -1085,18 +1138,21 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
         h("p", { class: "help" }, t("The halves lie on their flat sides.")),
         () => d().ball,
       ),
-      rows.list(
-        t("Split into tiles"),
-        () => [
-          ["fit", t("Only if too large")],
-          ["own", t("As many as I say")],
-          ["none", t("Never")],
-        ],
-        () => d().split,
-        (split) => {
-          set({ split });
-        },
-        { when: () => flat() },
+      sets(
+        "split",
+        rows.list(
+          t("Split into tiles"),
+          () => [
+            ["fit", t("Only if too large")],
+            ["own", t("As many as I say")],
+            ["none", t("Never")],
+          ],
+          () => d().split,
+          (split) => {
+            set({ split });
+          },
+          { when: () => flat() },
+        ),
       ),
       setting("across", t("Tiles side by side"), 1, {
         far: 8,
@@ -1106,32 +1162,38 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
         far: 8,
         when: () => flat() && d().split === "own",
       }),
-      iconRow(
-        t("Joints"),
-        [
-          ["keys", "joint-keys", t("Keys, hidden in the back")],
-          ["click", "joint-click", t("Tabs that click in")],
-          ["pins", "joint-pins", t("Holes for bits of filament")],
-          ["none", "joint-none", t("None, just glue")],
-        ],
-        () => d().joint,
-        (joint) => {
-          set({ joint });
-        },
-        { when: () => thick() && d().split !== "none", blocked: whole },
+      sets(
+        "joint",
+        iconRow(
+          t("Joints"),
+          [
+            ["keys", "joint-keys", t("Keys, hidden in the back")],
+            ["click", "joint-click", t("Tabs that click in")],
+            ["pins", "joint-pins", t("Holes for bits of filament")],
+            ["none", "joint-none", t("None, just glue")],
+          ],
+          () => d().joint,
+          (joint) => {
+            set({ joint });
+          },
+          { when: () => thick() && d().split !== "none", blocked: whole },
+        ),
       ),
-      iconRow(
-        t("Joints"),
-        [
-          ["pins", "pin", t("Printed pins")],
-          ["filament", "joint-pins", t("Holes for bits of filament")],
-          ["none", "joint-none", t("None, just glue")],
-        ],
-        () => d().halves,
-        (halves) => {
-          set({ halves });
-        },
-        { when: () => d().ball && d().style !== "lithophane" },
+      sets(
+        "halves",
+        iconRow(
+          t("Joints"),
+          [
+            ["pins", "pin", t("Printed pins")],
+            ["filament", "joint-pins", t("Holes for bits of filament")],
+            ["none", "joint-none", t("None, just glue")],
+          ],
+          () => d().halves,
+          (halves) => {
+            set({ halves });
+          },
+          { when: () => d().ball && d().style !== "lithophane" },
+        ),
       ),
       setting("play", t("Play in the joints"), 0.01, {
         when: () => thick() || (d().ball && d().style !== "lithophane" && d().halves === "pins"),
@@ -1140,32 +1202,41 @@ export function printPanel(facts: HTMLElement, notes: HTMLElement, a: Actions): 
         unit: "mm",
         help: t("Also around layers that are pieces of their own."),
       }),
-      rows.onOff(
-        t("Seams keep off my layers"),
-        () => d().hideSeams,
-        (hideSeams) => {
-          set({ hideSeams });
-        },
-        { when: () => flat() && d().split !== "none", blocked: whole },
+      sets(
+        "hideSeams",
+        rows.onOff(
+          t("Seams keep off my layers"),
+          () => d().hideSeams,
+          (hideSeams) => {
+            set({ hideSeams });
+          },
+          { when: () => flat() && d().split !== "none", blocked: whole },
+        ),
       ),
       setting("copies", t("Copies"), 1, { far: 12 }),
-      rows.onOff(
-        t("Every part on a print bed of its own"),
-        () => d().apart,
-        (apart) => {
-          set({ apart });
-        },
+      sets(
+        "apart",
+        rows.onOff(
+          t("Every part on a print bed of its own"),
+          () => d().apart,
+          (apart) => {
+            set({ apart });
+          },
+        ),
       ),
-      rows.onOff(
-        t("Print it upright"),
-        () => d().upright,
-        (upright) => {
-          set({ upright });
-        },
-        {
-          when: flat,
-          help: t("Slower, but slopes get smoother. Best for lithophanes."),
-        },
+      sets(
+        "upright",
+        rows.onOff(
+          t("Print it upright"),
+          () => d().upright,
+          (upright) => {
+            set({ upright });
+          },
+          {
+            when: flat,
+            help: t("Slower, but slopes get smoother. Best for lithophanes."),
+          },
+        ),
       ),
     ),
     // They come and go with what is computed, so nothing lies below them.

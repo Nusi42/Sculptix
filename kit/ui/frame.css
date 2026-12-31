@@ -125,6 +125,14 @@ body.over::after {
   background: var(--panel);
   pointer-events: none;
 }
+/* As wide with two digits as with one, so that the text stays where it is. */
+#working .clock:not(:empty) {
+  display: inline-block;
+  min-width: 4ch;
+  margin-inline-start: 6px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
 #toast {
   position: fixed;
   left: 50%;

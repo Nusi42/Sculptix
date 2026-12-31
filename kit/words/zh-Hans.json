@@ -64,5 +64,14 @@
   "Finish": "表面质感",
   "Matt": "哑光",
   "Silk": "丝绸",
-  "Translucent": "半透明"
+  "Translucent": "半透明",
+  "Filament changes with one nozzle: about {0}": "单喷嘴换料次数：约 {0}",
+  "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "单喷嘴换料次数：约 {0}，另需 {1} g 和 {2} 小时",
+  "Done. Undo brings your design back.": "已完成。撤销即可找回原来的设计。",
+  "{0} changed": "已更改 {0} 项",
+  "Ready spools": "现成料盘",
+  "Rainbow": "彩虹",
+  "Sunset": "日落",
+  "Ocean": "海洋",
+  "Forest": "森林"
 }

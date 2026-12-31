@@ -27,12 +27,6 @@ export const plain = (name: string, colour: string, distance?: number): Filament
   metres: 1,
 });
 
-export const changing = (name: string, cycle: string[], metres: number): Filament => ({
-  ...plain(name, cycle[0]),
-  cycle,
-  metres,
-});
-
 export const isChanging = (f: Filament): boolean => f.cycle.length > 1;
 
 /** Sets to begin with. */
@@ -60,8 +54,4 @@ export const SETS: Readonly<Record<string, readonly Filament[]>> = {
     plain("Sand", "#d9b98a", 3.2),
     plain("Ivory", "#f3ead6", 4.6),
   ],
-  "Rainbow spool": [
-    changing("Rainbow", ["#e03a3e", "#f58220", "#fdd017", "#4cb648", "#1f7fd1", "#7a3fa0"], 1.2),
-  ],
-  "Sunset spool": [changing("Sunset", ["#2c1e5c", "#a8326e", "#f2683c", "#fbc55b"], 3)],
 };

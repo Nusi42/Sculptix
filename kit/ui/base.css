@@ -266,6 +266,17 @@ dialog pre {
   gap: 8px;
   padding: 9px 0 9px 12px;
 }
+.spools > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.spool {
+  width: 26px;
+  height: 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
 .in-turn {
   display: grid;
   gap: 6px;

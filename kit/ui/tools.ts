@@ -16,7 +16,8 @@ export interface Dress {
 
 export interface Tools {
   work: Pick<OpenWork<object>, "undo" | "redo" | "canUndo" | "canRedo" | "settled">;
-  reset: () => void;
+  /** Sets everything back, as one step to undo; false when there was nothing to set back. */
+  reset: { run: () => boolean };
   /** `tip` says what is opened or saved, in the page's language and without the key. */
   open: { tip: string; run: () => void };
   save: { tip: string; run: () => void };
@@ -132,7 +133,9 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
   into.append(
     undo,
     redo,
-    square("reset", reset, reset, o.reset),
+    square("reset", reset, reset, () => {
+      if (o.reset.run()) o.say(t("Done. Undo brings your design back."));
+    }),
     file("open", t("Open"), `${o.open.tip} (Ctrl+O)`, o.open.run),
     file("store", t("Save"), `${o.save.tip} (Ctrl+S)`, o.save.run),
     menu,

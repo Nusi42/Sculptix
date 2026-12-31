@@ -63,6 +63,8 @@ export interface Look {
   /** From the front at 0 to from above at a quarter. */
   tilt: number;
 }
+/** From a corner at the front, from above: how solids are looked at first, in every program. */
+export const CORNER: Look = { turn: -0.55, tilt: 0.62 };
 export type Direction = "home" | "front" | "top" | "below";
 
 /** Made by `readyForView`, best where the solid is, off the page's thread. */
@@ -144,7 +146,6 @@ export class SolidsView {
   private shown: { solids: readonly Shown[]; ground: Ground } | undefined;
   private drawn: Drawn[] = [];
   private floor: Mesh | undefined;
-  private readonly home: Look;
   private turn: number;
   private tilt: number;
   private zoom = 1;
@@ -155,10 +156,8 @@ export class SolidsView {
   private quiet = true;
   private following = false;
 
-  /** `home` is how they are looked at first, and after a double click. */
-  constructor(canvas: HTMLCanvasElement, home: Look) {
-    this.home = home;
-    ({ turn: this.turn, tilt: this.tilt } = home);
+  constructor(canvas: HTMLCanvasElement) {
+    ({ turn: this.turn, tilt: this.tilt } = CORNER);
     this.canvas = canvas;
     const gl = webgl(canvas);
     this.gl = gl;
@@ -295,7 +294,7 @@ export class SolidsView {
 
   look(direction: Direction): void {
     const looks: Record<Direction, Look> = {
-      home: this.home,
+      home: CORNER,
       front: { turn: 0, tilt: 0 },
       top: { turn: 0, tilt: Math.PI / 2 },
       below: { turn: 0, tilt: -Math.PI / 2 },

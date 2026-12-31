@@ -64,5 +64,14 @@
   "Finish": "পৃষ্ঠের ধরন",
   "Matt": "ম্যাট",
   "Silk": "সিল্ক",
-  "Translucent": "অর্ধস্বচ্ছ"
+  "Translucent": "অর্ধস্বচ্ছ",
+  "Filament changes with one nozzle: about {0}": "এক নজলে ফিলামেন্ট বদল: প্রায় {0}",
+  "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "এক নজলে ফিলামেন্ট বদল: প্রায় {0}, বাড়তি {1} গ্রাম ও {2} ঘণ্টা",
+  "Done. Undo brings your design back.": "হয়ে গেছে। “আগের অবস্থায় ফিরুন” চাপলে আপনার ডিজাইন ফিরে আসবে।",
+  "{0} changed": "{0}টি পরিবর্তন",
+  "Ready spools": "তৈরি স্পুল",
+  "Rainbow": "রংধনু",
+  "Sunset": "সূর্যাস্ত",
+  "Ocean": "সমুদ্র",
+  "Forest": "বন"
 }

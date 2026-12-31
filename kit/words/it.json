@@ -64,5 +64,14 @@
   "Finish": "Finitura",
   "Matt": "Opaco",
   "Silk": "Seta",
-  "Translucent": "Traslucido"
+  "Translucent": "Traslucido",
+  "Filament changes with one nozzle: about {0}": "Cambi di filamento con un ugello: circa {0}",
+  "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "Cambi di filamento con un ugello: circa {0}, con {1} g e {2} h in più",
+  "Done. Undo brings your design back.": "Fatto. Annulla riporta il tuo progetto.",
+  "{0} changed": "{0} modifiche",
+  "Ready spools": "Bobine pronte",
+  "Rainbow": "Arcobaleno",
+  "Sunset": "Tramonto",
+  "Ocean": "Oceano",
+  "Forest": "Bosco"
 }

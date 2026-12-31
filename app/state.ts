@@ -1,11 +1,11 @@
 // The work: the picture, its depth, the layers, what was done by hand, and the design.
 import { DEFAULTS, LIMITS, type Design, type Layer } from "../engine/design.ts";
-import { printerOf, type Bed } from "../kit/print/printers.ts";
+import type { Bed } from "../kit/print/printers.ts";
 import { readProject, writeProject, type Project } from "../engine/project.ts";
 import type { Grid, Pixels } from "../engine/raster.ts";
 import { browserStore } from "../kit/work/database.ts";
 import { OpenWork } from "../kit/work/open.ts";
-import { keep, keptJson } from "../kit/work/store.ts";
+import { UserBed, type OwnBed } from "../kit/work/bed.ts";
 
 export interface Work {
   name: string;
@@ -21,36 +21,25 @@ export interface Work {
 let opened: OpenWork<Work> | undefined;
 
 // ---- The printer ---------------------------------------------------------------------
-// It belongs to the user, not to a piece of work: once chosen it holds for all that is
-// opened, and it is no step to undo. Before that, work has the bed it came with.
 
-type Printer = Bed & { printer: string };
-const PRINTER = "Sculptix.printer";
-const printerOnly = ({ printer, bedWidth, bedDepth }: Printer): Printer => ({
-  printer,
-  bedWidth,
-  bedDepth,
+const mine = new UserBed({
+  storedAs: "Sculptix.printer",
+  earlier: undefined,
+  changed: () => {
+    complete({});
+  },
 });
-function storedPrinter(): Printer | undefined {
-  // It may be of another version, or something else.
-  const { printer, bedWidth, bedDepth } = (keptJson(PRINTER) ?? {}) as Partial<Printer>;
-  const within = (v: unknown, [low, high]: readonly [number, number]): v is number =>
-    typeof v === "number" && v >= low && v <= high;
-  return typeof printer === "string" &&
-    within(bedWidth, LIMITS.bedWidth) &&
-    within(bedDepth, LIMITS.bedDepth)
-    ? { printer, bedWidth, bedDepth }
-    : undefined;
-}
-let chosen = storedPrinter();
-
 /** The print bed that counts now, and the printer of the list if it is still that one's. */
-export function bed(): Printer {
-  const all = printerOnly(chosen ?? design());
-  return { ...all, printer: printerOf(all) };
-}
+export const bed = (): OwnBed => mine.now(design());
+export const choosePrinter = (name: string): void => {
+  mine.choose(name, design());
+};
+export const changeBed = (part: Partial<Bed>): void => {
+  mine.change(part, design());
+};
 /** The work as it is made on the user's printer. */
 function onBed(w: Work): Work {
+  const { chosen } = mine;
   const s = w.design;
   if (
     !chosen ||
@@ -61,11 +50,6 @@ function onBed(w: Work): Work {
     return w;
   return { ...w, design: { ...s, ...chosen } };
 }
-export function chooseBed(part: Partial<Printer>): void {
-  chosen = printerOnly({ ...bed(), ...part });
-  keep(PRINTER, JSON.stringify(chosen));
-  complete({});
-}
 
 export const work = (): Work => {
   if (!opened) throw new Error("nothing is open");
@@ -74,6 +58,12 @@ export const work = (): Work => {
 /** The page shows before its work is there. */
 export const isOpen = (): boolean => opened?.isReady ?? false;
 export const design = (): Design => (isOpen() ? work().design : DEFAULTS);
+
+/** What is standard for the work that is open, to tell what was changed. */
+export let usual: () => Design = () => DEFAULTS;
+export const usualIs = (f: () => Design): void => {
+  usual = f;
+};
 
 const listeners = new Set<(another: boolean) => void>();
 /** Runs after every change; `another` after opening something, undo and redo. */
@@ -105,7 +95,6 @@ export function start(o: {
     },
     // Each step may hold a few MB.
     steps: 40,
-    together: 900,
     quiet: 1500,
     lost: o.lost,
   }));

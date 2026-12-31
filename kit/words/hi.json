@@ -64,5 +64,14 @@
   "Finish": "सतह की बनावट",
   "Matt": "मैट",
   "Silk": "सिल्क",
-  "Translucent": "पारभासी"
+  "Translucent": "पारभासी",
+  "Filament changes with one nozzle: about {0}": "एक नोज़ल से फ़िलामेंट बदलाव: लगभग {0}",
+  "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "एक नोज़ल से फ़िलामेंट बदलाव: लगभग {0}, {1} ग्राम और {2} घंटे अतिरिक्त",
+  "Done. Undo brings your design back.": "हो गया। “पहले जैसा करें” से आपका डिज़ाइन वापस आ जाता है।",
+  "{0} changed": "{0} बदलाव",
+  "Ready spools": "तैयार स्पूल",
+  "Rainbow": "इंद्रधनुष",
+  "Sunset": "सूर्यास्त",
+  "Ocean": "सागर",
+  "Forest": "जंगल"
 }

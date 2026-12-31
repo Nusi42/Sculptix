@@ -61,3 +61,48 @@ export const estimate = (printed: number, prints: number, flow: number): Estimat
   metres: printed / THREAD / 1000,
   time: (printed / flow + prints * START) / 60,
 });
+
+/**
+ * What one change of the filament takes with one nozzle, purging and tower together: what
+ * Bambu Studio said about four pots with 12 to 642 changes.
+ */
+export const CHANGE = { grams: 0.4, minutes: 1.9 };
+
+/**
+ * How often a printer with one nozzle changes the filament. Each bed has the closed bodies
+ * that lie on it, from 0 upwards, with the number of their filament, 0 to 30.
+ */
+export function filamentChanges(
+  beds: readonly (readonly {
+    positions: Float32Array;
+    triangles: Uint32Array;
+    filament: number;
+  }[])[],
+  layer: number,
+): number {
+  let sum = 0;
+  for (const bodies of beds) {
+    const wrong = bodies.find((b) => !(b.filament >= 0 && b.filament < 31));
+    if (wrong) throw new Error(`cannot count changes to filament ${wrong.filament}`);
+    if (new Set(bodies.map((b) => b.filament)).size < 2) continue;
+    // Which filaments each layer has, a bit for each.
+    const has: number[] = [];
+    for (const { positions: p, triangles: t, filament } of bodies)
+      for (let i = 0; i < t.length; i += 3) {
+        const z = [0, 1, 2].map((k) => p[3 * (t[i + k] ?? 0) + 2] ?? 0);
+        const to = Math.max(...z) / layer - 0.5;
+        // A closed body is in a layer where a triangle goes through its middle.
+        for (let n = Math.max(0, Math.ceil(Math.min(...z) / layer - 0.5)); n < to; n++)
+          has[n] = (has[n] ?? 0) | (1 << filament);
+      }
+    // It goes on with the filament it ended with, where the next layer has that.
+    let last = 0;
+    for (const now of has) {
+      if (!now) continue;
+      const all = Array.from({ length: 31 }, (_, i) => 1 << i).filter((bit) => now & bit);
+      sum += all.length - (last === 0 || now & last ? 1 : 0);
+      last = all.filter((bit) => bit !== last || all.length === 1).at(-1) ?? 0;
+    }
+  }
+  return sum;
+}

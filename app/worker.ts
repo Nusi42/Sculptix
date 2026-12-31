@@ -2,6 +2,7 @@
 import { cutsOf, finestOf, type Cuts } from "../engine/cuts.ts";
 import wasmUrl from "manifold-3d/manifold.wasm?url";
 import { build, settled, type Built, type Share } from "../engine/build.ts";
+import { changesIn } from "../engine/amounts.ts";
 import { testCard } from "../engine/card.ts";
 import type { Rgb } from "../kit/print/colour.ts";
 import type { Band, Design } from "../engine/design.ts";
@@ -57,6 +58,8 @@ export interface Print {
   built: Built;
   layout: Layout;
   bands: Band[];
+  /** How often a printer with one nozzle changes the filament. */
+  changes: number;
 }
 
 export type Request =
@@ -137,7 +140,9 @@ async function print(from: Source, share: Share): Promise<Print> {
   const work = { design, heights, paint, light, labels: from.labels };
   const built = await build(await wasm, work, share);
   built.notes.unshift(...notes);
-  return { built, layout: platesOf(built.pieces, design), bands: paint.bands };
+  const layout = platesOf(built.pieces, design);
+  const { bands } = paint;
+  return { built, layout, bands, changes: changesIn(built, layout, design) };
 }
 
 async function run(r: Request): Promise<Answers[keyof Answers]> {
@@ -154,7 +159,9 @@ async function run(r: Request): Promise<Answers[keyof Answers]> {
     }
     case "card": {
       const built = await testCard(await wasm, r.design);
-      return { built, layout: platesOf(built.pieces, { ...r.design, copies: 1 }), bands: [] };
+      const s: Design = { ...r.design, copies: 1, style: "areas" };
+      const layout = platesOf(built.pieces, s);
+      return { built, layout, bands: [], changes: changesIn(built, layout, s) };
     }
     case "save": {
       const { built, layout, bands } = r.print;

@@ -63,6 +63,12 @@ const choosePrinter = async (page: Page, name: string) => {
   await expect(page.locator("#printing")).toBeHidden();
 };
 
+/** Gives the first filament one of the ready spools with several colours. */
+const takeSpool = async (page: Page, name: string): Promise<void> => {
+  await page.getByRole("button", { name: "More about Stone" }).click();
+  await page.getByRole("group", { name: "Ready spools" }).getByRole("button", { name }).click();
+};
+
 /** Puts the pointer to a place of the view, given in shares of it. */
 async function place(page: Page, x: number, y: number): Promise<[number, number]> {
   const box = await page.locator("#view").boundingBox();
@@ -254,7 +260,7 @@ test("a filament without a name goes by its number, and what is open stays so", 
 test("a changing spool colours the print by its height", async ({ page }) => {
   const errors = await open(page);
   await go(page, "colours");
-  await page.getByLabel("Start with a set").selectOption("Rainbow spool");
+  await takeSpool(page, "Rainbow");
   await idle(page);
   await expect(page.locator("#strip")).toBeVisible();
   await page.locator(".wish").nth(2).click();
@@ -276,6 +282,37 @@ test("large prints are split, one file for each plate", async ({ page }) => {
   const file = await saved(page, () => exportAs(page, "3mf"));
   expect(file.name).toBe("Snail.zip");
   expect([...(await unzip(file.bytes)).keys()]).toContain("Snail plate 2.3mf");
+  expect(errors).toEqual([]);
+});
+
+test("a closed group says how much in it is changed", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "object");
+  const size = page.locator("details", { has: page.locator("summary", { hasText: "Size" }) });
+  const count = size.locator(".count");
+  await size.locator("summary").click();
+  await expect(count).toHaveText("");
+  await size.locator("summary").click();
+  const base = page.getByRole("textbox", { name: "Thickness of the base" });
+  await base.fill("3.5");
+  await base.press("Enter");
+  await size.locator("summary").click();
+  await expect(count).toHaveText("1 changed");
+  await page.locator("#reset").click();
+  await expect(count).toHaveText("");
+  expect(errors).toEqual([]);
+});
+
+test("in several filaments it is told how often one nozzle changes them", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "print");
+  const changes = page.locator("#facts .changes");
+  await expect(changes).toHaveText("");
+  await go(page, "colours");
+  await page.getByRole("button", { name: "Coloured areas" }).click();
+  await go(page, "print");
+  await idle(page);
+  await expect(changes).toHaveText(/^Filament changes with one nozzle: about \d+/);
   expect(errors).toEqual([]);
 });
 
@@ -679,8 +716,13 @@ test("the reset is in the header on the narrowest phone, and its message can be 
     .locator("#more > :visible")
     .evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((r) => r.y + r.height / 2));
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(4);
+  // Nothing was changed yet, so there is nothing to say.
   await page.locator("#reset").click();
-  await expect(page.locator("#toast")).toBeVisible();
+  await expect(page.locator("#toast")).toBeHidden();
+  await go(page, "object");
+  await page.getByRole("radio", { name: "Heart" }).check();
+  await page.locator("#reset").click();
+  await expect(page.locator("#toast")).toHaveText("Done. Undo brings your design back.");
   const [text, back] = await page.locator("#toast").evaluate((e) => {
     const { color, backgroundColor } = getComputedStyle(e);
     return [color, backgroundColor].map((c) => (c.match(/\d+/g) ?? []).slice(0, 3).map(Number));
@@ -714,8 +756,8 @@ test("a set of filaments says that it replaced the changes made by hand", async 
   const errors = await open(page);
   await go(page, "colours");
   const sets = page.getByLabel("Start with a set");
-  await sets.selectOption("Rainbow spool");
-  await expect(page.locator("#toast")).toBeHidden();
+  await sets.selectOption("Earth and stone");
+  await expect(page.locator("#toast")).toHaveText("Done. Undo brings your design back.");
   await page.getByRole("button", { name: "Filament painting" }).click();
   await idle(page);
   await page.getByLabel("Find the best changes").uncheck();
@@ -851,7 +893,7 @@ test("a reset keeps the picture, printer and filaments, and undo takes it back",
   await page.keyboard.press("b");
   await drag(page, [0.35, 0.5], [0.5, 0.5]);
   await go(page, "colours");
-  await page.getByLabel("Start with a set").selectOption("Rainbow spool");
+  await takeSpool(page, "Rainbow");
   await go(page, "object");
   await page.getByRole("radio", { name: "Heart" }).check();
   await go(page, "print");
@@ -1209,7 +1251,17 @@ for (const [name, viewport, part] of [0, 1, 2, 3, 4, 5].flatMap(
       await expect(page.locator("#steps button").first()).toBeVisible();
       await page.locator("[data-step=object]").click();
       // Every place a control has had while it is worked on, and whether the text stays in its own.
-      const seen = await page.evaluate(async () => {
+      const said = "Building the parts…";
+      const text =
+        language === "en"
+          ? said
+          : (
+              JSON.parse(readFileSync(`app/lang/${language}.json`, "utf8")) as Record<
+                string,
+                string
+              >
+            )[said];
+      const seen = await page.evaluate(async (text) => {
         const places = new Map<Element, Set<string>>();
         const over: string[] = [];
         let busy = 0;
@@ -1220,21 +1272,18 @@ for (const [name, viewport, part] of [0, 1, 2, 3, 4, 5].flatMap(
             const was = places.get(e) ?? new Set();
             places.set(e, was.add([x, y, width, height].map(Math.round).join(" ")));
           }
-          const clock = document.querySelector("#busy .clock");
+          const line = document.querySelector<HTMLElement>("#working");
+          const [said, clock] = line?.children ?? [];
           const next = document.querySelector("#corner");
-          const said = document.querySelector("#busy [role]");
-          const box = document.querySelector("#busy")?.getBoundingClientRect();
-          if (document.body.hasAttribute("data-busy") && clock && next && said && box) {
+          if (document.body.hasAttribute("data-busy") && line && clock && next) {
             busy++;
-            // As long as it may ever get.
+            // As long as it may ever get, and there from the beginning.
+            line.hidden = false;
+            said.textContent = text;
             clock.textContent = "888 s";
-            const b = next.getBoundingClientRect();
-            if (box.left < b.right && b.left < box.right) over.push(`${box.right} ${b.left}`);
-            if (
-              said.scrollHeight > said.clientHeight + 1 ||
-              said.scrollWidth > said.clientWidth + 1
-            )
-              over.push(said.textContent);
+            const [a, b] = [line, next].map((e) => e.getBoundingClientRect());
+            const beside = a.right <= b.left || b.right <= a.left || a.bottom <= b.top;
+            if (!beside || a.left < 0 || a.right > innerWidth) over.push(text);
           } else if (busy > 0) break;
           await new Promise(requestAnimationFrame);
         }
@@ -1243,7 +1292,7 @@ for (const [name, viewport, part] of [0, 1, 2, 3, 4, 5].flatMap(
           over,
           moved: [...places.values()].filter((p) => p.size > 1).map((p) => [...p]),
         };
-      });
+      }, text);
       expect(seen.busy, language).toBeGreaterThan(0);
       expect(seen.over, language).toEqual([]);
       expect(seen.moved, language).toEqual([]);

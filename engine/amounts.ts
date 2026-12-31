@@ -1,7 +1,8 @@
 // What a print takes: of each filament, and altogether.
-import { estimate, printedVolume, type Estimate } from "../kit/print/estimate.ts";
+import { estimate, filamentChanges, printedVolume, type Estimate } from "../kit/print/estimate.ts";
 import type { Built } from "./build.ts";
 import type { Design } from "./design.ts";
+import type { Layout } from "../kit/print/plates.ts";
 import { isChanging } from "./filaments.ts";
 
 /** Whether it is printed without infill: light or the colours would tell. */
@@ -42,4 +43,33 @@ export function takenBy(built: Built, s: Design, copies: number, plates: number)
     ),
     slots: printed.map((v) => estimate(v, 0, flow(s))),
   };
+}
+
+/** How often a printer with one nozzle changes the filament by itself, on all the plates. */
+export function changesIn(built: Built, layout: Pick<Layout, "items">, s: Design): number {
+  // Whoever changes it by hand is told when, and that is one piece of work a band.
+  if (s.style === "bands" && s.change === "hand" && !s.ball) return 0;
+  if (built.slots.length < 2) return 0;
+  const plates = new Map<number, Set<number>>();
+  for (const { plate, thing } of layout.items)
+    plates.set(plate, (plates.get(plate) ?? new Set()).add(thing));
+  // The same things beside each other change in the same layers, and many plates are alike.
+  const known = new Map<string, number>();
+  let sum = 0;
+  for (const things of plates.values()) {
+    const key = [...things].sort((a, b) => a - b).join();
+    const times =
+      known.get(key) ??
+      filamentChanges(
+        [
+          [...things].flatMap((i) =>
+            built.pieces[i].parts.map((part) => ({ ...part, filament: part.slot })),
+          ),
+        ],
+        s.layer,
+      );
+    known.set(key, times);
+    sum += times;
+  }
+  return sum;
 }

@@ -14,33 +14,44 @@ export function announcer(line: HTMLElement, forMs: number): (text: string) => v
 }
 
 /**
- * Says in `line` what is being done, once that takes longer than `after` ms; of
- * several things the last one begun. What it returns begins one, with its text for
- * the whole seconds it takes, and returns what ends it.
+ * Says in `line` what is being done, once that takes longer than a second, and from three
+ * seconds on for how long already; of several things the last one begun. What it returns
+ * begins one, with its text, and returns what ends it. Until then the page's body has
+ * `data-busy`.
  */
-export function busyLine(
-  line: HTMLElement,
-  { after }: { after: number },
-): (text: (seconds: number) => string) => () => void {
-  const jobs = new Map<symbol, { text: (seconds: number) => string; since: number }>();
-  let clock: ReturnType<typeof setInterval> | undefined;
+export function progress(line: HTMLElement): (text: string) => () => void {
+  const jobs = new Map<symbol, { text: string; since: number }>();
+  // Apart from the text: it changes all the time, which nobody wants read out.
+  const said = h("span", { role: "status" });
+  const clock = h("span", { class: "clock", "aria-hidden": "true" });
+  line.removeAttribute("role");
+  line.replaceChildren(said, clock);
+  const { lang } = document.documentElement;
+  const seconds = new Intl.NumberFormat(lang || "en", {
+    ...{ style: "unit", unit: "second", unitDisplay: "narrow" },
+  } as const);
+  let timer: ReturnType<typeof setInterval> | undefined;
   const say = () => {
     const now = performance.now();
-    const shown = [...jobs.values()].filter((j) => now - j.since >= after).at(-1);
+    const shown = [...jobs.values()].filter((j) => now - j.since >= 1000).at(-1);
     line.hidden = shown === undefined;
-    const text = shown ? shown.text(Math.floor((now - shown.since) / 1000)) : "";
-    if (line.textContent !== text) line.textContent = text;
+    const text = shown?.text ?? "";
+    if (said.textContent !== text) said.textContent = text;
+    const taken = shown ? Math.floor((now - shown.since) / 1000) : 0;
+    clock.textContent = taken < 3 ? "" : seconds.format(taken);
   };
   return (text) => {
     const job = Symbol();
     jobs.set(job, { text, since: performance.now() });
-    clock ??= setInterval(say, 250);
+    document.body.toggleAttribute("data-busy", true);
+    timer ??= setInterval(say, 250);
     say();
     return () => {
       jobs.delete(job);
       if (jobs.size === 0) {
-        clearInterval(clock);
-        clock = undefined;
+        document.body.removeAttribute("data-busy");
+        clearInterval(timer);
+        timer = undefined;
       }
       say();
     };

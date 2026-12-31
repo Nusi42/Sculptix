@@ -1,6 +1,7 @@
 // The 3D view: the relief as it is worked on, and the pieces as they are printed. WebGL 2.
 import type { Cuts } from "../engine/cuts.ts";
 import type { Direction } from "../kit/view/solids.ts";
+import { CORNER } from "../kit/view/solids.ts";
 import { cleared, discard, upload, type Mesh } from "../kit/view/meshes.ts";
 import { program, survivesLoss, webgl } from "../kit/view/program.ts";
 import { lens, multiply, onCanvas } from "../kit/view/space.ts";
@@ -157,7 +158,7 @@ void main() {
 
 const FIELD_OF_VIEW = (30 * Math.PI) / 180;
 /** How one looks at the pieces at first, */
-const START = { turn: -0.5, tilt: 0.75 };
+const START = CORNER;
 /** Where a piece stays that is not moved. */
 const STAYS = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 /** and the room around them for the rulers, in pixels. */
@@ -820,7 +821,7 @@ export class View {
   aim(from: Direction): void {
     const relief = this.mode === "relief";
     const looks: Record<Direction, { turn: number; tilt: number }> = {
-      home: relief ? { turn: -0.5, tilt: 0.38 } : START,
+      home: relief ? { turn: CORNER.turn, tilt: 0.38 } : START,
       front: { turn: 0, tilt: 0 },
       top: { turn: 0, tilt: Math.PI / 2 },
       below: { turn: 0, tilt: -Math.PI / 2 },

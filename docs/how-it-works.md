@@ -173,7 +173,7 @@ on the relief before anything is built (`engine/cuts.ts`).
 surface and 15 % infill inside, or solid where light or the colours need it (`engine/amounts.ts`). Thin
 layers take longer. Compared with Bambu Studio for an X1C with its standard settings, on ten prints the
 numbers were not taken from, the weight was within 12 % and the time within 20 %. What changing filaments takes comes on
-top. The price of 1 kg is set in the “…” menu and belongs to the user, not to a piece of work.
+top: `changesIn` counts the layers in which a printer with one nozzle has to change. The price of 1 kg is set in the “…” menu and belongs to the user, not to a piece of work.
 
 ## The files
 

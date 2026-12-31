@@ -35,11 +35,11 @@ import { askMap, credits } from "./map.ts";
 import { labelsOf, partOf, OUTSIDE, ROUTE, routeIn, WATER, type Route } from "../engine/map.ts";
 import { named, nameOf } from "./named.ts";
 import { Rulers } from "./rulers.ts";
-import { gramsSaid, instructions, pieceName, takenSaid } from "./guide.ts";
+import { gramsSaid, instructions, pieceName } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { Desk, Superseded } from "../kit/work/desk.ts";
-import { takenBy } from "../engine/amounts.ts";
-import { onBeds, priceField, priceOf } from "../kit/ui/filament.ts";
+import { changesIn, takenBy } from "../engine/amounts.ts";
+import { changesText, onBeds, priceField, priceOf, takenText } from "../kit/ui/filament.ts";
 import { keep, kept, keptJson } from "../kit/work/store.ts";
 import EngineWorker from "./worker.ts?worker&inline";
 import { foldable } from "./fold.ts";
@@ -81,6 +81,7 @@ import {
   unpackedWork,
   work,
   type Work,
+  usualIs,
 } from "./state.ts";
 import { isWriting, shownKey, Tools } from "./tools.ts";
 import { View, type Look } from "./view.ts";
@@ -98,25 +99,9 @@ const settings = find("settings");
 
 const toast = page.announcer(find("toast"), 6000);
 
-const busyLine = h("span", { role: "status", hidden: true });
-/** Apart from the text: it changes all the time, which nobody wants read out. */
-const clock = h("span", { class: "clock", "aria-hidden": "true" });
-const busyBox = h("div", { id: "busy" }, busyLine, clock);
-const beginJob = page.busyLine(busyLine, { after: 0 });
-let jobs = 0;
-const countJobs = (by: number) => {
-  jobs += by;
-  document.body.toggleAttribute("data-busy", jobs > 0);
-};
+const working = h("p", { id: "working", hidden: true });
 /** Says that something is being done, until what it returns is called. */
-function busy(text: string): () => void {
-  const end = beginJob(() => text);
-  countJobs(1);
-  return () => {
-    end();
-    countJobs(-1);
-  };
-}
+const busy = page.progress(working);
 
 /** Runs what a button asks for, and says what went wrong. */
 function act(run: () => Promise<void>): void {
@@ -271,7 +256,7 @@ async function printOf(from: Source): Promise<Print> {
     stopHelpers();
     const built = gathered(shares.map((p) => p.built));
     const layout = platesOf(built.pieces, s);
-    return { built, layout, bands: shares[0].bands };
+    return { built, layout, bands: shares[0].bands, changes: changesIn(built, layout, s) };
   } catch (e) {
     // Without one share the others are of no use.
     if (!(e instanceof Superseded)) stopPrint();
@@ -354,9 +339,9 @@ const inset = new Inset({
 });
 // Who turns the object by hand looks at it as they like.
 stage.addEventListener("pointerdown", () => (turnedFrom = undefined), true);
-stage.append(inset.element, busyBox);
+stage.append(inset.element, working);
 
-let started = 0;
+let newest = 0;
 async function makePrint(): Promise<void> {
   const w = work();
   if (printed === w && print) {
@@ -376,26 +361,16 @@ async function makePrint(): Promise<void> {
 let running: { of: Work; made: Promise<void> } | undefined;
 
 async function newPrint(w: Work): Promise<void> {
-  started = performance.now();
+  const own = ++newest;
   const done = busy(t("Building the parts…"));
   stage.classList.toggle("old", print !== undefined);
-  // Large prints take a while, and it helps to see that something goes on.
-  const own = started;
-  const tick = setInterval(() => {
-    // Another print may have begun, which counts for itself.
-    if (own === started) clock.textContent = `${Math.round((performance.now() - own) / 1000)} s`;
-  }, 1000);
   try {
     print = await printOf(sourceOf(w));
     printed = w;
     showScene();
     still(showFacts);
   } finally {
-    clearInterval(tick);
-    if (own === started) {
-      clock.textContent = "";
-      stage.classList.remove("old");
-    }
+    if (own === newest) stage.classList.remove("old");
     done();
   }
 }
@@ -734,33 +709,48 @@ async function workOn(
   };
 }
 
-/** Everything as at the start but the picture, the printer and the filaments; undo takes it back. */
-function resetAll(): void {
-  const s = design();
+/** The layers and settings that the open picture or map begins with. */
+function atStart(): Pick<Work, "labels" | "design"> {
   const w = work();
-  const { filaments, layer, first, fineness, tower, printer, bedWidth, bedDepth } = s;
+  const { map, ball } = w.design;
+  // A map begins with its layers and true to scale.
+  const on = map && labelsOf(w.picture);
+  const look = map && on && lookOf(map, on, ball);
+  const { labels, layers } =
+    map && on
+      ? mapLayers(on, map.sunk)
+      : { labels: new Uint8Array(w.labels.length), layers: [plainLayer(t("Background"))] };
+  const steep = map &&
+    look && { ...look, depth: depthOfMap(map, look.width ?? MAP_WIDE, w.picture) };
+  return { labels, design: { ...DEFAULTS, ...steep, layers } };
+}
+let begins: { of: unknown[]; design: Design } | undefined;
+usualIs(() => {
+  if (!isOpen()) return DEFAULTS;
+  const { picture, design: s } = work();
+  const of = [picture, s.map, s.ball];
+  if (!begins?.of.every((v, i) => v === of[i])) begins = { of, design: atStart().design };
+  return begins.design;
+});
+
+/** Everything as at the start but the picture, the printer and the filaments. */
+function resetAll(): boolean {
+  const { design: now, labels: was, edit } = work();
+  const { filaments, layer, first, fineness, tower, printer, bedWidth, bedDepth } = now;
+  const { labels, design: usual } = atStart();
+  const next = {
+    ...usual,
+    ...{ filaments, printer, bedWidth, bedDepth, layer, first, fineness, tower },
+  };
+  view.fit();
+  const same = (Object.keys(next) as (keyof Design)[]).every(
+    (key) => JSON.stringify(next[key]) === JSON.stringify(now[key]),
+  );
+  if (same && edit.every((v) => v === 0) && labels.every((v, i) => v === was[i])) return false;
   chooseLayer(0);
   tools.select(undefined);
-  // A map begins with its layers and true to scale.
-  const on = s.map && labelsOf(w.picture);
-  const look = s.map && on && lookOf(s.map, on, s.ball);
-  const { labels, layers } =
-    s.map && on
-      ? mapLayers(on, s.map.sunk)
-      : { labels: new Uint8Array(w.labels.length), layers: [plainLayer(t("Background"))] };
-  change({
-    labels,
-    edit: new Float32Array(w.edit.length),
-    design: {
-      ...DEFAULTS,
-      ...(s.map &&
-        look && { ...look, depth: depthOfMap(s.map, look.width ?? MAP_WIDE, w.picture) }),
-      layers,
-      ...{ filaments, printer, bedWidth, bedDepth, layer, first, fineness, tower },
-    },
-  });
-  view.fit();
-  toast(t("Undo brings it back."));
+  change({ labels, edit: new Float32Array(edit.length), design: next });
+  return true;
 }
 
 const MAP_WIDE = 180;
@@ -1187,7 +1177,12 @@ function showFacts(): void {
       h("span", {}, partsOn(pieces * many, layout.plates)),
       ...(built.notes.length > 0 ? [toNotes] : []),
     ),
-    h("div", { class: "taken" }, takenSaid(taken, price)),
+    h(
+      "div",
+      { class: "taken" },
+      h("div", {}, takenText(taken.all, price, t)),
+      h("div", { class: "changes" }, changesText(print.changes, t)),
+    ),
     h(
       "table",
       {},
@@ -1345,9 +1340,7 @@ const head = headTools(
   { icons: { icon, does }, t },
   {
     work: opened,
-    reset: () => {
-      if (isOpen()) resetAll();
-    },
+    reset: { run: () => isOpen() && resetAll() },
     open: {
       tip: t("Open a picture or saved work"),
       run: () => {

@@ -64,5 +64,14 @@
   "Finish": "Afwerking",
   "Matt": "Mat",
   "Silk": "Zijdeglans",
-  "Translucent": "Doorschijnend"
+  "Translucent": "Doorschijnend",
+  "Filament changes with one nozzle: about {0}": "Filamentwissels met één nozzle: ongeveer {0}",
+  "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "Filamentwissels met één nozzle: ongeveer {0}, {1} g en {2} u extra",
+  "Done. Undo brings your design back.": "Klaar. Ongedaan maken haalt je ontwerp terug.",
+  "{0} changed": "{0} gewijzigd",
+  "Ready spools": "Kant-en-klare spoelen",
+  "Rainbow": "Regenboog",
+  "Sunset": "Zonsondergang",
+  "Ocean": "Oceaan",
+  "Forest": "Bos"
 }

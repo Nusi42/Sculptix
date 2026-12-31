@@ -36,8 +36,22 @@ export interface FilamentList {
   /** What the surface of each is like. Undefined where the program shows no difference. */
   finishes: { of: (i: number) => Finish; put: (i: number, to: Finish) => void } | undefined;
 }
-export type Turns = { cycle: string[]; colour: string } | { metres: number };
+export type Turns =
+  | { cycle: string[]; colour: string }
+  | { metres: number }
+  | { cycle: string[]; colour: string; metres: number };
 
+/** Spools to begin with, as they are sold. */
+const SPOOLS = [
+  {
+    name: "Rainbow",
+    cycle: ["#e03a3e", "#f58220", "#fdd017", "#4cb648", "#1f7fd1", "#7a3fa0"],
+    metres: 4,
+  },
+  { name: "Sunset", cycle: ["#2c1e5c", "#a8326e", "#f2683c", "#fbc55b"], metres: 6 },
+  { name: "Ocean", cycle: ["#0b2545", "#13708a", "#4fb7b3", "#d9efe4"], metres: 6 },
+  { name: "Forest", cycle: ["#23391f", "#5b7d3a", "#b4b765", "#7a5a3a"], metres: 6 },
+] as const;
 /** More colours than this in turn no spool has. */
 const MOST_COLOURS = 12;
 
@@ -104,7 +118,19 @@ export function filamentList(o: FilamentList) {
     });
     add.disabled = cycle.length >= MOST_COLOURS;
     const buttons = h("div", { class: "buttons" }, add);
-    if (!changes) return [buttons];
+    const ready = h(
+      "div",
+      { class: "buttons spools", role: "group", "aria-label": t("Ready spools") },
+      ...SPOOLS.map(({ name, cycle: colours, metres }) => {
+        const pick = button(t(name), () => {
+          put(i, { cycle: [...colours], colour: colours[0], metres });
+          sync();
+        });
+        pick.prepend(h("i", { class: "spool", style: `background:${look(colours)}` }));
+        return pick;
+      }),
+    );
+    if (!changes) return [buttons, ready];
     const label = t("Length of a colour");
     const id = `${o.id}-${i}-metres`;
     const long = number({
@@ -131,6 +157,7 @@ export function filamentList(o: FilamentList) {
         h("div", { class: "name" }, h("label", { for: id }, label)),
         long.element,
       ),
+      ready,
     ];
   };
 

@@ -64,5 +64,14 @@
   "Finish": "표면 질감",
   "Matt": "무광",
   "Silk": "실크",
-  "Translucent": "반투명"
+  "Translucent": "반투명",
+  "Filament changes with one nozzle: about {0}": "노즐 하나일 때 필라멘트 교체: 약 {0}회",
+  "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "노즐 하나일 때 필라멘트 교체: 약 {0}회, {1} g와 {2}시간 추가",
+  "Done. Undo brings your design back.": "완료했습니다. 실행 취소하면 이전 디자인으로 돌아갑니다.",
+  "{0} changed": "변경됨: {0}개",
+  "Ready spools": "준비된 스풀",
+  "Rainbow": "무지개",
+  "Sunset": "노을",
+  "Ocean": "바다",
+  "Forest": "숲"
 }

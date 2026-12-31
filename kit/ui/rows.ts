@@ -3,6 +3,7 @@
 // again with `sync`.
 import * as fields from "./controls.ts";
 import { h } from "./dom.ts";
+import type { Say } from "./filament.ts";
 
 export interface RowOptions {
   /** An explanation, opened by a mark beside the name. */
@@ -218,13 +219,23 @@ export class Rows {
  * others share its storage.
  */
 export function group(
-  o: { title: string; storedAs: string; open: boolean },
+  o: {
+    title: string;
+    storedAs: string;
+    open: boolean;
+    /**
+     * Says while it is closed how much in it is not the standard: `count` of those settings
+     * that are there and have an effect. Undefined for a group with nothing to count.
+     */
+    changed: { rows: Rows; t: Say; count: () => number } | undefined;
+  },
   ...rows: HTMLElement[]
 ): HTMLDetailsElement {
+  const { changed } = o;
   const e = h(
     "details",
     { class: "group" },
-    h("summary", {}, o.title),
+    h("summary", {}, o.title, ...(changed ? [changedMark(changed)] : [])),
     h("div", { class: "rows" }, ...rows),
   );
   let was: string | null = null;
@@ -242,4 +253,13 @@ export function group(
     }
   });
   return e;
+}
+
+/** "3 changed", for the title of a group; it is seen while that is closed. */
+function changedMark({ rows, t, count }: { rows: Rows; t: Say; count: () => number }): HTMLElement {
+  const mark = h("span", { class: "count" });
+  return rows.follows(mark, () => {
+    const n = count();
+    mark.textContent = n === 0 ? "" : t("{0} changed", n);
+  });
 }

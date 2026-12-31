@@ -64,5 +64,14 @@
   "Finish": "Поверхность",
   "Matt": "Матовая",
   "Silk": "Шёлковая",
-  "Translucent": "Полупрозрачная"
+  "Translucent": "Полупрозрачная",
+  "Filament changes with one nozzle: about {0}": "Смен филамента с одним соплом: около {0}",
+  "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "Смен филамента с одним соплом: около {0}, ещё {1} г и {2} ч",
+  "Done. Undo brings your design back.": "Готово. «Отменить» вернёт ваш проект.",
+  "{0} changed": "Изменено: {0}",
+  "Ready spools": "Готовые катушки",
+  "Rainbow": "Радуга",
+  "Sunset": "Закат",
+  "Ocean": "Океан",
+  "Forest": "Лес"
 }

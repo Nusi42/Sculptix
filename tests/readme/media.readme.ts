@@ -116,9 +116,10 @@ test("spool", async ({ page }) => {
   const r = await open(page);
   await step(page, "colours").click();
   await r.start(600);
-  await r.choose(field(page, "Start with a set"), "Rainbow spool", 1500);
-  await r.click(page.locator(".swatch").nth(3), 1500);
-  await r.click(page.locator(".swatch").nth(1), 1700);
+  await r.click(page.getByRole("button", { name: "More about Stone" }), 700);
+  await r.click(page.getByRole("button", { name: "Rainbow", exact: true }), 1500);
+  await r.click(page.locator(".wish").nth(3), 1500);
+  await r.click(page.locator(".wish").nth(1), 1700);
   r.save("spool");
 });
 
@@ -131,7 +132,7 @@ test("plates", async ({ page }) => {
   await r.start(600);
   await r.type(field(page, "Width").and(page.locator("[type=text]")), "480", 700);
   await r.click(step(page, "print"), 1500);
-  await r.click(named(page, "Plates"), 1200);
+  await r.click(named(page, "Print bed"), 1200);
   await r.turn(120, 40, 10, 1800);
   r.save("plates");
 });

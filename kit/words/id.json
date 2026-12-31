@@ -64,5 +64,14 @@
   "Finish": "Hasil permukaan",
   "Matt": "Doff",
   "Silk": "Sutra",
-  "Translucent": "Tembus cahaya"
+  "Translucent": "Tembus cahaya",
+  "Filament changes with one nozzle: about {0}": "Pergantian filamen dengan satu nozel: sekitar {0}",
+  "Filament changes with one nozzle: about {0}, for {1} g and {2} h more": "Pergantian filamen dengan satu nozel: sekitar {0}, tambahan {1} g dan {2} jam",
+  "Done. Undo brings your design back.": "Selesai. Urungkan mengembalikan desain Anda.",
+  "{0} changed": "{0} diubah",
+  "Ready spools": "Gulungan siap pakai",
+  "Rainbow": "Pelangi",
+  "Sunset": "Senja",
+  "Ocean": "Laut",
+  "Forest": "Hutan"
 }

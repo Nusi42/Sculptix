@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { colourAlong, oklab, rgbOf, squared } from "../kit/print/colour.ts";
 import { over } from "./colour.ts";
 import { metresOf } from "./amounts.ts";
-import { changing, plain, SETS } from "./filaments.ts";
+import { plain, SETS } from "./filaments.ts";
 import { changingColours, cutFor, layersIn, mixtures, stacks, topOf } from "./paint.ts";
 import { grid } from "./raster.ts";
 import { design, made } from "./testing.ts";
@@ -25,7 +25,7 @@ test("a thick filament hides, a thin one lets through", () => {
 });
 
 test("a changing spool goes round its colours", () => {
-  const f = changing("x", ["#ff0000", "#00ff00", "#0000ff"], 2);
+  const f = { ...plain("x", "#ff0000"), cycle: ["#ff0000", "#00ff00", "#0000ff"], metres: 2 };
   const at = (m: number) => colourAlong(f, m).map(Math.round);
   assert.deepEqual(at(0), [255, 0, 0]);
   assert.deepEqual(at(2), [0, 255, 0]);
@@ -33,7 +33,7 @@ test("a changing spool goes round its colours", () => {
 });
 
 test("cutting off a piece brings the colour asked for to the top", () => {
-  const f = changing("x", ["#ff0000", "#00ff00", "#0000ff"], 3);
+  const f = { ...plain("x", "#ff0000"), cycle: ["#ff0000", "#00ff00", "#0000ff"], metres: 3 };
   const s = design({ filaments: [f], bodyFilament: 0, layer: 0.2 });
   const g = grid(50, 50, new Float32Array(2500).fill(6));
   // 100 by 100 mm and 6 mm high is about 25 m; a band of 3 m takes some layers.
