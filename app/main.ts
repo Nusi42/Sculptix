@@ -618,8 +618,8 @@ function show(what: Shown): void {
   else if (isOpen()) act(makePrint);
 }
 
-// On a phone the bar above the view is empty most of the time: the buttons go there then.
-const phone = matchMedia("(max-width: 599px), (max-width: 760px) and (min-height: 501px)");
+// On a phone, held either way, the bar above the view is empty most of the time: the buttons go there then.
+const phone = matchMedia("(max-width: 760px), (max-height: 500px)");
 function placeLooks(): void {
   const free = phone.matches && shown === "relief" && tools.options.childElementCount === 0;
   const to = free ? find("options-bar") : stage;
@@ -650,7 +650,8 @@ function showBrief(): void {
   // What was so far stays until the new is known, or all beside it would jump.
   if (parts) briefParts = t("Parts: {0}. Plates: {1}.", count * s.copies, parts.layout.plates);
   brief.replaceChildren(
-    briefParts ? `${size} · ` : size,
+    h("span", {}, size),
+    ...(briefParts ? [h("i", {}, " · ")] : []),
     h("span", { class: parts ? "" : "old" }, briefParts),
   );
 }

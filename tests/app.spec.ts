@@ -957,6 +957,49 @@ test("the page has its icon and the about box its picture", async ({ page }) => 
   expect(wide).toBeGreaterThan(500);
 });
 
+for (const [held, width, height] of [
+  ["upright", 390, 780],
+  ["sideways", 840, 412],
+] as const)
+  test(`a phone held ${held} shows name, size and where to look from`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const errors = await open(page);
+    await page.locator("#name").fill("Garden");
+    await go(page, "object");
+    await idle(page);
+    await expect(page.locator("#name")).toHaveValue("Garden");
+    await expect(page.locator("#brief")).toContainText("150 × 112.5 mm");
+    await expect(page.locator("#brief")).toContainText("Parts: 1");
+    await expect(page.locator("#looks .panel:last-child button:visible")).toHaveCount(3);
+    const cut = await page.evaluate(() => {
+      const inside = (e: Element, all: DOMRect) => {
+        const b = e.getBoundingClientRect();
+        return (
+          b.left >= all.left && b.right <= all.right && b.top >= all.top && b.bottom <= all.bottom
+        );
+      };
+      const whole = document.documentElement.getBoundingClientRect();
+      const stage = document.querySelector("#stage")?.getBoundingClientRect() ?? whole;
+      return [
+        ...[...document.querySelectorAll("#more > *, #status > *, #looks button")]
+          .filter((e) => e.getBoundingClientRect().width > 0 && !inside(e, whole))
+          .map((e) => e.outerHTML),
+        // The rulers lie around the object.
+        ...[...document.querySelectorAll("#rulers *")]
+          .filter((e) => !inside(e, stage))
+          .map((e) => e.outerHTML),
+      ];
+    });
+    expect(cut).toEqual([]);
+    expect(
+      await page
+        .locator("#brief span")
+        .first()
+        .evaluate((e) => e.scrollWidth <= (e.parentElement?.clientWidth ?? 0)),
+    ).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
 test("a phone has room for everything", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   const errors = await open(page);

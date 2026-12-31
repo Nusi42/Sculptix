@@ -152,6 +152,10 @@ void main() {
 }`;
 
 const FIELD_OF_VIEW = (30 * Math.PI) / 180;
+/** How one looks at the pieces at first, */
+const START = { turn: -0.5, tilt: 0.75 };
+/** and the room around them for the rulers, in pixels. */
+const RULER_ROOM = 24;
 
 /** Meshes in the order they are drawn. */
 interface Batch extends Mesh {
@@ -211,7 +215,7 @@ export class View {
   private cameras = {
     relief: { turn: 0, tilt: 0, away: 1, x: 0, y: 0, fit: 0 },
     flat: { turn: 0, tilt: 0, away: 1, x: 0, y: 0, fit: 0 },
-    pieces: { turn: -0.5, tilt: 0.75, away: 1, x: 0, y: 0, fit: 0 },
+    pieces: { ...START, away: 1, x: 0, y: 0, fit: 0 },
   };
   private get cam() {
     return this.cameras[this.mode === "relief" && this.flat ? "flat" : this.mode];
@@ -445,6 +449,22 @@ export class View {
     return (x, y) => onCanvas(view, [x, y, 0], this.canvas);
   }
 
+  /** How far away all corners are seen as one looks at first, with room for the rulers. */
+  private wholeFrom(wide: number, high: number, f: number): number {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    const room = Math.max(1, h - 2 * RULER_ROOM);
+    const [fx, fy] = [(f * h) / Math.max(1, w - 2 * RULER_ROOM), (f * h) / room];
+    const [ct, st] = [Math.cos(START.turn), Math.sin(START.turn)];
+    const [ck, sk] = [Math.cos(START.tilt), Math.sin(START.tilt)];
+    const corners = [-1, 1].flatMap((a) => [-1, 1].map((b) => [(a * wide) / 2, (b * high) / 2]));
+    return Math.max(
+      ...corners.map(([x, y]) => {
+        const back = x * st + y * ct;
+        return Math.max(Math.abs(x * ct - y * st) * fx, Math.abs(back * sk) * fy) - back * ck;
+      }),
+    );
+  }
+
   private camera(): { view: number[]; eye: V3; turn: number[] } {
     const c = this.cam;
     const { middle, wide, high } = this.bounds();
@@ -452,7 +472,10 @@ export class View {
     const f = 1 / Math.tan(FIELD_OF_VIEW / 2);
     // What is seen from the side comes nearer at its edges.
     const across = this.mode === "relief" ? wide : Math.hypot(wide, high);
-    const fit = Math.max(high, across / aspect) * (this.mode === "relief" ? 0.6 : 0.66) * f;
+    const fit = Math.max(
+      Math.max(high, across / aspect) * (this.mode === "relief" ? 0.6 : 0.66) * f,
+      this.mode === "relief" ? 0 : this.wholeFrom(wide, high, f),
+    );
     c.fit = fit;
     const away = fit * c.away;
     let turn: number[];
@@ -722,7 +745,7 @@ export class View {
   aim(from: "front" | "side" | "behind"): void {
     const relief = this.mode === "relief";
     const c = this.cam;
-    const side = relief ? { turn: -0.5, tilt: 0.38 } : { turn: -0.5, tilt: 0.75 };
+    const side = relief ? { turn: -0.5, tilt: 0.38 } : START;
     const front = relief ? { turn: 0, tilt: 0 } : { turn: 0, tilt: Math.PI / 2 };
     const behind = { turn: 0, tilt: -Math.PI / 2 };
     const to = from === "front" ? front : from === "behind" && !relief ? behind : side;
