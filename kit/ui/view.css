@@ -50,6 +50,8 @@
     grid-auto-flow: column;
     grid-template-rows: repeat(auto-fill, 40px);
     height: calc(100% - 20px);
+    /* The width stays that of one column when the view becomes lower later on. */
+    justify-content: end;
     pointer-events: none;
   }
   .looks button {

@@ -1,8 +1,11 @@
 // How much a print takes, roughly: a slicer knows it exactly, but only after
 // the choice is made.
 
-/** Two lines around everything, and this share of what is inside them. */
-const SHELL = 0.9;
+/**
+ * Solid this deep below every surface, in mm, and this share of what is inside. Two lines
+ * are 0.87 wide, but they meet in corners and edges, where the surface counts them twice.
+ */
+const SHELL = 0.7;
 const INFILL = 0.15;
 /** In mm³ per second: what a printer with a 0.4 nozzle lays down on average. */
 const FLOW = 9;
