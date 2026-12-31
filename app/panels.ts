@@ -1,6 +1,7 @@
 // The settings, in the order the work goes: picture, relief, colours, object, print.
 import { LIMITS, MOST_FILAMENTS, MOST_LAYERS, type Design, type Layer } from "../engine/design.ts";
-import { guessedDistance, isChanging, plain, SETS, type Filament } from "../engine/filaments.ts";
+import { isChanging } from "../kit/print/spool.ts";
+import { guessedDistance, plain, SETS, type Filament } from "../engine/filaments.ts";
 import { stackOf } from "../engine/paint.ts";
 import { inOnePiece } from "../engine/plates.ts";
 import { plainLayer } from "../engine/relief.ts";

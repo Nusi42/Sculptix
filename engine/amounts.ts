@@ -3,7 +3,7 @@ import { estimate, filamentChanges, printedVolume, type Estimate } from "../kit/
 import type { Built } from "./build.ts";
 import type { Design } from "./design.ts";
 import type { Layout } from "../kit/print/plates.ts";
-import { isChanging } from "./filaments.ts";
+import { isChanging } from "../kit/print/spool.ts";
 
 /** Whether it is printed without infill: light or the colours would tell. */
 const isSolid = (s: Design): boolean =>

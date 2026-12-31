@@ -1,7 +1,7 @@
 {
   "kit": "Schichtarbeit",
-  "version": "0.32.2",
-  "commit": "08ed842",
+  "version": "0.33.0",
+  "commit": "e93cfea",
   "files": {
     "build/one-file.ts": "b63b610af88c370ca34e13d92004e60b198050a9f66e1e8b584805475302b096",
     "build/sw.js": "8acabf590f60dc0b46407a9a0a8c5cb9dc3861f2d4cad8fe8cc3406ea912cd4b",
@@ -34,6 +34,7 @@
     "print/picture.ts": "cd87f31c8f6b22b139407c3cb23b0e72590af45a2bcc0b0c2404e8dc985d8e9f",
     "print/plates.ts": "71e33616e3eff6aa38ea5990e673af0516a60427847c59d5ed2df3c90f1820a5",
     "print/printers.ts": "5e833d02b40ac7b68048d96f8f8730edce0cb06361f1c5d64f68ff66ccb02f1f",
+    "print/spool.ts": "fcd5181a60422e072ecac8f30cd93c13a99034c7ec54ce8f2cdd64b6e8647199",
     "print/stl.ts": "5e281ca02cc0136e5cb7bc25876cc542f2fa0052b40808726590dff586248d7c",
     "print/text.ts": "b87371e0a868f145c47fb1ff6d940d00f1a1b79e787ddc6ef8e69a3d72137250",
     "print/threemf.ts": "138d4433e5d6a30f83a8977d32c18634838e611ff08b0c19f463a86d5b9566f0",
@@ -95,7 +96,7 @@
     "ui/pictures.ts": "43bbc86cc5c4b7eb808bec38722a3ca9035b4f4afe551d99573b7061dc35e6ef",
     "ui/rows.ts": "49525127a693af51e32de275ebfe540174d135dcf7850e94eea1465be066f50f",
     "ui/tools.ts": "be04d95e94054062cb91b57ef3df54b391e5d9f6a40f49de5933550764bf6461",
-    "ui/view.css": "ae5f5f6ea0839d49ebf31ffd729ad83126fccff4f2f57d924ae1be8051d4a198",
+    "ui/view.css": "b94fdb8a05e9e2793e609ab6eacc2c5b6acf91a4858fe1d2ca81affeee9d20c7",
     "ui/words.ts": "4316cac6dd20b169259a7a626ed8cd162ea959ab7068a00d19331f15334dcf32",
     "view/edges.ts": "7e3f3ba499ad18f695309b32dfcf29c3a73c79fcba5139937ea0c8f716a68c8a",
     "view/gestures.ts": "5cbcbf1880c2b0d54de4158183bb90cef0d06a228f10f7b8c027377eabaa281c",

@@ -15,7 +15,7 @@ import {
 import { blended, over } from "./colour.ts";
 import type { Band, Design } from "./design.ts";
 import { metresOf } from "./amounts.ts";
-import { isChanging } from "./filaments.ts";
+import { isChanging } from "../kit/print/spool.ts";
 import { evened, withoutSpecks } from "../kit/print/labels.ts";
 import { clamp, grid, mix, type Grid, type Pixels } from "./raster.ts";
 

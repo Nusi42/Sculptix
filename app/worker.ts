@@ -1,4 +1,5 @@
 // The slow work, off the page's thread: heights and colours for the view, solids and files.
+import { isChanging } from "../kit/print/spool.ts";
 import { cutsOf, finestOf, type Cuts } from "../engine/cuts.ts";
 import wasmUrl from "manifold-3d/manifold.wasm?url";
 import { build, settled, type Built, type Share } from "../engine/build.ts";
@@ -128,7 +129,7 @@ function preview(from: Source): Preview {
   if (paint.tones.length > 0) for (const t of paint.map) counts[t]++;
   const f = design.filaments[design.bodyFilament];
   const along =
-    design.style === "one" && f && f.cycle.length > 1
+    design.style === "one" && isChanging(f)
       ? changingColours(design, heights, (design.width / picture.width) ** 2)
       : [];
   const { seen, bands, tones, error } = paint;

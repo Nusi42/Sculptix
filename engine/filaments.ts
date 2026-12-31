@@ -27,8 +27,6 @@ export const plain = (name: string, colour: string, distance?: number): Filament
   metres: 1,
 });
 
-export const isChanging = (f: Filament): boolean => f.cycle.length > 1;
-
 /** Sets to begin with. */
 export const SETS: Readonly<Record<string, readonly Filament[]>> = {
   "Black, grey, white": [

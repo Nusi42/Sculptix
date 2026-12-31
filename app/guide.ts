@@ -1,6 +1,6 @@
 // What to do at the printer, as a page to print or keep beside it.
 import { credits } from "./map.ts";
-import { isChanging } from "../engine/filaments.ts";
+import { isChanging } from "../kit/print/spool.ts";
 import type { Design } from "../engine/design.ts";
 import { layersIn, topOf } from "../engine/paint.ts";
 import { h } from "../kit/ui/dom.ts";
