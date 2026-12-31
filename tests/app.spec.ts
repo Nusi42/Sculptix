@@ -199,13 +199,42 @@ for (const [way, least] of ways)
     expect(errors).toEqual([]);
   });
 
+test("a filament without a name goes by its number, and what is open stays so", async ({
+  page,
+}) => {
+  const errors = await open(page);
+  await go(page, "colours");
+  await page.getByLabel("Start with a set").selectOption("Red, yellow, blue, white");
+  await page.getByRole("button", { name: "Add a filament" }).click();
+  const list = page.locator(".filament-list > li");
+  await expect(list).toHaveCount(5);
+  await expect(page.getByLabel("Filament of the base").locator("option").last()).toHaveText(
+    "Filament 5",
+  );
+  await page.getByRole("button", { name: "More about Filament 5" }).click();
+  await page.getByRole("button", { name: "Delete Red" }).click();
+  await expect(list).toHaveCount(4);
+  await expect(page.getByRole("button", { name: "More about Filament 4" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await page.getByRole("button", { name: "It changes its colour…" }).click();
+  await page.getByLabel("Colour 2 of Filament 4 as hex, RGB or CMYK").fill("rgb(0, 255, 0)");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("textbox", { name: "Length of a colour" })).toBeVisible();
+  const { filaments } = (await project(page)).design;
+  expect(filaments.map((f) => f.name)).toEqual(["White", "Yellow", "Blue", ""]);
+  expect(filaments[3].cycle).toEqual(["#8a8f98", "#00ff00"]);
+  expect(errors).toEqual([]);
+});
+
 test("a changing spool colours the print by its height", async ({ page }) => {
   const errors = await open(page);
   await go(page, "colours");
   await page.getByLabel("Start with a set").selectOption("Rainbow spool");
   await idle(page);
   await expect(page.locator("#strip")).toBeVisible();
-  await page.locator(".swatch").nth(2).click();
+  await page.locator(".wish").nth(2).click();
   await idle(page);
   expect((await project(page)).design.cutOff).toBeGreaterThan(0);
   expect(errors).toEqual([]);

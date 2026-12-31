@@ -3,7 +3,7 @@ import { h } from "./dom.ts";
 import type { Estimate } from "../print/estimate.ts";
 
 /** The page's `t`, which puts the values in their places. */
-type Say = (text: string, ...values: (string | number)[]) => string;
+export type Say = (text: string, ...values: (string | number)[]) => string;
 
 /** The price of 1 kg in whatever money, out of what was typed or kept; 0 when nobody said. */
 export function priceOf(given: unknown): number {

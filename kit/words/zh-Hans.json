@@ -48,5 +48,12 @@
   "About {0} g PLA, {1} min to print": "约 {0} g PLA，打印约 {1} 分钟",
   "About {0} g PLA, {1} h {2} min to print": "约 {0} g PLA，打印约 {1} 小时 {2} 分钟",
   "filament for {0}": "耗材费用 {0}",
-  "on {0} print beds": "分布在 {0} 个打印床上"
+  "on {0} print beds": "分布在 {0} 个打印床上",
+  "Filament {0}": "耗材 {0}",
+  "Add a filament": "添加耗材",
+  "Name": "名称",
+  "Colour of {0}": "{0}的颜色",
+  "{0} as hex, RGB or CMYK": "{0} 的十六进制、RGB 或 CMYK 值",
+  "More about {0}": "{0}的更多设置",
+  "Delete {0}": "删除{0}"
 }

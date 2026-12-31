@@ -48,5 +48,12 @@
   "About {0} g PLA, {1} min to print": "PLA 約 {0} g、印刷時間 約 {1} 分",
   "About {0} g PLA, {1} h {2} min to print": "PLA 約 {0} g、印刷時間 約 {1} 時間 {2} 分",
   "filament for {0}": "フィラメント代 {0}",
-  "on {0} print beds": "プリントベッド {0} 枚分"
+  "on {0} print beds": "プリントベッド {0} 枚分",
+  "Filament {0}": "フィラメント {0}",
+  "Add a filament": "フィラメントを追加",
+  "Name": "名前",
+  "Colour of {0}": "{0}の色",
+  "{0} as hex, RGB or CMYK": "{0}の16進・RGB・CMYK値",
+  "More about {0}": "{0}の詳細",
+  "Delete {0}": "{0}を削除"
 }

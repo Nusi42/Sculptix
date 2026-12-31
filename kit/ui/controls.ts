@@ -2,6 +2,7 @@
 // is shown and hears what the user wants. All texts come translated.
 import { button, h } from "./dom.ts";
 import { COMMON, draw } from "./icons.ts";
+import { parseColour } from "../print/colour.ts";
 
 /** A mark that opens an explanation below its row; `says` is its name for those who hear it. */
 export function explained(text: string, id: string, says: string) {
@@ -226,6 +227,48 @@ export function slider(
     element,
     show: (value: number) => {
       element.value = String(value);
+    },
+  };
+}
+
+/**
+ * A colour to pick, or to write as hex, RGB or CMYK. Where there may be none, `none` is
+ * what the picker shows then, and `put` gets "".
+ */
+export function colourField(o: {
+  id: string;
+  described?: string | undefined;
+  /** For those who hear them, in the page's language. */
+  names: () => { pick: string; text: string };
+  now: () => string;
+  none: string | undefined;
+  put: (colour: string) => void;
+}) {
+  const picker = h("input", { type: "color" });
+  picker.addEventListener("change", () => {
+    o.put(picker.value);
+  });
+  const { element: text, show } = typed({
+    id: o.id,
+    described: o.described,
+    text: o.now,
+    read: (given) => (o.none !== undefined && given.trim() === "" ? "" : parseColour(given)),
+    put: o.put,
+  });
+  text.inputMode = "text";
+  text.dir = "ltr";
+  text.spellcheck = false;
+  return {
+    /** Both beside each other. A list may put them elsewhere. */
+    element: () => h("span", { class: "swatch" }, picker, text),
+    picker,
+    text,
+    show: () => {
+      show();
+      picker.value = o.now() || (o.none ?? "#000000");
+      const names = o.names();
+      picker.setAttribute("aria-label", names.pick);
+      text.setAttribute("aria-label", names.text);
     },
   };
 }

@@ -1,6 +1,5 @@
 // The rows of the settings, and what is this program's own among them.
 import { LIMITS } from "../engine/design.ts";
-import { parseColour } from "../kit/print/colour.ts";
 import { radios } from "../kit/ui/controls.ts";
 import { h } from "../kit/ui/dom.ts";
 import * as kit from "../kit/ui/rows.ts";
@@ -76,28 +75,6 @@ export function iconRow<T extends string>(
   const e = rows.choice(label, all, get, put, o);
   if (options.length > 5) e.classList.add("wide");
   return e;
-}
-
-/** A colour to pick, or to write as hex, RGB or CMYK. */
-export function colourField(label: string, value: string, put: (v: string) => void): HTMLElement {
-  const picker = h("input", { type: "color", value, "aria-label": label });
-  const text = h("input", {
-    type: "text",
-    value,
-    size: 8,
-    spellcheck: "false",
-    dir: "ltr",
-    "aria-label": t("{0} as hex, RGB or CMYK", label),
-  });
-  picker.addEventListener("change", () => {
-    put(picker.value);
-  });
-  text.addEventListener("change", () => {
-    const c = parseColour(text.value);
-    if (c) put(c);
-    else text.setAttribute("aria-invalid", "true");
-  });
-  return h("span", { class: "colour" }, picker, text);
 }
 
 /** A part of the settings that opens and closes; `key` remembers which, in every language. */

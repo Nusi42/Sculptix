@@ -60,7 +60,7 @@ const PAIRS = ["Width", "Height"];
 
 /** Lets the page find rows, use what is in them and say what has moved. */
 function helpers(): void {
-  const UNITS = "summary,.row,.buttons,.styles,.layer,.band,.filament,p,#facts";
+  const UNITS = "summary,.row,.buttons,.styles,.layer,.band,.filament-list > li,p,#facts";
   const root = () => document.querySelector<HTMLElement>("#settings")!;
   const seen = (e: Element) => e.checkVisibility() && e.getBoundingClientRect().height > 0;
   const nameOf = (e: Element) =>
@@ -98,7 +98,7 @@ function helpers(): void {
         "input:not([type=range], [type=color]), select, .styles button, [data-value]",
       ),
     ]
-      .filter((i) => seen(i) && !i.disabled && !i.closest(".layer, .filament > .head"))
+      .filter((i) => seen(i) && !i.disabled && !i.closest(".layer, .filament-head"))
       .flatMap((i): { control: HTMLElement; name: string; use: () => void }[] => {
         const row = i.closest(".row");
         const name = row ? nameOf(row) : i.textContent.trim() || (i.ariaLabel ?? "");

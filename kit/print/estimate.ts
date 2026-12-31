@@ -1,14 +1,8 @@
 // How much a print takes, roughly: a slicer knows it exactly, but only after
 // the choice is made.
 
-/**
- * Solid this deep below every surface, in mm, and this share of what is inside. Two lines
- * are 0.87 wide, but they meet in corners and edges, where the surface counts them twice.
- */
-const SHELL = 0.7;
+/** This share of what is inside is laid down, as slicers do unless told otherwise. */
 const INFILL = 0.15;
-/** In mm³ per second: what a printer with a 0.4 nozzle lays down on average. */
-const FLOW = 9;
 /** To heat up, level the bed and clean the nozzle, in seconds. */
 const START = 360;
 /** Of PLA, in g/cm³. */
@@ -16,10 +10,15 @@ const DENSITY = 1.24;
 /** The area a filament of 1.75 mm is cut through at, in mm². */
 const THREAD = Math.PI * 0.875 ** 2;
 
-/** What is laid down for a solid, in mm³: thin walls are solid, thick blocks mostly hollow. */
-export function printedVolume(volume: number, surface: number): number {
-  const shell = Math.min(volume, surface * SHELL);
-  return shell + (volume - shell) * INFILL;
+/**
+ * What is laid down for a solid, in mm³: thin walls are solid, thick blocks mostly hollow.
+ * `shell` is how deep below its surface it is solid, in mm. Two lines are 0.87 wide, but
+ * where they meet in many corners and edges, the surface counts them twice: 0.7 comes
+ * nearest to a slicer for boxes with thin walls, 0.95 for plant pots.
+ */
+export function printedVolume(volume: number, surface: number, shell: number): number {
+  const solid = Math.min(volume, surface * shell);
+  return solid + (volume - solid) * INFILL;
 }
 
 /** The volume and the surface of a closed mesh, in mm³ and mm², for `printedVolume`. */
@@ -52,9 +51,13 @@ export interface Estimate {
   time: number;
 }
 
-/** For so many mm³ laid down, in so many prints. */
-export const estimate = (printed: number, prints: number): Estimate => ({
+/**
+ * For so many mm³ laid down, in so many prints. `flow` is how many of them a printer with
+ * a 0.4 nozzle lays down a second, start and stop included: 9 for boxes, 12 for plain
+ * outlines, 8 for patterned ones.
+ */
+export const estimate = (printed: number, prints: number, flow: number): Estimate => ({
   weight: (printed / 1000) * DENSITY,
   metres: printed / THREAD / 1000,
-  time: (printed / FLOW + prints * START) / 60,
+  time: (printed / flow + prints * START) / 60,
 });

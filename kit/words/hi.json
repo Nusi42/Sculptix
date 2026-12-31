@@ -48,5 +48,12 @@
   "About {0} g PLA, {1} min to print": "लगभग {0} ग्राम PLA, प्रिंट में {1} मिनट",
   "About {0} g PLA, {1} h {2} min to print": "लगभग {0} ग्राम PLA, प्रिंट में {1} घंटे {2} मिनट",
   "filament for {0}": "फ़िलामेंट की लागत {0}",
-  "on {0} print beds": "{0} प्रिंट बेड पर"
+  "on {0} print beds": "{0} प्रिंट बेड पर",
+  "Filament {0}": "फ़िलामेंट {0}",
+  "Add a filament": "फ़िलामेंट जोड़ें",
+  "Name": "नाम",
+  "Colour of {0}": "{0} का रंग",
+  "{0} as hex, RGB or CMYK": "{0} को hex, RGB या CMYK में",
+  "More about {0}": "{0} के बारे में और",
+  "Delete {0}": "{0} मिटाएँ"
 }

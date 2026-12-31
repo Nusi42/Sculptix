@@ -229,6 +229,46 @@ dialog pre {
   width: 100%;
   min-width: 0;
 }
+.filaments,
+.filament-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.filament-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.filament-list:empty {
+  display: none;
+}
+.filament-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.filament-list .cycle {
+  flex: 0 0 34px;
+  align-self: stretch;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.filament-list input[type="text"] {
+  flex: 1;
+  min-width: 0;
+}
+.filament-head input[type="text"]:not(.filament-name) {
+  flex: 0 1 84px;
+}
+.filament-more {
+  display: grid;
+  gap: 8px;
+  padding: 9px 0 9px 12px;
+}
+.filament-more[hidden] {
+  display: none;
+}
 input[type="color"] {
   flex: 0 0 34px;
   padding: 2px;

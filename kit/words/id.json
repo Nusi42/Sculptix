@@ -48,5 +48,12 @@
   "About {0} g PLA, {1} min to print": "Sekitar {0} g PLA, waktu cetak {1} mnt",
   "About {0} g PLA, {1} h {2} min to print": "Sekitar {0} g PLA, waktu cetak {1} j {2} mnt",
   "filament for {0}": "biaya filamen {0}",
-  "on {0} print beds": "di {0} alas cetak"
+  "on {0} print beds": "di {0} alas cetak",
+  "Filament {0}": "Filamen {0}",
+  "Add a filament": "Tambah filamen",
+  "Name": "Nama",
+  "Colour of {0}": "Warna {0}",
+  "{0} as hex, RGB or CMYK": "{0} sebagai hex, RGB, atau CMYK",
+  "More about {0}": "Selengkapnya tentang {0}",
+  "Delete {0}": "Hapus {0}"
 }

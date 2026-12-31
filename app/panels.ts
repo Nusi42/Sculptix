@@ -4,9 +4,11 @@ import { guessedDistance, isChanging, plain, SETS, type Filament } from "../engi
 import { stackOf } from "../engine/paint.ts";
 import { inOnePiece } from "../engine/plates.ts";
 import { plainLayer } from "../engine/relief.ts";
-import { readNumber, typed } from "../kit/ui/controls.ts";
+import { colourField, readNumber, typed } from "../kit/ui/controls.ts";
+import { afterRemoval, filamentList } from "../kit/ui/filaments.ts";
+import { nameOf } from "./named.ts";
 import { button, h } from "../kit/ui/dom.ts";
-import { choiceRow, colourField, group, iconRow, keyed, rows, setting } from "./controls.ts";
+import { choiceRow, group, iconRow, keyed, rows, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { bedOf } from "../kit/print/printers.ts";
@@ -278,10 +280,7 @@ export function reliefPanel(a: Actions): HTMLElement {
       ),
       rows.list(
         t("Filament"),
-        () => [
-          ["-1", t("as the picture says")],
-          ...d().filaments.map((f, i) => [String(i), f.name] as const),
-        ],
+        () => [["-1", t("as the picture says")], ...filamentNames()],
         () => String(own("filament")),
         (v) => {
           put({ filament: Number(v) });
@@ -395,6 +394,9 @@ export function addLayer(mask: Uint8Array, name: string): number | undefined {
   return index;
 }
 
+/** Every filament with its number, for a list to choose from. */
+const filamentNames = () => d().filaments.map((f, i) => [String(i), nameOf(f, i)] as const);
+
 const setFilament = (i: number, part: Partial<Filament>) => {
   set(
     { filaments: d().filaments.map((f, k) => (k === i ? { ...f, ...part } : f)) },
@@ -402,123 +404,84 @@ const setFilament = (i: number, part: Partial<Filament>) => {
   );
 };
 
-/** Whose further settings are open. */
-const unfolded = new Set<number>();
+/** What was made for each filament, to be forgotten when it is made anew. */
+const further = new Map<number, HTMLElement>();
 
-function filamentEditor(f: Filament, i: number): HTMLElement {
-  const name = h("input", { type: "text", value: f.name, maxlength: 60, "aria-label": t("Name") });
-  name.addEventListener("change", () => {
-    setFilament(i, { name: name.value.trim() || t("Filament") });
-  });
-  const cycle = f.cycle.length > 0 ? f.cycle : [f.colour];
-  const colours = isChanging(f)
-    ? h(
-        "div",
-        { class: "cycle" },
-        ...cycle.map((c, k) =>
-          h(
-            "span",
-            { class: "step" },
-            colourField(t("Colour {0} of {1}", k + 1, f.name), c, (v) => {
-              const next = cycle.map((o, n) => (n === k ? v : o));
-              setFilament(i, { cycle: next, colour: next[0] });
-            }),
-            button(
-              icon("remove"),
-              () => {
-                const next = cycle.filter((_, n) => n !== k);
-                setFilament(i, { cycle: next.length > 1 ? next : [], colour: next[0] });
-              },
-              { class: "square", "aria-label": t("Take this colour out") },
-            ),
-          ),
-        ),
-      )
-    : colourField(f.name, f.colour, (colour) => {
-        setFilament(i, { colour, distance: guessedDistance(colour) });
-      });
-  const first = isChanging(f)
-    ? h("i", { class: "dot", style: `background:linear-gradient(90deg,${cycle.join()})` })
-    : h("input", { type: "color", value: f.colour, "aria-label": t("Colour of {0}", f.name) });
-  first.addEventListener("change", () => {
-    if (!(first instanceof HTMLInputElement)) return;
-    setFilament(i, { colour: first.value, distance: guessedDistance(first.value) });
-  });
-  const more = does(
-    "more",
-    t("More about {0}", f.name),
-    () => {
-      if (!unfolded.delete(i)) unfolded.add(i);
-      rest.hidden = !unfolded.has(i);
-      more.setAttribute("aria-expanded", String(unfolded.has(i)));
-    },
-    { "aria-expanded": String(unfolded.has(i)) },
-  );
-  const rest = h("div", { class: "rows", hidden: !unfolded.has(i) });
-  const box = h(
-    "div",
-    { class: "filament" },
-    h(
-      "div",
-      { class: "head" },
-      first,
-      name,
-      more,
-      button(
-        icon("remove"),
-        () => {
-          removeFilament(i);
-        },
-        {
-          class: "square",
-          "aria-label": t("Delete {0}", f.name),
-          disabled: d().filaments.length < 2,
-        },
-      ),
-    ),
-    rest,
-  );
-  rest.append(
-    colours,
+/** What only this program knows of a filament. */
+function moreOf(i: number): HTMLElement[] {
+  const f = d().filaments[i];
+  const row = (label: string, key: "distance" | "metres", o: Parameters<typeof rows.number>[3]) =>
     rows.number(
-      t("Hides below"),
-      () => d().filaments[i]?.distance ?? 1,
-      (distance) => {
-        setFilament(i, { distance });
+      label,
+      () => d().filaments[i]?.[key] ?? 1,
+      (v) => {
+        setFilament(i, { [key]: v });
       },
-      { min: 0.1, max: 30, far: 10, step: 0.1, unit: "mm" },
-    ),
-  );
-  if (isChanging(f))
-    rest.append(
-      rows.number(
-        t("Length of a colour"),
-        () => d().filaments[i]?.metres ?? 1,
-        (metres) => {
-          setFilament(i, { metres });
-        },
-        { min: 0.05, max: 200, far: 20, step: 0.05, unit: "m" },
-      ),
+      o,
     );
-  rest.append(
+  const put = (cycle: string[]) => {
+    setFilament(i, { cycle: cycle.length > 1 ? cycle : [], colour: cycle[0] });
+  };
+  const steps = f.cycle.map((_, k) => {
+    const colour = colourField({
+      id: `cycle-${i}-${k}`,
+      names: () => {
+        const pick = t("Colour {0} of {1}", k + 1, nameOf(d().filaments[i], i));
+        return { pick, text: t("{0} as hex, RGB or CMYK", pick) };
+      },
+      now: () => d().filaments[i]?.cycle[k] ?? "#ffffff",
+      none: undefined,
+      put: (v) => {
+        put(d().filaments[i].cycle.map((o, n) => (n === k ? v : o)));
+      },
+    });
+    const out = button(
+      icon("remove"),
+      () => {
+        put(d().filaments[i].cycle.filter((_, n) => n !== k));
+      },
+      { class: "square", "aria-label": t("Take this colour out") },
+    );
+    return h("span", { class: "step" }, rows.follows(colour.element(), colour.show), out);
+  });
+  const all = h(
+    "div",
+    { class: "rows" },
+    ...(isChanging(f) ? [h("div", { class: "in-turn" }, ...steps)] : []),
+    row(t("Hides below"), "distance", { min: 0.1, max: 30, far: 10, step: 0.1, unit: "mm" }),
+    ...(isChanging(f)
+      ? [
+          row(t("Length of a colour"), "metres", {
+            min: 0.05,
+            max: 200,
+            far: 20,
+            step: 0.05,
+            unit: "m",
+          }),
+        ]
+      : []),
     h(
       "div",
       { class: "buttons" },
       button(isChanging(f) ? t("Add a colour") : t("It changes its colour…"), () => {
-        setFilament(i, { cycle: [...cycle, isChanging(f) ? "#ffffff" : "#1f7fd1"].slice(0, 12) });
+        const { cycle, colour } = d().filaments[i];
+        put((cycle.length > 1 ? [...cycle, "#ffffff"] : [colour, "#1f7fd1"]).slice(0, 12));
       }),
     ),
   );
-  return box;
+  const before = further.get(i);
+  if (before) rows.forget(before);
+  further.set(i, all);
+  rows.sync(all);
+  return [all];
 }
 
 function removeFilament(i: number): void {
-  unfolded.clear();
   const s = d();
-  const moved = (n: number) => (n === i ? -1 : n > i ? n - 1 : n);
+  const moved = (n: number) => afterRemoval(n, i, -1);
   set({
     filaments: s.filaments.filter((_, k) => k !== i),
-    bodyFilament: Math.max(0, moved(s.bodyFilament)),
+    bodyFilament: afterRemoval(s.bodyFilament, i, 0),
     frameFilament: moved(s.frameFilament),
     layers: s.layers.map((l) => ({ ...l, filament: moved(l.filament) })),
     bands: s.bands
@@ -537,19 +500,29 @@ const STYLE_ICONS: Record<Design["style"], IconName> = {
 };
 
 export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
-  const filaments = h("div", { class: "filaments" });
-  let made = "";
-  rows.follows(filaments, () => {
-    const all = d().filaments;
-    // The sliders follow by themselves; only what changes the form makes it anew.
-    const key = JSON.stringify(all.map((f) => [f.name, f.colour, f.cycle]));
-    if (key === made) return;
-    made = key;
-    rows.forget(filaments);
-    filaments.replaceChildren(...all.map(filamentEditor));
-    rows.sync(filaments);
+  const mine = filamentList({
+    id: "filament",
+    label: t("My filaments"),
+    icons: { icon },
+    t,
+    all: () => d().filaments,
+    change: (i, to) => {
+      const { colour } = to;
+      setFilament(i, colour === undefined ? to : { colour, distance: guessedDistance(colour) });
+    },
+    add: () => {
+      set({ filaments: [...d().filaments, plain("", "#8a8f98")] });
+    },
+    remove: removeFilament,
+    least: 1,
+    most: MOST_FILAMENTS,
+    more: moreOf,
+    // The sliders follow by themselves.
+    form: (i) => String(d().filaments[i]?.cycle.length),
+    cycle: (i) => d().filaments[i]?.cycle ?? [],
   });
-  const names = () => d().filaments.map((f, i) => [String(i), f.name] as const);
+  const filaments = rows.follows(mine.element, mine.sync);
+  const names = filamentNames;
   const is = (...styles: Design["style"][]) => styles.includes(d().style);
   const changing = () => {
     const f = d().filaments[d().bodyFilament];
@@ -568,7 +541,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           () => {
             a.cutFor(c);
           },
-          { class: "swatch", style: `background:${c}`, "aria-label": t("Colour {0}", i + 1) },
+          { class: "wish", style: `background:${c}`, "aria-label": t("Colour {0}", i + 1) },
         ),
       ),
     );
@@ -670,7 +643,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
   let bandsMade = "";
   rows.follows(bands, () => {
     bands.hidden = !(is("bands") && !d().autoBands);
-    const key = JSON.stringify([d().bands, d().filaments.map((f) => f.name)]);
+    const key = JSON.stringify([d().bands, names()]);
     if (bands.hidden || key === bandsMade) return;
     bandsMade = key;
     rows.forget(bands);
@@ -732,16 +705,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       true,
       presets,
       filaments,
-      h(
-        "div",
-        { class: "buttons" },
-        button(t("Add a filament"), () => {
-          if (d().filaments.length < MOST_FILAMENTS)
-            set({ filaments: [...d().filaments, plain(t("Filament"), "#8a8f98")] });
-        }),
-        button(t("Test card"), a.testCard),
-        hides.mark,
-      ),
+      h("div", { class: "buttons" }, button(t("Test card"), a.testCard), hides.mark),
       hides.more,
     ),
     group(
@@ -969,10 +933,7 @@ export function objectPanel(): HTMLElement {
         }),
         rows.list(
           t("Filament of the frame"),
-          () => [
-            ["-1", t("as the base")],
-            ...d().filaments.map((f, i) => [String(i), f.name] as const),
-          ],
+          () => [["-1", t("as the base")], ...filamentNames()],
           () => String(d().frameFilament),
           (v) => {
             set({ frameFilament: Number(v) });

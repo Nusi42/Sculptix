@@ -48,5 +48,12 @@
   "About {0} g PLA, {1} min to print": "Asi {0} g PLA, {1} min tisku",
   "About {0} g PLA, {1} h {2} min to print": "Asi {0} g PLA, {1} h {2} min tisku",
   "filament for {0}": "cena filamentu: {0}",
-  "on {0} print beds": "na {0} tiskových podložkách"
+  "on {0} print beds": "na {0} tiskových podložkách",
+  "Filament {0}": "Filament {0}",
+  "Add a filament": "Přidat filament",
+  "Name": "Název",
+  "Colour of {0}": "Barva: {0}",
+  "{0} as hex, RGB or CMYK": "{0} jako hex, RGB nebo CMYK",
+  "More about {0}": "Více: {0}",
+  "Delete {0}": "Smazat: {0}"
 }

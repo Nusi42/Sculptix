@@ -48,5 +48,12 @@
   "About {0} g PLA, {1} min to print": "PLA 약 {0} g, 출력 시간 약 {1}분",
   "About {0} g PLA, {1} h {2} min to print": "PLA 약 {0} g, 출력 시간 약 {1}시간 {2}분",
   "filament for {0}": "필라멘트 비용 {0}",
-  "on {0} print beds": "프린트 베드 {0}개에"
+  "on {0} print beds": "프린트 베드 {0}개에",
+  "Filament {0}": "필라멘트 {0}",
+  "Add a filament": "필라멘트 추가",
+  "Name": "이름",
+  "Colour of {0}": "{0}의 색",
+  "{0} as hex, RGB or CMYK": "{0}의 16진수, RGB 또는 CMYK 값",
+  "More about {0}": "{0} 자세히",
+  "Delete {0}": "{0} 삭제"
 }

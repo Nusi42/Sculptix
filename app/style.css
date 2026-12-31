@@ -148,7 +148,7 @@ input[type="color"] {
 }
 .layers,
 .bands,
-.cycle {
+.in-turn {
   display: grid;
   gap: 4px;
 }
@@ -202,8 +202,7 @@ input[type="color"] {
   min-height: 2lh;
   margin-top: 7px;
 }
-.rows,
-.filaments {
+.rows {
   grid-template-columns: minmax(0, 1fr);
 }
 /* What is chosen can be read; its name takes another line for that. */
@@ -214,30 +213,13 @@ input[type="color"] {
   overflow-wrap: anywhere;
   hyphens: auto;
 }
-.filaments {
-  display: grid;
-  gap: 6px;
-}
-.filament > .rows {
-  padding: 9px 0 9px 12px;
-}
 .any {
   background: linear-gradient(135deg, #d8453a, #e8c23a, #3a9a5a, #3a6ad8);
 }
-.head > .dot {
-  width: 38px;
-  height: 30px;
-}
-.head,
-.colour,
-.cycle .step {
+.in-turn .step {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-.head input[type="text"] {
-  flex: 1;
-  min-width: 0;
 }
 .band {
   display: grid;
@@ -245,7 +227,7 @@ input[type="color"] {
   align-items: center;
   gap: 6px;
 }
-.swatch {
+.wish {
   width: 30px;
   padding: 0;
 }

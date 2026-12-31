@@ -48,5 +48,12 @@
   "About {0} g PLA, {1} min to print": "Etwa {0} g PLA, {1} min Druckzeit",
   "About {0} g PLA, {1} h {2} min to print": "Etwa {0} g PLA, {1} h {2} min Druckzeit",
   "filament for {0}": "Filament für {0}",
-  "on {0} print beds": "auf {0} Druckbetten"
+  "on {0} print beds": "auf {0} Druckbetten",
+  "Filament {0}": "Filament {0}",
+  "Add a filament": "Filament hinzufügen",
+  "Name": "Name",
+  "Colour of {0}": "Farbe von {0}",
+  "{0} as hex, RGB or CMYK": "{0} als Hex, RGB oder CMYK",
+  "More about {0}": "Mehr zu {0}",
+  "Delete {0}": "{0} löschen"
 }

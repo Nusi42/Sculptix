@@ -48,5 +48,12 @@
   "About {0} g PLA, {1} min to print": "Yaklaşık {0} g PLA, {1} dk baskı",
   "About {0} g PLA, {1} h {2} min to print": "Yaklaşık {0} g PLA, {1} sa {2} dk baskı",
   "filament for {0}": "filament maliyeti: {0}",
-  "on {0} print beds": "{0} baskı tablasında"
+  "on {0} print beds": "{0} baskı tablasında",
+  "Filament {0}": "Filament {0}",
+  "Add a filament": "Filament ekle",
+  "Name": "Ad",
+  "Colour of {0}": "{0} rengi",
+  "{0} as hex, RGB or CMYK": "Hex, RGB veya CMYK olarak {0}",
+  "More about {0}": "{0} hakkında daha fazla",
+  "Delete {0}": "Sil: {0}"
 }

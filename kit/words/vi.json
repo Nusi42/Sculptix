@@ -48,5 +48,12 @@
   "About {0} g PLA, {1} min to print": "Khoảng {0} g PLA, in mất {1} phút",
   "About {0} g PLA, {1} h {2} min to print": "Khoảng {0} g PLA, in mất {1} giờ {2} phút",
   "filament for {0}": "tiền sợi nhựa {0}",
-  "on {0} print beds": "trên {0} bàn in"
+  "on {0} print beds": "trên {0} bàn in",
+  "Filament {0}": "Sợi nhựa {0}",
+  "Add a filament": "Thêm sợi nhựa",
+  "Name": "Tên",
+  "Colour of {0}": "Màu của {0}",
+  "{0} as hex, RGB or CMYK": "{0} dạng hex, RGB hoặc CMYK",
+  "More about {0}": "Thêm về {0}",
+  "Delete {0}": "Xóa {0}"
 }

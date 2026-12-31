@@ -169,8 +169,10 @@ whole.
 parts of the picture than through a clear sky. Every tile has its row and column on its back. The view draws them
 on the relief before anything is built (`engine/cuts.ts`).
 
-**Weight and time** are estimates (`kit/print/estimate.ts`): two lines around everything and 15 % infill,
-or solid where light or the colours need it (`engine/amounts.ts`). What changing filaments takes comes on
+**Weight and time** are estimates (`kit/print/estimate.ts`): solid 0.85 mm deep below every
+surface and 15 % infill inside, or solid where light or the colours need it (`engine/amounts.ts`). Thin
+layers take longer. Compared with Bambu Studio for an X1C with its standard settings, on ten prints the
+numbers were not taken from, the weight was within 12 % and the time within 20 %. What changing filaments takes comes on
 top. The price of 1 kg is set in the “…” menu and belongs to the user, not to a piece of work.
 
 ## The files

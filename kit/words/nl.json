@@ -48,5 +48,12 @@
   "About {0} g PLA, {1} min to print": "Ongeveer {0} g PLA, {1} min printen",
   "About {0} g PLA, {1} h {2} min to print": "Ongeveer {0} g PLA, {1} u {2} min printen",
   "filament for {0}": "filament voor {0}",
-  "on {0} print beds": "op {0} printbedden"
+  "on {0} print beds": "op {0} printbedden",
+  "Filament {0}": "Filament {0}",
+  "Add a filament": "Filament toevoegen",
+  "Name": "Naam",
+  "Colour of {0}": "Kleur van {0}",
+  "{0} as hex, RGB or CMYK": "{0} als hex, RGB of CMYK",
+  "More about {0}": "Meer over {0}",
+  "Delete {0}": "{0} verwijderen"
 }

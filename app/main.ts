@@ -33,6 +33,7 @@ import * as page from "../kit/ui/page.ts";
 import { Effect } from "./effect.ts";
 import { askMap, credits } from "./map.ts";
 import { labelsOf, partOf, OUTSIDE, ROUTE, routeIn, WATER, type Route } from "../engine/map.ts";
+import { named, nameOf } from "./named.ts";
 import { Rulers } from "./rulers.ts";
 import { gramsSaid, instructions, pieceName, takenSaid } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
@@ -231,7 +232,7 @@ const sourceOf = (w: Work): Source => ({
   depth: w.depth,
   labels: w.labels,
   edit: w.edit,
-  design: w.design,
+  design: named(w.design),
 });
 
 const deskThat = (answers: "newest" | "at once") =>
@@ -1023,7 +1024,7 @@ const actions: Actions = {
     act(async () => {
       const done = busy(t("Making the parts…"));
       try {
-        const card = await slow.ask({ do: "card", design: design() });
+        const card = await slow.ask({ do: "card", design: named(design()) });
         show("plates");
         stopPrint();
         cardShown = true;
@@ -1075,7 +1076,7 @@ function exportAs(kind: Kind): void {
     if (kind !== "instructions") return savePrint(kind);
     await makePrint();
     if (!print) return;
-    const text = instructions(work().name, design(), print, smallPicture(), price);
+    const text = instructions(work().name, named(design()), print, smallPicture(), price);
     saveFile({ name: `${work().name}.html`, bytes: new TextEncoder().encode(text) });
   });
 }
@@ -1112,7 +1113,7 @@ function showLegend(): void {
           "span",
           {},
           dot(s.filaments[b.filament].colour),
-          t("{0} from layer {1}", s.filaments[b.filament].name, b.from + 1),
+          t("{0} from layer {1}", nameOf(s.filaments[b.filament], b.filament), b.from + 1),
         ),
       ),
     );

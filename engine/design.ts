@@ -327,7 +327,7 @@ export function readDesign(from: unknown): Design {
     .slice(0, MOST_FILAMENTS)
     .filter((f) => typeof f.colour === "string" && COLOUR.test(f.colour))
     .map((f): Filament => {
-      const usual = plain(text(f.name, 60, "Filament"), f.colour as string);
+      const usual = plain(text(f.name, 60, ""), f.colour as string);
       const cycle = (Array.isArray(f.cycle) ? f.cycle : []).filter(
         (c): c is string => typeof c === "string" && COLOUR.test(c),
       );

@@ -48,5 +48,12 @@
   "About {0} g PLA, {1} min to print": "Близько {0} г PLA, {1} хв друку",
   "About {0} g PLA, {1} h {2} min to print": "Близько {0} г PLA, {1} год {2} хв друку",
   "filament for {0}": "вартість філаменту: {0}",
-  "on {0} print beds": "на {0} друкарських столах"
+  "on {0} print beds": "на {0} друкарських столах",
+  "Filament {0}": "Філамент {0}",
+  "Add a filament": "Додати філамент",
+  "Name": "Назва",
+  "Colour of {0}": "Колір: {0}",
+  "{0} as hex, RGB or CMYK": "{0} як hex, RGB або CMYK",
+  "More about {0}": "Докладніше: {0}",
+  "Delete {0}": "Видалити: {0}"
 }

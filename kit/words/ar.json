@@ -48,5 +48,12 @@
   "About {0} g PLA, {1} min to print": "نحو {0} غ من PLA، مدة الطباعة {1} د",
   "About {0} g PLA, {1} h {2} min to print": "نحو {0} غ من PLA، مدة الطباعة {1} س {2} د",
   "filament for {0}": "تكلفة الخيط {0}",
-  "on {0} print beds": "على {0} من أسِرّة الطباعة"
+  "on {0} print beds": "على {0} من أسِرّة الطباعة",
+  "Filament {0}": "الخيط {0}",
+  "Add a filament": "إضافة خيط",
+  "Name": "الاسم",
+  "Colour of {0}": "لون {0}",
+  "{0} as hex, RGB or CMYK": "{0} بصيغة hex أو RGB أو CMYK",
+  "More about {0}": "المزيد عن {0}",
+  "Delete {0}": "حذف {0}"
 }
