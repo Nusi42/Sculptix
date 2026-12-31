@@ -28,7 +28,7 @@ export class Crop {
   private ratio: number | undefined;
   private upright = false;
   private readonly list = h("select", { "aria-label": t("Proportions") });
-  private readonly text = h("span", { class: "unit" });
+  private readonly text = h("span", { class: "unit", id: "crop-size" });
   private readonly dark = svg("path", { class: "dark", "fill-rule": "evenodd" });
   private readonly inside = svg("path", { class: "inside" });
   private readonly thirds = svg("path", { class: "thirds" });
@@ -52,6 +52,14 @@ export class Crop {
     this.list.addEventListener("change", () => {
       this.reshape();
     });
+    const done = does(
+      "check",
+      t("Crop"),
+      apply,
+      { class: "square main", id: "apply-crop" },
+      "Enter",
+    );
+    done.append(h("span", {}, t("Crop")));
     this.options = [
       this.list,
       does("swap", t("Upright or wide"), () => {
@@ -60,8 +68,7 @@ export class Crop {
       }),
       this.text,
       h("span", { class: "gap" }),
-      does("cross", t("Cancel"), leave, {}, "Esc"),
-      does("check", t("Crop"), apply, { class: "square main", id: "apply-crop" }, "Enter"),
+      h("span", { class: "bar stays" }, does("cross", t("Cancel"), leave, {}, "Esc"), done),
     ];
     this.inside.addEventListener("pointerdown", (e) => {
       if (e.button === 0) this.pull(e, this.inside);
@@ -87,6 +94,13 @@ export class Crop {
 
   get active(): boolean {
     return !this.layer.hasAttribute("hidden");
+  }
+
+  /** Whether it would leave something of the picture out. */
+  get cuts(): boolean {
+    const { width, height } = this.result;
+    const p = work().picture;
+    return this.active && (width < p.width || height < p.height);
   }
 
   /** Begins with what is selected, or with everything. */

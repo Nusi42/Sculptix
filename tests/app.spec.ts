@@ -635,6 +635,98 @@ test("a click on the relief chooses the layer that lies there", async ({ page })
   expect(errors).toEqual([]);
 });
 
+test("a crop is kept when one goes on, and undo brings the picture back", async ({ page }) => {
+  const errors = await open(page);
+  const size = async () => {
+    const { width, height } = await project(page);
+    return [width, height];
+  };
+  const whole = await size();
+  const draw = async () => {
+    await page.keyboard.press("c");
+    const box = await page.locator('.handles [data-sides="1,1"]').boundingBox();
+    if (!box) throw new Error("no handle");
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 90, y - 60, { steps: 3 });
+    await page.mouse.up();
+  };
+  // A frame around everything leaves nothing out, and the cross drops what was drawn.
+  await page.keyboard.press("c");
+  await go(page, "relief");
+  await go(page, "picture");
+  await draw();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await idle(page);
+  expect(await size()).toEqual(whole);
+  await expect(page.locator("#undo")).toBeDisabled();
+  await draw();
+  await go(page, "relief");
+  await expect(page.locator("#toast")).toHaveText("Cropped. Undo brings it back.");
+  await expect(page.locator("[data-step=relief]")).toHaveAttribute("aria-current", "step");
+  const less = await size();
+  expect(less[0]).toBeLessThan(whole[0]);
+  expect(less[1]).toBeLessThan(whole[1]);
+  await page.locator("#undo").click();
+  await idle(page);
+  expect(await size()).toEqual(whole);
+  // Turning the picture crops it to the frame that is drawn, as one step.
+  await go(page, "picture");
+  await draw();
+  await page.getByRole("button", { name: "Turn", exact: true }).click();
+  await idle(page);
+  const turned = await size();
+  expect(turned[0]).toBeLessThan(whole[1]);
+  expect(turned[1]).toBeLessThan(whole[0]);
+  await page.locator("#undo").click();
+  await idle(page);
+  expect(await size()).toEqual(whole);
+  expect(errors).toEqual([]);
+});
+
+for (const [held, viewport] of [
+  ["upright", { width: 390, height: 844 }],
+  ["sideways", { width: 844, height: 390 }],
+] as const)
+  test(`a phone held ${held} names the tools and shows what comes next`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    const errors = await open(page);
+    const said = page.locator("#explained");
+    const inSight = async (id: string) => {
+      const box = await page.locator(id).boundingBox();
+      if (!box) throw new Error(`no ${id}`);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+      // Nothing lies over it.
+      const top = await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.id,
+        [box.x + 4, box.y + box.height / 2],
+      );
+      expect(`#${top}`).toBe(id);
+    };
+    await page.locator('[data-tool="crop"]').tap();
+    await expect(said).toHaveText("Crop Drag the frame or its handles.");
+    await inSight("#apply-crop");
+    await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeInViewport({
+      ratio: 0.9,
+    });
+    await page.keyboard.press("Escape");
+    await go(page, "relief");
+    await page.locator('[data-tool="box"]').tap();
+    await expect(said).toHaveText("Rectangle Drag from corner to corner.");
+    await inSight("#to-layer");
+    // It makes way for the finger, and names the views as well.
+    await page.touchscreen.tap(...(await place(page, 0.5, 0.5)));
+    await expect(said).toBeHidden();
+    await page.locator('[data-value="plates"]').tap();
+    await expect(said).toHaveText("Print bed");
+    await expect(said).toBeHidden();
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+
 test("a finger takes every corner of the crop frame, also a little beside it", async ({
   browser,
 }) => {

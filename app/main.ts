@@ -149,6 +149,7 @@ const tools = new Tools({
   selected: showMarks,
   busy,
   toast,
+  explain,
   toLayer,
   toCrop,
   chooseLayerAt: (index) => {
@@ -156,7 +157,8 @@ const tools = new Tools({
     actions.selectLayer(index);
   },
   cropping: (on) => {
-    if (!on) crop.stop();
+    // Who goes on with the frame drawn wants what it shows; only Escape and the cross drop it.
+    if (!on) applyCrop(true);
     else if (!crop.active) crop.start(tools.selection);
     return crop.options;
   },
@@ -165,14 +167,24 @@ const tools = new Tools({
 const crop = new Crop(
   view,
   () => {
-    const box = crop.result;
+    applyCrop();
     tools.choose("move");
-    act(() => rearrange({ do: "crop", ...box }));
   },
   () => {
+    crop.stop();
     tools.choose("move");
   },
 );
+/** Crops to the frame, and says so where nobody pressed the button for it. */
+function applyCrop(aside = false): void {
+  const { cuts, result } = crop;
+  crop.stop();
+  if (!cuts) return;
+  act(async () => {
+    await rearrange({ do: "crop", ...result });
+    if (aside) toast(`${t("Cropped.")} ${t("Undo brings it back.")}`);
+  });
+}
 /** The frame lies on the flat picture, so that is where one gets. */
 function toCrop(): void {
   if (step !== "picture" || shown !== "relief" || !view.flat) go("picture");
@@ -321,6 +333,25 @@ view.lost = () => {
 const effect = new Effect();
 /** These are at the back, so the object is turned while they are used. */
 const AT_BACK = new Set(["hang", "magnetWidth", "magnetDepth"]);
+/** A phone, held either way. */
+const phone = matchMedia("(max-width: 760px), (max-height: 500px)");
+/** What was chosen, said for a moment on a phone: a finger has no tooltip. */
+const explained = h("p", { id: "explained", "aria-hidden": "true", hidden: true });
+let explaining: ReturnType<typeof setTimeout> | undefined;
+function explain(name = "", help = ""): void {
+  clearTimeout(explaining);
+  explained.hidden = name === "" || !phone.matches;
+  explained.replaceChildren(h("b", {}, name), help && ` ${help}`);
+  explaining = setTimeout(explain, 2500 + 45 * help.length);
+}
+stage.addEventListener(
+  "pointerdown",
+  () => {
+    explain();
+  },
+  true,
+);
+
 let turnedFrom: object | undefined;
 let inUse: HTMLElement | undefined;
 const inset = new Inset({
@@ -346,7 +377,7 @@ function turnBack(): void {
 }
 // Who turns the object by hand looks at it as they like.
 stage.addEventListener("pointerdown", () => (turnedFrom = undefined), true);
-stage.append(inset.element, working);
+stage.append(inset.element, working, explained);
 
 let newest = 0;
 async function makePrint(): Promise<void> {
@@ -427,17 +458,20 @@ const setLook = (to: Look): void => {
   showButtons();
   view.draw();
 };
-const viewButtons = VIEWS.map(([value, glyph, name]) =>
-  does(
+const viewButtons = VIEWS.map(([value, glyph, name]) => {
+  const b = does(
     glyph,
     name,
     () => {
       if (value === "object" || value === "plates") show(value);
       else setLook(value);
+      explain(name);
     },
     { "data-value": value },
-  ),
-);
+  );
+  b.append(h("span", {}, name));
+  return b;
+});
 const fitButton = button(
   "100 %",
   () => {
@@ -610,8 +644,7 @@ function show(what: Shown): void {
   showFacts();
 }
 
-// On a phone, held either way, the bar above the view is empty most of the time: the buttons go there then.
-const phone = matchMedia("(max-width: 760px), (max-height: 500px)");
+// On a phone the bar above the view is empty most of the time: the buttons go there then.
 function placeLooks(): void {
   const free = phone.matches && shown === "relief" && tools.options.childElementCount === 0;
   const to = free ? find("options-bar") : stage;
@@ -954,7 +987,13 @@ const actions: Actions = {
       mirror: [mirror],
       upside: [turn, turn, mirror],
     };
-    act(() => rearrange(...ways[how]));
+    // A frame that is drawn meanwhile fits the picture only as it lies now.
+    const drawn = crop.cuts ? [{ do: "crop", ...crop.result } as const] : [];
+    if (crop.active) {
+      crop.stop();
+      tools.choose("move");
+    }
+    act(() => rearrange(...drawn, ...ways[how]));
   },
   crop: toCrop,
   say: toast,
@@ -1378,6 +1417,7 @@ onChange((another) => {
   }
   const w = work();
   if (another) {
+    crop.stop();
     if (tools.tool === "crop") tools.choose("move");
     // Undo leaves the selection as long as it fits.
     if (w.picture !== lastPicture) {

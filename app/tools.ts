@@ -36,6 +36,10 @@ interface Info {
   key: string;
   name: string;
   help: string;
+  /** What the keys do meanwhile. */
+  keys?: string;
+  /** Said to a finger in place of `help`. */
+  touch?: string;
 }
 const TOOLS = (): Info[][] => [
   [
@@ -46,12 +50,14 @@ const TOOLS = (): Info[][] => [
       help: t(
         "Drag to turn, right-drag to move, scroll to zoom. With any other tool, Ctrl with a drag turns.",
       ),
+      touch: t("Drag to turn; two fingers move and zoom."),
     },
     {
       tool: "crop",
       key: "c",
       name: t("Crop"),
-      help: t("Drag the frame or its handles. Enter crops, Escape leaves it as it was."),
+      help: t("Drag the frame or its handles."),
+      keys: t("Enter crops, Escape leaves it as it was."),
     },
   ],
   [
@@ -59,16 +65,18 @@ const TOOLS = (): Info[][] => [
       tool: "box",
       key: "m",
       name: t("Rectangle"),
-      help: t(
-        "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.",
+      help: t("Drag from corner to corner."),
+      keys: t(
+        "Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.",
       ),
     },
     {
       tool: "ellipse",
       key: "M",
       name: t("Oval"),
-      help: t(
-        "Drag from corner to corner. Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.",
+      help: t("Drag from corner to corner."),
+      keys: t(
+        "Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.",
       ),
     },
     {
@@ -81,31 +89,29 @@ const TOOLS = (): Info[][] => [
       tool: "pick",
       key: "p",
       name: t("Pick a thing"),
-      help: t(
-        "Click a thing: the AI finds its outline. Click there again for more of it. Shift adds, Alt takes away.",
-      ),
+      help: t("Click a thing: the AI finds its outline. Click there again for more of it."),
+      keys: t("Shift adds, Alt takes away."),
     },
     {
       tool: "wand",
       key: "w",
       name: t("Pick a colour"),
-      help: t(
-        "Click a colour: what hangs together with it is selected. Shift adds, Alt takes away.",
-      ),
+      help: t("Click a colour: what hangs together with it is selected."),
+      keys: t("Shift adds, Alt takes away."),
     },
     {
       tool: "near",
       key: "n",
       name: t("Pick by depth"),
-      help: t(
-        "Click something: all of it that is as near or nearer is selected. Shift adds, Alt takes away.",
-      ),
+      help: t("Click something: all of it that is as near or nearer is selected."),
+      keys: t("Shift adds, Alt takes away."),
     },
     {
       tool: "select",
       key: "s",
       name: t("Paint a selection"),
-      help: t("Paint over what you want to select. Alt takes away."),
+      help: t("Paint over what you want to select."),
+      keys: t("Alt takes away."),
     },
   ],
   [
@@ -113,13 +119,15 @@ const TOOLS = (): Info[][] => [
       tool: "raise",
       key: "b",
       name: t("Raise"),
-      help: t("Paint to raise the relief. Alt lowers it, Shift smooths."),
+      help: t("Paint to raise the relief."),
+      keys: t("Alt lowers it, Shift smooths."),
     },
     {
       tool: "lower",
       key: "d",
       name: t("Lower"),
-      help: t("Paint to lower the relief. Alt raises it, Shift smooths."),
+      help: t("Paint to lower the relief."),
+      keys: t("Alt raises it, Shift smooths."),
     },
     { tool: "smooth", key: "k", name: t("Smooth"), help: t("Paint to smooth the relief.") },
     {
@@ -139,9 +147,8 @@ const TOOLS = (): Info[][] => [
       tool: "ramp",
       key: "t",
       name: t("Tilt"),
-      help: t(
-        "Drag a line: the relief rises along it. Alt lets it fall. It works on the selection.",
-      ),
+      help: t("Drag a line: the relief rises along it."),
+      keys: t("Alt lets it fall. It works on the selection."),
     },
   ],
 ];
@@ -165,6 +172,8 @@ export interface Host {
   selected: () => void;
   busy: (text: string) => () => void;
   toast: (text: string) => void;
+  /** Says for a moment what was chosen, where a finger has no tooltip to read. */
+  explain: (name: string, help: string) => void;
   toLayer: (which: "new" | "current") => void;
   /** Goes to where the picture can be cropped, with this tool in hand. */
   toCrop: () => void;
@@ -247,6 +256,7 @@ export class Tools {
               info.name,
               () => {
                 this.choose(info.tool);
+                this.explain();
               },
               { "data-tool": info.tool },
               shownKey(info.key),
@@ -308,9 +318,18 @@ export class Tools {
   }
   /** What the tool in hand is for; also after the layers or the step changed. */
   showHint(): void {
-    const help = this.infos.find((i) => i.tool === this.tool)?.help ?? "";
+    const info = this.infos.find((i) => i.tool === this.tool);
     const click = this.choosesLayers && t("Click a part of the relief to choose its layer.");
-    this.hint.textContent = this.hint.title = [click, help].filter(Boolean).join(" ");
+    this.hint.textContent = this.hint.title = [click, info?.help, info?.keys]
+      .filter(Boolean)
+      .join(" ");
+  }
+  /** On a phone, where there is no tooltip, the name of the tool in hand and what it does. */
+  private explain(): void {
+    const info = this.infos.find((i) => i.tool === this.tool);
+    if (!info) return;
+    const click = this.choosesLayers ? t("Click a part of the relief to choose its layer.") : "";
+    this.host.explain(info.name, [info.touch ?? info.help, click].filter(Boolean).join(" "));
   }
 
   /** The view gets the keys, without a ring around it. */
@@ -426,7 +445,7 @@ export class Tools {
       () => {
         this.host.toLayer("new");
       },
-      { class: "square main", id: "to-layer", ...off },
+      { class: "square main stays", id: "to-layer", ...off },
       "Ctrl+J",
     );
     layerNew.append(h("span", {}, t("New layer")));
@@ -472,8 +491,8 @@ export class Tools {
           },
           off,
         ),
-        layerNew,
       ),
+      layerNew,
     ];
   }
 

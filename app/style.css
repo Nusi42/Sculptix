@@ -288,6 +288,7 @@ main {
   border-inline-end: 1px solid var(--line);
 }
 #stage {
+  container: stage / inline-size;
   display: block;
   position: relative;
   min-width: 0;
@@ -426,10 +427,59 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
 .old #view {
   opacity: 0.45;
 }
-#to-layer {
+/* What one does next stays in sight at the end of the bar, however far that is scrolled. */
+#options-bar .stays {
   position: sticky;
   z-index: 1;
   inset-inline-end: 0;
+  box-shadow: 0 0 0 10px var(--panel);
+}
+#options-bar .bar.stays {
+  background: var(--panel);
+}
+#options-bar .stays:disabled {
+  background: color-mix(in srgb, var(--accent) 45%, var(--panel));
+  opacity: 1;
+}
+/* Beside the lamp and the zoom, not over them. */
+#explained {
+  position: absolute;
+  z-index: 1;
+  bottom: 10px;
+  inset-inline-start: 10px;
+  max-width: calc(100% - 200px);
+  margin: 0;
+  padding: 6px 9px;
+  font-size: 12px;
+  line-height: 1.35;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  pointer-events: none;
+}
+#explained[hidden] {
+  display: none;
+}
+/* Words where the view has room for them, as in the sister programs; else icons. */
+#looks [data-value] span {
+  display: none;
+}
+@container stage (min-width: 760px) {
+  #looks [data-value] {
+    width: auto;
+    padding: 0 10px;
+  }
+  #looks [data-value] svg {
+    display: none;
+  }
+  #looks [data-value] span {
+    display: inline;
+  }
+}
+@media (hover: hover) {
+  .worded span {
+    display: none;
+  }
 }
 #options-bar > #looks {
   position: static;
@@ -588,8 +638,9 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   #hint {
     display: none;
   }
+  /* Below the tools, which are in the first row in every sister program. */
   #steps {
-    order: -1;
+    order: 1;
     flex-wrap: nowrap;
     width: 100%;
   }
@@ -669,7 +720,8 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
     border: 0;
     border-inline-start: 1px solid var(--line);
   }
-  #fit {
+  #fit,
+  #crop-size {
     display: none;
   }
   #looks {
@@ -729,6 +781,9 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   #corner {
     inset-inline: 10px auto;
     flex-direction: row-reverse;
+  }
+  #explained {
+    inset-inline: auto 10px;
   }
   #steps button {
     padding: 3px 7px;

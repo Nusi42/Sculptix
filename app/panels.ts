@@ -76,11 +76,7 @@ export function picturePanel(a: Actions): HTMLElement {
       button(`${t("Map")}…`, a.openMap),
       button(t("Try the snail"), a.sample),
     ),
-    h(
-      "p",
-      { class: "help" },
-      t("Or drop a picture here, or paste one. It stays on your computer."),
-    ),
+    h("p", { class: "help" }, t("Or drop a picture here, or paste one. It stays on your device.")),
     group(
       "turn-and-crop",
       t("Turn and crop"),
@@ -104,6 +100,13 @@ export function picturePanel(a: Actions): HTMLElement {
       setting("saturation", t("Colour strength"), 1, PER_CENT),
     ),
   );
+}
+
+/** A button that stands alone: a finger, which gets no tooltip, reads its name beside the icon. */
+function worded(glyph: IconName, name: string, act: () => void): HTMLButtonElement {
+  const b = does(glyph, name, act, { class: "square worded" });
+  b.append(h("span", {}, name));
+  return b;
 }
 
 /** Why the settings of the relief do nothing, if so. */
@@ -301,7 +304,7 @@ export function reliefPanel(a: Actions): HTMLElement {
       "shape",
       t("Shape"),
       true,
-      h("div", { class: "buttons" }, does("depthmap", t("Use a depth map…"), a.openDepth)),
+      h("div", { class: "buttons" }, worded("depthmap", t("Use a depth map…"), a.openDepth)),
       sets(
         "source",
         iconRow(
@@ -383,7 +386,7 @@ export function reliefPanel(a: Actions): HTMLElement {
           { blocked: fromColours },
         ),
       ),
-      h("div", { class: "buttons" }, does("restore", t("Undo all sculpting"), a.clearEdits)),
+      h("div", { class: "buttons" }, worded("restore", t("Undo all sculpting"), a.clearEdits)),
     ),
   );
 }

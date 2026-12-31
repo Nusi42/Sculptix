@@ -18,8 +18,8 @@ pre{background:#f4f2ee;padding:10px;border-radius:6px;overflow:auto}li{margin:4p
 
 const mm = (v: number) => String(Math.round(v * 100) / 100);
 
-/** Rounded up, so that nothing is said to take none. */
-export const gramsSaid = ({ weight }: Estimate): string => `≈ ${Math.ceil(weight)} g`;
+/** Rounded as the sum is, but nothing is said to take none. */
+export const gramsSaid = ({ weight }: Estimate): string => `≈ ${Math.max(1, Math.round(weight))} g`;
 
 /** The words on a part's name are the engine's; the page's language comes in here. */
 export function pieceName(name: string): string {
