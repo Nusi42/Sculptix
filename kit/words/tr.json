@@ -55,5 +55,14 @@
   "Colour of {0}": "{0} rengi",
   "{0} as hex, RGB or CMYK": "Hex, RGB veya CMYK olarak {0}",
   "More about {0}": "{0} hakkında daha fazla",
-  "Delete {0}": "Sil: {0}"
+  "Delete {0}": "Sil: {0}",
+  "Colour {0} of {1}": "Renk {0} / {1}",
+  "Take this colour out": "Bu rengi kaldır",
+  "It changes its colour…": "Rengi değişiyor…",
+  "Add a colour": "Renk ekle",
+  "Length of a colour": "Bir rengin uzunluğu",
+  "Finish": "Yüzey",
+  "Matt": "Mat",
+  "Silk": "İpek",
+  "Translucent": "Yarı saydam"
 }

@@ -55,5 +55,14 @@
   "Colour of {0}": "Kolor: {0}",
   "{0} as hex, RGB or CMYK": "{0} jako hex, RGB lub CMYK",
   "More about {0}": "Więcej: {0}",
-  "Delete {0}": "Usuń: {0}"
+  "Delete {0}": "Usuń: {0}",
+  "Colour {0} of {1}": "Kolor {0} z {1}",
+  "Take this colour out": "Usuń ten kolor",
+  "It changes its colour…": "Zmienia swój kolor…",
+  "Add a colour": "Dodaj kolor",
+  "Length of a colour": "Długość koloru",
+  "Finish": "Wykończenie",
+  "Matt": "Matowe",
+  "Silk": "Jedwabiste",
+  "Translucent": "Półprzezroczyste"
 }

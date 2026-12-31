@@ -35,3 +35,10 @@ export async function seenIn(view: Locator): Promise<Buffer> {
   await view.and(view.page().locator('[data-drawn="true"]')).waitFor({ timeout: 30_000 });
   return view.screenshot({ style: ".looks { visibility: hidden }" });
 }
+
+/** Fails the test when the graphics card refuses to draw something: nothing else says so. */
+export function drawsAll(page: Page): void {
+  page.on("console", (m) => {
+    if (/GL_INVALID|WebGL: INVALID/.test(m.text())) throw new Error(m.text());
+  });
+}

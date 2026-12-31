@@ -55,5 +55,14 @@
   "Colour of {0}": "Kleur van {0}",
   "{0} as hex, RGB or CMYK": "{0} als hex, RGB of CMYK",
   "More about {0}": "Meer over {0}",
-  "Delete {0}": "{0} verwijderen"
+  "Delete {0}": "{0} verwijderen",
+  "Colour {0} of {1}": "Kleur {0} van {1}",
+  "Take this colour out": "Deze kleur weghalen",
+  "It changes its colour…": "Het verandert van kleur…",
+  "Add a colour": "Kleur toevoegen",
+  "Length of a colour": "Lengte van een kleur",
+  "Finish": "Afwerking",
+  "Matt": "Mat",
+  "Silk": "Zijdeglans",
+  "Translucent": "Doorschijnend"
 }

@@ -55,5 +55,14 @@
   "Colour of {0}": "Колір: {0}",
   "{0} as hex, RGB or CMYK": "{0} як hex, RGB або CMYK",
   "More about {0}": "Докладніше: {0}",
-  "Delete {0}": "Видалити: {0}"
+  "Delete {0}": "Видалити: {0}",
+  "Colour {0} of {1}": "Колір {0} з {1}",
+  "Take this colour out": "Прибрати цей колір",
+  "It changes its colour…": "Він змінює колір…",
+  "Add a colour": "Додати колір",
+  "Length of a colour": "Довжина одного кольору",
+  "Finish": "Поверхня",
+  "Matt": "Матова",
+  "Silk": "Шовкова",
+  "Translucent": "Напівпрозора"
 }

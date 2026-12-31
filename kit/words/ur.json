@@ -55,5 +55,14 @@
   "Colour of {0}": "{0} کا رنگ",
   "{0} as hex, RGB or CMYK": "{0} بطور hex، RGB یا CMYK",
   "More about {0}": "{0} کے بارے میں مزید",
-  "Delete {0}": "{0} حذف کریں"
+  "Delete {0}": "{0} حذف کریں",
+  "Colour {0} of {1}": "رنگ {0} از {1}",
+  "Take this colour out": "یہ رنگ نکال دیں",
+  "It changes its colour…": "اس کا رنگ بدلتا ہے…",
+  "Add a colour": "رنگ شامل کریں",
+  "Length of a colour": "ہر رنگ کی لمبائی",
+  "Finish": "سطح",
+  "Matt": "میٹ",
+  "Silk": "ریشمی",
+  "Translucent": "نیم شفاف"
 }

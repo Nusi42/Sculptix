@@ -1,6 +1,7 @@
 // The list of the user's filaments, each with its colour and a name: the same in every
-// program. It holds no filaments: the app hands in what there is and hears what is wanted.
-import type { Spool } from "../print/colour.ts";
+// program, and the choice of one of them by its colour. It holds no filaments: the app hands
+// in what there is and hears what is wanted.
+import { FINISHES, type Finish, type Spool } from "../print/colour.ts";
 import { colourField, number } from "./controls.ts";
 import { button, h } from "./dom.ts";
 import type { Say } from "./filament.ts";
@@ -32,6 +33,8 @@ export interface FilamentList {
    */
   turns:
     { of: (i: number) => Omit<Spool, "colour">; put: (i: number, to: Turns) => void } | undefined;
+  /** What the surface of each is like. Undefined where the program shows no difference. */
+  finishes: { of: (i: number) => Finish; put: (i: number, to: Finish) => void } | undefined;
 }
 export type Turns = { cycle: string[]; colour: string } | { metres: number };
 
@@ -131,6 +134,24 @@ export function filamentList(o: FilamentList) {
     ];
   };
 
+  /** What its surface is like. */
+  const finish = (i: number, { of, put }: NonNullable<FilamentList["finishes"]>) => {
+    const words: Record<Finish, string> = {
+      matt: t("Matt"),
+      silk: t("Silk"),
+      translucent: t("Translucent"),
+    };
+    const id = `${o.id}-${i}-finish`;
+    const select = h("select", { id }, ...FINISHES.map((f) => h("option", { value: f }, words[f])));
+    select.addEventListener("change", () => {
+      put(i, select.value as Finish);
+      sync();
+    });
+    shows.push(() => (select.value = of(i)));
+    const name = h("div", { class: "name" }, h("label", { for: id }, t("Finish")));
+    return h("div", { class: "row" }, name, select);
+  };
+
   const row = (i: number): HTMLElement => {
     const usual = t("Filament {0}", i + 1);
     const now = () => o.all()[i] ?? { name: "", colour: "" };
@@ -160,7 +181,7 @@ export function filamentList(o: FilamentList) {
     });
     const rest = h("div", { class: "filament-more", hidden: !open.has(i) });
     const more =
-      (o.more ?? o.turns) &&
+      (o.more ?? o.turns ?? o.finishes) &&
       button(
         o.icons.icon("menu"),
         () => {
@@ -198,6 +219,7 @@ export function filamentList(o: FilamentList) {
     );
     if (more) {
       if (!changes) rest.append(colour.text);
+      if (o.finishes) rest.append(finish(i, o.finishes));
       if (o.turns) rest.append(...inTurn(i, called, o.turns));
       rest.append(...(o.more?.(i) ?? []));
       item.append(rest);
@@ -205,7 +227,7 @@ export function filamentList(o: FilamentList) {
     shows.push(() => {
       if (document.activeElement !== name) name.value = now().name;
       colour.show();
-      if (changes) band.style.background = `linear-gradient(90deg,${cycleOf(i).join()})`;
+      if (changes) band.style.background = look(cycleOf(i));
       item.setAttribute("aria-label", called());
       for (const [b, says] of [
         [more, t("More about {0}", called())],
@@ -231,6 +253,142 @@ export function filamentList(o: FilamentList) {
     for (const show of shows) show();
     add.disabled = all.length >= o.most;
   };
+  sync();
+  return { element, sync };
+}
+
+/** What a filament looks like: its colour, or its colours in turn. */
+const look = (colours: readonly string[]) =>
+  colours.length > 1 ? `linear-gradient(90deg,${colours.join()})` : (colours[0] ?? "");
+
+export interface FilamentChoice {
+  /** The field for the first filament has this id with `-0` behind it. */
+  id: string;
+  label: string;
+  t: Say;
+  /** What there is now; `cycle` is empty where a filament has one colour. */
+  all: () => readonly { name: string; colour: string; cycle: readonly string[] }[];
+  /**
+   * What can be chosen in place of a filament, as -1: "as the base", say. It has an icon,
+   * and the colours it stands for, if there are any to say.
+   */
+  none: { label: string; icon: () => Node; colours: () => readonly string[] } | undefined;
+  get: () => number;
+  put: (i: number) => void;
+  /** One field with what is chosen, which opens the others below it: for a line with more in it. */
+  narrow: boolean;
+}
+
+/**
+ * Chooses a filament by its colour; the name is for the tooltip and for screen readers.
+ * In a row of settings: `rows.row(label, rows.follows(choice.element, choice.sync), …)`.
+ */
+export function filamentChoice(o: FilamentChoice) {
+  const { t, none } = o;
+  const group = h("div", { class: "filament-picks", role: "radiogroup", "aria-label": o.label });
+  // A browser that cannot open them above the page shows them all.
+  const narrow = o.narrow && "popover" in HTMLElement.prototype;
+  const field = h("button", { type: "button", class: "filament-face" });
+  const element = narrow ? h("span", { class: "filament-pick" }, field, group) : group;
+  const least = none ? -1 : 0;
+
+  /** The name of a filament, and how to show it in a field. */
+  const at = (i: number) => {
+    if (none && i < 0) return { name: none.label, colours: none.colours(), icon: none.icon() };
+    const f = o.all()[i];
+    return {
+      name: (f?.name ?? "") || t("Filament {0}", i + 1),
+      colours: f ? (f.cycle.length > 1 ? f.cycle : [f.colour]) : [],
+      icon: undefined,
+    };
+  };
+  const fill = (into: HTMLElement, i: number) => {
+    const { name, colours, icon } = at(i);
+    into.replaceChildren(
+      h("i", { style: `background:${look(colours)}` }),
+      ...(icon ? [h("b", { class: colours.length > 0 ? "filament-badge" : "" }, icon)] : []),
+    );
+    return name;
+  };
+
+  let fields: { input: HTMLInputElement; face: HTMLElement; label: HTMLElement }[] = [];
+  const make = (count: number) => {
+    const had = fields.findIndex((f) => f.input === document.activeElement);
+    fields = Array.from({ length: count }, (_, n) => {
+      const i = n + least;
+      const input = h("input", { type: "radio", name: o.id, id: `${o.id}-${i}`, value: String(i) });
+      input.addEventListener("change", () => {
+        o.put(i);
+        sync();
+      });
+      const face = h("span", { class: "filament-face" });
+      return { input, face, label: h("label", {}, input, face) };
+    });
+    group.replaceChildren(...fields.map((f) => f.label));
+    if (had >= 0) fields[Math.min(had, count - 1)]?.input.focus();
+  };
+
+  /** Shows what there is now. */
+  const sync = () => {
+    const count = o.all().length - least;
+    if (fields.length !== count) make(count);
+    const chosen = o.get();
+    fields.forEach(({ input, face, label }, n) => {
+      const name = fill(face, n + least);
+      input.checked = n + least === chosen;
+      input.setAttribute("aria-label", name);
+      label.title = name;
+    });
+    if (!narrow) return;
+    const name = fill(field, chosen);
+    field.title = name;
+    field.setAttribute("aria-label", `${o.label}: ${name}`);
+  };
+
+  if (narrow) {
+    group.popover = "auto";
+    field.popoverTargetElement = group;
+    field.setAttribute("aria-haspopup", "true");
+    const place = () => {
+      const { left, right, top, bottom } = field.getBoundingClientRect();
+      const { offsetWidth: wide, offsetHeight: high } = group;
+      const rtl = getComputedStyle(field).direction === "rtl";
+      const x = Math.min(Math.max(8, rtl ? right - wide : left), innerWidth - wide - 8);
+      const below = bottom + 4 + high <= innerHeight;
+      group.style.left = `${x}px`;
+      group.style.top = `${below ? bottom + 4 : Math.max(8, top - 4 - high)}px`;
+    };
+    const close = () => {
+      group.hidePopover();
+    };
+    group.addEventListener("toggle", (e) => {
+      const open = e.newState === "open";
+      field.setAttribute("aria-expanded", String(open));
+      if (open) {
+        place();
+        fields.find((f) => f.input.checked)?.input.focus();
+        // It would stay where it is while its button moves away.
+        addEventListener("scroll", close, { capture: true, passive: true });
+        addEventListener("resize", close);
+      } else {
+        removeEventListener("scroll", close, { capture: true });
+        removeEventListener("resize", close);
+      }
+    });
+    // A click has chosen; the arrow keys go on looking until Enter.
+    let pointed = false;
+    group.addEventListener("pointerdown", () => (pointed = true));
+    group.addEventListener("keydown", (e) => {
+      pointed = false;
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      close();
+    });
+    group.addEventListener("click", (e) => {
+      if (pointed && e.target instanceof HTMLInputElement) close();
+    });
+    field.setAttribute("aria-expanded", "false");
+  }
   sync();
   return { element, sync };
 }

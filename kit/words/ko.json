@@ -55,5 +55,14 @@
   "Colour of {0}": "{0}의 색",
   "{0} as hex, RGB or CMYK": "{0}의 16진수, RGB 또는 CMYK 값",
   "More about {0}": "{0} 자세히",
-  "Delete {0}": "{0} 삭제"
+  "Delete {0}": "{0} 삭제",
+  "Colour {0} of {1}": "색 {0}/{1}",
+  "Take this colour out": "이 색 삭제",
+  "It changes its colour…": "여기서 색이 바뀝니다…",
+  "Add a colour": "색 추가",
+  "Length of a colour": "색 하나의 길이",
+  "Finish": "표면 질감",
+  "Matt": "무광",
+  "Silk": "실크",
+  "Translucent": "반투명"
 }

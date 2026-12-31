@@ -55,5 +55,14 @@
   "Colour of {0}": "Màu của {0}",
   "{0} as hex, RGB or CMYK": "{0} dạng hex, RGB hoặc CMYK",
   "More about {0}": "Thêm về {0}",
-  "Delete {0}": "Xóa {0}"
+  "Delete {0}": "Xóa {0}",
+  "Colour {0} of {1}": "Màu {0} trên {1}",
+  "Take this colour out": "Xóa màu này",
+  "It changes its colour…": "Nó đổi màu…",
+  "Add a colour": "Thêm màu",
+  "Length of a colour": "Chiều dài mỗi màu",
+  "Finish": "Bề mặt",
+  "Matt": "Mờ",
+  "Silk": "Lụa",
+  "Translucent": "Trong mờ"
 }

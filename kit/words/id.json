@@ -55,5 +55,14 @@
   "Colour of {0}": "Warna {0}",
   "{0} as hex, RGB or CMYK": "{0} sebagai hex, RGB, atau CMYK",
   "More about {0}": "Selengkapnya tentang {0}",
-  "Delete {0}": "Hapus {0}"
+  "Delete {0}": "Hapus {0}",
+  "Colour {0} of {1}": "Warna {0} dari {1}",
+  "Take this colour out": "Hapus warna ini",
+  "It changes its colour…": "Warnanya berubah…",
+  "Add a colour": "Tambah warna",
+  "Length of a colour": "Panjang satu warna",
+  "Finish": "Hasil permukaan",
+  "Matt": "Doff",
+  "Silk": "Sutra",
+  "Translucent": "Tembus cahaya"
 }

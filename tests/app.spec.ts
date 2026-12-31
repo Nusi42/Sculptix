@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { PRINTERS } from "../kit/print/printers.ts";
 import { readProject } from "../engine/project.ts";
 import { unzip } from "../kit/print/zip.ts";
-import { loseGraphics, plainly, seenIn } from "../kit/testing/graphics.ts";
+import { drawsAll, loseGraphics, plainly, seenIn } from "../kit/testing/graphics.ts";
 import { alike } from "../kit/testing/pictures.ts";
 
 /** The program for the disk, with the AI inside. */
@@ -102,6 +102,7 @@ async function openDrawing(page: Page): Promise<void> {
 
 // Without a graphics card the look of a print takes seconds, which most tests need not wait for.
 test.beforeEach(async ({ page }) => {
+  drawsAll(page);
   await plainly(page, "Sculptix.plain");
 });
 
@@ -208,10 +209,10 @@ test("a filament without a name goes by its number, and what is open stays so", 
   await page.getByRole("button", { name: "Add a filament" }).click();
   const list = page.locator(".filament-list > li");
   await expect(list).toHaveCount(5);
-  await expect(page.getByLabel("Filament of the base").locator("option").last()).toHaveText(
-    "Filament 5",
-  );
+  const base = page.getByRole("radiogroup", { name: "Filament of the base" }).getByRole("radio");
+  await expect(base.last()).toHaveAccessibleName("Filament 5");
   await page.getByRole("button", { name: "More about Filament 5" }).click();
+  await page.getByRole("combobox", { name: "Finish" }).last().selectOption("Silk");
   await page.getByRole("button", { name: "Delete Red" }).click();
   await expect(list).toHaveCount(4);
   await expect(page.getByRole("button", { name: "More about Filament 4" })).toHaveAttribute(
@@ -224,6 +225,7 @@ test("a filament without a name goes by its number, and what is open stays so", 
   await expect(page.getByRole("textbox", { name: "Length of a colour" })).toBeVisible();
   const { filaments } = (await project(page)).design;
   expect(filaments.map((f) => f.name)).toEqual(["White", "Yellow", "Blue", ""]);
+  expect(filaments.map((f) => f.finish)).toEqual(["matt", "matt", "matt", "silk"]);
   expect(filaments[3].cycle).toEqual(["#8a8f98", "#00ff00"]);
   expect(errors).toEqual([]);
 });

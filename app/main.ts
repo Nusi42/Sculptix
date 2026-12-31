@@ -414,6 +414,8 @@ function showScene(): void {
     // The whole bed, with the strip for a prime tower.
     beds: bedsOf({ plates: layout.plates, bed: s }),
     colours,
+    // A mixture of several is matt.
+    finishes: built.slots.map(({ filament }) => s.filaments[filament]?.finish),
     together: shown === "object" && built.pieces.some((p) => p.at ?? p.name.endsWith("half")),
     first: s.first,
     layer: s.layer,

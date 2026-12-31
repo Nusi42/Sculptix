@@ -2,7 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { pathToFileURL } from "node:url";
 import { square, tile } from "../engine/testing.ts";
-import { plainly } from "../kit/testing/graphics.ts";
+import { drawsAll, plainly } from "../kit/testing/graphics.ts";
 
 const LIGHT = pathToFileURL("dist/site/index.html").href;
 
@@ -112,6 +112,7 @@ async function openMap(page: Page) {
 
 // Without a graphics card the look of a print takes seconds, which most tests need not wait for.
 test.beforeEach(async ({ page }) => {
+  drawsAll(page);
   await plainly(page, "Sculptix.plain");
 });
 

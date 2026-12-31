@@ -55,6 +55,10 @@ export const unlinear = (v: number): number => {
   return 255 * (s <= 0.0031308 ? s * 12.92 : 1.055 * s ** (1 / 2.4) - 0.055);
 };
 
+/** What the surface of a filament is like; matt unless something is known. */
+export const FINISHES = ["matt", "silk", "translucent"] as const;
+export type Finish = (typeof FINISHES)[number];
+
 /** What is on a spool: one colour, or several in turn. */
 export interface Spool {
   colour: string;

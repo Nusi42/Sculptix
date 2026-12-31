@@ -13,15 +13,6 @@ const notes = (): string[] =>
     .flatMap((f) => [...readFileSync(`engine/${f}`, "utf8").matchAll(NOTE)])
     .map(([, text]) => JSON.parse(text) as string);
 
-/** The kit says these where filaments change their colour, but has no words for them. */
-const FROM_KIT = [
-  "Colour {0} of {1}",
-  "Take this colour out",
-  "It changes its colour…",
-  "Add a colour",
-  "Length of a colour",
-];
-
 export function allTexts(): string[] {
   const filaments = Object.entries(SETS).flatMap(([name, set]) => [
     name,
@@ -29,7 +20,5 @@ export function allTexts(): string[] {
   ]);
   // The parts, as app/guide.ts takes their names apart.
   const parts = ["Relief", "Stand", "Upper half", "Lower half", "Pin", "Test card"];
-  return [
-    ...new Set([...textsIn(["app", "engine"]), ...notes(), ...filaments, ...parts, ...FROM_KIT]),
-  ].sort();
+  return [...new Set([...textsIn(["app", "engine"]), ...notes(), ...filaments, ...parts])].sort();
 }

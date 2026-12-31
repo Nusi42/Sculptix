@@ -5,8 +5,7 @@ import { stackOf } from "../engine/paint.ts";
 import { inOnePiece } from "../engine/plates.ts";
 import { plainLayer } from "../engine/relief.ts";
 import { readNumber, typed } from "../kit/ui/controls.ts";
-import { afterRemoval, filamentList } from "../kit/ui/filaments.ts";
-import { nameOf } from "./named.ts";
+import { afterRemoval, filamentChoice, filamentList } from "../kit/ui/filaments.ts";
 import { button, h } from "../kit/ui/dom.ts";
 import { choiceRow, group, iconRow, keyed, rows, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
@@ -278,12 +277,13 @@ export function reliefPanel(a: Actions): HTMLElement {
           ),
         },
       ),
-      rows.list(
+      filamentRow(
+        "layer-filament",
         t("Filament"),
-        () => [["-1", t("as the picture says")], ...filamentNames()],
-        () => String(own("filament")),
-        (v) => {
-          put({ filament: Number(v) });
+        { label: t("as the picture says"), icon: () => icon("picture"), colours: () => [] },
+        () => own("filament"),
+        (filament) => {
+          put({ filament });
         },
       ),
     ),
@@ -394,8 +394,23 @@ export function addLayer(mask: Uint8Array, name: string): number | undefined {
   return index;
 }
 
-/** Every filament with its number, for a list to choose from. */
-const filamentNames = () => d().filaments.map((f, i) => [String(i), nameOf(f, i)] as const);
+/** A row that chooses one of the filaments by its colour. */
+const filamentRow = (
+  id: string,
+  label: string,
+  none: Parameters<typeof filamentChoice>[0]["none"],
+  get: () => number,
+  put: (i: number) => void,
+  when?: () => boolean,
+): HTMLElement => {
+  const choice = filamentChoice({
+    ...{ id, label, t, none, get, put, narrow: false },
+    all: () => d().filaments,
+  });
+  const row = rows.row(label, rows.follows(choice.element, choice.sync), when ? { when } : {});
+  row.classList.add("wide");
+  return row;
+};
 
 const setFilament = (i: number, part: Partial<Filament>) => {
   set(
@@ -469,13 +484,18 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
     more: moreOf,
     // The slider follows by itself.
     form: () => "",
+    finishes: {
+      of: (i) => d().filaments[i]?.finish ?? "matt",
+      put: (i, finish) => {
+        setFilament(i, { finish });
+      },
+    },
     turns: {
       of: (i) => d().filaments[i] ?? { cycle: [], metres: 1 },
       put: setFilament,
     },
   });
   const filaments = rows.follows(mine.element, mine.sync);
-  const names = filamentNames;
   const is = (...styles: Design["style"][]) => styles.includes(d().style);
   const changing = () => {
     const f = d().filaments[d().bodyFilament];
@@ -596,7 +616,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
   let bandsMade = "";
   rows.follows(bands, () => {
     bands.hidden = !(is("bands") && !d().autoBands);
-    const key = JSON.stringify([d().bands, names()]);
+    const key = JSON.stringify(d().bands.map((b) => b.from));
     if (bands.hidden || key === bandsMade) return;
     bandsMade = key;
     rows.forget(bands);
@@ -605,14 +625,17 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
     };
     bands.replaceChildren(
       ...d().bands.map((b, i) => {
-        const which = h(
-          "select",
-          { "aria-label": t("Filament") },
-          ...names().map(([value, name]) => h("option", { value }, name)),
-        );
-        which.value = String(b.filament);
-        which.addEventListener("change", () => {
-          put(d().bands.map((o, k) => (k === i ? { ...o, filament: Number(which.value) } : o)));
+        const which = filamentChoice({
+          id: `band-filament${i}`,
+          label: t("Filament"),
+          t,
+          all: () => d().filaments,
+          none: undefined,
+          get: () => d().bands[i]?.filament ?? b.filament,
+          put: (filament) => {
+            put(d().bands.map((o, k) => (k === i ? { ...o, filament } : o)));
+          },
+          narrow: true,
         });
         const { element: from, show } = typed({
           id: `band${i}`,
@@ -631,7 +654,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           { class: "band" },
           h("span", {}, t("From layer")),
           from,
-          which,
+          rows.follows(which.element, which.sync),
           button(
             icon("remove"),
             () => {
@@ -726,14 +749,15 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
         { when: () => is("bands") },
       ),
       bands,
-      rows.list(
+      filamentRow(
+        "base-filament",
         t("Filament of the base"),
-        names,
-        () => String(d().bodyFilament),
-        (v) => {
-          set({ bodyFilament: Number(v) });
+        undefined,
+        () => d().bodyFilament,
+        (bodyFilament) => {
+          set({ bodyFilament });
         },
-        { when: () => !is("bands") },
+        () => !is("bands"),
       ),
       wish,
       setting("cutOff", t("Cut off before the print"), 0.05, {
@@ -884,14 +908,23 @@ export function objectPanel(): HTMLElement {
           far: 30,
           unit: "mm",
         }),
-        rows.list(
+        filamentRow(
+          "frame-filament",
           t("Filament of the frame"),
-          () => [["-1", t("as the base")], ...filamentNames()],
-          () => String(d().frameFilament),
-          (v) => {
-            set({ frameFilament: Number(v) });
+          {
+            label: t("as the base"),
+            icon: () => icon("plate"),
+            colours: () => {
+              const f = d().filaments[d().bodyFilament];
+              // Painted, it has the colours of the bands.
+              return d().style === "bands" ? [] : f.cycle.length > 1 ? f.cycle : [f.colour];
+            },
           },
-          { when: () => plain() && d().frame !== "none" },
+          () => d().frameFilament,
+          (frameFilament) => {
+            set({ frameFilament });
+          },
+          () => plain() && d().frame !== "none",
         ),
       ),
       plain,

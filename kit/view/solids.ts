@@ -1,7 +1,7 @@
 // A 3D view of solids: turned, moved and brought closer, with their sizes beside them,
 // the ground they stand on, and what is under the pointer: as they come off the printer, or
 // plainly. Drawn only when something changed.
-import { sharesOf } from "../print/colour.ts";
+import { sharesOf, type Finish } from "../print/colour.ts";
 import { h } from "../ui/dom.ts";
 import { gestures, usualDrag, type Place } from "./gestures.ts";
 import { cleared, discard, upload, type Mesh } from "./meshes.ts";
@@ -53,6 +53,8 @@ void main() {
 
 type V3 = [number, number, number];
 
+/** Which of the places for pictures holds the colours of the layers, in the plain view. */
+const BANDS_AT = 3;
 const FIELD_OF_VIEW = 32 * (Math.PI / 180);
 
 export interface Look {
@@ -70,6 +72,8 @@ export interface Shown extends Ready {
    * one for each layer from the bottom of this solid on, the way it grew.
    */
   colour: string | readonly string[];
+  /** What its surface is like; matt unless it says so. */
+  finish?: Finish;
   /** The way its layers grew; upwards, unless it was printed lying. */
   grew?: Readonly<V3>;
   /** What a place on it can belong to. */
@@ -90,6 +94,7 @@ interface Drawn {
   faces: Mesh;
   lines: Mesh;
   colour: string | Bands;
+  finish: Finish | undefined;
   grew: Readonly<V3>;
   /** Where its own layers begin that way. */
   from: number;
@@ -157,7 +162,13 @@ export class SolidsView {
     this.canvas = canvas;
     const gl = webgl(canvas);
     this.gl = gl;
-    const make = () => program(gl, VERTEX, FRAGMENT, ["at"]);
+    const make = () => {
+      const made = program(gl, VERTEX, FRAGMENT, ["at"]);
+      // A place of its own: lines are drawn while the shadows of the studio lie in the others.
+      gl.useProgram(made);
+      gl.uniform1i(gl.getUniformLocation(made, "bands"), BANDS_AT);
+      return made;
+    };
     this.program = make();
     this.pictures = new Pictures(canvas, gl, (width, height) => this.scene(width / height));
     survivesLoss(canvas, () => {
@@ -199,13 +210,16 @@ export class SolidsView {
       discard(gl, d.lines);
       if (typeof d.colour !== "string") gl.deleteTexture(d.colour.picture);
     }
-    this.drawn = solids.map(({ positions, triangles, ups, edges, colour, grew = [0, 0, 1] }) => ({
-      faces: upload(gl, positions, triangles, ups),
-      lines: upload(gl, edges),
-      colour: typeof colour === "string" ? colour : bandsOf(gl, colour.map(sharesOf)),
-      grew,
-      from: typeof colour === "string" ? 0 : lowestAlong(positions, grew),
-    }));
+    this.drawn = solids.map(
+      ({ positions, triangles, ups, edges, colour, finish, grew = [0, 0, 1] }) => ({
+        faces: upload(gl, positions, triangles, ups),
+        lines: upload(gl, edges),
+        colour: typeof colour === "string" ? colour : bandsOf(gl, colour.map(sharesOf)),
+        finish,
+        grew,
+        from: typeof colour === "string" ? 0 : lowestAlong(positions, grew),
+      }),
+    );
     const parts = solids.map((s) => ({ ...s, ...boundsOf(s.positions) }));
     this.parts = parts;
     this.chosen = this.chosen.filter((i) => i < parts.length);
@@ -432,6 +446,7 @@ export class SolidsView {
         faces: d.faces,
         stand: undefined,
         colour: typeof d.colour === "string" ? colour(d.colour) : d.colour,
+        finish: d.finish,
         layers: {
           grew: d.grew,
           from: typeof d.colour !== "string" ? d.from : d.grew[2] > 0.5 ? this.lowest[2] : 0,
@@ -502,8 +517,7 @@ export class SolidsView {
     gl.uniform1i(this.at("lit"), 1);
     gl.uniform1f(this.at("nearer"), 0);
     gl.uniform3fv(this.at("glowing"), colour("--part-glow"));
-    gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1i(this.at("bands"), 0);
+    gl.activeTexture(gl.TEXTURE0 + BANDS_AT);
     const faces = () => {
       for (const [i, d] of this.drawn.entries()) {
         const { glow, box } = this.glow(i);

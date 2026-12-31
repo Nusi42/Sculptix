@@ -2,7 +2,7 @@
 // does everything above, with its values. Else the next click would hit something else.
 import { expect, test } from "@playwright/test";
 import { pathToFileURL } from "node:url";
-import { plainly } from "../kit/testing/graphics.ts";
+import { drawsAll, plainly } from "../kit/testing/graphics.ts";
 
 const PAGE = pathToFileURL("dist/site/index.html").href;
 
@@ -183,6 +183,7 @@ interface Order {
 
 // Without a graphics card the look of a print takes seconds, which most tests need not wait for.
 test.beforeEach(async ({ page }) => {
+  drawsAll(page);
   await plainly(page, "Sculptix.plain");
 });
 
@@ -275,7 +276,7 @@ for (const [width, height] of [
     await page.getByRole("button", { name: "Coloured areas" }).click();
     const legend = page.locator("#legend");
     await expect(legend.locator("span")).toHaveCount(6);
-    const base = page.getByLabel("Filament of the base");
+    const base = page.getByRole("radiogroup", { name: "Filament of the base" });
     const colours = page.getByRole("textbox", { name: "Colours", exact: true });
     await expect(base).toBeVisible();
     await colours.focus();

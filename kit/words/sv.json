@@ -55,5 +55,14 @@
   "Colour of {0}": "Färg på {0}",
   "{0} as hex, RGB or CMYK": "{0} som hex, RGB eller CMYK",
   "More about {0}": "Mer om {0}",
-  "Delete {0}": "Ta bort {0}"
+  "Delete {0}": "Ta bort {0}",
+  "Colour {0} of {1}": "Färg {0} av {1}",
+  "Take this colour out": "Ta bort den här färgen",
+  "It changes its colour…": "Den byter färg…",
+  "Add a colour": "Lägg till en färg",
+  "Length of a colour": "Längden på en färg",
+  "Finish": "Ytfinish",
+  "Matt": "Matt",
+  "Silk": "Silke",
+  "Translucent": "Genomlysande"
 }

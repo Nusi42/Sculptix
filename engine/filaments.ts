@@ -1,10 +1,11 @@
 // Filaments: plain ones, and those that change their colour along the spool.
-import { linear, rgbOf, type Spool } from "../kit/print/colour.ts";
+import { linear, rgbOf, type Finish, type Spool } from "../kit/print/colour.ts";
 
 export interface Filament extends Spool {
   name: string;
   /** Through how many mm a tenth of the light still gets. */
   distance: number;
+  finish: Finish;
   /** Empty for a plain filament. */
   cycle: string[];
 }
@@ -21,6 +22,7 @@ export const plain = (name: string, colour: string, distance?: number): Filament
   name,
   colour,
   distance: distance ?? guessedDistance(colour),
+  finish: "matt",
   cycle: [],
   metres: 1,
 });

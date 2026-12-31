@@ -55,5 +55,14 @@
   "Colour of {0}": "Couleur de {0}",
   "{0} as hex, RGB or CMYK": "{0} en hex, RVB ou CMJN",
   "More about {0}": "Plus sur {0}",
-  "Delete {0}": "Supprimer {0}"
+  "Delete {0}": "Supprimer {0}",
+  "Colour {0} of {1}": "Couleur {0} sur {1}",
+  "Take this colour out": "Enlever cette couleur",
+  "It changes its colour…": "Il change de couleur…",
+  "Add a colour": "Ajouter une couleur",
+  "Length of a colour": "Longueur d'une couleur",
+  "Finish": "Finition",
+  "Matt": "Mat",
+  "Silk": "Soie",
+  "Translucent": "Translucide"
 }

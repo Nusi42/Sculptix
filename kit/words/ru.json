@@ -55,5 +55,14 @@
   "Colour of {0}": "Цвет: {0}",
   "{0} as hex, RGB or CMYK": "{0} как hex, RGB или CMYK",
   "More about {0}": "Подробнее: {0}",
-  "Delete {0}": "Удалить: {0}"
+  "Delete {0}": "Удалить: {0}",
+  "Colour {0} of {1}": "Цвет {0} из {1}",
+  "Take this colour out": "Убрать этот цвет",
+  "It changes its colour…": "Он меняет цвет…",
+  "Add a colour": "Добавить цвет",
+  "Length of a colour": "Длина одного цвета",
+  "Finish": "Поверхность",
+  "Matt": "Матовая",
+  "Silk": "Шёлковая",
+  "Translucent": "Полупрозрачная"
 }

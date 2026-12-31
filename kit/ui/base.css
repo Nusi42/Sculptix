@@ -278,6 +278,90 @@ dialog pre {
   align-items: center;
   gap: 6px;
 }
+/* A filament to choose, by its colour. */
+.filament-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.filament-picks > label {
+  position: relative;
+}
+.filament-picks input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.filament-face {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+}
+/* A ring with a gap is seen around every colour, also around black and white. */
+.filament-picks :checked + .filament-face {
+  border-color: var(--text);
+}
+.filament-picks input:hover:not(:checked) + .filament-face {
+  border-color: var(--line);
+}
+.filament-picks :focus-visible + .filament-face {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.filament-picks :disabled + .filament-face {
+  opacity: 0.45;
+}
+.filament-face > i {
+  display: block;
+  height: 100%;
+  border: 1px solid var(--soft);
+  border-radius: 4px;
+}
+.filament-face > b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.filament-face > b.filament-badge {
+  inset: auto -3px -3px auto;
+  padding: 1px;
+  border-radius: 5px;
+  background: var(--panel);
+}
+.filament-badge > svg.icon {
+  width: 13px;
+  height: 13px;
+}
+button.filament-face {
+  border: 1px solid var(--line);
+}
+.filament-picks[popover] {
+  position: fixed;
+  inset: auto;
+  max-width: min(236px, calc(100vw - 16px));
+  margin: 0;
+  padding: 8px;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+}
+.filament-picks[popover]:not(:popover-open) {
+  display: none;
+}
 .filament-more[hidden] {
   display: none;
 }
@@ -387,6 +471,10 @@ button.info[aria-expanded="true"] {
 }
 /* Fingers need more room than a mouse. */
 @media (pointer: coarse) {
+  .filament-face {
+    width: 44px;
+    height: 44px;
+  }
   button,
   select,
   input:not([type="checkbox"], [type="radio"], [type="range"]),

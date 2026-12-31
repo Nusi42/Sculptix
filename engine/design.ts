@@ -1,4 +1,5 @@
 // A design: everything that is set, without the picture and what was drawn by hand.
+import { FINISHES } from "../kit/print/colour.ts";
 import { plain, SETS, type Filament } from "./filaments.ts";
 import { PROJECTIONS, type Projection } from "./projection.ts";
 import { plainLayer } from "./relief.ts";
@@ -336,6 +337,7 @@ export function readDesign(from: unknown): Design {
         distance: number(f.distance, 0.1, 30, usual.distance),
         cycle: cycle.length > 1 ? cycle.slice(0, 12) : [],
         metres: number(f.metres, 0.05, 200, 1),
+        finish: FINISHES.find((one) => one === f.finish) ?? usual.finish,
       };
     });
   out.filaments = filaments.length > 0 ? filaments : DEFAULTS.filaments;

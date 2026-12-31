@@ -6,7 +6,7 @@ import { program, survivesLoss, webgl } from "../kit/view/program.ts";
 import { lens, multiply, onCanvas } from "../kit/view/space.ts";
 import { Pictures } from "../kit/view/pictures.ts";
 import { bandsOf, type Bands, type Body, type Scene as Drawing } from "../kit/view/studio.ts";
-import { sharesOf } from "../kit/print/colour.ts";
+import { sharesOf, type Finish } from "../kit/print/colour.ts";
 import { clamp, sampleAt, type Grid, type Pixels } from "../engine/raster.ts";
 import { stand, type bedsOf, type Placed } from "../kit/print/plates.ts";
 import type { Piece } from "../engine/build.ts";
@@ -166,6 +166,7 @@ const RULER_ROOM = 24;
 /** Meshes in the order they are drawn. */
 interface Batch extends Mesh {
   colour: Colour;
+  finish?: Finish | undefined;
   stand: number[];
   piece: number;
 }
@@ -175,6 +176,7 @@ export interface Scene {
   items: readonly Placed[];
   beds: ReturnType<typeof bedsOf>;
   colours: readonly Colour[];
+  finishes: readonly (Finish | undefined)[];
   /** The heights of the first layer and the others, in mm. */
   first: number;
   layer: number;
@@ -371,6 +373,7 @@ export class View {
         p.parts.map((part) => ({
           ...upload(gl, part.positions, part.triangles),
           colour: scene.colours[part.slot] ?? [1, 1, 1],
+          finish: scene.finishes[part.slot],
           stand: [],
           piece,
         })),
@@ -587,6 +590,7 @@ export class View {
             faces: b,
             stand,
             colour: this.bands ?? b.colour,
+            finish: b.finish,
             layers: { grew: [0, 0, 1], from: 0, first: s.first, height: s.layer },
             cut: Number.isFinite(this.cut) ? [0, 0, 1, this.cut] : undefined,
             seams:

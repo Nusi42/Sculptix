@@ -55,5 +55,14 @@
   "Colour of {0}": "لون {0}",
   "{0} as hex, RGB or CMYK": "{0} بصيغة hex أو RGB أو CMYK",
   "More about {0}": "المزيد عن {0}",
-  "Delete {0}": "حذف {0}"
+  "Delete {0}": "حذف {0}",
+  "Colour {0} of {1}": "اللون {0} من {1}",
+  "Take this colour out": "أزل هذا اللون",
+  "It changes its colour…": "يغيّر لونه…",
+  "Add a colour": "إضافة لون",
+  "Length of a colour": "طول كل لون",
+  "Finish": "المظهر السطحي",
+  "Matt": "مطفأ",
+  "Silk": "حريري",
+  "Translucent": "شبه شفاف"
 }

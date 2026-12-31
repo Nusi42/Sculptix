@@ -55,5 +55,14 @@
   "Colour of {0}": "{0}的顏色",
   "{0} as hex, RGB or CMYK": "{0} 的十六進位、RGB 或 CMYK 值",
   "More about {0}": "{0}的更多設定",
-  "Delete {0}": "刪除{0}"
+  "Delete {0}": "刪除{0}",
+  "Colour {0} of {1}": "顏色 {0}/{1}",
+  "Take this colour out": "刪除此顏色",
+  "It changes its colour…": "顏色在此改變…",
+  "Add a colour": "新增顏色",
+  "Length of a colour": "單色長度",
+  "Finish": "表面質感",
+  "Matt": "霧面",
+  "Silk": "絲綢",
+  "Translucent": "半透明"
 }

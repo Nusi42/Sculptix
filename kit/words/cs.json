@@ -55,5 +55,14 @@
   "Colour of {0}": "Barva: {0}",
   "{0} as hex, RGB or CMYK": "{0} jako hex, RGB nebo CMYK",
   "More about {0}": "Více: {0}",
-  "Delete {0}": "Smazat: {0}"
+  "Delete {0}": "Smazat: {0}",
+  "Colour {0} of {1}": "Barva {0} z {1}",
+  "Take this colour out": "Odstranit tuto barvu",
+  "It changes its colour…": "Mění svou barvu…",
+  "Add a colour": "Přidat barvu",
+  "Length of a colour": "Délka jedné barvy",
+  "Finish": "Povrch",
+  "Matt": "Matný",
+  "Silk": "Hedvábný",
+  "Translucent": "Průsvitný"
 }

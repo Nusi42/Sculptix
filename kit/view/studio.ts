@@ -2,6 +2,7 @@
 // print bed. While the view moves, one picture is drawn at once. At rest many are averaged,
 // each from a place a little beside and with other light: that smooths the edges and
 // softens the shadows.
+import { FINISHES, type Finish } from "../print/colour.ts";
 import type { Mesh } from "./meshes.ts";
 import { program } from "./program.ts";
 import { multiply, type Matrix } from "./space.ts";
@@ -44,6 +45,7 @@ uniform float skyShadow, off, reach, over;
 uniform vec3 grew; // the way the layers grew
 uniform vec3 layers; // where they begin that way, how high the first one is, and the others
 uniform bool banded; uniform sampler2D bands; // a colour for each layer
+uniform int finish; // the place in FINISHES
 uniform vec2 seams[MOST_SEAMS]; uniform ivec2 seamCount;
 uniform bool ground; uniform vec4 bed; uniform float square; // its middle and half its size; none is a table
 uniform float glow; uniform vec3 glowing; uniform bool boxed; uniform vec3 middle; uniform mat3 box;
@@ -96,7 +98,7 @@ void main() {
   }
 #endif
   vec3 v = normalize(eye - p);
-  float rough, bump = 1.0, alpha = 1.0;
+  float rough, sheen = 1.0, silk = 0.0, clear = 0.0, bump = 1.0, alpha = 1.0;
   if (ground) {
     n = vec3(0, 0, 1);
     if (bed.z > 0.0) {
@@ -141,7 +143,12 @@ void main() {
     bump *= 1.0 - 0.09 * side * (1.0 - seen);
     own *= 1.0 + side * (0.07 * (grain(vec2(strand, 3.0)) - 0.5) * seen
       + 0.06 * (grain(vec2(floor(strand / 4.0), 9.0)) - 0.5) * (1.0 - smoothstep(0.45, 1.3, w / 4.0)));
-    rough = mix(0.46, 0.34, seen);
+    rough = finish == 0 ? 0.95 : finish == 1 ? 0.24 : mix(0.46, 0.34, seen);
+    // Light within hides the layers a little, and so does a matt surface.
+    bump = mix(1.0, bump, finish == 0 ? 0.65 : finish == 1 ? 1.0 : 0.5);
+    sheen = finish == 0 ? 0.0 : 1.0;
+    silk = finish == 1 ? 1.0 : 0.0;
+    clear = finish == 2 ? 1.0 : 0.0;
     vec2 thin = max(fwidth(at.xy), 1e-5);
     for (int i = 0; i < max(seamCount.x, seamCount.y); i++) {
       vec2 off = abs(at.xy - seams[i]) / max(thin, 0.2);
@@ -151,18 +158,28 @@ void main() {
   }
   float s = max(dot(n, sun), 0.0) * lit(sunMap, sunView, p, n, off);
   float open = skyShadow > 0.0 ? max(dot(n, sky), 0.0) * lit(skyMap, skyView, p, n, off * 1.4) * 2.0 : 1.0;
+  // What lets light through is not as dark in its own shadow.
+  s = mix(s, 0.5, 0.5 * clear);
+  open = mix(open, 1.0, 0.7 * clear);
   float dome = 0.5 + 0.5 * n.z * over;
   vec3 up = mix(vec3(0.60) * dome, vec3(0.80) * open * 0.62 + 0.10 * dome, skyShadow);
   vec3 bounce = vec3(0.13, 0.12, 0.11) * (0.6 - 0.4 * n.z * over);
   float facing = max(dot(n, v), 0.0);
   vec3 light = vec3(1.62, 1.56, 1.46) * s + up * vec3(0.95, 1.0, 1.08) + bounce + 0.10 * facing;
+  // From behind, and more at the rims, where there is less to pass.
+  light += clear * vec3(1.1, 1.06, 1.0) * (0.12 + 0.75 * max(-dot(n, sun), 0.0) + 0.6 * pow(1.0 - facing, 2.0));
   // The sheen of plastic; layers smear it upright.
   float fresnel = 0.02 + 0.5 * pow(1.0 - facing, 5.0) * (1.0 - rough);
+  fresnel *= 0.25 + 0.75 * sheen;
+  // Silk shines in its own colour, as metal does.
+  vec3 tint = mix(vec3(1.0), own / max(max(own.r, max(own.g, own.b)), 0.02), 0.92 * silk);
+  vec3 mirror = fresnel * mix(vec3(1.0), tint, silk) + tint * 0.75 * silk;
+  light *= 1.0 - 0.45 * silk;
   vec3 h = normalize(sun + v);
   float a = rough * rough, d = max(dot(n, h), 0.0); d = d * d * (a * a - 1.0) + 1.0;
   float shine = a * a / (3.1416 * d * d) * 0.25;
   float shade = mix(1.0, clamp(open + 0.35, 0.0, 1.0), skyShadow * 0.6);
-  vec3 all = own * light * bump + fresnel * studio(reflect(-v, n), rough) * shade * bump + 0.36 * shine * s;
+  vec3 all = own * light * bump + mirror * studio(reflect(-v, n), rough) * shade * bump + 0.36 * (0.4 + 0.6 * sheen + 2.0 * silk) * tint * shine * s;
   // So that what lies flat in the light has the colour of its filament.
   all *= 0.62;
   all = all * (1.0 + all / 6.0) / (1.0 + all * 0.42);
@@ -184,6 +201,8 @@ export interface Body {
   stand: Matrix | undefined;
   /** Red, green and blue from 0 to 1, or a colour for each layer, see `bandsOf`. */
   colour: V3 | Bands;
+  /** What its surface is like; matt unless it says so. */
+  finish?: Finish | undefined;
   /** The way its layers grew, where they begin that way, and how high they are. */
   layers: { grew: V3; from: number; first: number; height: number };
   /** What lies beyond this plane is cut away. */
@@ -599,6 +618,7 @@ export class Studio {
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, banded ? colour.picture : null);
     if (!banded) gl.uniform3fv(at("colour"), colour);
+    gl.uniform1i(at("finish"), FINISHES.indexOf(body.finish ?? "matt"));
     gl.uniform3fv(at("grew"), layers.grew);
     gl.uniform3f(at("layers"), layers.from, layers.first, layers.height);
     if (cut) gl.uniform4fv(at("cut"), cut);
