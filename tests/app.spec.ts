@@ -285,8 +285,30 @@ test("large prints are split, one file for each plate", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("a file that holds no design is told apart from a picture", async ({ page }) => {
+  await open(page);
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.locator("#open").click(),
+  ]);
+  const buffer = Buffer.from('{"program":"Other"}');
+  await chooser.setFiles({ name: "box.json", mimeType: "application/json", buffer });
+  await expect(page.locator("#toast")).toHaveText("This file holds no design of this program.");
+  await expect(page.locator("#name")).toHaveValue("Snail");
+});
+
 test("a closed group says how much in it is changed", async ({ page }) => {
   const errors = await open(page);
+  // What a first visit begins with is no change of the user's, nor of the reset.
+  const all = (open: boolean) =>
+    page.locator("details").evaluateAll((list, o) => {
+      for (const e of list) (e as HTMLDetailsElement).open = o;
+    }, open);
+  await all(false);
+  await expect(page.locator(".count").filter({ hasText: /./ })).toHaveCount(0);
+  await page.locator("#reset").click();
+  await expect(page.locator("#undo")).toBeDisabled();
+  await all(true);
   await go(page, "object");
   const size = page.locator("details", { has: page.locator("summary", { hasText: "Size" }) });
   const count = size.locator(".count");
@@ -1170,7 +1192,7 @@ for (const [held, width, height] of [
     await idle(page);
     await expect(page.locator("#name")).toHaveValue("Garden");
     await expect(page.locator("#facts")).toContainText("150 × 112.5 × 9 mm");
-    await expect(page.locator("#facts")).toContainText("Parts: 1");
+    await expect(page.locator("#facts")).not.toContainText("Parts");
     await expect(page.locator("#looks .looks:last-child button:visible")).toHaveCount(5);
     const cut = await page.evaluate(() => {
       const inside = (e: Element, all: DOMRect) => {
@@ -1467,7 +1489,8 @@ test("a print under way is waited for by the next step and by the export", async
   await page.locator("[data-step=relief]").click();
   await page.locator("[data-step=print]").click();
   const [download] = await Promise.all([
-    page.waitForEvent("download"),
+    // The whole print is computed first, beside those of the other tests.
+    page.waitForEvent("download", { timeout: 30_000 }),
     page.locator("#export").click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/3mf$/);

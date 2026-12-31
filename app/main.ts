@@ -630,7 +630,7 @@ function showButtons(): void {
 }
 
 const partsOn = (parts: number, beds: number): string =>
-  [t("Parts: {0}", parts), onBeds(beds, t)].filter(Boolean).join(", ");
+  [parts > 1 && t("Parts: {0}", parts), onBeds(beds, t)].filter(Boolean).join(", ");
 // ---- What can be done ------------------------------------------------------------------
 
 const depths = new WeakMap<Pixels, Promise<Grid>>();
@@ -760,6 +760,8 @@ async function openAny(file: File): Promise<void> {
       else toast(t("There is no route in this file."));
       return;
     }
+    // What other programs save their designs as.
+    if (/\.json$/i.test(file.name)) throw new Error("This file holds no design of this program.");
     await open(await workOn(await readPicture(file), name));
     go("picture");
   } finally {
@@ -835,8 +837,6 @@ async function sample(): Promise<Work> {
   try {
     const { picture, depth } = await quick.ask({ do: "sample" });
     return await workOn(picture, t("Snail"), depth, {
-      lean: 0.55,
-      squash: 0.8,
       // Those of somebody who has been here before are their own.
       ...(!isOpen() && {
         filaments: [
@@ -1150,7 +1150,7 @@ function showFacts(): void {
   const many = cardShown ? 1 : s.copies;
   const taken = takenBy(built, s, many, layout.plates);
   area.facts([
-    `${sizeOf(built)} · ${partsOn(pieces * many, layout.plates)}`,
+    [sizeOf(built), partsOn(pieces * many, layout.plates)].filter(Boolean).join(" · "),
     takenText(taken.all, price, t),
     changesText(print.changes, t),
   ]);

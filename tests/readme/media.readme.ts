@@ -159,8 +159,8 @@ test("map", async ({ page }) => {
   await r.click(map(page).locator(".places button").first(), 2500);
   await r.click(named(page, "Make a relief"), 300);
   await r.click(step(page, "object"), 900);
-  await r.turn(-90, 50, 12, 500);
-  await r.turn(120, -30, 12, 1800);
+  await r.turn(-90, 50, 10, 500);
+  await r.turn(120, -30, 10, 1800);
   r.save("map");
 });
 
@@ -173,8 +173,7 @@ test("ball", async ({ page }) => {
   await r.click(named(page, "Make a relief"), 300);
   await r.click(step(page, "object"), 700);
   await r.click(page.getByLabel("Print a stand"), 900);
-  await r.turn(-160, 0, 14, 400);
-  await r.turn(160, 0, 14, 700);
+  await r.turn(-200, 0, 11, 700);
   await r.click(step(page, "print"), 1800);
   r.save("ball");
 });

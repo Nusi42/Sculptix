@@ -1003,7 +1003,7 @@ export function objectPanel(): HTMLElement {
           iconRow(
             t("To hang it"),
             [
-              ["none", "none", t("Nothing")],
+              ["none", "none", t("None")],
               ["keyhole", "keyhole", t("Keyhole for a screw")],
               ["magnets", "magnets", t("Holes for magnets")],
               ["loop", "loop", t("Loop")],
