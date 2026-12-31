@@ -1,15 +1,16 @@
 // A 3D view of solids: turned, moved and brought closer, with their sizes beside them,
 // the ground they stand on, and what is under the pointer: as they come off the printer, or
 // plainly. Drawn only when something changed.
-import { rgbOf } from "../print/colour.ts";
+import { sharesOf } from "../print/colour.ts";
 import { h } from "../ui/dom.ts";
 import { gestures, usualDrag, type Place } from "./gestures.ts";
-import { cleared, discard, fitted, upload, type Mesh } from "./meshes.ts";
+import { cleared, discard, upload, type Mesh } from "./meshes.ts";
 import { firstHit, regionAt, type Region, type Solid } from "./pick.ts";
 import { program, survivesLoss, webgl } from "./program.ts";
 import type { Ready } from "./ready.ts";
 import { lens, multiply, onCanvas, type Matrix } from "./space.ts";
-import { Studio, type Scene } from "./studio.ts";
+import { Pictures } from "./pictures.ts";
+import type { Plane, Scene } from "./studio.ts";
 
 const VERTEX = `#version 300 es
 uniform mat4 view; uniform float nearer;
@@ -80,8 +81,6 @@ interface Drawn {
   colour: string;
   grew: Readonly<V3>;
 }
-/** Which way a plane looks, and how far from 0, 0, 0 it lies that way, in mm. */
-export type Plane = readonly [x: number, y: number, z: number, far: number];
 
 /** A place on a solid, and what it belongs to there. */
 export interface Hit {
@@ -122,9 +121,7 @@ export class SolidsView {
   private readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGL2RenderingContext;
   private program: WebGLProgram;
-  private studio: Studio;
-  /** The next picture of the same view, that makes it better. */
-  private next: ReturnType<typeof setTimeout> | undefined;
+  private readonly pictures: Pictures;
   /** What is shown, to make it again when the graphics card was away. */
   private shown: { solids: readonly Shown[]; ground: Ground } | undefined;
   private drawn: Drawn[] = [];
@@ -139,8 +136,6 @@ export class SolidsView {
   private queued = false;
   private quiet = true;
   private following = false;
-  /** Counts what was drawn anew, so a picture of an older view is given up. */
-  private turned = 0;
 
   /** `home` is how they are looked at first, and after a double click. */
   constructor(canvas: HTMLCanvasElement, home: Look) {
@@ -151,10 +146,10 @@ export class SolidsView {
     this.gl = gl;
     const make = () => program(gl, VERTEX, FRAGMENT, ["at"]);
     this.program = make();
-    this.studio = new Studio(gl);
+    this.pictures = new Pictures(canvas, gl, (width, height) => this.scene(width / height));
     survivesLoss(canvas, () => {
       this.program = make();
-      this.studio = new Studio(gl);
+      this.pictures.renew();
       this.drawn = [];
       this.floor = this.sizes = undefined;
       if (this.shown) this.show(this.shown.solids, this.shown.ground);
@@ -290,37 +285,16 @@ export class SolidsView {
       // Pointing at something else asks again, for this same picture.
       this.follow();
       this.queued = false;
-      clearTimeout(this.next);
-      this.turned++;
-      this.studio.begin(this.quiet);
-      this.quiet = true;
       this.placeSizes();
-      this.paint();
-    });
-  }
-
-  /** Draws it, and goes on for as long as that makes it better. */
-  private paint(): void {
-    const { turned } = this;
-    if (this.isPlain) {
+      const { quiet } = this;
+      this.quiet = true;
+      if (!this.isPlain) {
+        this.pictures.begin(quiet);
+        return;
+      }
+      this.pictures.stop();
       this.paintPlain();
       this.canvas.dataset.drawn = "true";
-      return;
-    }
-    const size = fitted(this.canvas);
-    if (!size || this.gl.isContextLost()) return;
-    const from = performance.now();
-    this.studio.draw(this.scene(size), ...size);
-    requestAnimationFrame(() => {
-      if (turned !== this.turned) return;
-      this.studio.took(performance.now() - from);
-      const { wait } = this.studio;
-      if (wait === undefined) this.canvas.dataset.drawn = "true";
-      else if (wait === 0) this.paint();
-      else
-        this.next = setTimeout(() => {
-          this.paint();
-        }, wait);
     });
   }
 
@@ -429,32 +403,40 @@ export class SolidsView {
 
   private colours(): (name: string) => V3 {
     const style = getComputedStyle(this.canvas);
-    return (name) => rgb(name.startsWith("--") ? style.getPropertyValue(name) : name);
+    return (name) => sharesOf(name.startsWith("--") ? style.getPropertyValue(name).trim() : name);
   }
 
-  private scene([width, height]: readonly [number, number]): Scene {
+  private scene(aspect: number): Scene {
     const { ground } = this.shown ?? {};
+    const layer = ground?.layer ?? 0.2;
     const colour = this.colours();
     return {
       bodies: this.drawn.map((d, i) => ({
         faces: d.faces,
+        stand: undefined,
         colour: colour(d.colour),
-        grew: d.grew,
+        layers: {
+          grew: d.grew,
+          from: d.grew[2] > 0.5 ? this.lowest[2] : 0,
+          first: layer,
+          height: layer,
+        },
+        cut: this.cutAt,
+        seams: undefined,
         ...this.glow(i),
       })),
       low: this.lowest,
       high: this.highest,
-      layer: ground?.layer ?? 0.2,
       square: ground?.square ?? 10,
-      bed: ground?.bed,
+      beds: ground?.bed ? [{ middle: [0, 0], size: ground.bed }] : [],
       table: colour("--table"),
       glowing: colour("--part-glow"),
-      lens: this.lens(width / height),
+      lens: this.lens(aspect),
       camera: this.camera(),
       eye: this.eye(),
       turn: this.turn,
       tilt: this.tilt,
-      cut: this.cutAt,
+      lamp: undefined,
       lines: (view) => {
         this.paintLines(view, colour("--soft"), this.sizes);
       },
@@ -651,10 +633,4 @@ function grid(half: number, pitch: number): Float32Array {
     );
   }
   return new Float32Array(out);
-}
-
-/** A colour of the style sheet, written `#rrggbb`, for the graphics card. */
-function rgb(text: string): V3 {
-  const [r, g, b] = rgbOf(text.trim());
-  return [r / 255, g / 255, b / 255];
 }

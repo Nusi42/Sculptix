@@ -124,6 +124,8 @@ possible, or every part on its own; every plate is a file.
 - **Frames**, keyholes, magnets, a loop, a stand, or bent up to almost a whole cylinder
 - **Plates** with keys, tabs that click in or pins between tiles, copies, and room for the prime tower
 - **Rulers** along the object, and the cuts of a large print drawn on it right away
+- **A look as printed**, with layers, sheen and soft shadows, on the table or on its plates; a button
+  shows it plainly
 - **Before and after** in a corner of the view while you use a setting, so you see what it does to
   your picture
 - **Your printer** is chosen once, in the “…” menu, from a list or by the size of its bed, and holds

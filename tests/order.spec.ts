@@ -2,6 +2,7 @@
 // does everything above, with its values. Else the next click would hit something else.
 import { expect, test } from "@playwright/test";
 import { pathToFileURL } from "node:url";
+import { plainly } from "../kit/testing/graphics.ts";
 
 const PAGE = pathToFileURL("dist/site/index.html").href;
 
@@ -179,6 +180,11 @@ interface Order {
   count: () => number;
   use: (nth: number, quiet: number, all: boolean) => Promise<string[]>;
 }
+
+// Without a graphics card the look of a print takes seconds, which most tests need not wait for.
+test.beforeEach(async ({ page }) => {
+  await plainly(page, "Sculptix.plain");
+});
 
 for (const { name, step, first = [], shows } of WAYS)
   test(`nothing above a control changes: ${name}`, async ({ page }) => {

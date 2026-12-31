@@ -43,3 +43,20 @@ footer {
   display: flex;
   gap: 6px;
 }
+/* A phone: the stage on top, the settings below it. */
+@media (max-width: 760px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 46dvh minmax(0, 1fr);
+  }
+  #stage {
+    order: -1;
+  }
+  #settings {
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  footer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

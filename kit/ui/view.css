@@ -45,6 +45,14 @@
 /* On a phone the other corner has switches of the program's own. */
 @media (max-width: 760px) {
   .looks {
-    flex-direction: column;
+    /* Below each other, and in a second column where the view is low. */
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(auto-fill, 40px);
+    height: calc(100% - 20px);
+    pointer-events: none;
+  }
+  .looks button {
+    pointer-events: auto;
   }
 }

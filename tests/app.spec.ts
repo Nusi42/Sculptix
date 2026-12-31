@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { PRINTERS } from "../kit/print/printers.ts";
 import { readProject } from "../engine/project.ts";
 import { unzip } from "../kit/print/zip.ts";
-import { loseGraphics } from "../kit/testing/graphics.ts";
+import { loseGraphics, plainly, seenIn } from "../kit/testing/graphics.ts";
 import { alike } from "../kit/testing/pictures.ts";
 
 /** The program for the disk, with the AI inside. */
@@ -99,6 +99,11 @@ async function openDrawing(page: Page): Promise<void> {
   await expect(page.locator("#name")).toHaveValue("disc");
   await idle(page);
 }
+
+// Without a graphics card the look of a print takes seconds, which most tests need not wait for.
+test.beforeEach(async ({ page }) => {
+  await plainly(page, "Sculptix.plain");
+});
 
 test("shows a sample at first and makes a 3MF of it", async ({ page }) => {
   const errors = await open(page, WHOLE);
@@ -598,6 +603,7 @@ test("the reset is in the header on the narrowest phone, and its message can be 
     colorScheme: "light",
   });
   const page = await context.newPage();
+  await plainly(page, "Sculptix.plain");
   await open(page);
   const tops = await page
     .locator("#more > :visible")
@@ -985,6 +991,27 @@ test("Shift and a digit look from another side, and the height is told exactly",
   expect(errors).toEqual([]);
 });
 
+test("the object is shown as it comes off the printer, or plainly", async ({ page }) => {
+  const errors = await open(page);
+  const plain = page.locator("#plain");
+  await go(page, "relief");
+  await expect(plain).toBeHidden();
+  await go(page, "object");
+  await expect(plain).toHaveAttribute("aria-pressed", "true");
+  const view = page.locator("#view");
+  const before = await seenIn(view);
+  await plain.click();
+  await expect(plain).toHaveAttribute("aria-pressed", "false");
+  expect((await seenIn(view)).equals(before)).toBe(false);
+  // On the plates, too, and the choice stays for the next visit.
+  await go(page, "print");
+  await seenIn(view);
+  await page.reload();
+  await go(page, "object");
+  await expect(plain).toHaveAttribute("aria-pressed", "false");
+  expect(errors).toEqual([]);
+});
+
 for (const [held, width, height] of [
   ["upright", 390, 780],
   ["sideways", 840, 412],
@@ -998,7 +1025,7 @@ for (const [held, width, height] of [
     await expect(page.locator("#name")).toHaveValue("Garden");
     await expect(page.locator("#brief")).toContainText("150 × 112.5 mm");
     await expect(page.locator("#brief")).toContainText("Parts: 1");
-    await expect(page.locator("#looks .looks button:visible")).toHaveCount(4);
+    await expect(page.locator("#looks .looks button:visible")).toHaveCount(5);
     const cut = await page.evaluate(() => {
       const inside = (e: Element, all: DOMRect) => {
         const b = e.getBoundingClientRect();
@@ -1096,6 +1123,7 @@ for (const [name, viewport, part] of [0, 1, 2, 3, 4, 5].flatMap(
     test.setTimeout(90_000);
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
+    await plainly(page, "Sculptix.plain");
     await page.goto(LIGHT);
     const all = await page
       .locator("#language option")
@@ -1158,6 +1186,7 @@ test("on a phone the settings fold away and take the size they are dragged to", 
     ...{ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
   });
   const page = await context.newPage();
+  await plainly(page, "Sculptix.plain");
   await open(page);
   const fold = page.locator("#fold");
   const high = async () => (await page.locator("#stage").boundingBox())?.height ?? 0;
@@ -1208,6 +1237,7 @@ for (const part of [0, 1, 2, 3, 4, 5])
     test.setTimeout(100_000);
     const context = await browser.newContext({ hasTouch: true });
     const page = await context.newPage();
+    await plainly(page, "Sculptix.plain");
     await page.goto(LIGHT);
     const all = await page
       .locator("#language option")
@@ -1326,6 +1356,7 @@ test("the website opens at once from its copy, however bad the connection is", a
     const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
     const visit = async (query = "") => {
       const page = await context.newPage();
+      await plainly(page, "Sculptix.plain");
       await page.goto(at + query, { waitUntil: "commit", timeout: 5000 });
       await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
       const shown = await page.title();

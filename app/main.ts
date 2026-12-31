@@ -3,7 +3,7 @@ import apache from "../node_modules/manifold-3d/LICENSE?raw";
 import aboutPicture from "../docs/media/about.png?inline";
 import appIcon from "./public/icon.svg?inline";
 import ownLicence from "../LICENSE?raw";
-import { rgbOf } from "../kit/print/colour.ts";
+import { rgbOf, sharesOf } from "../kit/print/colour.ts";
 import { gathered, settled } from "../engine/build.ts";
 import { bedFor, layOut } from "../engine/plates.ts";
 import { DEFAULTS, LIMITS, type Design, type Layer, type MapOrigin } from "../engine/design.ts";
@@ -400,10 +400,7 @@ function showScene(): void {
   if (!print) return;
   const { built, layout } = print;
   const s = design();
-  const colours = built.slots.map(({ colour }) => {
-    const [r, g, b] = rgbOf(colour);
-    return [r / 255, g / 255, b / 255] as const;
-  });
+  const colours = built.slots.map(({ colour }) => sharesOf(colour));
   const along = !cardShown && preview && preview.along.length > 0 ? preview.along : undefined;
   view.setScene({
     pieces: built.pieces,
@@ -413,7 +410,9 @@ function showScene(): void {
     bed: { width: s.bedWidth, depth: s.bedDepth },
     colours,
     together: shown === "object" && built.pieces.some((p) => p.at ?? p.name.endsWith("half")),
-    ...(along && { along: { colours: along, first: s.first, layer: s.layer } }),
+    first: s.first,
+    layer: s.layer,
+    ...(along && { along: along.map(([r, g, b]) => [r / 255, g / 255, b / 255] as const) }),
   });
   const count = layersIn(Math.max(...built.pieces.map((p) => p.size[2])), s);
   cutSlider.disabled = false;
@@ -552,7 +551,12 @@ const aims = lookButtons(
     look: (from) => {
       view.aim(from);
     },
-    plain: undefined,
+    plain: {
+      storedAs: "Sculptix.plain",
+      show: (plain) => {
+        view.plain = plain;
+      },
+    },
   },
 );
 aims.element.classList.add("panel");
@@ -627,6 +631,8 @@ function showButtons(): void {
   const now = shown === "relief" ? look : shown;
   for (const b of viewButtons) b.setAttribute("aria-pressed", String(b.dataset.value === now));
   // A relief is a picture on the wall: only from the front and the corner is there something to see.
+  // The relief as it is worked on is always plain.
+  find("plain").hidden = shown === "relief";
   aims.offer(shown === "relief" ? ["home", "front"] : ["home", "front", "top", "below"]);
   cutBox.hidden = shown === "relief";
   tools.options.hidden = shown !== "relief";

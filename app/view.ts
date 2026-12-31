@@ -4,6 +4,9 @@ import type { Direction } from "../kit/view/solids.ts";
 import { cleared, discard, upload, type Mesh } from "../kit/view/meshes.ts";
 import { program, survivesLoss, webgl } from "../kit/view/program.ts";
 import { lens, multiply, onCanvas } from "../kit/view/space.ts";
+import { Pictures } from "../kit/view/pictures.ts";
+import { bandsOf, type Bands, type Body, type Scene as Drawing } from "../kit/view/studio.ts";
+import { sharesOf } from "../kit/print/colour.ts";
 import { clamp, sampleAt, type Grid, type Pixels } from "../engine/raster.ts";
 import type { Placed } from "../engine/plates.ts";
 import type { Piece } from "../engine/build.ts";
@@ -133,7 +136,7 @@ void main() {
   gl_Position = view * vec4(place, 1.0);
 }`;
 const MESH_FRAGMENT = `${HEAD}${SHADE}${SEAMS}
-uniform vec3 colour; uniform bool lit; uniform float cut; uniform bool along; uniform sampler2D paint;
+uniform vec3 colour; uniform bool lit; uniform float cut; uniform bool along; uniform sampler2D bands;
 uniform vec2 layers; uniform float alpha;
 in vec3 place; in float level; out vec4 pixel;
 void main() {
@@ -143,8 +146,8 @@ void main() {
   vec3 own = colour;
   if (along) {
     float l = floor((level - layers.x) / layers.y + 1.0 - 0.001);
-    float count = float(textureSize(paint, 0).x);
-    own = texelFetch(paint, ivec2(clamp(l, 0.0, count - 1.0), 0), 0).rgb;
+    float count = float(textureSize(bands, 0).x);
+    own = texelFetch(bands, ivec2(clamp(l, 0.0, count - 1.0), 0), 0).rgb;
   }
   vec3 v = normalize(eye - place);
   // Cut open, the inside shows its own colour, brighter than the outside.
@@ -155,6 +158,8 @@ void main() {
 const FIELD_OF_VIEW = (30 * Math.PI) / 180;
 /** How one looks at the pieces at first, */
 const START = { turn: -0.5, tilt: 0.75 };
+/** Where a piece stays that is not moved. */
+const STAYS = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 /** and the room around them for the rulers, in pixels. */
 const RULER_ROOM = 24;
 
@@ -171,8 +176,11 @@ export interface Scene {
   plates: number;
   bed: { width: number; depth: number };
   colours: readonly Colour[];
-  /** The colours of a changing filament by layer, and the heights of the first and the others. */
-  along?: { colours: readonly Colour[]; first: number; layer: number };
+  /** The heights of the first layer and the others, in mm. */
+  first: number;
+  layer: number;
+  /** The colours of a changing filament by layer. */
+  along?: readonly Colour[];
   /** Where they belong instead of on the plates. */
   together: boolean;
   cuts: Cuts;
@@ -184,12 +192,16 @@ export class View {
   private reliefProgram!: WebGLProgram;
   private meshProgram!: WebGLProgram;
   private readonly places = new Map<string, WebGLUniformLocation | null>();
-  private textures!: Record<"heights" | "paint" | "marks" | "along", WebGLTexture>;
+  private textures!: Record<"heights" | "paint" | "marks", WebGLTexture>;
   private empty!: WebGLVertexArrayObject;
   private indices!: WebGLBuffer;
   private net = { cols: 0, rows: 0, count: 0 };
   private batches: Batch[] = [];
   private lines: Batch | undefined;
+  private bands: Bands | undefined;
+  /** Draws the pieces as they come off the printer. */
+  private readonly pictures: Pictures;
+  private isPlain = false;
   private scene: Scene | undefined;
   private asked = false;
 
@@ -225,13 +237,15 @@ export class View {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.gl = webgl(canvas);
+    this.pictures = new Pictures(canvas, this.gl, () => this.drawing());
     this.make();
     survivesLoss(canvas, () => {
       this.places.clear();
       this.net = { cols: 0, rows: 0, count: 0 };
       this.batches = [];
-      this.lines = this.scene = undefined;
+      this.lines = this.scene = this.bands = undefined;
       this.make();
+      this.pictures.renew();
       const { heights } = this;
       if (heights) this.setHeights(heights);
       this.lost();
@@ -263,7 +277,6 @@ export class View {
       heights: texture(),
       paint: texture(),
       marks: texture(),
-      along: texture(),
     };
     for (const name of ["paint", "marks"] as const) {
       gl.bindTexture(gl.TEXTURE_2D, this.textures[name]);
@@ -381,13 +394,8 @@ export class View {
       Uint32Array.from({ length: lines.length / 3 }, (_, i) => i),
     );
     this.lines = { ...made, colour: [0.5, 0.5, 0.5], stand: [], piece: -1 };
-    if (scene.along) {
-      const { colours } = scene.along;
-      const data = Uint8Array.from(colours.flatMap(([r, g, b]) => [r, g, b, 255]));
-      gl.bindTexture(gl.TEXTURE_2D, this.textures.along);
-      const n = colours.length;
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-    }
+    if (this.bands) gl.deleteTexture(this.bands.picture);
+    this.bands = scene.along && bandsOf(gl, scene.along);
     this.draw();
   }
 
@@ -466,7 +474,7 @@ export class View {
     );
   }
 
-  private camera(): { view: number[]; eye: V3; turn: number[] } {
+  private camera(): { view: number[]; eye: V3; turn: number[]; seen: number[]; before: number[] } {
     const c = this.cam;
     const { middle, wide, high } = this.bounds();
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
@@ -503,29 +511,137 @@ export class View {
     const eye = [0, 1, 2].map(
       (a) => turn[a * 4] * e[0] + turn[a * 4 + 1] * e[1] + turn[a * 4 + 2] * e[2] + middle[a],
     ) as V3;
-    return { view: multiply(seen, multiply(back, multiply(turn, move))), eye, turn };
+    const before = multiply(back, multiply(turn, move));
+    return { view: multiply(seen, before), eye, turn, seen, before };
+  }
+
+  /** Shows the pieces in plain colours, instead of as they come off the printer. */
+  get plain(): boolean {
+    return this.isPlain;
+  }
+  set plain(to: boolean) {
+    this.isPlain = to;
+    this.draw();
   }
 
   draw(): void {
+    this.canvas.dataset.drawn = "false";
     if (this.asked) return;
     this.asked = true;
     requestAnimationFrame(() => {
       this.asked = false;
-      this.paint();
+      if (this.mode === "pieces" && this.scene && !this.isPlain) {
+        this.pictures.begin(false);
+      } else {
+        this.pictures.stop();
+        this.paint();
+        this.canvas.dataset.drawn = "true";
+      }
       this.drawn();
     });
+  }
+
+  /** Where the lamp is; it stays there while the object turns. */
+  private lampFor(turn: readonly number[]): V3 {
+    const { turn: a, tilt: b } = this.lamp;
+    const l = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
+    return [0, 1, 2].map(
+      (i) => turn[i * 4] * l[0] + turn[i * 4 + 1] * l[1] + turn[i * 4 + 2] * l[2],
+    ) as V3;
+  }
+
+  /** The pieces as they come off the printer. */
+  private drawing(): Drawing {
+    const { scene: s, canvas } = this;
+    if (!s) throw new Error("nothing is made yet");
+    const { eye, turn, seen, before } = this.camera();
+    const lamp = this.lampFor(turn);
+    return {
+      ...this.bodies(s),
+      beds: s.together
+        ? []
+        : Array.from({ length: s.plates }, (_, n) => {
+            const [x, y] = this.plateAt(n);
+            const { width, depth } = s.bed;
+            return { middle: [x + width / 2, y + depth / 2], size: [width, depth] } as const;
+          }),
+      square: 10,
+      table: sharesOf(getComputedStyle(canvas).getPropertyValue("--table").trim()),
+      glowing: [0, 0, 0],
+      lens: seen,
+      camera: before,
+      eye,
+      turn: this.cam.turn,
+      tilt: this.cam.tilt,
+      lamp: { around: Math.atan2(lamp[1], lamp[0]), up: Math.asin(clamp(lamp[2], -1, 1)) },
+      lines: () => undefined,
+    };
+  }
+
+  /** The pieces where they stand, and how far they reach. */
+  private bodies(s: Scene): { bodies: Body[]; low: V3; high: V3 } {
+    const low: V3 = [Infinity, Infinity, Infinity];
+    const high: V3 = [-Infinity, -Infinity, -Infinity];
+    const bodies: Body[] = [];
+    for (const { piece, stand } of this.standing(s)) {
+      const { size, at } = s.pieces[piece];
+      for (let corner = 0; corner < 8; corner++) {
+        const p = size.map((v, a) => ((corner >> a) & 1 ? v : 0));
+        for (const a of [0, 1, 2]) {
+          const v = stand[a] * p[0] + stand[a + 4] * p[1] + stand[a + 8] * p[2] + stand[a + 12];
+          low[a] = Math.min(low[a], v);
+          high[a] = Math.max(high[a], v);
+        }
+      }
+      // Of all the lines only those that cross this piece.
+      const across = (all: readonly number[], a: 0 | 1) =>
+        all.map((v) => v - (at?.[a] ?? 0)).filter((v) => v > -0.5 && v < size[a] + 0.5);
+      for (const b of this.batches)
+        if (b.piece === piece)
+          bodies.push({
+            faces: b,
+            stand,
+            colour: this.bands ?? b.colour,
+            layers: { grew: [0, 0, 1], from: 0, first: s.first, height: s.layer },
+            cut: Number.isFinite(this.cut) ? [0, 0, 1, this.cut] : undefined,
+            seams:
+              s.together && at ? { x: across(s.cuts.x, 0), y: across(s.cuts.y, 1) } : undefined,
+            glow: 0,
+            box: undefined,
+          });
+    }
+    return bodies.length > 0
+      ? { bodies, low, high }
+      : { bodies, low: [0, 0, 0], high: [s.bed.width, s.bed.depth, 0] };
+  }
+
+  /** Which piece stands where: together as one object, or on the plates. */
+  private standing(s: Scene): { piece: number; stand: number[] }[] {
+    return s.together
+      ? s.pieces.flatMap((p, piece) =>
+          p.at
+            ? [{ piece, stand: [...STAYS.slice(0, 12), ...p.at, 1] }]
+            : p.pose
+              ? [{ piece, stand: p.pose }]
+              : [],
+        )
+      : s.placed.map((p) => {
+          const [x, y] = this.plateAt(p.plate);
+          const deep = s.pieces[p.piece].size[1];
+          return {
+            piece: p.piece,
+            stand: p.turned
+              ? [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, x + p.x + deep, y + p.y, 0, 1]
+              : [...STAYS.slice(0, 12), x + p.x, y + p.y, 0, 1],
+          };
+        });
   }
 
   private paint(): void {
     const { gl, canvas } = this;
     if (!cleared(gl, canvas)) return;
     const { view, eye, turn } = this.camera();
-    // The lamp stays where it is while the object turns.
-    const { turn: a, tilt: b } = this.lamp;
-    const l = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
-    const lamp = [0, 1, 2].map(
-      (i) => turn[i * 4] * l[0] + turn[i * 4 + 1] * l[1] + turn[i * 4 + 2] * l[2],
-    );
+    const lamp = this.lampFor(turn);
     const program = this.mode === "relief" ? this.reliefProgram : this.meshProgram;
     const u = (name: string) => this.at(program, name);
     gl.useProgram(program);
@@ -577,36 +693,17 @@ export class View {
     gl.uniform1f(u("cut"), 1e9);
     gl.uniform1i(u("lit"), 0);
     gl.uniform1i(u("along"), 0);
-    const same = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-    if (this.lines && !s.together) mesh(this.lines, [...same.slice(0, 14), -0.05, 1]);
+    if (this.lines && !s.together) mesh(this.lines, [...STAYS.slice(0, 14), -0.05, 1]);
     gl.uniform1i(u("lit"), 1);
     gl.uniform1f(u("cut"), Math.min(1e9, this.cut));
-    if (s.along) {
+    if (this.bands) {
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.textures.along);
-      gl.uniform1i(u("paint"), 0);
+      gl.bindTexture(gl.TEXTURE_2D, this.bands.picture);
+      gl.uniform1i(u("bands"), 0);
       gl.uniform1i(u("along"), 1);
-      gl.uniform2f(u("layers"), s.along.first, s.along.layer);
+      gl.uniform2f(u("layers"), s.first, s.layer);
     }
-    const all = s.together
-      ? s.pieces.flatMap((p, piece) =>
-          p.at
-            ? [{ piece, stand: [...same.slice(0, 12), ...p.at, 1] }]
-            : p.pose
-              ? [{ piece, stand: p.pose }]
-              : [],
-        )
-      : s.placed.map((p) => {
-          const [x, y] = this.plateAt(p.plate);
-          const deep = s.pieces[p.piece].size[1];
-          return {
-            piece: p.piece,
-            stand: p.turned
-              ? [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, x + p.x + deep, y + p.y, 0, 1]
-              : [...same.slice(0, 12), x + p.x, y + p.y, 0, 1],
-          };
-        });
-    for (const { piece, stand } of all)
+    for (const { piece, stand } of this.standing(s))
       for (const b of this.batches) if (b.piece === piece) mesh(b, stand);
     gl.bindVertexArray(null);
   }

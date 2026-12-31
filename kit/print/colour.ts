@@ -39,6 +39,12 @@ export function rgbOf(colour: string): Rgb {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+/** The same for the graphics card, from 0 to 1. */
+export function sharesOf(colour: string): [red: number, green: number, blue: number] {
+  const [r, g, b] = rgbOf(colour);
+  return [r / 255, g / 255, b / 255];
+}
+
 /** A colour in Oklab. */
 export type Lab = readonly [number, number, number];
 

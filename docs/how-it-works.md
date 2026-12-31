@@ -206,5 +206,10 @@ folder `ai/` when they are first needed.
 
 ## On a small screen
 
+The object and the plates are shown as they come off the printer (`kit/view/studio.ts`): one picture
+at once, then up to 48 more with slightly different light are averaged into a finer one. `app/view.ts`
+says where each piece stands, up to which height it is shown and the colour of each layer. The relief
+as it is worked on has shaders of its own there, as it changes with every stroke.
+
 The button below the view folds the settings away; dragged, it gives them another size. A tap on a step
 brings them back. Each step remembers its size. What is being computed is said in the free corner of the view, so that no control moves for it.

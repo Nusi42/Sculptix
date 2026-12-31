@@ -16,7 +16,7 @@
   --part-edge: #5a2710;
   --part-glow: #3f8cff;
   --bed-line: #cdc8be;
-  --table: #cdcac5;
+  --table: #f0ede8;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -31,7 +31,7 @@
   --wrong: #ff8a80;
   --part-edge: #3a1808;
   --bed-line: #343941;
-  --table: #4f5154;
+  --table: #5f6266;
 }
 * {
   box-sizing: border-box;

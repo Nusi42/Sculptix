@@ -17,8 +17,8 @@ const PATIENCE = 2500;
 const SHADOW = 1536;
 
 const CUT = "uniform vec4 cut;";
-const DEPTH_VERTEX = `in vec3 at; uniform mat4 light; out vec3 place;
-void main() { place = at; gl_Position = light * vec4(at, 1); }`;
+const DEPTH_VERTEX = `in vec3 at; uniform mat4 light, stand; out vec3 place;
+void main() { place = at; gl_Position = light * stand * vec4(at, 1); }`;
 const DEPTH_FRAGMENT = `precision highp float; in vec3 place;
 #ifdef CUT
 ${CUT}
@@ -28,18 +28,24 @@ void main() {}
 #endif`;
 
 const VERTEX = `in vec3 at; in vec4 up;
-uniform mat4 view; out vec3 place; out vec3 normal;
-void main() { place = at; normal = up.xyz; gl_Position = view * vec4(at, 1); }`;
+uniform mat4 view, stand; out vec3 place; out vec3 normal;
+void main() { place = at; normal = up.xyz; gl_Position = view * stand * vec4(at, 1); }`;
+
+/** A print is cut into at most one tile more than this, each way. */
+const MOST_SEAMS = 32;
 
 const FRAGMENT = `precision highp float; precision highp sampler2DShadow;
-in vec3 place; in vec3 normal;
-uniform mat4 sunView, skyView;
+#define MOST_SEAMS ${MOST_SEAMS}
+in vec3 place; in vec3 normal; // as the solid has them itself, before it is stood anywhere
+uniform mat4 sunView, skyView, stand;
 uniform vec3 colour, eye, sun, sky, centre, table;
 uniform sampler2DShadow sunMap, skyMap;
 uniform float skyShadow, off, reach, over;
-uniform vec4 layers; // the way they grew, and how high one is
-uniform float low; // where the first one lies, that way
-uniform bool ground; uniform vec2 bed; uniform float square; // half a bed; none is a table
+uniform vec3 grew; // the way the layers grew
+uniform vec3 layers; // where they begin that way, how high the first one is, and the others
+uniform bool banded; uniform sampler2D bands; // a colour for each layer
+uniform vec2 seams[MOST_SEAMS]; uniform ivec2 seamCount;
+uniform bool ground; uniform vec4 bed; uniform float square; // its middle and half its size; none is a table
 uniform float glow; uniform vec3 glowing; uniform bool boxed; uniform vec3 middle; uniform mat3 box;
 #ifdef CUT
 ${CUT}
@@ -69,17 +75,22 @@ vec3 studio(vec3 d, float rough) {
   return all + vec3(2.6, 2.5, 2.35) * lamp / (1.0 + rough * 3.0) + vec3(0.8, 0.9, 1.0) * window;
 }
 void main() {
-  vec3 p = place, n = normalize(normal), own;
+  vec3 at = place;
+  vec3 p = (stand * vec4(at, 1)).xyz, own;
+  // Without directions of its own, a face looks where its slope on the screen says.
+  vec3 slope = normalize(cross(dFdx(p), dFdy(p)));
+  vec3 n = dot(normal, normal) > 0.01 ? normalize(mat3(stand) * normal) : gl_FrontFacing ? slope : -slope;
 #ifdef CUT
   gl_FragDepth = gl_FragCoord.z;
   if (!ground) {
-    if (dot(p, cut.xyz) > cut.w) discard;
+    if (dot(at, cut.xyz) > cut.w) discard;
     // The inside of a face is only seen first through the cut: there the cut itself is
     // shown. A bit nearer, as another solid may begin just where this one ends.
     if (!gl_FrontFacing) {
       vec3 d = p - eye;
-      p = eye + d * (cut.w - dot(cut.xyz, eye)) / dot(cut.xyz, d);
-      n = cut.xyz;
+      n = mat3(stand) * cut.xyz;
+      p = eye + d * (cut.w + dot(n, stand[3].xyz) - dot(n, eye)) / dot(n, d);
+      at = (p - stand[3].xyz) * mat3(stand);
       gl_FragDepth -= 1e-5;
     }
   }
@@ -88,15 +99,16 @@ void main() {
   float rough, bump = 1.0, alpha = 1.0;
   if (ground) {
     n = vec3(0, 0, 1);
-    if (bed.x > 0.0) {
-      vec2 q = abs(p.xy) - bed + 6.0;
+    if (bed.z > 0.0) {
+      vec2 on = p.xy - bed.xy;
+      vec2 q = abs(on) - bed.zw + 6.0;
       float edge = length(max(q, 0.0)) - 6.0;
       alpha = 1.0 - smoothstep(-0.5, 0.5, edge / max(fwidth(edge), 1e-4));
       if (alpha <= 0.0) discard;
       float fine = 1.0 - smoothstep(0.15, 0.8, fwidth(p.x) + fwidth(p.y));
-      own = vec3(0.060, 0.058, 0.055) * (1.0 + 0.55 * fine * (grain(floor(p.xy * 5.0)) - 0.5));
-      own = mix(own, vec3(0.20), 0.6 * line(p.xy, square, 0.3));
-      own = mix(own, vec3(0.34), 0.6 * line(p.xy, square * 5.0, 0.45));
+      own = vec3(0.089, 0.086, 0.082) * (1.0 + 0.55 * fine * (grain(floor(on * 5.0)) - 0.5));
+      own = mix(own, vec3(0.30), 0.6 * line(on, square, 0.3));
+      own = mix(own, vec3(0.50), 0.6 * line(on, square * 5.0, 0.45));
       rough = 0.62;
     } else {
       own = pow(table, vec3(2.2));
@@ -105,43 +117,54 @@ void main() {
       rough = 0.75;
     }
   } else {
-    vec3 q = abs((p - middle) * box);
+    vec3 q = abs((at - middle) * box);
     bool on = !boxed || max(q.x, max(q.y, q.z)) <= 1.0;
-    own = pow(mix(colour, glowing, on ? glow : 0.0), vec3(2.2));
-    vec3 grew = layers.xyz;
-    float side = smoothstep(0.02, 0.35, 1.0 - abs(dot(n, grew)));
-    // Round strands on top of each other.
-    float f = (dot(p, grew) - low) / layers.w, w = fwidth(f), seen = 1.0 - smoothstep(0.45, 1.3, w);
+    vec3 way = mat3(stand) * grew;
+    float side = smoothstep(0.02, 0.35, 1.0 - abs(dot(n, way)));
+    // Round strands on top of each other. What faces up belongs to the layer below it.
+    float high = dot(at, grew) - layers.x - 0.02 * dot(n, way);
+    float f = high < layers.y ? high / layers.y : 1.0 + (high - layers.y) / layers.z;
+    float w = fwidth(dot(at, grew)) / layers.z, seen = 1.0 - smoothstep(0.45, 1.3, w);
+    vec3 paint = colour;
+    if (banded) paint = texelFetch(bands, ivec2(clamp(int(floor(f)), 0, textureSize(bands, 0).x - 1), 0), 0).rgb;
+    own = pow(mix(paint, glowing, on ? glow : 0.0), vec3(2.2));
     float t = fract(f) * 2.0 - 1.0;
     float strand = floor(f);
     // Strands beside each other on what lies flat, crosswise from layer to layer.
     vec3 a = normalize(abs(grew.x) < 0.7 ? cross(grew, vec3(1, 0, 0)) : cross(grew, vec3(0, 1, 0)));
     vec3 across = normalize(a + cross(grew, a) * (mod(strand, 2.0) * 2.0 - 1.0));
-    float g = dot(p, across) / 0.42, wg = fwidth(g);
+    float g = dot(at, across) / 0.42, wg = fwidth(g);
     float seenFlat = (1.0 - smoothstep(0.22, 0.75, wg)) * (1.0 - side);
     float tg = fract(g) * 2.0 - 1.0;
-    n = normalize(n + grew * 0.95 * t * t * t * side * seen + across * 0.35 * tg * tg * tg * seenFlat);
+    n = normalize(n + way * 0.95 * t * t * t * side * seen + mat3(stand) * across * 0.35 * tg * tg * tg * seenFlat);
     bump = 1.0 - 0.42 * pow(abs(t), 5.0) * side * seen - 0.2 * pow(abs(tg), 6.0) * seenFlat;
     bump *= 1.0 - 0.09 * side * (1.0 - seen);
     own *= 1.0 + side * (0.07 * (grain(vec2(strand, 3.0)) - 0.5) * seen
       + 0.06 * (grain(vec2(floor(strand / 4.0), 9.0)) - 0.5) * (1.0 - smoothstep(0.45, 1.3, w / 4.0)));
     rough = mix(0.46, 0.34, seen);
+    vec2 thin = max(fwidth(at.xy), 1e-5);
+    for (int i = 0; i < max(seamCount.x, seamCount.y); i++) {
+      vec2 off = abs(at.xy - seams[i]) / max(thin, 0.2);
+      if (i < seamCount.x) own *= mix(0.25, 1.0, smoothstep(0.5, 1.5, off.x));
+      if (i < seamCount.y) own *= mix(0.25, 1.0, smoothstep(0.5, 1.5, off.y));
+    }
   }
   float s = max(dot(n, sun), 0.0) * lit(sunMap, sunView, p, n, off);
   float open = skyShadow > 0.0 ? max(dot(n, sky), 0.0) * lit(skyMap, skyView, p, n, off * 1.4) * 2.0 : 1.0;
   float dome = 0.5 + 0.5 * n.z * over;
-  vec3 up = mix(vec3(0.46) * dome, vec3(0.80) * open * 0.62 + 0.10 * dome, skyShadow);
+  vec3 up = mix(vec3(0.60) * dome, vec3(0.80) * open * 0.62 + 0.10 * dome, skyShadow);
   vec3 bounce = vec3(0.13, 0.12, 0.11) * (0.6 - 0.4 * n.z * over);
   float facing = max(dot(n, v), 0.0);
   vec3 light = vec3(1.62, 1.56, 1.46) * s + up * vec3(0.95, 1.0, 1.08) + bounce + 0.10 * facing;
   // The sheen of plastic; layers smear it upright.
-  float fresnel = 0.04 + 0.5 * pow(1.0 - facing, 5.0) * (1.0 - rough);
+  float fresnel = 0.02 + 0.5 * pow(1.0 - facing, 5.0) * (1.0 - rough);
   vec3 h = normalize(sun + v);
   float a = rough * rough, d = max(dot(n, h), 0.0); d = d * d * (a * a - 1.0) + 1.0;
   float shine = a * a / (3.1416 * d * d) * 0.25;
   float shade = mix(1.0, clamp(open + 0.35, 0.0, 1.0), skyShadow * 0.6);
   vec3 all = own * light * bump + fresnel * studio(reflect(-v, n), rough) * shade * bump + 0.36 * shine * s;
-  all *= 0.92;
+  // So that what lies flat in the light has the colour of its filament.
+  all *= 0.62;
   all = all * (1.0 + all / 6.0) / (1.0 + all * 0.42);
   pixel = vec4(pow(clamp(all, 0.0, 1.0), vec3(1.0 / 2.2)) * alpha, alpha);
 }`;
@@ -150,35 +173,73 @@ void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); uv = p * p
 const FULL_FRAGMENT = `precision highp float; in vec2 uv; uniform sampler2D from; out vec4 pixel;
 void main() { pixel = texture(from, uv); }`;
 
-/** A solid as it is drawn. */
+/** Which way a plane looks, and how far from 0, 0, 0 it lies that way, in mm. */
+export type Plane = readonly [x: number, y: number, z: number, far: number];
+
+/** A solid as it is drawn. All but `stand` is said as the solid lies for itself. */
 export interface Body {
+  /** One without directions looks as its faces lie: for large meshes, that saves memory. */
   faces: Mesh;
-  /** Red, green and blue from 0 to 1. */
-  colour: V3;
-  /** The way its layers grew. */
-  grew: V3;
+  /** Turns and moves it to where it stands, without another size; undefined leaves it. */
+  stand: Matrix | undefined;
+  /** Red, green and blue from 0 to 1, or a colour for each layer, see `bandsOf`. */
+  colour: V3 | Bands;
+  /** The way its layers grew, where they begin that way, and how high they are. */
+  layers: { grew: V3; from: number; first: number; height: number };
+  /** What lies beyond this plane is cut away. */
+  cut: Plane | undefined;
+  /** Where it is cut into tiles for the printer: lines across x and across y. */
+  seams: { x: readonly number[]; y: readonly number[] } | undefined;
   /** How much of the other colour it has, and the box that is limited to. */
   glow: number;
   box: { middle: V3; sides: readonly number[] } | undefined;
 }
 
+/** The colours of a print whose filament changes, from the first layer up. */
+export interface Bands {
+  picture: WebGLTexture;
+}
+export function bandsOf(gl: WebGL2RenderingContext, colours: readonly V3[]): Bands {
+  const most = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+  if (colours.length === 0 || colours.length > most)
+    throw new Error(`cannot show ${colours.length} colours one above the other`);
+  const picture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, picture);
+  const data = new Uint8Array(colours.flatMap((c) => [...c.map((v) => Math.round(v * 255)), 255]));
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, colours.length, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  return { picture };
+}
+
+/** A print bed: its middle and its size, in mm. */
+export interface Bed {
+  middle: readonly [x: number, y: number];
+  size: readonly [wide: number, deep: number];
+}
+
 export interface Scene {
   bodies: readonly Body[];
-  /** How far they reach. */
+  /** How far they reach where they stand. */
   low: V3;
   high: V3;
-  layer: number;
+  /** What they stand on; no bed is a table. */
+  beds: readonly Bed[];
+  /** How wide the squares of the bed or the table are, in mm. */
   square: number;
-  bed: readonly [number, number] | undefined;
   table: V3;
   glowing: V3;
   lens: Matrix;
   camera: Matrix;
   eye: V3;
+  /** How it is looked at, see `Look`. */
   turn: number;
   tilt: number;
-  /** What lies beyond this plane is cut away: which way it looks, and how far from 0, 0, 0 it is. */
-  cut: readonly [number, number, number, number] | undefined;
+  /**
+   * Where the lamp is: around the upright axis from x, and up from the ground, in radians.
+   * Undefined lets it go with the eye.
+   */
+  lamp: { around: number; up: number } | undefined;
   /** Draws lines into the picture, with the view they are seen in. */
   lines: (view: Matrix) => void;
 }
@@ -201,6 +262,9 @@ interface Made {
   program: WebGLProgram;
   at: (name: string) => WebGLUniformLocation | null;
 }
+
+// prettier-ignore
+const STAYS: Matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 const unit = ([x, y, z]: V3): V3 => {
   const long = Math.hypot(x, y, z) || 1;
@@ -423,10 +487,11 @@ export class Studio {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.5, 3);
-    const { at } = this.with("depth", scene.cut !== undefined);
-    gl.uniformMatrix4fv(at("light"), false, light);
-    if (scene.cut) gl.uniform4fv(at("cut"), scene.cut);
-    for (const { faces } of scene.bodies) {
+    for (const { faces, cut, stand } of scene.bodies) {
+      const { at } = this.with("depth", cut !== undefined);
+      gl.uniformMatrix4fv(at("light"), false, light);
+      gl.uniformMatrix4fv(at("stand"), false, stand ?? STAYS);
+      if (cut) gl.uniform4fv(at("cut"), cut);
       gl.bindVertexArray(faces.array);
       gl.drawElements(gl.TRIANGLES, faces.count, gl.UNSIGNED_INT, 0);
     }
@@ -442,7 +507,7 @@ export class Studio {
     height: number,
   ): void {
     const { gl } = this;
-    const { low, high, turn, tilt, bed, cut } = scene;
+    const { low, high, turn, tilt } = scene;
     const middle: V3 = [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2];
     const r =
       1.05 * Math.max(1, Math.hypot(high[0] - low[0], high[1] - low[1], high[2] - low[2]) / 2);
@@ -453,8 +518,9 @@ export class Studio {
     // sinks with it, to light what is looked at from below.
     const sinks = Math.min(1, Math.max(0, -tilt / 0.5));
     const over = 1 - 2 * sinks;
-    const lamp = turn - Math.PI / 2 - 0.68 + 0.16 * (even(n, 2) - 0.5);
-    const rise = (0.86 + 0.16 * (even(n, 3) - 0.5)) * over;
+    const from = scene.lamp ?? { around: turn - Math.PI / 2 - 0.68, up: 0.86 * over };
+    const lamp = from.around + 0.16 * (even(n, 2) - 0.5);
+    const rise = from.up + 0.16 * (even(n, 3) - 0.5);
     const sun: V3 = [
       Math.cos(lamp) * Math.cos(rise),
       Math.sin(lamp) * Math.cos(rise),
@@ -482,72 +548,103 @@ export class Studio {
     gl.viewport(0, 0, width, height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const { at } = this.with("main", cut !== undefined);
-    if (cut) gl.uniform4fv(at("cut"), cut);
-    gl.uniformMatrix4fv(at("view"), false, view);
-    gl.uniformMatrix4fv(at("sunView"), false, sunView);
-    gl.uniformMatrix4fv(at("skyView"), false, skyView);
-    for (const [name, value] of [
-      ["eye", scene.eye],
-      ["sun", sun],
-      ["sky", sky],
-      ["centre", middle],
-      ["table", scene.table],
-      ["glowing", scene.glowing],
-    ] as const)
-      gl.uniform3fv(at(name), value);
-    gl.uniform1f(at("skyShadow"), n === 0 ? 0 : 1);
-    // As far as two points of a shadow's picture: no face throws one on itself.
-    gl.uniform1f(at("off"), Math.max(0.2, (4 * r) / SHADOW));
-    gl.uniform1f(at("reach"), 1.35 * r);
-    gl.uniform1f(at("over"), over);
-    gl.uniform1f(at("square"), scene.square);
-    gl.uniform2f(at("bed"), (bed?.[0] ?? 0) / 2, (bed?.[1] ?? 0) / 2);
     this.maps.forEach(({ picture }, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, picture);
-      gl.uniform1i(at(i === 0 ? "sunMap" : "skyMap"), i);
     });
-    gl.uniform1i(at("ground"), 0);
-    for (const { faces, colour, grew, glow, box } of scene.bodies) {
-      gl.uniform3fv(at("colour"), colour);
-      gl.uniform4f(at("layers"), ...grew, scene.layer);
-      gl.uniform1f(at("low"), grew[2] > 0.5 ? low[2] : 0);
-      gl.uniform1f(at("glow"), glow);
-      gl.uniform1i(at("boxed"), box ? 1 : 0);
-      if (box) {
-        gl.uniform3fv(at("middle"), box.middle);
-        gl.uniformMatrix3fv(at("box"), false, box.sides);
-      }
-      gl.bindVertexArray(faces.array);
-      gl.drawElements(gl.TRIANGLES, faces.count, gl.UNSIGNED_INT, 0);
-    }
+    // The same for all, for each program that is needed.
+    const ready = new Map<boolean, Made>();
+    const main = (cut: boolean): Made => {
+      const made = this.with("main", cut);
+      if (ready.has(cut)) return made;
+      ready.set(cut, made);
+      const { at } = made;
+      gl.uniformMatrix4fv(at("view"), false, view);
+      gl.uniformMatrix4fv(at("sunView"), false, sunView);
+      gl.uniformMatrix4fv(at("skyView"), false, skyView);
+      for (const [name, value] of [
+        ["eye", scene.eye],
+        ["sun", sun],
+        ["sky", sky],
+        ["centre", middle],
+        ["table", scene.table],
+        ["glowing", scene.glowing],
+      ] as const)
+        gl.uniform3fv(at(name), value);
+      gl.uniform1f(at("skyShadow"), n === 0 ? 0 : 1);
+      // As far as two points of a shadow's picture: no face throws one on itself.
+      gl.uniform1f(at("off"), Math.max(0.2, (4 * r) / SHADOW));
+      gl.uniform1f(at("reach"), 1.35 * r);
+      gl.uniform1f(at("over"), over);
+      gl.uniform1f(at("square"), scene.square);
+      gl.uniform1i(at("sunMap"), 0);
+      gl.uniform1i(at("skyMap"), 1);
+      gl.uniform1i(at("bands"), 2);
+      gl.uniform1i(at("ground"), 0);
+      return made;
+    };
+    for (const body of scene.bodies) this.paintBody(body, main(body.cut !== undefined));
     // From below, the ground would hide the feet.
-    if (tilt >= 0) this.paintGround(scene, middle, r, at("ground"));
+    if (tilt >= 0) this.paintGround(scene, middle, r, main(false));
     scene.lines(view);
     gl.activeTexture(gl.TEXTURE0);
   }
 
-  private paintGround(
-    { low, bed }: Scene,
-    middle: V3,
-    r: number,
-    ground: WebGLUniformLocation | null,
-  ): void {
+  private paintBody(body: Body, { at }: Made): void {
+    const { gl } = this;
+    const { faces, stand, colour, layers, cut, seams, glow, box } = body;
+    gl.uniformMatrix4fv(at("stand"), false, stand ?? STAYS);
+    const banded = "picture" in colour;
+    gl.uniform1i(at("banded"), banded ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, banded ? colour.picture : null);
+    if (!banded) gl.uniform3fv(at("colour"), colour);
+    gl.uniform3fv(at("grew"), layers.grew);
+    gl.uniform3f(at("layers"), layers.from, layers.first, layers.height);
+    if (cut) gl.uniform4fv(at("cut"), cut);
+    const [across, along] = [seams?.x ?? [], seams?.y ?? []];
+    const most = Math.max(across.length, along.length);
+    if (most > MOST_SEAMS) throw new Error(`cannot show ${most} seams`);
+    gl.uniform2i(at("seamCount"), across.length, along.length);
+    if (most > 0)
+      gl.uniform2fv(
+        at("seams"),
+        Array.from({ length: most }, (_, i) => [across[i] ?? 0, along[i] ?? 0]).flat(),
+      );
+    gl.uniform1f(at("glow"), glow);
+    gl.uniform1i(at("boxed"), box ? 1 : 0);
+    if (box) {
+      gl.uniform3fv(at("middle"), box.middle);
+      gl.uniformMatrix3fv(at("box"), false, box.sides);
+    }
+    gl.bindVertexArray(faces.array);
+    gl.drawElements(gl.TRIANGLES, faces.count, gl.UNSIGNED_INT, 0);
+  }
+
+  private paintGround({ low, beds }: Scene, middle: V3, r: number, { at }: Made): void {
     const { gl, floor } = this;
-    const far = 2.1 * r;
-    const [x0, y0, x1, y1] = bed
-      ? [-bed[0] / 2 - 1, -bed[1] / 2 - 1, bed[0] / 2 + 1, bed[1] / 2 + 1]
-      : [middle[0] - far, middle[1] - far, middle[0] + far, middle[1] + far];
     const z = low[2] - 0.05;
+    gl.uniformMatrix4fv(at("stand"), false, STAYS);
+    gl.uniform1i(at("ground"), 1);
     gl.bindVertexArray(floor.array);
     gl.bindBuffer(gl.ARRAY_BUFFER, floor.buffer);
-    // prettier-ignore
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([x0, y0, z, x1, y0, z, x0, y1, z, x1, y1, z]), gl.DYNAMIC_DRAW);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.uniform1i(ground, 1);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    const one = ([x, y]: Bed["middle"], wide: number, deep: number) => {
+      const [x0, y0, x1, y1] = [x - wide, y - deep, x + wide, y + deep];
+      // prettier-ignore
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([x0, y0, z, x1, y0, z, x0, y1, z, x1, y1, z]), gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+    for (const { middle: at0, size } of beds) {
+      const [wide, deep] = [size[0] / 2, size[1] / 2];
+      gl.uniform4f(at("bed"), ...at0, wide, deep);
+      one(at0, wide + 1, deep + 1);
+    }
+    if (beds.length === 0) {
+      gl.uniform4f(at("bed"), 0, 0, 0, 0);
+      one([middle[0], middle[1]], 2.1 * r, 2.1 * r);
+    }
     gl.disable(gl.BLEND);
   }
 
