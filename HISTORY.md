@@ -1,6 +1,15 @@
 # Sculptix Release History
 DISCLAIMER: These release notes are AI generated and might contain incorrect statements.
 
+## v1.7.0 — 2027-01-01
+
+- **New: Texts and pictures on the stand.** Switch on **Print a stand** in Object, then choose **Stand** as the **Side** of a text or picture, for a title, say. The stand gets a sloped front for it, where you can pull it to its place. Balls and bent prints cannot have this.
+- **New: A filament for the stand.** **Filament of the stand** gives it a colour of its own, or leaves it **as the base**.
+- **New: Raised with a flat top.** On the front, **Raised, flat on top** makes a text or picture end at one height above the relief, instead of following its ups and downs.
+- **Fixed: A text or picture could keep a filament that was gone** after you chose a smaller set in **Start with a set**. It now takes the filament of what it is on.
+
+🎬 "Made it, Ma! Top of the world!" — White Heat (1949)
+
 ## v1.6.0 — 2027-01-01
 
 - **New: Texts and pictures of your own.** In Object, **Texts and pictures** puts up to 12 of them on the front or the back, such as a dedication or a signature. Pull each to its place. Choose **Raised** or **Engraved**; engraved in another filament, they are **Flush** with the surface. On the back, nothing can stand out. Balls and lithophanes have none.
