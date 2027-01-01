@@ -1,6 +1,18 @@
 # Sculptix Release History
 DISCLAIMER: These release notes are AI generated and might contain incorrect statements.
 
+## v1.6.0 — 2027-01-01
+
+- **New: Texts and pictures of your own.** In Object, **Texts and pictures** puts up to 12 of them on the front or the back, such as a dedication or a signature. Pull each to its place. Choose **Raised** or **Engraved**; engraved in another filament, they are **Flush** with the surface. On the back, nothing can stand out. Balls and lithophanes have none.
+- **Improved: Object shows upright and bent prints as the finished piece,** not as they lie on the print bed. Upright tiles are put together, and a bent print stands freely.
+- **Improved: Seen from behind, the object now has its top above.**
+- **Improved: More choices are made by pictures,** such as **Split into tiles** and **Who changes the filament**.
+- **Fixed: The size of a bent print was given as if it were flat.** Below the view and in the instructions you now get the size of the bent piece.
+- **Fixed: Your latest changes could be lost** when you closed or left the page while it was still keeping your work.
+- **Fixed: Undo could take back several choices of how to print at once** when you clicked them in quick succession. Each click is now its own step.
+
+🎬 "I'm Spartacus!" — Spartacus (1960)
+
 ## v1.5.0 — 2027-01-01
 
 - **New: Pictures begin in colour.** A new picture starts as coloured areas in six filaments. If your printer does not change filaments by itself, switch off **Changes filaments by itself** in the menu, and new pictures begin in one filament. A first visit points you to the printer settings.
