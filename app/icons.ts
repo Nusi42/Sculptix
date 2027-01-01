@@ -61,6 +61,8 @@ export const { icon, does } = iconSet({
   "side-front": { d: "M4 5h13v14H4Z", fill: "M4 5h13v14H4Z" },
   // From the side: what leans in a foot, whose slope is in front.
   "side-stand": { d: "M13 3l4 12M3 20h18v-3l-4-2h-7z", fill: "M3 20h18v-3l-4-2h-7z" },
+  // A flat top over a surface that goes up and down.
+  level: { d: "M2 18q5-6 10-1t10-3", fill: "M7 6h10v9q-3 2-5 1t-5-2.500Z" },
   "side-back": { d: "M4 5h13v14H4ZM20 8v14H7" },
   trash: { d: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" },
   picture: { d: "M3 5h18v14H3ZM3 16l5-5 4 4 3-3 6 5M15.500 8a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z" },

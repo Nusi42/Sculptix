@@ -100,8 +100,8 @@ says how much to cut off first.
 
 Put texts and pictures of your own on the back, the front or the stand: a few words for whoever gets it, a signature,
 a title.
-Pull them to their place, and choose the font, the filament, and whether they are raised or engraved. The back stays
-flat, so that it prints well.
+Pull them to their place, and choose the font, the filament, and whether they are engraved or raised, along the relief
+or with a flat top above it. The back stays flat, so that it prints well.
 
 <img src="docs/media/texts.gif" alt="A dedication in handwriting is put on the back of the relief, gets a filament of its own and is pulled upwards; a name is put on the front." width="100%">
 

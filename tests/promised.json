@@ -131,7 +131,8 @@
     ],
     "mark.look": [
       "raised",
-      "engraved"
+      "engraved",
+      "level"
     ]
   },
   "limits": {

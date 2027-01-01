@@ -543,6 +543,7 @@ const frames = new MarkFrames({
     return g ? sampleAt(g, x * by - 0.5, g.height - y * by - 0.5) : 0;
   },
   slope,
+  top: (mark) => print?.built.tops?.get(mark),
   shown: () => shown === "object" && step === "object",
   chosen: () => {
     still(() => {

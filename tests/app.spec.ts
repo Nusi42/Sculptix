@@ -1550,12 +1550,18 @@ test("a picture on the front stands out in a filament that is seen", async ({ pa
   await idle(page);
   const second = (await marks())[1];
   expect(second).toMatchObject({ side: "front", kind: "picture", look: "raised" });
+  // Level, it is higher than along the relief; on the back that cannot be chosen, and says why.
+  const level = page.getByRole("radio", { name: "Raised, flat on top" });
+  await level.check({ force: true });
+  await idle(page);
+  expect((await marks())[1].look).toBe("level");
   expect(second.filament).toBeGreaterThan(0);
   expect(second.picture).toMatch(/^data:image\//);
-  const raised = page.getByRole("radio", { name: "Raised" });
+  const raised = page.getByRole("radio", { name: "Raised", exact: true });
   await expect(raised).toBeEnabled();
   await page.locator(".marks button").first().click();
   await expect(raised).toBeDisabled();
+  await expect(level).toBeDisabled();
   await page.locator("#settings").getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.locator(".marks button")).toHaveCount(1);
   // A ball has no side for them, and says so; they come back with the flat form.

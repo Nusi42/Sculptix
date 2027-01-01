@@ -17,6 +17,7 @@ import { missingLetters } from "../kit/print/text.ts";
 import {
   artOf,
   depthOf,
+  highestUnder,
   isEmpty,
   layered,
   leastBase,
@@ -111,6 +112,8 @@ export interface Built {
   size: [number, number, number];
   /** Where it is cut into tiles. */
   cuts: Cuts;
+  /** How high texts and pictures end that are level, by their numbers. */
+  tops?: ReadonlyMap<number, number>;
   /** How its tiles hold together, and whether each has its number on the back; not of one piece. */
   tiles?: { joint: Design["joint"]; numbered: boolean };
 }
@@ -275,6 +278,8 @@ class Maker {
   readonly slots: Slot[] = [];
   /** Where the back is written on. */
   written: CrossSection[] = [];
+  /** How high each mark ends that is level, by its number. */
+  readonly tops = new Map<number, number>();
   readonly wide: number;
   readonly high: number;
   /** mm per point of the picture. */
@@ -745,7 +750,7 @@ class Maker {
     const steady = s.filaments.map((f, i) => ({ ...f, i })).filter((f) => f.cycle.length < 2);
     const byHand = changedByHand(s);
     const room = { front, back, stand: this.flat([box(0, 0, across, up)]) };
-    const found = s.marks.map((m): Cut[] => {
+    const found = s.marks.map((m, n): Cut[] => {
       if (isEmpty(m) || !(m.side === "stand" ? standTakesMarks : takesMarks)(s)) return [];
       const pixels = w.pictures?.get(m.picture);
       const colours = steady.map((f) => f.colour);
@@ -774,7 +779,7 @@ class Maker {
           return [
             {
               side: m.side,
-              raised: m.side !== "back" && m.look === "raised",
+              raised: m.side !== "back" && m.look !== "engraved",
               region,
               depth: depthOf(m, s.marks, ground, coloured ? 1 : share),
               filament: byHand ? -1 : (filament ?? -1),
@@ -786,6 +791,15 @@ class Maker {
         this.notes.push(
           note("A text or a picture is beside the object, or where it hangs, and is not printed."),
         );
+      if (m.side === "front" && m.look === "level" && own.length > 0) {
+        const under = own.flatMap((c) => c.region.toPolygons());
+        const highest = highestUnder(w.heights, this.scale, under);
+        for (const c of own) {
+          const layers = Math.ceil((highest + c.depth - s.first) / s.layer - 1e-3);
+          c.top = s.first + layers * s.layer;
+          this.tops.set(n, Math.max(this.tops.get(n) ?? 0, c.top));
+        }
+      }
       if (own.every((c) => c.depth > 0)) return own;
       const both = s.marks.some(
         (one) =>
@@ -1024,7 +1038,7 @@ class Maker {
     ]);
     for (const c of marks)
       if (c.side === "front" && c.raised && !c.region.intersect(foot).isEmpty())
-        thick = Math.max(thick, relief + c.depth);
+        thick = Math.max(thick, c.top ?? relief + c.depth);
     const slot = thick + 0.5;
     const lean = (14 * Math.PI) / 180;
     const long = slot + 40;
@@ -1168,7 +1182,7 @@ function planned(k: ManifoldToplevel, work: Work, notes: Note[]) {
     slot: c.filament >= 0 ? MARKED + m.slot(c.filament) : undefined,
   }));
   for (const c of marks)
-    if (c.raised && c.side === "front") top = Math.max(top, m.highest + c.depth);
+    if (c.raised && c.side === "front") top = Math.max(top, c.top ?? m.highest + c.depth);
   m.written = marks.filter((c) => c.side === "back").map((c) => c.region);
   return { m, draw, base, frame, framed, cut, add, marks, size, top };
 }
@@ -1514,6 +1528,7 @@ export async function build(
       ? [2 * plan.m.radius, 2 * plan.m.radius, 2 * plan.m.radius]
       : [size.x1 - size.x0, size.y1 - size.y0, top],
     cuts,
+    tops: plan.m.tops,
     ...(tiles && { tiles }),
   };
 }
@@ -1532,10 +1547,10 @@ export function gathered(shares: readonly Built[]): Built {
       parts: p.parts.map((part) => ({ ...part, slot: slotIn(slots, share.slots[part.slot]) })),
     }));
   const notes = once(shares.flatMap((share) => share.notes));
-  const { size, cuts } = shares[0];
+  const { size, cuts, tops } = shares[0];
   const numbered = shares.every((share) => share.tiles?.numbered !== false);
   const tiles = shares[0].tiles && { ...shares[0].tiles, numbered };
-  return { pieces, slots, notes, size, cuts, ...(tiles && { tiles }) };
+  return { pieces, slots, notes, size, cuts, ...(tops && { tops }), ...(tiles && { tiles }) };
 }
 
 /** The place of a filament among those of the print, at the end if it is new. */

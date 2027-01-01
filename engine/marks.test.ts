@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { groundOf, type Built } from "./build.ts";
 import { readDesign, type Design } from "./design.ts";
-import { artOf, depthOf, NEW_MARK, placeOfMark, readMark, type Mark } from "./marks.ts";
+import {
+  artOf,
+  depthOf,
+  highestUnder,
+  NEW_MARK,
+  placeOfMark,
+  readMark,
+  type Mark,
+} from "./marks.ts";
 import { design, made, volumeOf } from "./testing.ts";
 
 const mark = (part: Partial<Mark>): Mark => ({ ...NEW_MARK, text: "Hi\nyou", size: 10, ...part });
@@ -368,4 +376,67 @@ test("the slope of the stand is where its letters are seen, upright and from the
   near(out[1], 1, 0.01);
   const engraved = await spread({ look: "engraved", depth: 5 });
   near(engraved[2][0], -2, 0.01, "never through to the slot or the bed");
+});
+
+test("what is level has one height, whatever is below it, and leaves no gap", async () => {
+  const level = front({ look: "level", text: "HHH", size: 14, filament: 2, depth: 0.6 });
+  const wavy: Partial<Design> = { base: 2, depth: 6, first: 0.2, layer: 0.2 };
+  const plain = (await made(wavy)).built;
+  const { built } = await made({ ...wavy, marks: [level] });
+  const own = built.pieces[0].parts.find((p) => built.slots[p.slot].filament === 2);
+  assert.ok(own);
+  const top = built.tops?.get(0) ?? 0;
+  const highest = own.positions.reduce((n, v, i) => (i % 3 === 2 ? Math.max(n, v) : n), 0);
+  near(highest, top, 1e-3);
+  // All that looks up is at that height: the sum of it is as large as the letters are from above.
+  const faces = { up: 0, other: 0 };
+  const at = (n: number) => [0, 1, 2].map((a) => own.positions[own.triangles[n] * 3 + a]);
+  for (let i = 0; i < own.triangles.length; i += 3) {
+    const [a, b, c] = [at(i), at(i + 1), at(i + 2)];
+    const turn = ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+    if (turn < 1e-6) continue;
+    faces[[a, b, c].every((p) => Math.abs(p[2] - top) < 2e-3) ? "up" : "other"] += turn;
+  }
+  assert.ok(faces.up > 50, `${faces.up} mm²`);
+  near(faces.other, 0, 0.05, "slopes that look up");
+  // The relief is as before, and what follows it has less to fill.
+  near(volumes(built).get(0) ?? 0, all(plain), 0.5);
+  const following = (await made({ ...wavy, marks: [{ ...level, look: "raised" }] })).built;
+  assert.ok((volumes(built).get(2) ?? 0) > (volumes(following).get(2) ?? 0) * 1.3);
+  // In the filament of what is below it there is as much of it, in one or in several colours.
+  for (const style of ["one", "areas", "bands", "layers"] as const) {
+    const s: Partial<Design> = { ...wavy, style, fineness: 1.2 };
+    const without = all((await made(s)).built);
+    const filled = all((await made({ ...s, marks: [level] })).built) - without;
+    const same = all((await made({ ...s, marks: [{ ...level, filament: -1 }] })).built) - without;
+    assert.ok(filled > 50, `${style}: ${filled}`);
+    near(same, filled, filled * 0.02, style);
+  }
+  // In tiles it has the same height in all of them.
+  const tiles = { split: "own", across: 2, down: 1, joint: "none" } as const;
+  const split = (await made({ ...wavy, ...tiles, marks: [level] })).built;
+  const ends = split.pieces.flatMap((p) =>
+    p.parts
+      .filter((part) => split.slots[part.slot].filament === 2)
+      .map((part) => part.positions.reduce((n, v, i) => (i % 3 === 2 ? Math.max(n, v) : n), 0)),
+  );
+  assert.equal(ends.length, 2);
+  for (const end of ends) near(end, top, 1e-3);
+});
+
+test("the highest place below an outline is found, also below one thinner than a point", () => {
+  const g = { width: 10, height: 10, at: new Float32Array(100).fill(1) };
+  g.at[3 * 10 + 4] = 5;
+  // A point is 2 mm wide; that one lies at 9, 13 from the lower left.
+  const box = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [
+    [x0, y0],
+    [x1, y0],
+    [x1, y1],
+    [x0, y1],
+  ];
+  assert.equal(highestUnder(g, 2, [box(2, 2, 18, 18)]), 5);
+  assert.equal(highestUnder(g, 2, [box(2, 2, 18, 9)]), 1);
+  // Not within a hole.
+  assert.equal(highestUnder(g, 2, [box(0, 0, 20, 20), box(4, 8, 14, 18)]), 1);
+  assert.ok(highestUnder(g, 2, [box(8.9, 12.9, 9.1, 13.1)]) > 4.5);
 });

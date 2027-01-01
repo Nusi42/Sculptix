@@ -3,6 +3,7 @@
 import type { CrossSection, Manifold, ManifoldToplevel } from "manifold-3d";
 import type { Art, Vec2 } from "../kit/print/outline.ts";
 import { trace, usualPicture, type Pixels } from "../kit/print/picture.ts";
+import { sampleAt, type Grid } from "./raster.ts";
 import { capitalOf, FONTS, textArt, type Font } from "../kit/print/text.ts";
 
 export const MARK_CHOICES = {
@@ -10,7 +11,7 @@ export const MARK_CHOICES = {
   kind: ["text", "picture"],
   font: FONTS.map((f) => f.value),
   convert: ["shape", "edges", "dots", "steps", "colours"],
-  look: ["raised", "engraved"],
+  look: ["raised", "engraved", "level"],
 } as const;
 type Of<K extends keyof typeof MARK_CHOICES> = (typeof MARK_CHOICES)[K][number];
 
@@ -27,7 +28,10 @@ export interface Mark {
   invert: boolean;
   /** At most so many of the filaments, for a picture in colours. */
   colours: number;
-  /** On the back everything is engraved, as it lies on the bed. */
+  /**
+   * What is raised follows the relief, what is level has one height above all that is below it. On the
+   * back everything is engraved, as it lies on the bed.
+   */
   look: Of<"look">;
   /** -1: that of what it is on. */
   filament: number;
@@ -208,11 +212,11 @@ export const leastBase = (both: boolean, side: Mark["side"], g: Ground): number 
  */
 export function depthOf(m: Mark, all: readonly Mark[], g: Ground, share = 1): number {
   if (m.side === "stand")
-    return Math.max(0.2, Math.min(m.depth, m.look === "raised" ? Infinity : SLOPE_DEEP) * share);
+    return Math.max(0.2, Math.min(m.depth, m.look === "engraved" ? SLOPE_DEEP : Infinity) * share);
   const shown = all.filter((one) => !isEmpty(one));
   const cuts = (side: Mark["side"]) =>
     shown.some((one) => one.side === side && (side === "back" || one.look === "engraved"));
-  const raised = m.side === "front" && m.look === "raised";
+  const raised = m.side === "front" && m.look !== "engraved";
   // What a note names is rounded, and has to do.
   const takes = (least: number) => g.base >= least - 0.006;
   const both = cuts("front") && cuts("back") && takes(leastBase(false, "back", g));
@@ -238,6 +242,47 @@ export interface Cut {
   depth: number;
   /** -1: what it is on goes on in it. */
   filament: number;
+  /** How high above the bed it ends where it is level, in mm. */
+  top?: number;
+}
+
+/** The highest place of a relief below these outlines; `scale` is mm for each of its points. */
+export function highestUnder(
+  g: Grid,
+  scale: number,
+  outlines: readonly (readonly Vec2[])[],
+): number {
+  let most = 0;
+  const high = g.height * scale;
+  const reach = (x: number, y: number) => {
+    most = Math.max(most, sampleAt(g, x / scale - 0.5, (high - y) / scale - 0.5));
+  };
+  // Row by row, from each edge to the next; what is thinner than a point is met at its corners.
+  const rows = new Map<number, number[]>();
+  for (const line of outlines) {
+    let [bx, by] = line.at(-1) ?? [0, 0];
+    for (const [ax, ay] of line) {
+      reach(ax, ay);
+      const row = (y: number) => (high - y) / scale - 0.5;
+      const [from, to] = [Math.min(row(ay), row(by)), Math.max(row(ay), row(by))];
+      for (let j = Math.max(0, Math.ceil(from)); j < Math.min(g.height, to); j++) {
+        const x = ax + ((bx - ax) * (j - row(ay))) / (row(by) - row(ay));
+        const met = rows.get(j);
+        if (met) met.push(x);
+        else rows.set(j, [x]);
+      }
+      [bx, by] = [ax, ay];
+    }
+  }
+  for (const [j, met] of rows) {
+    met.sort((a, b) => a - b);
+    for (let n = 0; n + 1 < met.length; n += 2) {
+      const last = Math.min(g.width - 1, Math.floor(met[n + 1] / scale));
+      for (let i = Math.max(0, Math.floor(met[n] / scale)); i <= last; i++)
+        most = Math.max(most, g.at[j * g.width + i]);
+    }
+  }
+  return most;
 }
 
 export type Bodies = Map<number, Manifold>;
@@ -261,7 +306,7 @@ export function layered(
       taken[c.side] = over ? over.add(c.region) : c.region;
       if (region.isEmpty()) continue;
       left++;
-      const key = [c.side, c.raised, c.depth.toFixed(3), c.filament].join();
+      const key = [c.side, c.raised, c.depth.toFixed(3), c.filament, c.top?.toFixed(3)].join();
       out.set(key, [...(out.get(key) ?? []), { ...c, region }]);
     }
     if (cuts.length > 0 && left === 0) covered++;
@@ -284,7 +329,7 @@ export interface CutInto {
 export function withCut(
   k: ManifoldToplevel,
   bodies: Bodies,
-  { side, raised, region, depth }: Cut,
+  { side, raised, region, depth, top }: Cut,
   slot: number | undefined,
   base: CutInto,
 ): Bodies {
@@ -306,6 +351,23 @@ export function withCut(
   }
   // As one of its own: each cut would remember all faces of those before, more and more of them.
   const all = k.Manifold.union([...bodies.values()]).asOriginal();
+  if (top !== undefined) {
+    const slab = region.extrude(top);
+    for (const [at, b] of bodies) add(at, b);
+    if (slot !== undefined) add(slot, slab.subtract(all));
+    else if (bodies.size === 1) add([...bodies.keys()][0], slab);
+    // Drawn out, each goes on upwards where it is, and together they still leave no gap.
+    else
+      for (const [at, b] of bodies)
+        add(
+          at,
+          b
+            .scale([1, 1, (top + 1) / base.thick])
+            .intersect(slab)
+            .subtract(all),
+        );
+    return out;
+  }
   if (!raised && (slot !== undefined || bodies.size === 1)) {
     // All above the surface moved down; one cut instead of taking the letters out and putting them back.
     const cutter = column.subtract(all.translate(0, 0, -depth));

@@ -82,6 +82,21 @@ const sideForNew = (): Mark["side"] | undefined =>
 const nameOf = (side: Mark["side"]): string =>
   side === "front" ? t("Front") : side === "back" ? t("Back") : t("Stand");
 
+/** On the slope of a stand all that is raised is level. */
+const flat = (look: Mark["look"]): Mark["look"] => (look === "level" ? "raised" : look);
+/** One height, whatever the relief does below it. */
+const LEVEL = {
+  value: "level" as const,
+  label: t("Raised, flat on top"),
+  inside: icon("level"),
+  why: () =>
+    now().side === "back"
+      ? t("On the back everything is cut in, so that it stays flat.")
+      : now().side === "stand"
+        ? t("The front of the stand is flat anyway.")
+        : undefined,
+};
+
 export interface MarkActions {
   /** Turns the object so that this side is seen. */
   look: (side: Mark["side"]) => void;
@@ -239,7 +254,7 @@ export function marksGroup(a: MarkActions): HTMLElement {
       () => now().side,
       (side) => {
         const m = now();
-        const fresh = side !== "back" && m.look === "raised" && m.filament < 0;
+        const fresh = side !== "back" && m.look !== "engraved" && m.filament < 0;
         put({ side, ...(fresh && { filament: standingOut(side) }) });
         a.look(side);
       },
@@ -265,13 +280,16 @@ export function marksGroup(a: MarkActions): HTMLElement {
     ofPicture.convert,
     ofPicture.colours,
     ofPicture.invert,
-    ...markLook<never>({
-      ...{ rows, t, id: "mark-filament", more: [] },
+    ...markLook<"level">({
+      ...{ rows, t, id: "mark-filament", more: [LEVEL] },
       all: () => design().filaments,
       object: { label: t("as what it is on"), icon: () => icon("plate"), colours: () => [] },
       get: () => {
         const { side, look, filament } = now();
-        return { look: side === "back" ? "engraved" : look, filament };
+        return {
+          look: side === "back" ? "engraved" : side === "stand" ? flat(look) : look,
+          filament,
+        };
       },
       put,
       blocked: () =>
@@ -339,6 +357,7 @@ export class MarkFrames {
   readonly element = document.createElementNS(NS, "svg");
   private readonly view: View;
   private readonly heights: (x: number, y: number) => number;
+  private readonly top: (mark: number) => number | undefined;
   private readonly slope: () => readonly number[] | undefined;
   private readonly chosen: () => void;
   /** Whether the object is seen with the settings of its marks. */
@@ -350,6 +369,8 @@ export class MarkFrames {
     view: View;
     /** How high the relief is, in mm. */
     heights: (x: number, y: number) => number;
+    /** How high a mark ends that is level, once it is made. */
+    top: (mark: number) => number | undefined;
     /** Where the slope of the stand is, once one is made. */
     slope: () => readonly number[] | undefined;
     shown: () => boolean;
@@ -358,6 +379,7 @@ export class MarkFrames {
     this.view = o.view;
     this.heights = o.heights;
     this.slope = o.slope;
+    this.top = o.top;
     this.shown = o.shown;
     this.chosen = o.chosen;
     this.element.id = "mark-frames";
@@ -365,11 +387,12 @@ export class MarkFrames {
   }
 
   /** Where the sheet is that a mark lies on, seen from the front; undefined if there is none. */
-  private sheet(m: Mark): readonly number[] | undefined {
+  private sheet(m: Mark, i: number): readonly number[] | undefined {
     if (m.side === "back") return level(0);
     if (m.side === "stand") return this.slope();
+    const top = m.look === "level" ? this.top(i) : undefined;
     const [wide, high] = sizeOf(design());
-    return level(this.heights(m.x * wide, m.y * high));
+    return level(top ?? this.heights(m.x * wide, m.y * high));
   }
 
   /** Whether one looks at the side that a mark is on. */
@@ -397,7 +420,7 @@ export class MarkFrames {
       const [wide, high] = plateOf(m.side);
       const place = placeOfMark(m, art, wide, high);
       const at = this.view.onSheet(
-        this.sheet({ ...m, x: place.x / wide, y: place.y / high }) ?? level(0),
+        this.sheet({ ...m, x: place.x / wide, y: place.y / high }, i) ?? level(0),
       );
       const move = onObject(m, art, place, wide);
       const path = (lines: readonly (readonly Vec2[])[]) =>
@@ -448,7 +471,7 @@ export class MarkFrames {
         this.chosen();
       }
       const m = now();
-      const sheet = this.sheet(m);
+      const sheet = this.sheet(m, i);
       const p = sheet && there(e, sheet);
       if (!p) return;
       e.stopPropagation();

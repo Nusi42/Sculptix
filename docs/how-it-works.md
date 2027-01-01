@@ -185,7 +185,8 @@ and a bent one stands without a bed. The size below the view is that of the whol
 **Texts and pictures** (`engine/marks.ts`) become outlines, which are scaled, turned and moved; on the back
 they are mirrored, as one looks at it from behind. Each place has one of them on each side: the later lie over the
 earlier. On the front the relief is moved up or down by the depth within the outlines, so what
-stands out follows the surface. That comes first, then the holes to hang it are cut, then the back, where all is cut in, as it
+stands out follows the surface, or ends level: then all of it is as high as the highest place below it, and the depth on top of
+that. That comes first, then the holes to hang it are cut, then the back, where all is cut in, as it
 lies on the bed. Every depth is in whole layers. It leaves 0.8 mm of the base where that has as much room, half of the rest
 for each side where both are cut, and 0.4 mm before a hole, a joint, a pocket or under a low frame; the row says what depth is
 used. Where the base is too thin to keep a layer, the back is cut in first, and a note says what is left out. A filament of its own fills the cut. Numbers of tiles move to where there is room when the back is written on, and a
