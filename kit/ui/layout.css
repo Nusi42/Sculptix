@@ -76,7 +76,8 @@ footer {
 #notes .failed {
   color: var(--wrong);
 }
-#notes .lead {
+#notes .lead,
+#facts .lead {
   min-height: 0;
   padding: 1px 8px;
   color: var(--text);
@@ -90,7 +91,15 @@ footer {
   #facts {
     order: -1;
     flex-basis: 100%;
+    /* One after the other, as the view needs the room. */
+    display: block;
     font-size: 12px;
+  }
+  #facts span + span::before {
+    content: " · ";
+  }
+  #facts .lead {
+    padding-block: 0;
   }
   .export {
     flex: 1;

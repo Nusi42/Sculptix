@@ -240,7 +240,9 @@ input[type="color"] {
 }
 /* The same room before all is known, so that the view keeps its size. */
 #facts {
-  min-height: calc(var(--lines, 2) * 1.5em);
+  --wraps: 0;
+  /* The third line, on the changes of the filament, has a button and may need a fourth. */
+  min-height: calc((var(--lines, 3) + var(--wraps) * (var(--lines, 3) - 2)) * 1.5em + 6px);
   line-height: 1.5;
 }
 #name {
@@ -602,6 +604,7 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   }
   /* Long words stay in their two lines. */
   #facts {
+    --wraps: 1;
     font-size: 12px;
   }
   #name {
@@ -694,6 +697,10 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
     gap: 4px 8px;
     padding: 4px 8px;
   }
+  #facts {
+    min-height: calc(var(--lines, 3) * 1.4em);
+    line-height: 1.4;
+  }
   /* The name gives way, so that all of it stays beside the button that folds the settings. */
   .export {
     min-width: 0;
@@ -769,6 +776,12 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   }
   #facts span + span::before {
     content: " · ";
+  }
+  /* Where the line is cut off, its button stays in sight. */
+  #facts .lead {
+    position: sticky;
+    inset-inline-end: 0;
+    background: var(--panel);
   }
   .export,
   #name {

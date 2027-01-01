@@ -23,8 +23,10 @@ let opened: OpenWork<Work> | undefined;
 
 // ---- The printer ---------------------------------------------------------------------
 
-const mine = new UserBed({
+/** What the user said about the printer. */
+export const mine = new UserBed({
   storedAs: "Sculptix.printer",
+  changer: "Sculptix.changer",
   earlier: undefined,
   changed: () => {
     complete({});
@@ -32,27 +34,14 @@ const mine = new UserBed({
 });
 /** The print bed that counts now, and the printer of the list if it is still that one's. */
 export const bed = (): OwnBed => mine.now(design());
-/** Whether somebody has chosen a printer or a bed on this device. */
-export const hasPrinter = (): boolean => mine.chosen !== undefined;
-export const choosePrinter = (name: string): void => {
-  mine.choose(name, design());
-};
-export const changeBed = (part: Partial<Omit<OwnBed, "printer">>): void => {
-  mine.change(part, design());
-};
 /** The work as it is made on the user's printer. */
 function onBed(w: Work): Work {
-  const { chosen } = mine;
   const s = w.design;
-  if (
-    !chosen ||
-    (s.printer === chosen.printer &&
-      s.bedWidth === chosen.bedWidth &&
-      s.bedDepth === chosen.bedDepth &&
-      s.oneFilament === chosen.oneFilament)
-  )
-    return w;
-  return { ...w, design: { ...s, ...chosen } };
+  // Who only said whether it changes filaments has no bed yet: that of the design stays.
+  const own: Partial<OwnBed> =
+    mine.chosen ?? (mine.answered ? { oneFilament: mine.now(s).oneFilament } : {});
+  const same = (Object.keys(own) as (keyof OwnBed)[]).every((key) => s[key] === own[key]);
+  return same ? w : { ...w, design: { ...s, ...own } };
 }
 
 export const work = (): Work => {

@@ -129,6 +129,11 @@ header nav,
   padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
 }
+/* A small choice, which needs no line of its own width. */
+#unit {
+  justify-self: start;
+  width: 96px;
+}
 .language {
   padding-inline-start: 9px;
 }

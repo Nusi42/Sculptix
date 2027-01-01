@@ -2,7 +2,32 @@
 import { formatLength, roughLength, roughSize } from "../kit/print/lengths.ts";
 import { ownUnit } from "../kit/work/unit.ts";
 
-export const units = ownUnit("Sculptix.unit");
+/** Whether anything is kept under names that begin so. */
+function visited(name: string): boolean {
+  try {
+    return Object.keys(localStorage).some((key) => key.startsWith(name));
+  } catch {
+    return false;
+  }
+}
+
+/** What was kept says that somebody was here before; until version 1.4 the page showed mm. */
+const before = visited("Sculptix.") ? "mm" : undefined;
+let changed = (): void => undefined;
+/** Runs after somebody has chosen the other one. */
+export const onUnit = (f: () => void): void => {
+  changed = f;
+};
+export const units = ownUnit("Sculptix.unit", {
+  before,
+  changed: () => {
+    changed();
+  },
+});
+/** The work of an earlier visit came to light, which kept nothing else: it was made in mm. */
+export const wasHere = (): void => {
+  if (before === undefined && unit() === "in") units.put("mm");
+};
 export const unit = units.get;
 
 /** A length with its unit. */

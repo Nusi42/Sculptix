@@ -75,7 +75,8 @@ will do to it. Whatever you do by hand stays when you change a setting.
 
 ### Five ways to colour
 
-Enter the filaments you have, and choose what your printer can do.
+Enter the filaments you have, and choose what your printer can do. A picture begins as coloured areas; where the printer
+does not change filaments by itself, say so in the “…” menu, and new ones begin in one filament.
 
 - **Coloured areas**: each part in the filament that comes closest, for AMS, MMU and tool changers.
 - **Mixed colours**: a few thin layers of different filaments at every place make many more
@@ -122,7 +123,8 @@ possible, or every part on its own; every print bed is a file.
 - **Shapes**: rectangle, rounded, circle, oval, hexagon, heart, arch, or around the thing itself
 - **Balls**: the earth from the map, or any picture of a whole planet or moon, in two halves that printed pins hold in place
 - **Frames**, keyholes, magnets, a loop, a stand, or bent up to almost a whole cylinder
-- **Weight, time and cost** of a print, roughly, before you slice it, and how often one nozzle changes the filament
+- **Weight, time and cost** of a print, roughly, before you slice it, and how often one nozzle changes the filament,
+  with a button that puts all of it into one
 - **Print beds** with keys, tabs that click in or pins between tiles, copies, and room for the prime tower
   - for a printer that does not change the filament: a bed for each, for pieces of their own colour
 - **Rulers** along the object, and the cuts of a large print drawn on it right away
@@ -130,7 +132,7 @@ possible, or every part on its own; every print bed is a file.
   shows it plainly
 - **Before and after** in a corner of the view while you use a setting, so you see what it does to
   your picture
-- **Millimetres or inches**, as chosen in the “…” menu. Layer heights stay in mm, as in slicers.
+- **Millimetres or inches**, as chosen in the “…” menu; in the United States it begins with inches. Layer heights stay in mm, as in slicers.
 - **Your printer** is chosen once, in the “…” menu, from a list or by the size of its bed, and holds
   for everything you open
 - **Phones**: it works by touch, and the settings fold away to leave room for the view
@@ -143,8 +145,8 @@ Português, Русский, Svenska, Türkçe, Українська, اردو, T
 繁體中文. It starts in your browser's; the “…” menu changes it. The translations were
 made by a machine, so corrections are welcome: they are in `app/lang/`.
 
-**Reset to standard settings**, the button after undo and redo, clears layers, sculpting and settings, but keeps the
-picture, the printer and the filaments. Undo brings it all back.
+**Reset to standard settings**, the button after undo and redo, clears layers, sculpting and settings, the list of
+filaments among them, but keeps the picture and what the “…” menu holds, such as the printer. Undo brings it all back.
 
 **Save** keeps your work in a file to go on with later; what you save from now on opens in every later version,
 too. The page also remembers your work by itself.

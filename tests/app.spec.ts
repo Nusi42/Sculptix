@@ -70,6 +70,13 @@ const takeSpool = async (page: Page, name: string): Promise<void> => {
   await page.getByRole("group", { name: "Ready spools" }).getByRole("button", { name }).click();
 };
 
+/** Everything in one filament, as a picture is made where the printer does not change it. */
+const inOne = async (page: Page) => {
+  await page.locator("[data-step=colours]").click();
+  await page.locator(".styles button", { hasText: "One filament" }).click();
+  await idle(page);
+};
+
 /** Puts the pointer to a place of the view, given in shares of it. */
 async function place(page: Page, x: number, y: number): Promise<[number, number]> {
   const box = await page.locator("#view").boundingBox();
@@ -367,7 +374,7 @@ test("a filament without a name goes by its number, and what is open stays so", 
 
 test("a changing spool colours the print by its height", async ({ page }) => {
   const errors = await open(page);
-  await go(page, "colours");
+  await inOne(page);
   await takeSpool(page, "Rainbow");
   await idle(page);
   await expect(page.locator("#strip")).toBeVisible();
@@ -435,6 +442,7 @@ test("a closed group says how much in it is changed", async ({ page }) => {
 
 test("in several filaments it is told how often one nozzle changes them", async ({ page }) => {
   const errors = await open(page);
+  await inOne(page);
   await go(page, "print");
   const changes = page.locator("#facts span").nth(2);
   await expect(changes).toHaveCount(0);
@@ -443,6 +451,16 @@ test("in several filaments it is told how often one nozzle changes them", async 
   await go(page, "print");
   await idle(page);
   await expect(changes).toHaveText(/^Filament changes with one nozzle: about \d+/);
+  // The way out is there, as one step.
+  const before = (await project(page)).design;
+  await changes.getByRole("button", { name: "One filament" }).click();
+  await idle(page);
+  await expect(changes).toHaveCount(0);
+  await expect(page.locator("#toast")).toContainText("Undo brings your design back");
+  expect((await project(page)).design.style).toBe("one");
+  await page.locator("#undo").click();
+  await idle(page);
+  expect((await project(page)).design).toEqual(before);
   expect(errors).toEqual([]);
 });
 
@@ -450,7 +468,7 @@ test("weight and time are told, and the cost once there is a price", async ({ pa
   const errors = await open(page);
   await go(page, "print");
   const taken = page.locator("#facts span").nth(1);
-  await expect(taken).toHaveText(/^About \d+ g PLA, \d+ h \d+ min to print$/);
+  await expect(taken).toHaveText(/^About \d+ g PETG, \d+ h \d+ min to print$/);
   await page.getByRole("button", { name: "Menu" }).click();
   await page.locator("#price").fill("25,5");
   await page.locator("#price").press("Enter");
@@ -469,7 +487,7 @@ test("a small print is split when asked, and its tiles click together", async ({
   await page.getByRole("radio", { name: "Tabs that click in" }).check();
   await expect(page.locator("#facts span").first()).toHaveText(/ · Parts: 4$/);
   await page.getByText("Every part on a print bed of its own").click();
-  await expect(page.locator("#facts")).toContainText("Parts: 4, on 4 print beds");
+  await expect(page.locator("#facts")).toContainText("Parts: 4 · on 4 print beds");
   const file = await saved(page, () => exportAs(page, "3mf"));
   expect((await unzip(file.bytes)).size).toBe(4);
   expect(errors).toEqual([]);
@@ -480,6 +498,8 @@ test("a printer for one filament gets a bed for each, whatever is opened", async
   await go(page, "relief");
   await page.locator("#settings").getByRole("button", { name: "2", exact: true }).click();
   await page.getByRole("switch", { name: "Print as a piece of its own" }).check();
+  await inOne(page);
+  await go(page, "relief");
   const spools = page.getByRole("radiogroup", { name: "Filament", exact: true });
   await spools.getByRole("radio", { name: "Terracotta" }).check();
   await go(page, "print");
@@ -489,7 +509,7 @@ test("a printer for one filament gets a bed for each, whatever is opened", async
   await expect(beds).not.toBeChecked();
   await beds.check();
   await page.keyboard.press("Escape");
-  await expect(page.locator("#facts")).toContainText("Parts: 2, on 2 print beds");
+  await expect(page.locator("#facts")).toContainText("Parts: 2 · on 2 print beds");
   const guide = await saved(page, () => exportAs(page, "instructions"));
   expect(new TextDecoder().decode(guide.bytes)).toMatch(/<th>Filament<\/th>.*Terracotta/s);
   // It belongs to the printer: a reset and the next visit keep it.
@@ -511,7 +531,7 @@ test("a lithophane 2 m wide is split into plates by itself", async ({ page }) =>
   await width.fill("2000");
   await width.press("Enter");
   await go(page, "print");
-  await expect(page.locator("#facts")).toContainText("Parts: 63, on 63 print beds", {
+  await expect(page.locator("#facts")).toContainText("Parts: 63 · on 63 print beds", {
     timeout: 60_000,
   });
   await expect(page.locator("#notes")).toBeHidden();
@@ -579,6 +599,7 @@ test("the test card, the depth map and the STL are saved", async ({ page }) => {
   await expect(page.locator("#facts")).toContainText("150 × 112.5");
   await go(page, "print");
   const png = await saved(page, () => exportAs(page, "depth"));
+  await inOne(page);
   expect(png.bytes[24]).toBe(16);
   const stl = await saved(page, () => exportAs(page, "stl"));
   expect(stl.name).toBe("Snail.stl");
@@ -1026,7 +1047,8 @@ test("each part keeps its own view and its place in the settings", async ({ page
   await page.keyboard.press("+");
   await page.keyboard.press("+");
   await expect(fit).not.toHaveText("100 %");
-  const near = (await fit.textContent()) ?? "";
+  const near = "132 %";
+  await expect(fit).toHaveText(near);
   await settings.evaluate((e) => (e.scrollTop = 120));
   expect(await scrolled()).toBe(120);
 
@@ -1170,6 +1192,7 @@ test("what is to be known about a print lies below the view, whatever step it is
   page,
 }) => {
   const errors = await open(page);
+  await inOne(page);
   await go(page, "object");
   await page.getByRole("radio", { name: "Keyhole for a screw" }).check();
   const notes = page.locator("#notes");
@@ -1315,9 +1338,7 @@ test("the finest detail is shown, and what the picture gives at most", async ({ 
   expect(errors).toEqual([]);
 });
 
-test("a reset keeps the picture, printer and filaments, and undo takes it back", async ({
-  page,
-}) => {
+test("a reset keeps the picture and the printer, and undo takes it back", async ({ page }) => {
   const errors = await open(page);
   await page.keyboard.press("Control+a");
   await page.keyboard.press("Control+j");
@@ -1339,7 +1360,10 @@ test("a reset keeps the picture, printer and filaments, and undo takes it back",
   expect(after.design.layers).toHaveLength(1);
   expect(after.labels.some((l) => l > 0)).toBe(false);
   expect(after.edit.some((v) => v !== 0)).toBe(false);
-  expect(after.design.filaments).toEqual(before.design.filaments);
+  expect(after.design.filaments.map((f) => f.name)).toEqual([
+    ...["Stone", "Black", "Terracotta", "Leaf green", "Sky blue", "White"],
+  ]);
+  expect([after.design.style, after.design.material]).toEqual(["areas", "petg"]);
   expect([after.design.printer, after.design.bedWidth]).toEqual(["Prusa XL", 360]);
   expect(after.width).toBe(before.width);
   await page.locator("#undo").click();
@@ -1454,6 +1478,7 @@ test("a crop begun while the picture turns has the frame of the turned one", asy
 
 test("an export has what was set when it was asked for", async ({ page }) => {
   const errors = await open(page);
+  await inOne(page);
   await go(page, "object");
   const width = page.getByRole("textbox", { name: "Width", exact: true });
   await width.fill("80");
@@ -1552,13 +1577,92 @@ test("a first visit is led to the printer, once", async ({ browser }) => {
   // It hangs at the button of the menu.
   const [box, menu] = await Promise.all([hint.boundingBox(), page.locator("#menu").boundingBox()]);
   expect(Math.abs((box?.y ?? 0) - (menu?.y ?? 0) - (menu?.height ?? 0))).toBeLessThan(12);
-  await hint.getByRole("button", { name: "Choose printer" }).tap();
+  await hint.getByRole("button", { name: "Set up printer" }).tap();
   await expect(hint).toHaveCount(0);
   await expect(page.locator("#printing select")).toBeFocused();
   await page.reload();
   await idle(page);
   await expect(hint).toHaveCount(0);
   await context.close();
+});
+
+test("new work begins in filaments the printer can change", async ({ page }) => {
+  const errors = await open(page);
+  const first = (await project(page)).design;
+  expect([first.style, first.change, first.material]).toEqual(["areas", "printer", "petg"]);
+  expect(first.filaments).toHaveLength(6);
+  await page.locator("#menu").click();
+  await page.getByRole("switch", { name: "Changes filaments by itself" }).uncheck();
+  // That says the same as a bed for each, and nothing about the size of the bed.
+  await expect(page.getByRole("switch", { name: "A print bed for each filament" })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await idle(page);
+  const now = (await project(page)).design;
+  expect([now.style, now.oneFilament, now.printer]).toEqual(["areas", true, ""]);
+  // What is there stays; what comes begins in one filament, also after another visit.
+  await page.reload();
+  await idle(page);
+  await openDrawing(page);
+  const next = (await project(page)).design;
+  expect([next.style, next.change]).toEqual(["one", "hand"]);
+  // A way that somebody chose stays.
+  await go(page, "colours");
+  await page.locator(".styles button", { hasText: "Mixed colours" }).click();
+  await idle(page);
+  await openDrawing(page);
+  expect((await project(page)).design.style).toBe("layers");
+  // A reset asks the printer, too.
+  await page.locator("#reset").click();
+  await idle(page);
+  expect((await project(page)).design.style).toBe("one");
+  expect(errors).toEqual([]);
+});
+
+test("the usual filaments come back when the last one goes", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "colours");
+  const list = async () => (await project(page)).design.filaments.map((f) => f.name);
+  const usual = await list();
+  for (let n = usual.length; n > 1; n--)
+    await page
+      .getByRole("button", { name: /^Delete / })
+      .first()
+      .click();
+  await idle(page);
+  expect(await list()).toEqual(["White"]);
+  // However quickly they went, each is a step of its own.
+  await page.locator("#undo").click();
+  await idle(page);
+  expect(await list()).toEqual(["Sky blue", "White"]);
+  await page.locator("#redo").click();
+  await idle(page);
+  await page.getByRole("button", { name: /^Delete / }).click();
+  await expect(page.locator("#toast")).toContainText("The usual filaments are back");
+  await idle(page);
+  expect(await list()).toEqual(usual);
+  await page.locator("#undo").click();
+  await idle(page);
+  expect(await list()).toEqual(["White"]);
+  expect(errors).toEqual([]);
+});
+
+test("who comes from the United States begins in inches, and who was here before in mm", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ locale: "en-US" });
+  const page = await context.newPage();
+  await plainly(page, "Other.plain");
+  await open(page);
+  await expect(page.locator("#facts")).toContainText(" in");
+  await context.close();
+  const again = await browser.newContext({ locale: "en-US" });
+  const other = await again.newPage();
+  await other.addInitScript(() => {
+    localStorage.setItem("Sculptix.theme", "dark");
+  });
+  await open(other);
+  await expect(other.locator("#facts")).toContainText(" mm");
+  await again.close();
 });
 
 test("every length is shown and read in inches when somebody asks for them", async ({ page }) => {
@@ -1707,7 +1811,7 @@ test("every text goes through the translation", async ({ page }) => {
     }
     return out;
   }, makers);
-  const formats = ["3MF", "STL", "OBJ"];
+  const formats = ["3MF", "STL", "OBJ", "PLA", "PETG", "ASA"];
   const sources = ["OpenStreetMap", "OpenMapTiles", "OpenFreeMap", "Terrain Tiles"];
   expect(plain.filter((s) => ![...formats, ...sources].includes(s))).toEqual([]);
 });

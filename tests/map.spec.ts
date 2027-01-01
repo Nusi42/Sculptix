@@ -460,9 +460,9 @@ test("the world becomes a ball of two halves", async ({ page }) => {
   });
   // Printed pins, holes for bits of filament, or nothing.
   await expect(page.getByRole("radio", { name: "Printed pins" })).toBeChecked();
-  await expect(page.getByRole("textbox", { name: "Play in the joints" })).toBeEnabled();
+  await expect(page.getByRole("textbox", { name: "Clearance" })).toBeEnabled();
   await page.getByRole("radio", { name: "Holes for bits of filament" }).check();
-  await expect(page.getByRole("textbox", { name: "Play in the joints" })).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "Clearance" })).toBeHidden();
   await expect(page.locator("#facts")).toContainText("Parts: 2", {
     timeout: 40_000,
   });

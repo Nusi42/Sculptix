@@ -6,7 +6,7 @@ import type { Dress } from "./tools.ts";
 export interface Welcome {
   /** Where the browser keeps that it was seen. */
   storedAs: string;
-  /** False for somebody who has chosen a printer or a bed already. */
+  /** False for somebody who has said something about the printer: `!bed.answered` of `UserBed`. */
   needed: boolean;
 }
 
@@ -31,7 +31,9 @@ export function welcomeHint(
   const text = h(
     "p",
     { id: "welcome-text" },
-    t("New here? Choose your printer first: everything is laid out for its print bed."),
+    t(
+      "New here? Set up your printer first: its print bed, and whether it changes the filament by itself.",
+    ),
   );
   const element = h(
     "div",
@@ -41,7 +43,7 @@ export function welcomeHint(
       "div",
       { class: "buttons" },
       button(
-        t("Choose printer"),
+        t("Set up printer"),
         () => {
           done();
           toPrinter();

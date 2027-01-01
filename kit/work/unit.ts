@@ -2,18 +2,28 @@
 import type { LengthUnit } from "../print/lengths.ts";
 import { keep, kept } from "./store.ts";
 
-/** Kept in the browser under `storedAs`; `changed` runs after another choice. */
+/**
+ * Kept in the browser under `storedAs`. Until somebody chooses it is `before`, what an earlier
+ * visit showed or a version before kept, and for who was never here what their country uses.
+ * `changed` runs after another choice.
+ */
 export function ownUnit(
   storedAs: string,
-  changed: () => void = () => undefined,
+  o: { before: LengthUnit | undefined; changed: () => void },
 ): { get: () => LengthUnit; put: (to: LengthUnit) => void } {
-  let now: LengthUnit = kept(storedAs) === "in" ? "in" : "mm";
+  const was = kept(storedAs);
+  let now: LengthUnit =
+    was === "in" || was === "mm"
+      ? was
+      : (o.before ?? (/^en-(US|LR)$/i.test(navigator.language) ? "in" : "mm"));
+  // The next visit is not the first one any more.
+  if (was !== now) keep(storedAs, now);
   return {
     get: () => now,
     put: (to) => {
       now = to;
       keep(storedAs, to);
-      changed();
+      o.changed();
     },
   };
 }

@@ -1,7 +1,7 @@
 // The printer and its bed. They belong to the user, not to a design: once chosen they hold
 // for all that is opened, and they are no step to undo.
 import { bedOf, printerOf, type Bed } from "../print/printers.ts";
-import { keep, keptJson } from "./store.ts";
+import { keep, kept, keptJson } from "./store.ts";
 
 /** What a bed is until somebody chooses one: what fits on it fits on most. */
 export const USUAL_BED: Bed = { bedWidth: 250, bedDepth: 250 };
@@ -21,15 +21,40 @@ export type BedOfDesign = Bed & Partial<Pick<OwnBed, "oneFilament">>;
 export class UserBed {
   private own: OwnBed | undefined;
   private readonly storedAs: string;
+  private readonly changer: string;
+  private answer: "several" | "one" | undefined;
   private readonly changed: () => void;
 
-  /** Kept under `storedAs`; where a version before kept it, `earlier` is what that was. */
-  constructor(o: { storedAs: string; earlier: unknown; changed: () => void }) {
+  /**
+   * Kept under `storedAs`; where a version before kept it, `earlier` is what that was. Whether
+   * the printer changes filaments has a name of its own, `changer`: who answers that has not
+   * chosen a bed yet.
+   */
+  constructor(o: { storedAs: string; changer: string; earlier: unknown; changed: () => void }) {
     this.storedAs = o.storedAs;
     this.changed = o.changed;
     this.own = read(keptJson(o.storedAs)) ?? read(o.earlier);
+    this.changer = o.changer;
+    const before = kept(o.changer);
+    if (before === "several" || before === "one") this.answer = before;
+    // Who wanted a bed for each filament has said it before it was asked.
+    else if (this.own?.oneFilament) this.answer = "one";
   }
 
+  /** Whether the printer changes filaments by itself, which is so until somebody says no. */
+  get several(): boolean {
+    return this.answer !== "one";
+  }
+  /** Whether this user has said anything about the printer. */
+  get answered(): boolean {
+    return this.own !== undefined || this.answer !== undefined;
+  }
+  /** Says whether it changes filaments; without that, each of them gets a bed of its own. */
+  changesFilament(several: boolean): void {
+    this.say(several);
+    if (this.own) this.set({ ...this.own, oneFilament: !several });
+    else this.changed();
+  }
   /** What was chosen; undefined before that. */
   get chosen(): OwnBed | undefined {
     return this.own;
@@ -37,7 +62,8 @@ export class UserBed {
   /** The bed that counts now: the chosen one, or that of a design from elsewhere, or the usual one. */
   now(ofDesign?: BedOfDesign): OwnBed {
     if (this.own) return { ...this.own, printer: printerOf(this.own) };
-    const { bedWidth, bedDepth, oneFilament = false }: BedOfDesign = ofDesign ?? USUAL_BED;
+    const { bedWidth, bedDepth, ...rest }: BedOfDesign = ofDesign ?? USUAL_BED;
+    const oneFilament = this.answer ? this.answer === "one" : (rest.oneFilament ?? false);
     return { bedWidth, bedDepth, printer: "", oneFilament };
   }
   /** Takes the printer of that name with its bed; "" keeps the bed and is no printer of the list. */
@@ -46,9 +72,15 @@ export class UserBed {
   }
   /** The printer comes back with its size. */
   change(part: Partial<Omit<OwnBed, "printer">>, ofDesign?: BedOfDesign): void {
+    // It is no answer to the other question, also not at the next visit.
+    if (part.oneFilament !== undefined) this.say(this.several);
     this.set({ ...(this.own ?? this.now(ofDesign)), ...part });
   }
 
+  private say(several: boolean): void {
+    this.answer = several ? "several" : "one";
+    keep(this.changer, this.answer);
+  }
   private set(to: OwnBed): void {
     this.own = to;
     keep(this.storedAs, JSON.stringify(to));

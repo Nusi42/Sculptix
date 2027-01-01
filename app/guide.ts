@@ -34,6 +34,8 @@ export function instructions(
   print: Print,
   picture: string,
   price: number,
+  /** Whether the printer changes the filament by itself. */
+  several: boolean,
 ): string {
   const { built, layout, bands } = print;
   const stops = changesOf(s, built, bands);
@@ -120,7 +122,7 @@ export function instructions(
         ]),
       ),
       h("p", {}, takenText(taken.all, price, t)),
-      h("p", {}, changesText(print.changes, t)),
+      h("p", {}, changesText(print.changes, several, t)),
     ),
     ...(changes.length > 0
       ? part(

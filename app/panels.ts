@@ -1,6 +1,7 @@
 // The settings, in the order the work goes: picture, relief, colours, object, print.
 import {
   changedByHand,
+  CHOICES,
   standing,
   LAST_LAYER,
   LIMITS,
@@ -20,23 +21,12 @@ import { plainLayer } from "../engine/relief.ts";
 import { otherObject, readNumber, typed } from "../kit/ui/controls.ts";
 import { afterRemoval, filamentChoice, filamentList } from "../kit/ui/filaments.ts";
 import { button, h } from "../kit/ui/dom.ts";
-import { BED_LIMITS } from "../kit/work/bed.ts";
 import { choiceRow, group, iconRow, keyed, rows, sets, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { exactly, length, sizes, unit } from "./units.ts";
-import { filamentBeds, printerList } from "../kit/ui/tools.ts";
-import {
-  bed,
-  change,
-  changeBed,
-  choosePrinter,
-  design,
-  isOpen,
-  set,
-  setLayer,
-  work,
-} from "./state.ts";
+import { usualFilaments } from "./begin.ts";
+import { bed, change, design, isOpen, set, setLayer, work } from "./state.ts";
 
 export interface Actions {
   openPicture: () => void;
@@ -483,7 +473,8 @@ function moreOf(i: number): HTMLElement[] {
 function removeFilament(i: number): void {
   const s = d();
   const moved = (n: number) => afterRemoval(n, i, -1);
-  set({
+  // Each is a step of its own, however quickly they follow.
+  const to = {
     filaments: s.filaments.filter((_, k) => k !== i),
     bodyFilament: afterRemoval(s.bodyFilament, i, 0),
     frameFilament: moved(s.frameFilament),
@@ -491,7 +482,8 @@ function removeFilament(i: number): void {
     bands: tidyBands(
       s.bands.filter((b) => b.filament !== i).map((b) => ({ ...b, filament: moved(b.filament) })),
     ),
-  });
+  };
+  set(to, "");
 }
 
 const STYLE_ICONS: Record<Design["style"], IconName> = {
@@ -515,12 +507,15 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       setFilament(i, colour === undefined ? to : { colour, distance: guessedDistance(colour) });
     },
     added: (colour) => {
-      set({ filaments: [...d().filaments, plain("", colour)] });
+      set({ filaments: [...d().filaments, plain("", colour)] }, "");
     },
-    // One always stays.
-    bare: undefined,
     remove: removeFilament,
-    least: 1,
+    usual: () => {
+      const { layers } = d();
+      const to = { filaments: usualFilaments(), bodyFilament: 0, frameFilament: -1 };
+      set({ ...to, layers: layers.map((l) => ({ ...l, filament: -1 })) }, "");
+    },
+    say: a.say,
     most: MOST_FILAMENTS,
     more: moreOf,
     // The slider follows by itself.
@@ -661,7 +656,10 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       if (!filaments) return;
       const layers = d().layers.map((l) => ({ ...l, filament: -1 }));
       const byHand = !d().autoBands && d().style === "bands";
-      set({ filaments, bodyFilament: 0, frameFilament: -1, layers, bands: [], autoBands: true });
+      set(
+        { filaments, bodyFilament: 0, frameFilament: -1, layers, bands: [], autoBands: true },
+        "",
+      );
       a.say(
         byHand
           ? t("Your own filament changes were replaced. Undo brings them back.")
@@ -678,7 +676,9 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
     if (bands.hidden || key === bandsMade) return;
     bandsMade = key;
     rows.forget(bands);
-    const put = (next: Design["bands"], tag = "bands") => {
+    const put = (next: Design["bands"]) => {
+      // One more or less is a step of its own.
+      const tag = next.length === d().bands.length ? "bands" : "";
       set({ bands: [...next].sort((x, y) => x.from - y.from) }, tag);
     };
     /** Between which layers a change can be: it stays between its neighbours. */
@@ -766,6 +766,17 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       "my-filaments",
       t("Filaments in the printer"),
       true,
+      sets(
+        "material",
+        choiceRow(
+          t("Material"),
+          CHOICES.material.map((m) => [m, m.toUpperCase()] as const),
+          () => d().material,
+          (material) => {
+            set({ material });
+          },
+        ),
+      ),
       presets,
       filaments,
       h("div", { class: "buttons" }, button(t("Test card"), a.testCard), hides.mark),
@@ -775,7 +786,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       "how-it-is-made",
       t("How it is made"),
       true,
-      setting("colours", t("Colours"), 1, {
+      setting("colours", t("At most this many colours"), 1, {
         count: true,
         when: () => is("areas", "bands", "layers", "nozzle"),
         far: 24,
@@ -1119,39 +1130,6 @@ export function objectPanel(): HTMLElement {
   );
 }
 
-/** The printer and its bed, which belong to the user like the language: they lie in the menu. */
-export function printerRows(): HTMLElement {
-  const size = (key: "bedWidth" | "bedDepth", label: string) =>
-    rows.number(
-      label,
-      () => bed()[key],
-      (v) => {
-        changeBed({ [key]: v });
-      },
-      { min: BED_LIMITS[0], max: BED_LIMITS[1], far: 500, step: 1, length: unit },
-    );
-  const list = printerList(t, choosePrinter);
-  const beds = filamentBeds(t, {
-    get: () => bed().oneFilament,
-    put: (oneFilament) => {
-      changeBed({ oneFilament });
-    },
-  });
-  return h(
-    "div",
-    { class: "rows", id: "printing" },
-    rows.row(
-      t("Printer"),
-      rows.follows(list, () => {
-        list.value = bed().printer;
-      }),
-    ),
-    size("bedWidth", t("Print bed width")),
-    size("bedDepth", t("Print bed depth")),
-    rows.follows(beds.element, beds.sync),
-  );
-}
-
 /** How far apart the points of the printed surface really are, in mm. */
 let finest = 0;
 export const rememberStep = (step: number): void => {
@@ -1283,7 +1261,7 @@ export function printPanel(
           { when: () => d().ball && d().style !== "lithophane" },
         ),
       ),
-      setting("play", t("Play in the joints"), 0.01, {
+      setting("play", t("Clearance"), 0.01, {
         when: () => thick() || (d().ball && d().style !== "lithophane" && d().halves === "pins"),
         // Pieces of their own need it, too.
         blocked: () =>

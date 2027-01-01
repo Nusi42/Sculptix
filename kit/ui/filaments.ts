@@ -18,14 +18,15 @@ export interface FilamentList {
   change: (i: number, to: { name?: string; colour?: string }) => void;
   /** Puts one with this colour behind the others. */
   added: (colour: string) => void;
-  /**
-   * What things are shown in while there is no filament, which the first one gets then.
-   * Undefined where there always is one.
-   */
-  bare: string | undefined;
   /** What refers to the later ones by number has to move, see `afterRemoval`. */
   remove: (i: number) => void;
-  least: number;
+  /**
+   * In place of that for the only one: puts in the usual list, `usualFilaments`, for the page's
+   * colours of now, with the object in the first of them, as one step to undo.
+   */
+  usual: () => void;
+  /** Says something to the user, already in the page's language. */
+  say: (text: string) => void;
   most: number;
   /**
    * What else the program knows of a filament, opened by a button; it is made anew
@@ -71,8 +72,7 @@ export function filamentList(o: FilamentList) {
   const add = button(
     t("Add a filament"),
     () => {
-      const among = o.all().map((f) => f.colour);
-      o.added(among.length === 0 && o.bare !== undefined ? o.bare : addedColour(among));
+      o.added(addedColour(o.all().map((f) => f.colour)));
       sync();
       list.querySelector<HTMLInputElement>("li:last-child .filament-name")?.focus();
     },
@@ -234,7 +234,11 @@ export function filamentList(o: FilamentList) {
       () => {
         // The later ones move up, and so does what is open.
         open = new Set([...open].filter((n) => n !== i).map((n) => afterRemoval(n, i, -1)));
-        o.remove(i);
+        if (o.all().length > 1) o.remove(i);
+        else {
+          o.usual();
+          o.say(t("The usual filaments are back. Undo brings yours back."));
+        }
         sync();
         (list.children[Math.min(i, list.children.length - 1)] ?? element)
           .querySelector("button")
@@ -274,7 +278,6 @@ export function filamentList(o: FilamentList) {
         b?.setAttribute("aria-label", says);
         b?.setAttribute("title", says);
       }
-      remove.disabled = o.all().length <= o.least;
     });
     return item;
   };

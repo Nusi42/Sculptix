@@ -7,8 +7,14 @@ import { rgbOf, sharesOf } from "../kit/print/colour.ts";
 import { gathered, settled } from "../engine/build.ts";
 import { platesOf } from "../engine/plates.ts";
 import { bedsOf } from "../kit/print/plates.ts";
-import { DEFAULTS, LIMITS, type Design, type Layer, type MapOrigin } from "../engine/design.ts";
-import { plain } from "../engine/filaments.ts";
+import {
+  changedByHand,
+  DEFAULTS,
+  LIMITS,
+  type Design,
+  type Layer,
+  type MapOrigin,
+} from "../engine/design.ts";
 import type { Format } from "../engine/files.ts";
 import { outlineOf } from "../engine/outline.ts";
 import { layersIn, topOf } from "../engine/paint.ts";
@@ -44,13 +50,13 @@ import { changesIn, takenBy } from "../engine/amounts.ts";
 import { changesOf } from "../engine/files.ts";
 import { brand } from "../kit/ui/brand.ts";
 import { exportArea, tooLarge } from "../kit/ui/export.ts";
-import { changesText, onBeds, priceField, priceOf, takenText } from "../kit/ui/filament.ts";
+import { changesFact, changesText, priceOf, sizeText, takenText } from "../kit/ui/filament.ts";
 import { keep, keptJson } from "../kit/work/store.ts";
 import EngineWorker from "./worker.ts?worker&inline";
 import { foldable } from "../kit/ui/fold.ts";
 import { setDirection } from "../kit/ui/lang.ts";
 import { aboutBox, linkOut } from "../kit/ui/about.ts";
-import { headTools, lengthChoice, lookButtons } from "../kit/ui/tools.ts";
+import { headTools, lookButtons } from "../kit/ui/tools.ts";
 import { CREATOR } from "../kit/ui/creator.ts";
 import { changeLanguage, language, t } from "./lang.ts";
 import ortLicence from "./licences/onnxruntime.txt?raw";
@@ -64,7 +70,6 @@ import {
   objectPanel,
   picturePanel,
   printPanel,
-  printerRows,
   reliefPanel,
   rememberBands,
   rememberStep,
@@ -73,7 +78,7 @@ import {
 import { fileName, openFile, saveFile } from "../kit/ui/files.ts";
 import { pack, readPicture, unpack } from "./platform.ts";
 import {
-  hasPrinter,
+  mine,
   change,
   complete,
   design,
@@ -92,7 +97,9 @@ import {
 import { isWriting, shownKey, Tools } from "./tools.ts";
 import { View, type Look } from "./view.ts";
 import type { Answers, Preview, Print, Request, Source } from "./worker.ts";
-import { exactly, length, sizes, units } from "./units.ts";
+import { exactly, length, onUnit, sizes, units, wasHere } from "./units.ts";
+import { nextWay, rememberWay, usualDesign, usualWay } from "./begin.ts";
+import { printerRows } from "../kit/ui/printer.ts";
 import type { Note } from "../engine/note.ts";
 
 const SOURCE = "https://github.com/Nusi42/Sculptix";
@@ -635,7 +642,7 @@ const folding = foldable(document.querySelector("main") ?? document.body, {
   t,
   part: "picture",
   // More where the settings are the work.
-  share: (part) => (part === "colours" || part === "print" ? 0.36 : 0.32),
+  share: (part) => (part === "colours" || part === "print" ? 0.34 : 0.32),
 });
 /** What files are called; a name that was cleared is no name. */
 const called = (): string => work().name.trim() || t("Relief");
@@ -703,8 +710,6 @@ function showButtons(): void {
   stage.classList.toggle("flat", view.flat && shown === "relief");
 }
 
-const partsOn = (parts: number, beds: number): string =>
-  [parts > 1 && t("Parts: {0}", parts), onBeds(beds, t)].filter(Boolean).join(", ");
 // ---- What can be done ------------------------------------------------------------------
 
 const depths = new WeakMap<Pixels, Promise<Grid>>();
@@ -739,11 +744,11 @@ async function workOn(
 ): Promise<Work> {
   const n = picture.width * picture.height;
   const packed = await pack(picture);
-  const now = isOpen()
-    ? design()
-    : { ...DEFAULTS, filaments: DEFAULTS.filaments.map((f) => ({ ...f, name: t(f.name) })) };
+  const now = isOpen() ? design() : usualDesign();
   if (depth) depths.set(picture, Promise.resolve(depth));
-  const style = more.style ?? (now.map ? DEFAULTS.style : now.style);
+  const way = isOpen() ? nextWay(now) : usualWay();
+  const style = more.style ?? way.style;
+  rememberWay();
   return {
     name,
     picture,
@@ -770,8 +775,9 @@ async function workOn(
       // Nor what a map begins with.
       ...(now.map && {
         ...{ ball: false, width: DEFAULTS.width, depth: DEFAULTS.depth },
-        ...{ source: DEFAULTS.source, style: DEFAULTS.style },
+        ...{ source: DEFAULTS.source },
       }),
+      ...way,
       // A lithophane is thinner than all others.
       base: now.style === "lithophane" && style !== now.style ? now.solidBase : now.base,
       ...more,
@@ -792,7 +798,7 @@ function atStart(): Pick<Work, "labels" | "design"> {
       : { labels: new Uint8Array(w.labels.length), layers: [plainLayer(t("Background"))] };
   const steep = map &&
     look && { ...look, depth: depthOfMap(map, look.width ?? MAP_WIDE, w.picture) };
-  return { labels, design: { ...DEFAULTS, ...steep, layers } };
+  return { labels, design: { ...usualDesign(), ...steep, layers } };
 }
 /** Opens what `make` gives, unless something else was asked for since. */
 async function opens(make: () => Promise<Work>): Promise<boolean> {
@@ -806,28 +812,24 @@ let asked = 0;
 
 let begins: { of: unknown[]; design: Design } | undefined;
 usualIs(() => {
-  if (!isOpen()) return DEFAULTS;
+  if (!isOpen()) return usualDesign();
   const { picture, design: s } = work();
   const of = [picture, s.map, s.ball];
   if (!begins?.of.every((v, i) => v === of[i])) begins = { of, design: atStart().design };
   return begins.design;
 });
 
-/** Everything as at the start but the picture, the printer and the filaments. */
+/** Every setting as at the start: the picture or map stays, and so does what the menu holds. */
 function resetAll(): boolean {
   const { design: now, labels: was, edit } = work();
-  const { filaments, layer, first, fineness, tower } = now;
   const { printer, bedWidth, bedDepth, oneFilament } = now;
   const { labels, design: usual } = atStart();
-  const next = {
-    ...usual,
-    ...{ filaments, printer, bedWidth, bedDepth, oneFilament, layer, first, fineness, tower },
-  };
-  view.fitAll();
+  const next = { ...usual, printer, bedWidth, bedDepth, oneFilament };
   const same = (Object.keys(next) as (keyof Design)[]).every(
     (key) => JSON.stringify(next[key]) === JSON.stringify(now[key]),
   );
   if (same && edit.every((v) => v === 0) && labels.every((v, i) => v === was[i])) return false;
+  rememberWay();
   chooseLayer(0);
   tools.select(undefined);
   change({ labels, edit: new Float32Array(edit.length), design: next });
@@ -864,13 +866,13 @@ async function openAny(file: File): Promise<void> {
   }
 }
 
-const MAP_LOOK: Partial<Design> = {
-  ...{ source: "ai" as const, style: "areas" as const, shape: "rectangle" as const },
+const mapLook = (): Partial<Design> => ({
+  ...{ source: "ai" as const, style: usualWay().style, shape: "rectangle" as const },
   ...{ lean: 0, squash: 0, detail: 0, smooth: 0 },
-};
+});
 /** How a map begins; a ball is as wide as its equator is long. */
 const lookOf = (map: MapOrigin, on: Uint8Array, ball: boolean): Partial<Design> => ({
-  ...{ ...MAP_LOOK, map, ball, width: ball ? BALL_WIDE * Math.PI : MAP_WIDE },
+  ...{ ...mapLook(), map, ball, width: ball ? BALL_WIDE * Math.PI : MAP_WIDE },
   shape: on.includes(OUTSIDE) ? "subject" : "rectangle",
 });
 const depthOfMap = (m: MapOrigin, width: number, picture: Pixels): number =>
@@ -931,19 +933,7 @@ async function sample(): Promise<Work> {
   const done = busy(t("Opening…"));
   try {
     const { picture, depth } = await sure.ask({ do: "sample" });
-    return await workOn(picture, t("Snail"), depth, {
-      // Those of somebody who has been here before are their own.
-      ...(!isOpen() && {
-        filaments: [
-          plain(t("Stone"), "#cfc8bb", 4),
-          plain(t("Black"), "#161616", 0.6),
-          plain(t("Terracotta"), "#c4622d", 1.8),
-          plain(t("Leaf green"), "#5a9136", 1.7),
-          plain(t("Sky blue"), "#86b1dc", 3),
-          plain(t("White"), "#f4f4f0", 5),
-        ],
-      }),
-    });
+    return await workOn(picture, t("Snail"), depth);
   } finally {
     done();
   }
@@ -1240,17 +1230,20 @@ async function exportAs(kind: Kind): Promise<void> {
   const w = work();
   const [name, file] = [called(), nameOfFile()];
   const picture = smallPicture((await previewFor(w)).seen);
-  const text = instructions(name, named(w.design), await printFor(w), picture, price);
+  const text = instructions(name, named(w.design), await printFor(w), picture, price, mine.several);
   saveFile({ name: `${file}.html`, bytes: new TextEncoder().encode(text) });
 }
 
 // ---- The settings ------------------------------------------------------------------------
 
 const legend = h("div", { id: "legend" });
+/** As many rows as the print will need, or everything below would jump when it is made. */
+const roomForSlots = (slots: number): void => {
+  grams.style.setProperty("--slots", String(slots));
+};
 function showLegend(): void {
   if (!preview) return;
   const s = design();
-  // As many rows as the print will need, or everything below would jump when it is made.
   const used = new Set<number | string>(preview.bands.map((b) => b.filament));
   if (preview.bands.length === 0 && preview.along.length === 0)
     preview.tones.forEach((tone, i) => {
@@ -1258,9 +1251,7 @@ function showLegend(): void {
     });
   if (s.style !== "bands") used.add(s.bodyFilament);
   const slots = s.style === "one" ? 1 : used.size;
-  grams.style.setProperty("--slots", String(slots));
-  // The view keeps its size when it is known how often the filament changes.
-  find("status").style.setProperty("--lines", String(slots > 1 ? 3 : 2));
+  roomForSlots(slots);
   const dot = (colour: string) => h("i", { class: "dot", style: `background:${colour}` });
   const total = preview.counts.reduce((a, b) => a + b, 0) || 1;
   const items: HTMLElement[] = [];
@@ -1300,12 +1291,6 @@ function showLegend(): void {
 /** What 1 kg of filament costs belongs to the user, not to a piece of work. */
 const PRICE = "Sculptix.price";
 let price = priceOf(keptJson(PRICE));
-const priceRow = priceField(t, (to) => {
-  price = to;
-  keep(PRICE, JSON.stringify(to));
-  showFacts();
-});
-priceRow.show(price);
 
 /** A note of the engine, with the names and lengths of the page in it. */
 const said = ({ text, values }: Note): string =>
@@ -1322,6 +1307,19 @@ function sizeOf({ pieces, size }: Print["built"]): string {
   if (!design().ball || cardShown) return sizes(size);
   const all = Math.max(...pieces.filter((p) => p.name.endsWith("half")).map((p) => p.size[0]));
   return t("Ø {0}, with the relief {1}", length(design().width / Math.PI), length(all));
+}
+/** Whether the printer may have to change the filament, as far as the settings tell. */
+const changesFilament = (s: Design): boolean =>
+  s.style === "one" || s.style === "lithophane"
+    ? s.frameFilament >= 0 || s.layers.some((l) => l.piece && l.filament >= 0)
+    : !changedByHand(s);
+
+/** Everything in one filament, as one step. */
+function toOne(): void {
+  const s = design();
+  const layers = s.layers.map((l) => ({ ...l, filament: -1 }));
+  change({ design: { ...s, style: "one", frameFilament: -1, layers } });
+  toast(t("Done. Undo brings your design back."));
 }
 /** What is known by now; while a print is made anew, what was known of the last one stays. */
 function showFacts(): void {
@@ -1340,9 +1338,11 @@ function showFacts(): void {
   const stops = changesOf(s, built, print.bands);
   const taken = takenBy(built, s, many, layout.plates, stops);
   area.facts([
-    [sizeOf(built), partsOn(pieces * many, layout.plates)].filter(Boolean).join(" · "),
+    sizeText([sizeOf(built)], pieces * many, layout.plates, t),
     takenText(taken.all, price, t),
-    changesText(print.changes, t),
+    cardShown
+      ? changesText(print.changes, mine.several, t)
+      : changesFact(print.changes, { several: mine.several, t, toOne }),
   ]);
   area.notes([
     ...(layout.tooLarge.length > 0 ? [tooLarge(t, head.toPrinter)] : []),
@@ -1424,19 +1424,24 @@ aboutBox(about, {
   ],
   close: t("Close"),
 });
-const printing = printerRows();
-const unitChoice = lengthChoice(t, {
-  get: units.get,
-  put: (to) => {
-    units.put(to);
-    showFacts();
-    still(() => {
-      rows.sync(settings);
-    });
-    rows.sync(printing);
-    inset.show();
-    view.draw();
+const printing = printerRows({
+  ...{ t, unit: units, bed: mine, ofDesign: design },
+  price: {
+    get: () => price,
+    put: (to) => {
+      price = to;
+      keep(PRICE, JSON.stringify(to));
+      showFacts();
+    },
   },
+});
+onUnit(() => {
+  showFacts();
+  still(() => {
+    rows.sync(settings);
+  });
+  inset.show();
+  view.draw();
 });
 const more = h("div", { class: "tools", id: "more" });
 const title = h("h1", {}, "Sculptix");
@@ -1448,7 +1453,10 @@ find("head").append(
 );
 const opened = start({
   first: sample,
-  decode: unpack,
+  decode: (...picture) => {
+    wasHere();
+    return unpack(...picture);
+  },
   lost: () => {
     toast(t("The browser cannot keep your work for the next visit. Use “Save”."), "lasting");
   },
@@ -1479,8 +1487,8 @@ const head = headTools(
       change: changeLanguage,
     },
     theme: { storedAs: "Sculptix.theme", shown: () => undefined },
-    welcome: { storedAs: "Sculptix.welcome", needed: !hasPrinter() },
-    settings: [unitChoice.element, printing, priceRow.element],
+    welcome: { storedAs: "Sculptix.welcome", needed: !mine.answered },
+    settings: [printing.element],
     more: [],
     keys: [
       tools.infos.map((i) => [shownKey(i.key), i.name] as const),
@@ -1592,11 +1600,16 @@ onChange((another, amended) => {
   if (w.picture !== lastPicture) rememberBands([]);
   lastPicture = w.picture;
   tools.showHint();
+  // Until the preview says it exactly.
+  if (previewed?.picture !== w.picture)
+    roomForSlots(w.design.style === "one" ? 1 : w.design.filaments.length);
+  // The view keeps its size when it is known how often the filament changes.
+  find("status").style.setProperty("--lines", String(changesFilament(w.design) ? 3 : 2));
   showFacts();
   still(() => {
     rows.sync(settings);
   });
-  rows.sync(printing);
+  printing.sync();
   area.sync();
   nameTab(w.name);
   head.sync();
@@ -1609,7 +1622,6 @@ onChange((another, amended) => {
     }, 450);
 });
 rows.sync(settings);
-rows.sync(printing);
 go("picture");
 
 act(begun);

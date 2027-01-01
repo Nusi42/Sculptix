@@ -112,6 +112,10 @@ Colours are compared in Oklab, where equal distances look about equally differen
 | Mixing nozzle     | Areas as above, of mixtures of two or three filaments in quarters, each a tool of its own |
 | Lithophane        | Dark is thick, so that light from behind shows the picture                                |
 
+**How new work begins** (`app/begin.ts`): as coloured areas in six filaments, or in one filament where the
+user said in the menu that the printer does not change them. A way somebody has chosen stays for the next
+picture. A file that says nothing of the material counts as PLA; new work begins with PETG.
+
 **Thin layers** (`over` in `engine/colour.ts`) follow Kubelka and Munk: each layer scatters
 some light and swallows some, for red, green and blue apart. How strongly it scatters
 comes from the filament's **transmission distance**, the thickness at which a tenth of

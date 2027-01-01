@@ -22,12 +22,12 @@ const WAYS: Way[] = [
   { name: "the picture", step: "picture" },
   { name: "the relief", step: "relief", first: ["3"] },
   { name: "the relief from nothing", step: "relief", first: [["Depth from", "flat"]] },
-  { name: "one filament", step: "colours", shows: "preview" },
+  { name: "one filament", step: "colours", shows: "preview", first: ["One filament"] },
   {
     name: "a changing filament",
     step: "colours",
     shows: "preview",
-    first: ["More about Stone", "Rainbow"],
+    first: ["One filament", "More about Stone", "Rainbow"],
   },
   { name: "coloured areas", step: "colours", shows: "preview", first: ["Coloured areas"] },
   { name: "filament painting", step: "colours", shows: "preview", first: ["Filament painting"] },
@@ -207,6 +207,12 @@ for (const { name, step, first = [], shows } of WAYS)
         all,
       ] as const);
     await settle(550, true);
+    if (shows === "print") {
+      // The settings are the same in colours, but every print takes longer to make.
+      await page.locator("[data-step=colours]").click();
+      await page.locator(".styles button", { hasText: "One filament" }).click();
+      await settle(quiet, true);
+    }
     await page.locator(`[data-step=${step}]`).click();
     await settle(quiet, true);
     for (const one of first) {
@@ -243,7 +249,7 @@ test("the settings of a print stay in place while its facts are computed", async
   await page.locator("[data-step=print]").click();
   const top = async () => (await page.locator(".to-printer").boundingBox())?.y;
   const before = await top();
-  await expect(page.locator("#grams tr")).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator("#grams tr").first()).toBeVisible({ timeout: 40_000 });
   expect(await top()).toBe(before);
 });
 
@@ -284,7 +290,7 @@ for (const [width, height] of [
     const legend = page.locator("#legend");
     await expect(legend.locator("span")).toHaveCount(6);
     const base = page.getByRole("radiogroup", { name: "Filament of the base" });
-    const colours = page.getByRole("textbox", { name: "Colours", exact: true });
+    const colours = page.getByRole("textbox", { name: "At most this many colours" });
     await expect(base).toBeVisible();
     await colours.focus();
     await toEnd(colours);

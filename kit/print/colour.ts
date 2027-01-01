@@ -71,20 +71,6 @@ export interface Spool {
   metres: number;
 }
 
-/**
- * Whether somebody has set these filaments: they are like none of the lists a program begins
- * with. Only how many there are and their colours count, those along the spool included.
- * Until then nothing that is added may cost filament changes by itself.
- */
-export function chosenByUser(
-  filaments: readonly Pick<Spool, "colour" | "cycle">[],
-  usual: readonly (readonly Pick<Spool, "colour" | "cycle">[])[],
-): boolean {
-  const seen = (all: readonly Pick<Spool, "colour" | "cycle">[]) =>
-    JSON.stringify(all.map((f) => (f.cycle.length > 1 ? f.cycle : [f.colour]))).toLowerCase();
-  return usual.every((one) => seen(one) !== seen(filaments));
-}
-
 /** The colour of a spool `metres` after its cycle began; one runs into the next. */
 export function colourAlong({ colour, cycle, metres: each }: Spool, metres: number): Rgb {
   const n = cycle.length;
@@ -197,6 +183,28 @@ export function paletteOf(points: readonly Rgb[], count: number): string[] {
     return n === 0 ? [] : [hex([mean(0), mean(1), mean(2)])];
   });
   return [...new Set(colours)];
+}
+
+/**
+ * What a list of filaments begins with: the object in the opposite of a dark or a light page,
+ * so that it stands out from it, and then what stands out from the object.
+ */
+export const usualFilaments = (dark: boolean): readonly [object: string, other: string] => {
+  const [slate, cream] = ["#43484e", "#f4efe6"] as const;
+  return dark ? [cream, slate] : [slate, cream];
+};
+
+/**
+ * The place of the filament that differs most from the colours something new lies on; the first
+ * of equal ones. What is put on an object begins in it, where the printer changes filaments.
+ */
+export function standsOutFrom(filaments: readonly Spool[], under: readonly string[]): number {
+  const below = under.map((c) => oklab(rgbOf(c)));
+  const far = filaments.map((f) => {
+    const own = oklab(rgbOf(usualColour(f)));
+    return Math.min(...below.map((c) => squared(c, own)));
+  });
+  return Math.max(0, far.indexOf(Math.max(...far)));
 }
 
 /** Filaments many people have, those that go with most others first. */

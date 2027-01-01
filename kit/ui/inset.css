@@ -10,13 +10,21 @@
   border-radius: 8px;
   background: var(--panel);
 }
-/* The drawings, see drawings.ts; `--part` is the colour of what is made. */
+/* The drawings, see drawings.ts; `--part` is the colour of what is made. Where it is nearly that of
+   the page it is drawn darker, or lighter on a dark page; an own drawing gets that with `drawn`. */
+#inset,
+.drawn {
+  --drawn: oklch(from var(--part) min(l, 0.75) c h);
+}
+:root[data-theme="dark"] :is(#inset, .drawn) {
+  --drawn: oklch(from var(--part) max(l, 0.55) c h);
+}
 #inset svg {
   display: block;
   width: 100%;
 }
 #inset .body {
-  fill: color-mix(in srgb, var(--part) 45%, var(--panel));
+  fill: color-mix(in srgb, var(--drawn) 45%, var(--panel));
 }
 #inset .other {
   fill: var(--field);
@@ -31,7 +39,7 @@
   stroke-dasharray: 3 2;
 }
 #inset .lit {
-  fill: var(--part);
+  fill: var(--drawn);
 }
 #inset .line,
 #inset .guide,
@@ -46,7 +54,7 @@
   stroke-dasharray: 3 3;
 }
 #inset .lit-line {
-  stroke: var(--part);
+  stroke: var(--drawn);
   stroke-width: 4;
 }
 #inset .dim {

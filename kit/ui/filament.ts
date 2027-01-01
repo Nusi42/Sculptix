@@ -1,6 +1,7 @@
 // What the filament costs, and what a print takes of it, said the same way in every program.
 import { readNumber, typed } from "./controls.ts";
-import { h } from "./dom.ts";
+import { button, h } from "./dom.ts";
+import type { Fact } from "./export.ts";
 import { CHANGE, type Estimate } from "../print/estimate.ts";
 
 /** The page's `t`, which puts the values in their places. */
@@ -48,6 +49,12 @@ export function priceField(t: Say, change: (price: number) => void) {
 export const onBeds = (beds: number, t: Say): string =>
   beds > 1 ? t("on {0} print beds", beds) : "";
 
+/** "62 × 40 × 3 mm · Parts: 3 · on 2 print beds": the first line of `facts`. One part is not told. */
+export const sizeText = (sizes: readonly string[], parts: number, beds: number, t: Say): string =>
+  [...sizes, parts > 1 ? t("Parts: {0}", parts) : "", onBeds(beds, t)]
+    .filter((text) => text !== "")
+    .join(" · ");
+
 /** "About 53 g PLA, 1 h 25 min to print, filament for 1.06"; without a price only the first two. */
 export function takenText({ material, weight, time }: Estimate, price: number, t: Say): string {
   const minutes = Math.max(5, Math.round(time / 5) * 5);
@@ -66,12 +73,14 @@ export function takenText({ material, weight, time }: Estimate, price: number, t
 
 /**
  * "Filament changes with one nozzle: about 600, for 240 g and 19 h more", out of what
- * `filamentChanges` counts; "" without any, and only how many while they take little.
+ * `filamentChanges` counts; "" without any, and only how many while they take little, or where
+ * somebody has to do each: `several` is that of `UserBed`.
  */
-export function changesText(times: number, t: Say): string {
+export function changesText(times: number, several: boolean, t: Say): string {
   if (times < 1) return "";
   const about = Number(times.toPrecision(2));
-  const hours = Math.round((about * CHANGE.minutes) / 60);
+  if (!several) return t("Filament changes by hand: about {0}", about);
+  const hours = changing(about);
   return hours < 1
     ? t("Filament changes with one nozzle: about {0}", about)
     : t(
@@ -80,4 +89,18 @@ export function changesText(times: number, t: Say): string {
         Number((about * CHANGE.grams).toPrecision(2)),
         hours,
       );
+}
+const changing = (times: number) => Math.round((times * CHANGE.minutes) / 60);
+
+/**
+ * The same as a line of `facts`, with the way out where the changes take an hour or more or are
+ * done by hand: `toOne` puts the whole object into one filament, as one step, and says so.
+ */
+export function changesFact(
+  times: number,
+  { several, t, toOne }: { several: boolean; t: Say; toOne: () => void },
+): Fact {
+  const text = changesText(times, several, t);
+  const much = text !== "" && (!several || changing(Number(times.toPrecision(2))) >= 1);
+  return much ? { text, lead: button(t("One filament"), toOne, { class: "lead" }) } : text;
 }

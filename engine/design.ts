@@ -36,6 +36,7 @@ export const CHOICES = {
   split: ["fit", "own", "none"],
   joint: ["keys", "click", "pins", "none"],
   halves: ["pins", "filament", "none"],
+  material: ["pla", "petg", "asa"],
 } as const;
 
 export type Choice<K extends keyof typeof CHOICES> = (typeof CHOICES)[K][number];
@@ -117,6 +118,8 @@ export interface Design {
   solidDepth: number;
   // The colours
   style: Choice<"style">;
+  /** What its filaments are made of, for the weight. */
+  material: Choice<"material">;
   filaments: Filament[];
   bodyFilament: number;
   /** How many colours an area or layer print may show. */
@@ -192,6 +195,8 @@ export const DEFAULTS: Design = {
   solidBase: 2,
   solidDepth: 7,
   style: "one",
+  // As before files named one; new work begins with PETG.
+  material: "pla",
   filaments: [plain("Stone", "#cfc8bb", 4), ...SETS["Black, grey, white"]],
   bodyFilament: 0,
   colours: 6,

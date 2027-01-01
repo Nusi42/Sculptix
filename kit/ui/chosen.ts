@@ -78,6 +78,9 @@ export function handles(
       e.preventDefault();
       // What lies below would take it for its own.
       e.stopPropagation();
+      // What was typed counts first; later it would overwrite what is pulled.
+      const { activeElement } = document;
+      if (activeElement instanceof HTMLInputElement) activeElement.blur();
       held = { sides, by: e.pointerId };
       pull(sides, e, handle);
     });

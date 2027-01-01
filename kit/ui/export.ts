@@ -14,6 +14,9 @@ export interface Note {
   lead?: HTMLButtonElement;
 }
 
+/** A line about what is shown, with a button behind it where there is something to do about it. */
+export type Fact = string | { text: string; lead: HTMLButtonElement };
+
 export interface Exporting<F extends string> {
   t: Say;
   /** The first one is the usual one; `label` and `tip` in the page's language. */
@@ -84,11 +87,20 @@ export function exportArea<F extends string>(footer: HTMLElement, o: Exporting<F
   let noted = "[]";
   return {
     /** What is known by now, each on its line: the size, then what `takenText` says. Empty ones are left out. */
-    facts: (lines: readonly string[]): void => {
+    facts: (lines: readonly Fact[]): void => {
       const all = lines.filter((line) => line !== "");
-      if (said === JSON.stringify(all)) return;
-      said = JSON.stringify(all);
-      facts.replaceChildren(...all.map((line) => h("span", {}, line)));
+      const now = JSON.stringify(
+        all.map((one) => (typeof one === "string" ? one : [one.text, one.lead.textContent])),
+      );
+      if (said === now) return;
+      said = now;
+      const spans = all.map((one) =>
+        typeof one === "string" ? h("span", {}, one) : h("span", {}, one.text, " ", one.lead),
+      );
+      // One of them may be on its way to be clicked.
+      afterClick(facts, () => {
+        facts.replaceChildren(...spans);
+      });
     },
     /** What is wrong comes first. One that says the same as before stays, with its `lead`. */
     notes: (all: readonly Note[]): void => {

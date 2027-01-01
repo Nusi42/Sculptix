@@ -25,6 +25,8 @@ const SKIES = 12;
 const SPREAD = 16;
 /** and how large the pictures of the sky's shadows are. They stay while only the view moves. */
 const SKY = 1024;
+/** How far each of them is blurred, as a part of its picture. */
+const BLUR = 0.03;
 
 const CUT = "uniform vec4 cut;";
 const DEPTH_VERTEX = `in vec3 at; uniform mat4 light, stand; out vec3 place;
@@ -87,10 +89,11 @@ vec3 painted(vec3 at, vec3 grew, int layer, float side) {
 const FINISH = FINISHES.map((name, i) => `#define ${name.toUpperCase()} ${i}`).join("\n");
 
 const FRAGMENT = `${FINISH}
-precision highp float; precision highp sampler2DShadow; precision highp sampler2DArrayShadow;
+precision highp float; precision highp sampler2D; precision highp sampler2DShadow; precision highp sampler2DArrayShadow;
 #define MOST_SEAMS ${MOST_SEAMS}
 #define SKIES ${SKIES}
 #define SPREAD ${SPREAD}
+#define BLUR ${BLUR.toFixed(3)}
 #define LINE ${LINE}
 in vec3 place; in vec3 normal; // as the solid has them itself, before it is stood anywhere
 uniform mat4 sunView, skyView, stand;
@@ -117,16 +120,20 @@ float lit(sampler2DShadow map, mat4 to, vec3 p, vec3 n, float far) {
   vec4 q = to * vec4(p + n * far, 1);
   return texture(map, q.xyz * 0.5 + 0.5);
 }
+/** Another number for each point of the screen, spread so evenly that what it blurs looks smooth. */
+float dither() { return fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); }
+mat2 turned(float by) { float w = 6.2831853 * by; return mat2(cos(w), sin(w), -sin(w), cos(w)); }
 /** How much of the lamp is seen: its shadows are the softer, the farther what throws them is. */
 float lamp(vec3 p, vec3 n) {
   vec3 at = (sunView * vec4(p + n * off, 1)).xyz * 0.5 + 0.5;
   float far = 0.0, some = 0.0, all = 0.0;
+  mat2 way = turned(dither()); // or each of the few would throw an edge of its own
   for (int i = 0; i < SPREAD; i++) {
-    float d = at.z - texture(sunDepth, at.xy + spread[i] * 0.25).r;
+    float d = at.z - texture(sunDepth, at.xy + spread[i] * 0.5).r;
     if (d > 0.0) { far += d; some++; }
   }
   if (some == 0.0) return 1.0;
-  for (int i = 0; i < SPREAD; i++) all += texture(sunMap, vec3(at.xy + spread[i] * far / some, at.z));
+  for (int i = 0; i < SPREAD; i++) all += texture(sunMap, vec3(at.xy + way * spread[i] * far / some, at.z));
   return all / float(SPREAD);
 }
 float grain(vec2 p) {
@@ -232,9 +239,12 @@ void main() {
   s = mix(s, 0.5, 0.5 * clear);
   float open = 0.0, shade = 0.0;
   if (first) {
+    float by = dither();
     for (int i = 0; i < SKIES; i++) {
+      // As on the lamp: a little aside at each point, so that none has an edge.
+      vec2 aside = turned(by + float(i) * 0.618) * vec2(BLUR * sqrt(fract(by * 7.0 + float(i) * 0.382)), 0);
       vec3 q = (skyViews[i] * vec4(p + n * off * 1.8, 1)).xyz * 0.5 + 0.5;
-      float one = max(dot(n, skyWays[i]), 0.0) * texture(skies, vec4(q.xy, float(i), q.z)) * 2.0;
+      float one = max(dot(n, skyWays[i]), 0.0) * texture(skies, vec4(q.xy + aside, float(i), q.z)) * 2.0;
       one = mix(one, 1.0, 0.7 * clear);
       open += one / float(SKIES);
       shade += clamp(one + 0.35, 0.0, 1.0) / float(SKIES);
