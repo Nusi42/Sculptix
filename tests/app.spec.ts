@@ -1511,6 +1511,23 @@ test("the stand has a filament and texts of its own, which are pulled along its 
   expect(errors).toEqual([]);
 });
 
+test("a smaller set of filaments leaves no text in one that is gone", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "object");
+  await page.locator("[data-key=add-mark]").getByRole("button", { name: "Text" }).click();
+  await page.keyboard.type("Snail");
+  const own = page.locator("#settings").getByRole("radiogroup", { name: "Filament", exact: true });
+  await own.getByRole("radio").last().check({ force: true });
+  await idle(page);
+  expect((await project(page)).design.marks[0].filament).toBe(5);
+  await go(page, "colours");
+  await page.getByLabel("Start with a set").selectOption("Red, yellow, blue, white");
+  await idle(page);
+  const { filaments, marks } = (await project(page)).design;
+  expect([filaments.length, marks[0].filament]).toEqual([4, -1]);
+  expect(errors).toEqual([]);
+});
+
 test("a picture on the front stands out in a filament that is seen", async ({ page }) => {
   test.setTimeout(120_000);
   await plainly(page, "Sculptix.plain");
