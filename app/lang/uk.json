@@ -155,6 +155,7 @@
   "Layer height {0} mm, first layer {1} mm.": "Висота шару {0} мм, перший шар {1} мм.",
   "Layer {0}": "Шар {0}",
   "Layers": "Шари",
+  "Layers are no pieces of their own here: the filament is changed for the whole print at once.": "Шари тут не стають окремими деталями: філамент змінюється одразу для всього друку.",
   "Leaf green": "Листяний зелений",
   "Lean back": "Відхилити назад",
   "Leave out specks": "Пропускати цятки",

@@ -155,6 +155,7 @@
   "Layer height {0} mm, first layer {1} mm.": "Katman yüksekliği {0} mm, ilk katman {1} mm.",
   "Layer {0}": "Katman {0}",
   "Layers": "Katmanlar",
+  "Layers are no pieces of their own here: the filament is changed for the whole print at once.": "Katmanlar burada ayrı parça olmaz: filament tüm baskı için aynı anda değiştirilir.",
   "Leaf green": "Yaprak yeşili",
   "Lean back": "Geriye yatır",
   "Leave out specks": "Benekleri atla",

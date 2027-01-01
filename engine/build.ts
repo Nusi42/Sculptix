@@ -128,6 +128,12 @@ export function settled(from: Design): { design: Design; notes: Note[] } {
     notes.push(
       note("Colours that come from the order of the layers do not work in an upright print."),
     );
+  if (changedByHand(s) && s.layers.some((layer, i) => i > 0 && layer.piece && layer.shown))
+    notes.push(
+      note(
+        "Layers are no pieces of their own here: the filament is changed for the whole print at once.",
+      ),
+    );
   let base = s.base;
   const need = (least: number, why: Note) => {
     if (base >= least - 1e-6) return;

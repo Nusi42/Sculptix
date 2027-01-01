@@ -98,7 +98,7 @@ import { isWriting, shownKey, Tools } from "./tools.ts";
 import { View, type Look } from "./view.ts";
 import type { Answers, Preview, Print, Request, Source } from "./worker.ts";
 import { exactly, length, onUnit, sizes, units, wasHere } from "./units.ts";
-import { nextWay, rememberWay, usualDesign, usualWay } from "./begin.ts";
+import { nextMaterial, nextWay, rememberWay, usualDesign, usualWay } from "./begin.ts";
 import { printerRows } from "../kit/ui/printer.ts";
 import type { Note } from "../engine/note.ts";
 
@@ -778,6 +778,7 @@ async function workOn(
         ...{ source: DEFAULTS.source },
       }),
       ...way,
+      material: nextMaterial(now),
       // A lithophane is thinner than all others.
       base: now.style === "lithophane" && style !== now.style ? now.solidBase : now.base,
       ...more,
@@ -814,7 +815,7 @@ let begins: { of: unknown[]; design: Design } | undefined;
 usualIs(() => {
   if (!isOpen()) return usualDesign();
   const { picture, design: s } = work();
-  const of = [picture, s.map, s.ball];
+  const of = [picture, s.map, s.ball, mine.several];
   if (!begins?.of.every((v, i) => v === of[i])) begins = { of, design: atStart().design };
   return begins.design;
 });
@@ -1312,13 +1313,15 @@ function sizeOf({ pieces, size }: Print["built"]): string {
 const changesFilament = (s: Design): boolean =>
   s.style === "one" || s.style === "lithophane"
     ? s.frameFilament >= 0 || s.layers.some((l) => l.piece && l.filament >= 0)
-    : !changedByHand(s);
+    : true;
 
 /** Everything in one filament, as one step. */
 function toOne(): void {
   const s = design();
   const layers = s.layers.map((l) => ({ ...l, filament: -1 }));
-  change({ design: { ...s, style: "one", frameFilament: -1, layers } });
+  // A lithophane is of one filament already, and too thin for a relief.
+  const style = s.style === "lithophane" ? s.style : "one";
+  change({ design: { ...s, style, frameFilament: -1, layers } });
   toast(t("Done. Undo brings your design back."));
 }
 /** What is known by now; while a print is made anew, what was known of the last one stays. */
@@ -1342,7 +1345,7 @@ function showFacts(): void {
     takenText(taken.all, price, t),
     cardShown
       ? changesText(print.changes, mine.several, t)
-      : changesFact(print.changes, { several: mine.several, t, toOne }),
+      : changesFact(print.changes, { several: mine.several && !changedByHand(s), t, toOne }),
   ]);
   area.notes([
     ...(layout.tooLarge.length > 0 ? [tooLarge(t, head.toPrinter)] : []),

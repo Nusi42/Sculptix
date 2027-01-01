@@ -155,6 +155,7 @@
   "Layer height {0} mm, first layer {1} mm.": "Výška vrstvy {0} mm, první vrstva {1} mm.",
   "Layer {0}": "Vrstva {0}",
   "Layers": "Vrstvy",
+  "Layers are no pieces of their own here: the filament is changed for the whole print at once.": "Vrstvy zde nejsou samostatné díly: filament se mění pro celý výtisk najednou.",
   "Leaf green": "Listová zeleň",
   "Lean back": "Zaklonit",
   "Leave out specks": "Vynechat tečky",

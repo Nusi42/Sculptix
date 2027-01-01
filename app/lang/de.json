@@ -155,6 +155,7 @@
   "Layer height {0} mm, first layer {1} mm.": "Schichthöhe {0} mm, erste Schicht {1} mm.",
   "Layer {0}": "Ebene {0}",
   "Layers": "Ebenen",
+  "Layers are no pieces of their own here: the filament is changed for the whole print at once.": "Ebenen sind hier keine eigenen Teile: Das Filament wird für den ganzen Druck auf einmal gewechselt.",
   "Leaf green": "Blattgrün",
   "Lean back": "Zurücklehnen",
   "Leave out specks": "Sprenkel weglassen",

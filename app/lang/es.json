@@ -155,6 +155,7 @@
   "Layer height {0} mm, first layer {1} mm.": "Altura de capa {0} mm, primera capa {1} mm.",
   "Layer {0}": "Capa {0}",
   "Layers": "Capas",
+  "Layers are no pieces of their own here: the filament is changed for the whole print at once.": "Aquí las capas no son piezas aparte: el filamento se cambia para toda la impresión a la vez.",
   "Leaf green": "Verde hoja",
   "Lean back": "Inclinar atrás",
   "Leave out specks": "Omitir motas",

@@ -49,5 +49,11 @@ test("one nozzle changes the filament once a plate, however many copies share it
   assert.equal(await times({ ...areas, copies: 2 }), one);
   assert.equal(await times({ ...areas, copies: 2, apart: true }), 2 * one);
   assert.equal(await times({}), 0);
-  assert.equal(await times({ ...areas, style: "bands", change: "hand" }), 0);
+  // By hand it is once for each change that the print is high enough for, and on every plate.
+  const byHand = {
+    ...{ ...areas, style: "bands", change: "hand", autoBands: false },
+    bands: [0, 8, 14, 1500].map((from, filament) => ({ filament, from })),
+  } satisfies Partial<Design>;
+  assert.equal(await times(byHand), 2);
+  assert.equal(await times({ ...byHand, copies: 2, apart: true }), 4);
 });

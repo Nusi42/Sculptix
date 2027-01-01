@@ -155,6 +155,7 @@
   "Layer height {0} mm, first layer {1} mm.": "Hauteur de couche {0} mm, première couche {1} mm.",
   "Layer {0}": "Calque {0}",
   "Layers": "Calques",
+  "Layers are no pieces of their own here: the filament is changed for the whole print at once.": "Les calques ne sont pas des pièces à part ici : le filament est changé pour toute l'impression à la fois.",
   "Leaf green": "Vert feuille",
   "Lean back": "Incliner en arrière",
   "Leave out specks": "Ignorer les taches",

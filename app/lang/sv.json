@@ -155,6 +155,7 @@
   "Layer height {0} mm, first layer {1} mm.": "Lagerhöjd {0} mm, första lagret {1} mm.",
   "Layer {0}": "Skikt {0}",
   "Layers": "Skikt",
+  "Layers are no pieces of their own here: the filament is changed for the whole print at once.": "Lager är inga egna delar här: filamentet byts för hela utskriften på en gång.",
   "Leaf green": "Lövgrön",
   "Lean back": "Luta bakåt",
   "Leave out specks": "Hoppa över prickar",

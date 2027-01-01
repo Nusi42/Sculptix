@@ -1544,6 +1544,7 @@ test("filament changes by hand say their limits, and which lie above the print",
   await go(page, "colours");
   await page.getByRole("button", { name: "Filament painting" }).click();
   await idle(page);
+  await page.getByRole("radio", { name: "I do", exact: true }).check();
   await page.getByLabel("Find the best changes").uncheck();
   const all = page.locator(".band");
   const second = all.nth(1).getByRole("textbox", { name: "From layer" });
@@ -1562,6 +1563,12 @@ test("filament changes by hand say their limits, and which lie above the print",
   await last.fill("1500");
   await last.press("Enter");
   await expect(all.last()).toContainText(/The object has about \d+ layers\./);
+  const made = (await all.count()) - 2;
+  // That one is not counted below the view, which also offers to do without them.
+  await go(page, "object");
+  const facts = page.locator("#facts");
+  await expect(facts).toContainText(`Filament changes by hand: about ${made}`);
+  await expect(facts.getByRole("button", { name: "One filament" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -1599,6 +1606,25 @@ test("new work begins in filaments the printer can change", async ({ page }) => 
   await idle(page);
   const now = (await project(page)).design;
   expect([now.style, now.oneFilament, now.printer]).toEqual(["areas", true, ""]);
+  // What is usual is another now, and a print by hand counts as no change.
+  await go(page, "colours");
+  await page.locator("#reset").click();
+  await idle(page);
+  expect((await project(page)).design.style).toBe("one");
+  await page.locator(".styles button", { hasText: "Filament painting" }).click();
+  await idle(page);
+  await page.locator("details").evaluateAll((list) => {
+    for (const e of list) (e as HTMLDetailsElement).open = false;
+  });
+  await expect(page.locator(".count").filter({ hasText: /./ })).toHaveCount(0);
+  await page.locator("details").evaluateAll((list) => {
+    for (const e of list) (e as HTMLDetailsElement).open = true;
+  });
+  for (const style of ["bands", "one"]) {
+    expect((await project(page)).design.style).toBe(style);
+    await page.locator("#undo").click();
+    await idle(page);
+  }
   // What is there stays; what comes begins in one filament, also after another visit.
   await page.reload();
   await idle(page);
@@ -1615,6 +1641,39 @@ test("new work begins in filaments the printer can change", async ({ page }) => 
   await page.locator("#reset").click();
   await idle(page);
   expect((await project(page)).design.style).toBe("one");
+  expect(errors).toEqual([]);
+});
+
+test("a material that somebody chose stays for the next picture", async ({ page }) => {
+  const errors = await open(page);
+  const material = async () => (await project(page)).design.material;
+  await go(page, "colours");
+  await page.getByRole("radio", { name: "ASA", exact: true }).check();
+  await idle(page);
+  await openDrawing(page);
+  expect(await material()).toBe("asa");
+  await page.locator("#reset").click();
+  await idle(page);
+  await openDrawing(page);
+  expect(await material()).toBe("petg");
+  expect(errors).toEqual([]);
+});
+
+test("one filament leaves a lithophane as thin as it is", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "colours");
+  await page.locator(".styles button", { hasText: "Lithophane" }).click();
+  await go(page, "object");
+  await page.getByRole("radio", { name: "Round", exact: true }).check();
+  await page.locator("#frame-filament-1").check();
+  await idle(page);
+  const before = (await project(page)).design;
+  expect([before.style, before.frameFilament]).toEqual(["lithophane", 1]);
+  await page.locator("#facts").getByRole("button", { name: "One filament" }).click();
+  await idle(page);
+  const { style, frameFilament, base, depth } = (await project(page)).design;
+  expect({ style, frameFilament }).toEqual({ style: "lithophane", frameFilament: -1 });
+  expect([base, depth]).toEqual([before.base, before.depth]);
   expect(errors).toEqual([]);
 });
 

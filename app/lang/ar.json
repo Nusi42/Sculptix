@@ -155,6 +155,7 @@
   "Layer height {0} mm, first layer {1} mm.": "ارتفاع الطبقة {0} mm، الطبقة الأولى {1} mm.",
   "Layer {0}": "الطبقة {0}",
   "Layers": "الطبقات",
+  "Layers are no pieces of their own here: the filament is changed for the whole print at once.": "لا تكون الطبقات هنا قطعًا مستقلة: يُبدَّل الخيط للطباعة كلها دفعة واحدة.",
   "Leaf green": "أخضر ورقي",
   "Lean back": "إمالة للخلف",
   "Leave out specks": "تجاهل البقع الصغيرة",

@@ -155,6 +155,7 @@
   "Layer height {0} mm, first layer {1} mm.": "레이어 높이 {0} mm, 첫 레이어 {1} mm.",
   "Layer {0}": "레이어 {0}",
   "Layers": "레이어",
+  "Layers are no pieces of their own here: the filament is changed for the whole print at once.": "여기서는 레이어가 별도 조각이 되지 않습니다. 필라멘트는 출력물 전체에서 한꺼번에 교체됩니다.",
   "Leaf green": "잎 초록",
   "Lean back": "뒤로 눕히기",
   "Leave out specks": "작은 점 빼기",

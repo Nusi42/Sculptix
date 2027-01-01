@@ -69,11 +69,10 @@ export function takenBy(
   };
 }
 
-/** How often a printer with one nozzle changes the filament by itself, on all the plates. */
+/** How often the filament is changed on all the plates, by a printer with one nozzle or by hand. */
 export function changesIn(built: Built, layout: Pick<Layout, "items">, s: Design): number {
-  // Whoever changes it by hand is told when, and that is one piece of work a band.
-  if (changedByHand(s)) return 0;
-  if (built.slots.length < 2) return 0;
+  const byHand = changedByHand(s);
+  if (!byHand && built.slots.length < 2) return 0;
   const plates = new Map<number, Set<number>>();
   for (const { plate, thing } of layout.items)
     plates.set(plate, (plates.get(plate) ?? new Set()).add(thing));
@@ -81,6 +80,14 @@ export function changesIn(built: Built, layout: Pick<Layout, "items">, s: Design
   const known = new Map<string, number>();
   let sum = 0;
   for (const things of plates.values()) {
+    if (byHand) {
+      // Each change that something on the plate is high enough for.
+      sum += Math.max(
+        0,
+        ...[...things].map((i) => built.pieces[i].bands?.findLastIndex((v) => v > 0) ?? 0),
+      );
+      continue;
+    }
     const key = [...things].sort((a, b) => a - b).join();
     const times =
       known.get(key) ??

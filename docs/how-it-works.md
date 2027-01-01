@@ -114,7 +114,8 @@ Colours are compared in Oklab, where equal distances look about equally differen
 
 **How new work begins** (`app/begin.ts`): as coloured areas in six filaments, or in one filament where the
 user said in the menu that the printer does not change them. A way somebody has chosen stays for the next
-picture. A file that says nothing of the material counts as PLA; new work begins with PETG.
+picture. A file that says nothing of the material counts as PLA; new work begins with PETG, or with the
+material somebody has chosen.
 
 **Thin layers** (`over` in `engine/colour.ts`) follow Kubelka and Munk: each layer scatters
 some light and swallows some, for red, green and blue apart. How strongly it scatters
@@ -158,7 +159,7 @@ places are thinned out by at most 0.015 mm.
 | Keys           | Dovetails 7 to 11 mm wide, 6 mm long, about every 45 mm, 0.8 mm under the surface          |
 | Tabs           | Two springy prongs, 14 mm long, with barbs of 0.6 mm, about every 60 mm                    |
 | Pins           | Holes of 2.1 mm, 8 mm deep in each tile, about every 50 mm; base of 3.4 mm                 |
-| Play           | 0.12 mm around keys, tabs (at most 0.25 mm) and around layers that are pieces of their own |
+| Clearance      | 0.12 mm around keys, tabs (at most 0.25 mm) and around layers that are pieces of their own |
 | Between pieces | 5 mm, and 4 mm to the edge of the bed                                                      |
 | Prime tower    | 45 mm at the back of the bed stay free when the printer changes colours                    |
 

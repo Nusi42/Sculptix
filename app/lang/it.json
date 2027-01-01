@@ -155,6 +155,7 @@
   "Layer height {0} mm, first layer {1} mm.": "Altezza layer {0} mm, primo layer {1} mm.",
   "Layer {0}": "Livello {0}",
   "Layers": "Livelli",
+  "Layers are no pieces of their own here: the filament is changed for the whole print at once.": "Qui i livelli non sono pezzi a sé: il filamento si cambia per tutta la stampa insieme.",
   "Leaf green": "Verde foglia",
   "Lean back": "Inclina indietro",
   "Leave out specks": "Ignora i puntini",

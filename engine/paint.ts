@@ -403,8 +403,9 @@ export function coloursByLayer(
   heights: Grid,
   area: number,
   bands: readonly Band[],
+  rows: readonly number[] = [],
 ): Rgb[] {
-  if (changesAlong(s)) return changingColours(s, heights, area);
+  if (changesAlong(s)) return changingColours(s, heights, area, rows);
   if (!changedByHand(s)) return [];
   let highest = 0;
   for (const v of heights.at) highest = Math.max(highest, v);
@@ -420,9 +421,11 @@ export function changingColours(
   heights: Grid,
   /** The area of one point, in mm². */
   area: number,
+  /** Where it is cut into rows, in mm from its bottom: each tile that stands begins anew. */
+  rows: readonly number[] = [],
 ): Rgb[] {
   const f = s.filaments[s.bodyFilament];
-  if (standing(s)) return changingUpwards(s, heights, Math.sqrt(area));
+  if (standing(s)) return changingUpwards(s, heights, Math.sqrt(area), rows);
   let highest = 0;
   for (const v of heights.at) highest = Math.max(highest, v);
   const count = layersIn(highest, s);
@@ -440,16 +443,23 @@ export function changingColours(
   return out;
 }
 
-/** The same for a print that stands: each layer goes through one row of the picture. */
-function changingUpwards(s: Design, heights: Grid, scale: number): Rgb[] {
+/** The same for a print that stands: each layer goes through a line of the picture in each row of tiles. */
+function changingUpwards(s: Design, heights: Grid, scale: number, rows: readonly number[]): Rgb[] {
   const f = s.filaments[s.bodyFilament];
   const { width, height, at } = heights;
   let used = s.cutOff;
-  return Array.from({ length: layersIn(height * scale, s) }, (_, l) => {
+  const ends = [...rows, height * scale];
+  const tiles = ends.map((end, i) => ({ from: i > 0 ? ends[i - 1] : 0, end }));
+  const tallest = Math.max(...tiles.map(({ from, end }) => end - from));
+  return Array.from({ length: layersIn(tallest, s) }, (_, l) => {
     const thick = l === 0 ? s.first : s.layer;
-    const row = clamp(height - 1 - Math.floor((topOf(l, s) - thick / 2) / scale), 0, height - 1);
+    const middle = topOf(l, s) - thick / 2;
     let sum = 0;
-    for (let x = 0; x < width; x++) sum += at[row * width + x];
+    for (const { from, end } of tiles) {
+      if (from + middle > end && tiles.length > 1) continue;
+      const line = clamp(height - 1 - Math.floor((from + middle) / scale), 0, height - 1);
+      for (let x = 0; x < width; x++) sum += at[line * width + x];
+    }
     const metres = metresOf(sum * scale * thick);
     used += metres;
     return colourAlong(f, used - metres / 2);
@@ -457,14 +467,20 @@ function changingUpwards(s: Design, heights: Grid, scale: number): Rgb[] {
 }
 
 /** How much to cut off a changing filament so that the relief's upper half gets a colour. */
-export function cutFor(s: Design, heights: Grid, area: number, colour: string): number {
+export function cutFor(
+  s: Design,
+  heights: Grid,
+  area: number,
+  colour: string,
+  rows: readonly number[] = [],
+): number {
   const f = s.filaments[s.bodyFilament];
   const goal = oklab(rgbOf(colour));
   const round = f.cycle.length * f.metres;
   let [best, least] = [0, Infinity];
   for (let i = 0; i < 60; i++) {
     const cutOff = (i / 60) * round;
-    const colours = changingColours({ ...s, cutOff }, heights, area);
+    const colours = changingColours({ ...s, cutOff }, heights, area, rows);
     const upper = colours.slice(Math.floor(colours.length * 0.5));
     const off = upper.reduce((sum, c) => sum + squared(oklab(c), goal), 0);
     if (off < least) [best, least] = [cutOff, off];
@@ -493,6 +509,8 @@ export function paintOf(
   relief: Grid,
   s: Design,
   labels: Uint8Array,
+  /** Where it is cut into rows, in mm from its bottom. */
+  rows: readonly number[] = [],
 ): { paint: Paint; heights: Grid } {
   const inMm = (): Grid =>
     grid(
@@ -522,10 +540,14 @@ export function paintOf(
       const seen = even(rgbOf(body.colour));
       if (changesAlong(s)) {
         const scale = s.width / p.width;
-        const colours = changingColours(s, heights, scale ** 2);
+        const colours = changingColours(s, heights, scale ** 2, rows);
         const up = standing(s);
         for (let i = 0; i < heights.at.length; i++) {
-          const high = up ? (p.height - Math.floor(i / p.width) - 0.5) * scale : heights.at[i];
+          let high = heights.at[i];
+          if (up) {
+            const at = (p.height - Math.floor(i / p.width) - 0.5) * scale;
+            high = at - (rows.findLast((row) => row <= at) ?? 0);
+          }
           const c = colours[clamp(layersIn(high, s), 1, colours.length) - 1];
           seen.data.set([c[0], c[1], c[2], 255], i * 4);
         }

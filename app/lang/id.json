@@ -155,6 +155,7 @@
   "Layer height {0} mm, first layer {1} mm.": "Tinggi lapisan {0} mm, lapisan pertama {1} mm.",
   "Layer {0}": "Lapisan {0}",
   "Layers": "Lapisan",
+  "Layers are no pieces of their own here: the filament is changed for the whole print at once.": "Lapisan di sini bukan bagian terpisah: filamen diganti untuk seluruh cetakan sekaligus.",
   "Leaf green": "Hijau daun",
   "Lean back": "Miring ke belakang",
   "Leave out specks": "Abaikan bintik",

@@ -62,6 +62,13 @@ test("a changing spool goes upwards in a print that stands", () => {
     up.slice(from, to).reduce((sum, c, i, all) => sum + Math.abs(c[0] - (all[i - 1] ?? c)[0]), 0);
   assert.ok(turns(0, 100) > 3 * turns(100, 200));
   assert.deepEqual(changingColours({ ...s, bend: 90 }, g, 1), up);
+  // Cut in two, both rows begin on the bed, and a layer goes through both.
+  const cut = changingColours({ ...s, upright: true }, g, 1, [20]);
+  assert.equal(cut.length, 100);
+  const even = grid(20, 20, new Float32Array(400).fill(10));
+  const same = changingColours({ ...s, upright: true }, even, 1);
+  for (const [i, c] of cut.entries())
+    assert.ok(Math.abs(c[0] - same[i][0]) <= 1, `layer ${i}: ${c[0]} and ${same[i][0]}`);
 });
 
 test("four filaments make many colours, melted or in thin layers", () => {

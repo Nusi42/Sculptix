@@ -122,7 +122,7 @@ export function instructions(
         ]),
       ),
       h("p", {}, takenText(taken.all, price, t)),
-      h("p", {}, changesText(print.changes, several, t)),
+      h("p", {}, changesText(print.changes, several && !changedByHand(s), t)),
     ),
     ...(changes.length > 0
       ? part(

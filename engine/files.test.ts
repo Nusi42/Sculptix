@@ -100,6 +100,12 @@ test("changes by hand work only for what lies flat, and count for the whole prin
     built.pieces.map((p) => p.name),
     ["Relief"],
   );
+  assert.match(
+    settled(s)
+      .notes.map((n) => n.text)
+      .join(),
+    /no pieces of their own/,
+  );
   const stops = changesOf(s, built, paint.bands);
   const { all, slots } = takenBy(built, s, 2, 1, stops);
   assert.equal(slots.length, 2);

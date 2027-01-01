@@ -25,7 +25,7 @@ import { choiceRow, group, iconRow, keyed, rows, sets, setting } from "./control
 import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { exactly, length, sizes, unit } from "./units.ts";
-import { usualFilaments } from "./begin.ts";
+import { chooseMaterial, usualFilaments } from "./begin.ts";
 import { bed, change, design, isOpen, set, setLayer, work } from "./state.ts";
 
 export interface Actions {
@@ -773,6 +773,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           CHOICES.material.map((m) => [m, m.toUpperCase()] as const),
           () => d().material,
           (material) => {
+            chooseMaterial(material);
             set({ material });
           },
         ),

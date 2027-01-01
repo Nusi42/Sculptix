@@ -155,6 +155,7 @@
   "Layer height {0} mm, first layer {1} mm.": "層高 {0} mm，首層 {1} mm。",
   "Layer {0}": "第 {0} 層",
   "Layers": "層",
+  "Layers are no pieces of their own here: the filament is changed for the whole print at once.": "此處圖層不會成為獨立零件：整個列印件同時換料。",
   "Leaf green": "葉綠色",
   "Lean back": "向後傾",
   "Leave out specks": "忽略小色點",

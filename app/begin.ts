@@ -1,7 +1,7 @@
 // What new work begins with; what a file lacks is in engine/design.ts and stays as it was.
 import { DEFAULTS, type Design } from "../engine/design.ts";
 import { plain, type Filament } from "../engine/filaments.ts";
-import { keep, keptJson } from "../kit/work/store.ts";
+import { keep, kept, keptJson } from "../kit/work/store.ts";
 import { t } from "./lang.ts";
 import { mine } from "./state.ts";
 
@@ -34,9 +34,22 @@ export const rememberWay = (): void => {
   keep(BEGAN, JSON.stringify(usualWay()));
 };
 
+const USUAL_MATERIAL = "petg";
+const MATERIAL = "Sculptix.material";
+/** Also holds where the browser keeps nothing. */
+let material = kept(MATERIAL);
+/** Somebody has chosen what the filaments are made of. */
+export const chooseMaterial = (chosen: Design["material"]): void => {
+  material = chosen;
+  keep(MATERIAL, chosen);
+};
+/** That of the next work: a choice stays, but what only a file brought along does not. */
+export const nextMaterial = (now: Design): Design["material"] =>
+  now.material === material ? now.material : USUAL_MATERIAL;
+
 export const usualDesign = (): Design => ({
   ...DEFAULTS,
   filaments: usualFilaments(),
-  material: "petg",
+  material: USUAL_MATERIAL,
   ...usualWay(),
 });

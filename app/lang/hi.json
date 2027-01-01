@@ -155,6 +155,7 @@
   "Layer height {0} mm, first layer {1} mm.": "परत ऊँचाई {0} mm, पहली परत {1} mm।",
   "Layer {0}": "परत {0}",
   "Layers": "परतें",
+  "Layers are no pieces of their own here: the filament is changed for the whole print at once.": "यहाँ परतें अलग टुकड़े नहीं बनतीं: फ़िलामेंट पूरे प्रिंट के लिए एक साथ बदला जाता है।",
   "Leaf green": "पत्ती हरा",
   "Lean back": "पीछे झुकाएँ",
   "Leave out specks": "नन्हे धब्बे छोड़ें",

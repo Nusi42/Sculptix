@@ -155,6 +155,7 @@
   "Layer height {0} mm, first layer {1} mm.": "Altura de camada {0} mm, primeira camada {1} mm.",
   "Layer {0}": "Camada {0}",
   "Layers": "Camadas",
+  "Layers are no pieces of their own here: the filament is changed for the whole print at once.": "Aqui as camadas não são peças separadas: o filamento é trocado para toda a impressão de uma vez.",
   "Leaf green": "Verde-folha",
   "Lean back": "Inclinar p/ trás",
   "Leave out specks": "Ignorar pontinhos",

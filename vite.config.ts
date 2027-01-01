@@ -47,19 +47,19 @@ function withAi(): Plugin {
         response.end(packed(found.from));
       });
     },
-    writeBundle() {
-      const html = readFileSync("dist/index.html", "utf8");
-      mkdirSync("dist/site/ai", { recursive: true });
-      cpSync("app/public", "dist/site", { recursive: true });
-      cpSync("dist/sw.js", "dist/site/sw.js");
-      writeFileSync("dist/site/index.html", html);
+    writeBundle({ dir = "dist" }) {
+      const html = readFileSync(`${dir}/index.html`, "utf8");
+      mkdirSync(`${dir}/site/ai`, { recursive: true });
+      cpSync("app/public", `${dir}/site`, { recursive: true });
+      cpSync(`${dir}/sw.js`, `${dir}/site/sw.js`);
+      writeFileSync(`${dir}/site/index.html`, html);
       const inside = AI.map(({ from, name }) => {
         const bytes = packed(from);
-        writeFileSync(`dist/site/ai/${name}`, bytes);
+        writeFileSync(`${dir}/site/ai/${name}`, bytes);
         return `<script type="text/plain" data-ai="${name}">${bytes.toString("base64")}</script>`;
       });
       writeFileSync(
-        "dist/index.html",
+        `${dir}/index.html`,
         html.replace("</body>", () => `${inside.join("\n")}\n</body>`),
       );
     },

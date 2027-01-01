@@ -155,6 +155,7 @@
   "Layer height {0} mm, first layer {1} mm.": "Laaghoogte {0} mm, eerste laag {1} mm.",
   "Layer {0}": "Laag {0}",
   "Layers": "Lagen",
+  "Layers are no pieces of their own here: the filament is changed for the whole print at once.": "Lagen zijn hier geen losse onderdelen: het filament wordt voor de hele print tegelijk gewisseld.",
   "Leaf green": "Bladgroen",
   "Lean back": "Achterover",
   "Leave out specks": "Spikkels weglaten",
