@@ -1355,6 +1355,66 @@ test("the object is put together, also one that stands while it prints", async (
   expect(errors).toEqual([]);
 });
 
+test("a wide and low print that is bent is seen as a whole", async ({ page }) => {
+  await plainly(page, "Sculptix.plain");
+  const errors = await open(page);
+  const wide = await page.evaluate(() => {
+    const c = Object.assign(document.createElement("canvas"), { width: 600, height: 120 });
+    const to = c.getContext("2d");
+    if (!to) throw new Error("no canvas");
+    to.fillRect(0, 0, 300, 120);
+    return c.toDataURL("image/png").split(",")[1];
+  });
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.locator("#open").click(),
+  ]);
+  const buffer = Buffer.from(wide, "base64");
+  await chooser.setFiles({ name: "wide.png", mimeType: "image/png", buffer });
+  await expect(page.locator("#name")).toHaveValue("wide");
+  await idle(page);
+  await go(page, "object");
+  await page.locator("#looks [data-value=object]").click();
+  const bend = page.getByRole("textbox", { name: "Bend around" });
+  for (const degrees of ["180", "270", "350"]) {
+    await bend.fill(degrees);
+    await bend.press("Enter");
+    await idle(page);
+    await seenIn(page.locator("#view"));
+    // Only what is drawn: no buttons, rulers or messages.
+    const style = "body * { visibility: hidden } #view { visibility: visible !important }";
+    const shot = (await page.locator("#view").screenshot({ style })).toString("base64");
+    // Under the buttons, and at both sides, there is only the ground.
+    const reaches = await page.evaluate(async (shot) => {
+      const picture = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${shot}`)).blob(),
+      );
+      const { width, height } = picture;
+      const c = Object.assign(document.createElement("canvas"), { width, height });
+      const to = c.getContext("2d");
+      if (!to) throw new Error("no canvas");
+      to.drawImage(picture, 0, 0);
+      const { data } = to.getImageData(0, 0, width, height);
+      const other = (x: number, y: number) =>
+        [0, 1, 2].some((a) => Math.abs(data[(y * width + x) * 4 + a] - data[a]) > 24);
+      let [top, left, right] = [height, width, 0];
+      // Below are the zoom and the light.
+      for (let y = 0; y < height * 0.6; y++)
+        for (let x = 0; x < width; x++)
+          if (other(x, y)) {
+            top = Math.min(top, y);
+            left = Math.min(left, x);
+            right = Math.max(right, x);
+          }
+      return { top, left, right: width - 1 - right };
+    }, shot);
+    expect(reaches.top, degrees).toBeGreaterThan(40);
+    expect(reaches.top, degrees).toBeLessThan(260);
+    expect(Math.min(reaches.left, reaches.right), degrees).toBeGreaterThan(8);
+  }
+  expect(errors).toEqual([]);
+});
+
 test("the finest detail is shown, and what the picture gives at most", async ({ page }) => {
   const errors = await open(page);
   await go(page, "print");

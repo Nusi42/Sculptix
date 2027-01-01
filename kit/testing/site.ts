@@ -188,6 +188,8 @@ export async function devFaults(
     // What is installed may lie elsewhere, behind a link.
     server: { host: "127.0.0.1", port: 0, fs: { strict: false } },
     logLevel: "error",
+    // Else it gives the page for whatever is missing.
+    appType: "mpa",
   });
   try {
     await server.listen();

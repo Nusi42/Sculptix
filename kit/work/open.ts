@@ -174,8 +174,13 @@ export class OpenWork<W extends object> {
   /** Keeps what is not kept yet, and rejects when the browser does not. */
   async settled(): Promise<void> {
     clearTimeout(this.timer);
-    if (this.unkept) await this.keep();
-    else await this.keeping;
+    // Once more when something newer took the place of what was waited for.
+    while (this.unkept || this.keeping)
+      try {
+        await (this.unkept ? this.keep() : this.keeping);
+      } catch (e) {
+        if (this.unkept && !this.keeping) throw e;
+      }
   }
 
   private get whole(): { work: W; untouched: boolean } {
@@ -219,7 +224,11 @@ export class OpenWork<W extends object> {
   private keep(atOnce = false): Promise<void> {
     const before = this.keeping;
     if (before && !(atOnce && this.unkept)) return before;
-    const both = Promise.all([before, this.writeAll(atOnce)]).then(() => undefined);
+    // What failed does not matter once the newest is kept, by whichever of them.
+    const both = Promise.allSettled([before, this.writeAll(atOnce)]).then((all) => {
+      const failed = all.find((one) => one.status === "rejected");
+      if (failed && this.unkept) throw failed.reason;
+    });
     this.keeping = both;
     return both;
   }
@@ -253,8 +262,8 @@ export class OpenWork<W extends object> {
       // Always together: another page may have kept another work with another mark.
       await store.keep(key, packed, { [besides(key)]: usual });
     } catch (e) {
-      // A newer one is on its way, and tells how that went.
-      if (nth < this.made) return;
+      // A newer one is on its way or comes next, and tells how that went.
+      if (nth < this.made || this.unkept) return;
       // Asked again, it tries again.
       this.unkept = true;
       throw e;

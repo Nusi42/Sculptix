@@ -214,6 +214,9 @@ export class SolidsView {
    * a button of its own: each is looked at as it was the last time, from the corner at first.
    */
   show(solids: readonly Shown[], ground: Ground, of: string): void {
+    const few = ground.measured === "first" ? 1 : ground.measured;
+    if (few !== "all" && !(Number.isInteger(few) && few > 0))
+      throw new Error(`cannot measure ${few} solids together`);
     const { gl } = this;
     if (this.shown && this.shown.of !== of) {
       const { turn, tilt, zoom, pan } = this;
@@ -252,9 +255,6 @@ export class SolidsView {
     const [low, high] = [all.map(least), all.map(most)].map(
       ([x = 0, y = 0, z = 0]) => [x, y, z] as V3,
     ) as [V3, V3];
-    const few = ground.measured === "first" ? 1 : ground.measured;
-    if (few !== "all" && !(Number.isInteger(few) && few > 0))
-      throw new Error(`cannot measure ${few} solids together`);
     const measured = few === "all" ? [] : parts.slice(0, few);
     [this.lowest, this.highest] = [low, high];
     const along = (a: number, side: "min" | "max") => measured.map((p) => p[side][a] ?? 0);

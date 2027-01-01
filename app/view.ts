@@ -163,6 +163,8 @@ const START = CORNER;
 const STAYS = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 /** and the room around them for the rulers, in pixels. */
 const RULER_ROOM = 24;
+/** What stands has that much above and below it, for the buttons. */
+const BUTTON_ROOM = 56;
 
 /** Meshes in the order they are drawn. */
 interface Batch extends Mesh {
@@ -185,6 +187,8 @@ export interface Scene {
   along?: readonly Colour[];
   /** Where they belong instead of on the plates. */
   together: boolean;
+  /** Put together it stands, as what is bent does: its height counts for the view. */
+  stands: boolean;
   cuts: Cuts;
 }
 
@@ -429,8 +433,8 @@ export class View {
       }
       const { low, high: top } = reachOf(s.pieces);
       const [wide, high, up] = [0, 1, 2].map((a) => top[a] - low[a]);
-      // What stands is higher than deep: its middle is in the middle of the view then.
-      const tall = up > high ? up : 0;
+      // The middle of what stands is in the middle of the view.
+      const tall = s.stands ? up : 0;
       return { middle: [low[0] + wide / 2, low[1] + high / 2, tall / 2], wide, high, tall };
     }
     // The beds lie around 0, 0.
@@ -456,33 +460,36 @@ export class View {
   }
 
   /** How far away all corners are seen as one looks at first, with room for the rulers. */
-  private wholeFrom(wide: number, high: number, f: number): number {
+  private wholeFrom(wide: number, high: number, tall: number, f: number): number {
     const { clientWidth: w, clientHeight: h } = this.canvas;
-    const room = Math.max(1, h - 2 * RULER_ROOM);
+    const room = Math.max(1, h - 2 * (tall > 0 ? BUTTON_ROOM : RULER_ROOM));
     const [fx, fy] = [(f * h) / Math.max(1, w - 2 * RULER_ROOM), (f * h) / room];
     const [ct, st] = [Math.cos(START.turn), Math.sin(START.turn)];
     const [ck, sk] = [Math.cos(START.tilt), Math.sin(START.tilt)];
-    const corners = [-1, 1].flatMap((a) => [-1, 1].map((b) => [(a * wide) / 2, (b * high) / 2]));
+    const corners = [-1, 1].flatMap((a) =>
+      [-1, 1].flatMap((b) =>
+        (tall > 0 ? [-1, 1] : [0]).map((c) => [(a * wide) / 2, (b * high) / 2, (c * tall) / 2]),
+      ),
+    );
     return Math.max(
-      ...corners.map(([x, y]) => {
+      ...corners.map(([x, y, z]) => {
         const back = x * st + y * ct;
-        return Math.max(Math.abs(x * ct - y * st) * fx, Math.abs(back * sk) * fy) - back * ck;
+        const up = back * sk + z * ck;
+        return Math.max(Math.abs(x * ct - y * st) * fx, Math.abs(up) * fy) - back * ck + z * sk;
       }),
     );
   }
 
   private camera(): { view: number[]; eye: V3; turn: number[]; seen: number[]; before: number[] } {
     const c = this.cam;
-    const { middle, wide, high: deep, tall = 0 } = this.bounds();
-    // With room for the buttons above what stands.
-    const high = tall > 0 ? tall * 1.2 + deep / 2 : deep;
+    const { middle, wide, high, tall = 0 } = this.bounds();
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
     const f = 1 / Math.tan(FIELD_OF_VIEW / 2);
     // What is seen from the side comes nearer at its edges.
     const across = this.mode === "relief" ? wide : Math.hypot(wide, high);
     const fit = Math.max(
       Math.max(high, across / aspect) * (this.mode === "relief" ? 0.6 : 0.66) * f,
-      this.mode === "relief" ? 0 : this.wholeFrom(wide, high, f),
+      this.mode === "relief" ? 0 : this.wholeFrom(wide, high, tall, f),
     );
     c.fit = fit;
     const away = fit * c.away;
@@ -503,7 +510,7 @@ export class View {
     }
     const move = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -middle[0], -middle[1], -middle[2], 1];
     const back = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, c.x * fit, c.y * fit, -away, 1];
-    const [near, far] = [Math.max(away * 0.02, 0.5), away + (wide + high) * 2];
+    const [near, far] = [Math.max(away * 0.02, 0.5), away + (wide + high + tall) * 2];
     const seen = lens(FIELD_OF_VIEW, aspect, near, far);
     // The eye is where the turned space has its 0.
     const e = [-c.x * fit, -c.y * fit, away];

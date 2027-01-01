@@ -463,6 +463,7 @@ function showScene(): void {
     // A mixture of several is matt.
     finishes: built.slots.map(({ filament }) => s.filaments[filament]?.finish),
     together: shown === "object" && built.pieces.some((p) => p.at ?? p.name.endsWith("half")),
+    stands: s.bend > 0,
     first: s.first,
     layer: s.layer,
     ...(along.length > 0 && {

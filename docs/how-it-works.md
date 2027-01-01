@@ -175,12 +175,12 @@ places. `engine/plates.ts` says how much of the bed is free and how often each p
 **Tiles** are as many as the bed needs, or as many as you set. Joints need tiles of some size,
 33 mm for keys and 43 mm for tabs when a print is cut both ways; smaller tiles get none, and that
 is told. Upright prints are split, too, with tiles no higher than the bed is wide or deep.
+Lithophanes get tiles without joints or numbers, as light would show them. Only bent objects stay
+whole.
 
 **Object** shows the whole put together, **Print bed** the pieces as they are printed. Each piece has its
 place in the whole (`at` and `pose` in `engine/build.ts`): one that is printed upright lies down again,
 and a bent one stands without a bed. The size below the view is that of the whole, bent if it is bent.
-Lithophanes get tiles without joints or numbers, as light would show them. Only bent objects stay
-whole.
 
 **Seams** go where they are seen least: not through your layers, and rather through busy
 parts of the picture than through a clear sky. Every tile has its row and column on its back. The view draws them
