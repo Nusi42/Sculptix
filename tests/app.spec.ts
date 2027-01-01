@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { PRINTERS } from "../kit/print/printers.ts";
+import { NEW_MARK } from "../engine/marks.ts";
 import { projectFile } from "../engine/project.ts";
 import { unzip } from "../kit/print/zip.ts";
 import { loseGraphics, plainly, seenIn } from "../kit/testing/graphics.ts";
@@ -1494,6 +1495,46 @@ test("a picture on the front stands out in a filament that is seen", async ({ pa
   await idle(page);
   await page.getByRole("radiogroup", { name: "Form" }).getByRole("radio", { name: "Flat" }).check();
   await expect(add.getByRole("button", { name: "Text", exact: true })).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test("a damaged picture is told, and texts stay with the picture they were made for", async ({
+  page,
+}) => {
+  await plainly(page, "Sculptix.plain");
+  const errors = await open(page);
+  await go(page, "object");
+  const add = page.locator("[data-key=add-mark] .buttons button").first();
+  await add.click();
+  await page.keyboard.type("Ж");
+  await idle(page);
+  await expect(page.locator("#notes")).toContainText("letters that this font lacks: Ж");
+  // The keyboard goes on where something is left.
+  await page.locator("#settings").getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(add).toBeFocused();
+  await add.click();
+  await page.keyboard.type("For you");
+  const file = await project(page);
+  const damaged = { ...NEW_MARK, kind: "picture" as const, picture: "data:image/png;base64,AAAA" };
+  file.design.marks.push(damaged);
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.locator("#open").click(),
+  ]);
+  const buffer = Buffer.from(await projectFile("test").write(file));
+  await chooser.setFiles({ name: "damaged.sculptix", mimeType: "application/zip", buffer });
+  await expect(page.locator("#notes")).toContainText("nothing to print in one of your pictures");
+  await idle(page);
+  expect((await project(page)).design.marks).toHaveLength(2);
+  const [next] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.locator("#open").click(),
+  ]);
+  const other = Buffer.from(await drawing(page), "base64");
+  await next.setFiles({ name: "disc.png", mimeType: "image/png", buffer: other });
+  await expect(page.locator("#name")).toHaveValue("disc");
+  await idle(page);
+  expect((await project(page)).design.marks).toEqual([]);
   expect(errors).toEqual([]);
 });
 

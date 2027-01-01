@@ -133,7 +133,7 @@ function prepared(from: Source): Ready {
 }
 
 /** The pictures that are put on, by their addresses; most changes leave them as they are. */
-const pictured = new Map<string, Pixels>();
+const pictured = new Map<string, Pixels | undefined>();
 async function picturesOf({ marks }: Design): Promise<ReadonlyMap<string, Pixels>> {
   const wanted = new Set(
     marks.flatMap((m) => (m.kind === "picture" && m.picture ? [m.picture] : [])),
@@ -141,10 +141,11 @@ async function picturesOf({ marks }: Design): Promise<ReadonlyMap<string, Pixels
   for (const address of pictured.keys()) if (!wanted.has(address)) pictured.delete(address);
   for (const address of wanted)
     if (!pictured.has(address)) {
-      const { width, height, data } = await pixelsOf(address);
-      pictured.set(address, { width, height, data });
+      // One of a damaged file is left out, and noted where it would be printed.
+      const pixels = await pixelsOf(address).catch(() => undefined);
+      pictured.set(address, pixels);
     }
-  return new Map(pictured);
+  return new Map([...pictured].flatMap(([address, p]) => (p ? [[address, p] as const] : [])));
 }
 
 async function preview(from: Source): Promise<Preview> {

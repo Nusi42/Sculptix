@@ -365,7 +365,12 @@ export const holder: Holder<Design, Filament> = {
     return { ...next, bands: left, autoBands: s.autoBands || left.length === 0 };
   },
   // A lithophane is of one filament already, and too thin for a relief.
-  one: (s) => ({ ...s, style: s.style === "lithophane" ? s.style : "one" }),
+  one: (s) => ({
+    ...s,
+    style: s.style === "lithophane" ? s.style : "one",
+    // What is in several filaments becomes several depths.
+    marks: s.marks.map((m) => (m.convert === "colours" ? { ...m, convert: "steps" } : m)),
+  }),
 };
 
 const COLOUR = /^#[0-9a-f]{6}$/;

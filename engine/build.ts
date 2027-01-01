@@ -1,7 +1,7 @@
 // From heights and colours to solids that can be printed.
 import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
 import { cutsOf, jointOf, KEY, LOOP, stepOf, TAB, topAt, type Cuts } from "./cuts.ts";
-import { fits } from "./plates.ts";
+import { fits, inOnePiece } from "./plates.ts";
 import { usualColour } from "../kit/print/colour.ts";
 import { changedByHand, standing, type Design } from "./design.ts";
 import { loadKernel } from "../kit/print/kernel.ts";
@@ -13,10 +13,12 @@ import { outlinesOf } from "./trace.ts";
 import { inside } from "../kit/print/outline.ts";
 import { flatsOf } from "../kit/print/flats.ts";
 import type { Pixels } from "../kit/print/picture.ts";
+import { missingLetters } from "../kit/print/text.ts";
 import {
   artOf,
   depthOf,
   isEmpty,
+  layered,
   onObject,
   placeOfMark,
   withCut,
@@ -203,21 +205,31 @@ const hasPockets = (s: Design) =>
   s.style !== "lithophane" &&
   !changedByHand(s) &&
   s.layers.some((layer, i) => i > 0 && layer.piece && layer.shown);
-/** What a settled design leaves for what is engraved. */
-export const groundOf = (s: Design): Ground => ({
-  base: s.base,
-  layer: s.layer,
-  first: s.first,
-  holes:
+/** What a settled design of this height leaves for what is engraved. */
+export function groundOf(s: Design, high: number): Ground {
+  const joint = s.bend > 0 || inOnePiece(s, high) ? "none" : jointOf(s);
+  const hole =
     s.bend > 0
       ? 0
       : s.hang === "keyhole"
         ? KEYHOLE.lip + KEYHOLE.room
         : s.hang === "magnets"
           ? s.magnetDepth + 0.1
-          : 0,
-  pockets: hasPockets(s) ? pocketFloor(s) : undefined,
-});
+          : 0;
+  const keys = joint === "keys" || joint === "click" ? s.base - KEY.cover : 0;
+  const pocket = hasPockets(s) ? pocketFloor(s) : undefined;
+  // Beside a pin, in the middle of the base.
+  const pin = joint === "pins" ? (s.base - PIN.width) / 2 : Infinity;
+  // So much stays before or behind whatever is in there.
+  const LEFT = 0.4;
+  return {
+    base: s.base,
+    layer: s.layer,
+    first: s.first,
+    front: Math.min(s.base - Math.max(hole, keys, pocket ?? 0), pin) - LEFT,
+    back: Math.min(pocket ?? Infinity, pin, s.frame === "none" ? Infinity : s.frameHeight) - LEFT,
+  };
+}
 /** Whether texts and pictures of one's own can be on it: light would show them, a ball is round. */
 export const takesMarks = (s: Design): boolean => !s.ball && s.style !== "lithophane";
 
@@ -718,13 +730,13 @@ class Maker {
     const { s, k, w } = this;
     if (!takesMarks(s)) return [];
     const front = s.frame === "none" ? this.outline : this.outline.offset(-LAP, "Round");
-    const whole = s.frame === "none" ? this.outline : this.outline.offset(s.frameWidth, "Round");
+    const whole = this.framed;
     const back = hole ? whole.subtract(hole.project().offset(0.8, "Round")) : whole;
-    const ground = groundOf(s);
+    const ground = groundOf(s, this.high);
     // One that changes along the spool has no colour a picture could count on.
     const steady = s.filaments.map((f, i) => ({ ...f, i })).filter((f) => f.cycle.length < 2);
     const byHand = changedByHand(s);
-    return s.marks.flatMap((m): Cut[] => {
+    const cuts = s.marks.flatMap((m): Cut[] => {
       if (isEmpty(m)) return [];
       const pixels = w.pictures?.get(m.picture);
       const colours = steady.map((f) => f.colour);
@@ -733,10 +745,18 @@ class Maker {
         this.notes.push(note("There is nothing to print in one of your pictures."));
         return [];
       }
+      const missing = m.kind === "text" ? missingLetters(m.text, m.font) : [];
+      if (missing.length > 0)
+        this.notes.push(
+          note(
+            "The text “{0}” has letters that this font lacks: {1}",
+            m.text.trim().split("\n")[0],
+            missing.join(" "),
+          ),
+        );
       const move = onObject(m, art, placeOfMark(m, art, this.wide, this.high), this.wide);
-      const depth = depthOf(m, s.marks, ground);
       const coloured = m.kind === "picture" && m.convert === "colours";
-      return flatsOf(k, art, { move, steps: "apart" }).flatMap(
+      const found = flatsOf(k, art, { move, steps: "apart", within: 0.01 }).flatMap(
         ({ flat, colour, depth: share }): Cut[] => {
           const region = flat.intersect(m.side === "front" ? front : back);
           if (region.isEmpty()) return [];
@@ -746,13 +766,25 @@ class Maker {
               side: m.side,
               raised: m.side === "front" && m.look === "raised",
               region,
-              depth: coloured ? depth : depth * share,
+              depth: depthOf(m, s.marks, ground, coloured ? 1 : share),
               filament: byHand ? -1 : (own ?? -1),
             },
           ];
         },
       );
+      if (found.length === 0)
+        this.notes.push(
+          note("A text or a picture is beside the object, or where it hangs, and is not printed."),
+        );
+      return found;
     });
+    return layered(k, cuts);
+  }
+
+  /** The outline with its frame. */
+  get framed(): CrossSection {
+    const { s } = this;
+    return s.frame === "none" ? this.outline : this.outline.offset(s.frameWidth, "Round");
   }
 
   /** Of the ball, from its middle to the back of the picture; a height comes on top. */
@@ -769,7 +801,7 @@ class Maker {
   }
 
   /** The space that tile number `wanted` takes, with the joints to its neighbours. */
-  tile(cuts: Cuts, size: Window, top: number, wanted: number): Tile {
+  tile(cuts: Cuts, size: Window, top: number, wanted: number, hole?: Manifold): Tile {
     const { s, k } = this;
     const xs = [size.x0 - 5, ...cuts.x, size.x1 + 5];
     const ys = [size.y0 - 5, ...cuts.y, size.y1 + 5];
@@ -904,19 +936,8 @@ class Maker {
     const name = cols * rows > 1 ? `${rows - row}-${col + 1}` : "";
     // What is thin or lit from behind stays without.
     let numbered = name !== "" && s.base >= 1.2 && s.style !== "lithophane";
-    /** In the middle, or in a corner where the back is written on. */
-    const spot = numbered
-      ? [
-          middle,
-          ...[0, 1, 2, 3].map((i): Vec2 => [
-            i % 2 ? Math.min(x1, size.x1) - 18 : Math.max(x0, size.x0) + 18,
-            i < 2 ? Math.max(y0, size.y0) + 18 : Math.min(y1, size.y1) - 18,
-          ]),
-        ].find(([x, y]) => {
-          const field = this.flat([box(x - 11, y - 11, x + 11, y + 11)]);
-          return this.written.every((w) => w.intersect(field).isEmpty());
-        })
-      : undefined;
+    /** In the middle, or wherever there is room where the back is written on. */
+    const spot = numbered ? this.spot(space, { x0, y0, x1, y1 }, middle, hole) : undefined;
     numbered &&= spot !== undefined;
     if (spot) {
       const marks = [
@@ -931,8 +952,29 @@ class Maker {
     return { name, space, window, joint, numbered };
   }
 
+  /** Where the number of a tile goes; away from what is on the back, if there is anything. */
+  private spot(
+    space: Manifold,
+    { x0, y0, x1, y1 }: Window,
+    middle: Vec2,
+    hole: Manifold | undefined,
+  ): Vec2 | undefined {
+    const field = ([x, y]: Vec2) => this.flat([box(x - 11, y - 11, x + 11, y + 11)]);
+    const free = (at: Vec2) => this.written.every((w) => w.intersect(field(at)).isEmpty());
+    if (free(middle)) return middle;
+    const bed = space.slice(0.2).intersect(this.framed);
+    const room = hole ? bed.subtract(hole.project()) : bed;
+    // The corners first, then the rest.
+    const steps = [0, 1, 0.5, 0.25, 0.75];
+    return steps
+      .flatMap((v, i) => steps.map((u, j): [number, Vec2] => [Math.max(i, j), [u, v]]))
+      .sort(([a], [b]) => a - b)
+      .map(([, [u, v]]): Vec2 => [x0 + 14 + u * (x1 - x0 - 28), y0 + 14 + v * (y1 - y0 - 28)])
+      .find((at) => free(at) && field(at).subtract(room).isEmpty());
+  }
+
   /** A foot with a slot that the object leans in, and how it is seen with the object in it. */
-  stand(low: number): { foot: Manifold; pose: number[] } {
+  stand(low: number, marks: readonly Cut[]): { foot: Manifold; pose: number[] } {
     const { s, w } = this;
     const { width, height, at } = w.heights;
     // As thick as the object is where it stands in the slot.
@@ -941,6 +983,8 @@ class Maker {
     for (let y = Math.max(0, Math.floor(height - DEEP / this.scale)); y < height; y++)
       for (let x = Math.floor(width * 0.2); x < width * 0.8; x++)
         thick = Math.max(thick, at[y * width + x]);
+    const raised = marks.filter((c) => c.raised && c.region.bounds().min[1] < DEEP);
+    thick += Math.max(0, ...raised.map((c) => c.depth));
     const slot = thick + 0.5;
     const lean = (14 * Math.PI) / 180;
     const long = slot + 40;
@@ -1003,9 +1047,17 @@ function bent(m: Manifold, wide: number, degrees: number): Manifold {
 /** Whether the frame has a filament of its own; one that is changed by hand is changed for everything. */
 const ownFrame = (s: Design): boolean => s.frameFilament >= 0 && !changedByHand(s);
 
-/** The filament of the base, if all around a mark is of it: then it needs none of its own. */
-const plainOf = (s: Design, base: number, m: Maker): number | undefined =>
-  s.style === "one" ? m.slots[base].filament : undefined;
+/** Added to the slot of a mark's own filament, so that nothing else takes it for its own. */
+const MARKED = 1 << 16;
+/** With the marks' own filaments among the others. */
+function unmarked(bodies: Bodies): Bodies {
+  const out: Bodies = new Map();
+  for (const [at, body] of bodies) {
+    const same = out.get(at % MARKED);
+    out.set(at % MARKED, same ? same.add(body) : body);
+  }
+  return out;
+}
 
 /** What all tiles of a design have in common. */
 function planned(k: ManifoldToplevel, work: Work, notes: Note[]) {
@@ -1037,7 +1089,7 @@ function planned(k: ManifoldToplevel, work: Work, notes: Note[]) {
 
   const marks = m.marks(cut).map((c) => ({
     ...c,
-    slot: c.filament >= 0 && c.filament !== plainOf(s, base, m) ? m.slot(c.filament) : undefined,
+    slot: c.filament >= 0 ? MARKED + m.slot(c.filament) : undefined,
   }));
   for (const c of marks) if (c.raised) top = Math.max(top, m.highest + c.depth);
   m.written = marks.filter((c) => c.side === "back").map((c) => c.region);
@@ -1096,27 +1148,33 @@ function drawn(
   let rest = draw(window);
   if (frame) rest = joined(rest, framed, space ? frame.intersect(space) : frame);
   if (add) rest = joined(rest, base, add);
+  const into = { slot: base, thick: m.s.base, first: m.s.first };
+  const written = (side: Cut["side"]) => {
+    for (const c of marks)
+      if (c.side === side && rest.size > 0) rest = withCut(m.k, rest, c, c.slot, into);
+  };
+  // What is on the front moves the surface, so it comes before what is cut into the back.
+  written("front");
   if (cut) rest = each(rest, (b) => b.subtract(cut));
-  for (const c of marks) if (rest.size > 0) rest = withCut(m.k, rest, c, c.slot, base);
+  written("back");
   if (space) rest = each(rest, (b) => b.intersect(space));
   const inlaid: { name: string; layer: true; bodies: Bodies }[] = [];
   for (const { name: layer, own, space: inner, pocket } of inlaysOf(plan)) {
     let bodies = each(rest, (b) => b.intersect(inner));
     rest = each(rest, (b) => b.subtract(pocket));
     if (own !== undefined) {
-      const written = new Set(marks.map((c) => c.slot));
-      const [kept, plain] = [true, false].map((w) =>
-        [...bodies].filter(([slot]) => written.has(slot) === w),
-      );
-      bodies = new Map(kept);
+      const plain = [...bodies].filter(([at]) => at < MARKED);
+      bodies = new Map([...bodies].filter(([at]) => at >= MARKED));
       const all = plain.map(([, b]) => b);
-      const same = bodies.get(own);
-      if (same) all.push(same);
       if (all.length > 0) bodies.set(own, m.k.Manifold.union(all));
     }
-    if (bodies.size > 0) inlaid.push({ name: `${layer} ${name}`.trim(), layer: true, bodies });
+    if (bodies.size > 0)
+      inlaid.push({ name: `${layer} ${name}`.trim(), layer: true, bodies: unmarked(bodies) });
   }
-  return [...(rest.size > 0 ? [{ name: `Relief ${name}`.trim(), bodies: rest }] : []), ...inlaid];
+  return [
+    ...(rest.size > 0 ? [{ name: `Relief ${name}`.trim(), bodies: unmarked(rest) }] : []),
+    ...inlaid,
+  ];
 }
 
 /** How a half of the ball is printed, and where it is in the whole. */
@@ -1316,8 +1374,8 @@ export async function build(
       plan = planned(k, work, notes);
     }
     const { m } = plan;
-    const cut = count > 1 ? m.tile(cuts, size, top, n) : undefined;
-    if (cut) tiles = { joint: cut.joint, numbered: cut.numbered };
+    const cut = count > 1 ? m.tile(cuts, size, top, n, plan.cut) : undefined;
+    if (cut) tiles = { joint: cut.joint, numbered: cut.numbered && tiles?.numbered !== false };
     const tile = cut ?? { name: "", window: m.whole() };
     for (const { name, layer, bodies } of drawn(plan, tile)) {
       let list = [...bodies];
@@ -1335,7 +1393,7 @@ export async function build(
       pieces.push({ tile: n, ...own, ...(layer && { layer }) });
     }
     if (n === count - 1 && s.stand && s.bend === 0) {
-      const { foot, pose } = m.stand(size.y0);
+      const { foot, pose } = m.stand(size.y0, plan.marks);
       const lying = foot.rotate(90, 0, 0);
       const stand = piece("Stand", [[plan.base, lying]], m.slots, slots, undefined, stops);
       pieces.push({ tile: n, ...stand, pose });
@@ -1397,7 +1455,9 @@ export function gathered(shares: readonly Built[]): Built {
       parts: p.parts.map((part) => ({ ...part, slot: slotIn(slots, share.slots[part.slot]) })),
     }));
   const notes = once(shares.flatMap((share) => share.notes));
-  const { size, cuts, tiles } = shares[0];
+  const { size, cuts } = shares[0];
+  const numbered = shares.every((share) => share.tiles?.numbered !== false);
+  const tiles = shares[0].tiles && { ...shares[0].tiles, numbered };
   return { pieces, slots, notes, size, cuts, ...(tiles && { tiles }) };
 }
 

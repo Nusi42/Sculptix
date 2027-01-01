@@ -183,12 +183,14 @@ place in the whole (`at` and `pose` in `engine/build.ts`): one that is printed u
 and a bent one stands without a bed. The size below the view is that of the whole, bent if it is bent.
 
 **Texts and pictures** (`engine/marks.ts`) become outlines, which are scaled, turned and moved; on the back
-they are mirrored, as one looks at it from behind. On the front a copy of the relief is moved up or down by the depth
-and takes the place of the relief within the outlines, so what stands out follows the surface. The
-depth there is in whole layers, so that thin layers keep their colours. On the back all is cut in, as it
-lies on the bed. At least 0.8 mm stay behind what is cut in, and the row says what depth is used. A filament of its
-own fills the cut, and nothing reaches into a keyhole or a magnet. Numbers of tiles move to a
-corner where the back is written on. A ball has no side for them, and a lithophane would show them in the light.
+they are mirrored, as one looks at it from behind. Each place has one of them on each side: the later lie over the
+earlier. On the front the relief is moved up or down by the depth within the outlines, so what
+stands out follows the surface. That comes first, then the holes to hang it are cut, then the back, where all is cut in, as it
+lies on the bed. Every depth is in whole layers. It leaves 0.8 mm of the base where that has as much room, half of the rest
+for each side where both are cut, and 0.4 mm before a hole, a joint, a pocket or under a low frame; the row says what depth is
+used. A filament of its own fills the cut. Numbers of tiles move to where there is room when the back is written on, and a
+tile without room has none. A ball has no side for texts and pictures, and a lithophane would show them in the light. A
+new picture begins without them: a dedication is for one print.
 
 **Seams** go where they are seen least: not through your layers, and rather through busy
 parts of the picture than through a clear sky. Every tile has its row and column on its back. The view draws them

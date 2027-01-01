@@ -15,6 +15,11 @@ export interface Flats {
   /** Changes a shape before the others are taken from it, to grow it for example. */
   shape?: (flat: CrossSection, colour: string | undefined) => CrossSection;
   /**
+   * How far a line may be off, in the units of what `move` gives: curves are drawn for any size,
+   * and small ones have many more points than can be printed.
+   */
+  within?: number;
+  /**
    * Layers of several depths lie in each other. `inside` leaves them so, for solids that are
    * made one; `apart` leaves each place to its deepest, for cuts that would add up.
    */
@@ -32,7 +37,8 @@ export function flatsOf({ CrossSection }: Kernel, art: Art, o: Flats): Flat[] {
         const to = p.map(o.move);
         return mirrored ? to.reverse() : to;
       });
-    const flat = new CrossSection(moved);
+    const exact = new CrossSection(moved);
+    const flat = o.within === undefined ? exact : exact.simplify(o.within);
     return {
       flat: o.shape ? o.shape(flat, colour) : flat,
       depth,

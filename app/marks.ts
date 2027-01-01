@@ -125,6 +125,9 @@ export function marksGroup(a: MarkActions): HTMLElement {
   const some = () => marks().length > 0;
   const remove = () => {
     set({ marks: marks().filter((_, i) => i !== current) }, "");
+    // Its button goes too, and the keyboard would be nowhere.
+    const left = list.querySelector<HTMLElement>("[aria-pressed=true]");
+    (left ?? box.querySelector<HTMLElement>("[data-key=add-mark] .buttons button"))?.focus();
   };
   const text = h("textarea", { rows: 3, maxlength: MARK_LETTERS, spellcheck: "false" });
   text.addEventListener("input", () => {
@@ -163,7 +166,16 @@ export function marksGroup(a: MarkActions): HTMLElement {
     const art = arts[current];
     return art && isOpen() ? placeOfMark(now(), art, ...sizeOf(design())) : undefined;
   };
-  const PER_CENT = { times: 100, unit: "%" };
+  /** In the middle of the way that is left at the edges, or there. */
+  const share = (key: "x" | "y") => ({
+    ...{ times: 100, unit: "%" },
+    used: () => {
+      const at = placed();
+      if (!at) return undefined;
+      const really = at[key] / sizeOf(design())[key === "x" ? 0 : 1];
+      return Math.abs(really - now()[key]) > 0.005 ? `${Math.round(really * 100)} %` : undefined;
+    },
+  });
   const box = group(
     "marks",
     t("Texts and pictures"),
@@ -249,7 +261,7 @@ export function marksGroup(a: MarkActions): HTMLElement {
       raised: {
         why: () =>
           now().side === "back"
-            ? t("The back lies on the print bed, so nothing can stand out of it.")
+            ? t("On the back everything is cut in, so that it stays flat.")
             : undefined,
       },
       row: { when: some, blocked: closed },
@@ -270,12 +282,12 @@ export function marksGroup(a: MarkActions): HTMLElement {
       used: () => {
         const s = design();
         return some() && takesMarks(s)
-          ? less(now().depth, depthOf(now(), s.marks, groundOf(settled(s).design)))
+          ? less(now().depth, depthOf(now(), s.marks, groundOf(settled(s).design, sizeOf(s)[1])))
           : undefined;
       },
     }),
-    number("x", t("To the right"), 1, PER_CENT),
-    number("y", t("Up"), 1, PER_CENT),
+    number("x", t("To the right"), 1, share("x")),
+    number("y", t("Up"), 1, share("y")),
     number("turn", t("Turn"), 1, { unit: "°" }),
     rows.shownWhen(
       h(

@@ -4,7 +4,7 @@ import aboutPicture from "../docs/media/about.png?inline";
 import appIcon from "./public/icon.svg?inline";
 import ownLicence from "../LICENSE?raw";
 import { rgbOf, sharesOf } from "../kit/print/colour.ts";
-import { gathered, outerSize, settled } from "../engine/build.ts";
+import { gathered, outerSize, settled, takesMarks } from "../engine/build.ts";
 import { platesOf } from "../engine/plates.ts";
 import { bedsOf } from "../kit/print/plates.ts";
 import {
@@ -787,6 +787,8 @@ async function workOn(
       steps: DEFAULTS.steps,
       curve: DEFAULTS.curve,
       map: null,
+      // A dedication is for one print; on the back of the next nobody would see it.
+      marks: [],
       shape: now.shape === "subject" ? "rectangle" : now.shape,
       // Nor what a map begins with.
       ...(now.map && {
@@ -1352,7 +1354,8 @@ const changesFilament = (s: Design): boolean =>
   s.style === "one" || s.style === "lithophane"
     ? s.frameFilament >= 0 ||
       s.layers.some((l) => l.piece && l.filament >= 0) ||
-      s.marks.some((m) => m.filament >= 0 || (m.kind === "picture" && m.convert === "colours"))
+      (takesMarks(s) &&
+        s.marks.some((m) => m.filament >= 0 || (m.kind === "picture" && m.convert === "colours")))
     : true;
 
 /** Everything in one filament, as one step. */

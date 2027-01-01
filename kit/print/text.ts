@@ -190,6 +190,19 @@ function outline(path: string, from: number): Vec2[][] {
   return area < 0 ? loops.map((l) => l.toReversed()) : loops;
 }
 
+/** An accent that was typed by itself is part of its letter. */
+const composed = (text: string) => text.normalize("NFC");
+
+/**
+ * The letters of a text that a font lacks, each once: a frame is drawn for them, which a program
+ * has to tell. Like `textArt` and `capitalOf` it needs all outlines, about 440 kB: call them where
+ * the solids are made, or the page gets the fonts a second time.
+ */
+export const missingLetters = (text: string, font: Font): string[] => {
+  const known = OUTLINES[font] ?? STROKES;
+  return [...new Set(composed(text))].filter((c) => !/[ \r\n]/.test(c) && !(c in known));
+};
+
 /** How high a capital is, in the units of the font. */
 export const capitalOf = (font: Font): number => (OUTLINES[font] ? CAPITAL : CAP);
 
@@ -205,10 +218,12 @@ export function textArt(
   font: Font,
   align: "left" | "middle" | "right" = "middle",
 ): Art | undefined {
-  const lines = text.split(/\r?\n/).flatMap((line, i) => {
-    const art = lineArt(line, font);
-    return art ? [{ art, down: i * LINE * capitalOf(font) }] : [];
-  });
+  const lines = composed(text)
+    .split(/\r?\n/)
+    .flatMap((line, i) => {
+      const art = lineArt(line, font);
+      return art ? [{ art, down: i * LINE * capitalOf(font) }] : [];
+    });
   const [first] = lines;
   if (!first || lines.length === 1) return first?.art;
   const wide = Math.max(...lines.map(({ art }) => art.x1 - art.x0));

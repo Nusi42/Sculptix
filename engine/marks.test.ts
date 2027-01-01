@@ -27,7 +27,7 @@ const lowest = (built: Built, x0: number, x1: number): number => {
   for (const p of built.pieces)
     for (const { positions } of p.parts)
       for (let i = 0; i < positions.length; i += 3)
-        if (positions[i] > x0 && positions[i] < x1 && Math.abs(positions[i + 2] - 0.6) < 0.01)
+        if (positions[i] > x0 && positions[i] < x1 && Math.abs(positions[i + 2] - 0.56) < 0.01)
           count++;
   return count;
 };
@@ -114,13 +114,17 @@ test("it stays on the object, and as deep as the base allows", () => {
   assert.ok(wide.wide <= 80 && wide.x >= wide.wide / 2 && wide.y + wide.tall / 2 <= 60.001);
   const s = design({ base: 2, layer: 0.12 });
   const deep = mark({ depth: 5 });
-  near(depthOf(deep, [deep], groundOf(s)), 1.2, 1e-9);
+  near(depthOf(deep, [deep], groundOf(s, 60)), 1.16, 1e-9);
   const front = mark({ side: "front", depth: 5 });
   // Both together leave something between them.
   const both = [deep, front];
-  const sum = both.reduce((n, m) => n + depthOf(m, both, groundOf(s)), 0);
+  const sum = both.reduce((n, m) => n + depthOf(m, both, groundOf(s, 60)), 0);
   assert.ok(sum <= 1.2 + 1e-9, String(sum));
-  near(depthOf(mark({ side: "front", look: "raised", depth: 0.5 }), [], groundOf(s)), 0.48, 1e-9);
+  near(
+    depthOf(mark({ side: "front", look: "raised", depth: 0.5 }), [], groundOf(s, 60)),
+    0.48,
+    1e-9,
+  );
 });
 
 test("a mark from a file is what it may be", () => {
@@ -133,4 +137,95 @@ test("a mark from a file is what it may be", () => {
   const marks = [mark({ text: "Für dich", turn: 30 })];
   assert.deepEqual(readDesign(JSON.parse(JSON.stringify(design({ marks })))).marks, marks);
   assert.deepEqual(readDesign({}).marks, []);
+});
+
+const front = (part: Partial<Mark>) => mark({ side: "front", ...part });
+
+test("what hangs it stays open, and what is cut in from both sides stays as it is", async () => {
+  const over = front({ look: "raised", text: "HHH", size: 20 });
+  for (const hang of ["keyhole", "magnets"] as const) {
+    const at = hang === "keyhole" ? { y: 0.9 } : { x: 0.1, y: 0.1 };
+    const s = { hang, base: 5 } as const;
+    const cutOut = async (marks: Mark[]) =>
+      all((await made({ ...s, hang: "none", marks })).built) -
+      all((await made({ ...s, marks })).built);
+    const [free, under] = [await cutOut([]), await cutOut([{ ...over, ...at }])];
+    near(under, free, 0.5, hang);
+  }
+  // In any order the text on the back is the same.
+  const [back, plate] = [mark({}), front({ look: "raised", text: "HHH", size: 20 })];
+  const [one, two] = [
+    (await made({ marks: [back, plate] })).built,
+    (await made({ marks: [plate, back] })).built,
+  ];
+  near(all(one), all(two), 0.1);
+  const gone = all((await made()).built) - all((await made({ marks: [back] })).built);
+  near(all((await made({ marks: [plate] })).built) - all(one), gone, 0.5);
+});
+
+test("marks in one place do not add up: the later lies over the earlier", async () => {
+  const one = front({ depth: 1.2 });
+  const s = { base: 2 } as const;
+  const single = (await made({ ...s, marks: [one] })).built;
+  const twice = (await made({ ...s, marks: [one, one, one] })).built;
+  near(all(twice), all(single), 0.1);
+  const own = (await made({ marks: [mark({ filament: 1 }), mark({ filament: 2 })] })).built;
+  assert.equal(volumes(own).get(1), undefined);
+  assert.ok((volumes(own).get(2) ?? 0) > 10);
+});
+
+test("its own filament fills it, also where that is the one around it", async () => {
+  const plain = (await made()).built;
+  for (const side of ["front", "back"] as const) {
+    const same = (await made({ marks: [mark({ side, filament: 0 })] })).built;
+    near(all(same), all(plain), 0.5, side);
+  }
+  // Over a frame of another filament it is seen.
+  const s = { frame: "flat", frameFilament: 1, frameWidth: 12 } as const;
+  const framed = volumes((await made(s)).built);
+  const text = volumes(
+    (await made({ ...s, marks: [mark({ filament: 0, text: "I", y: 1, size: 40 })] })).built,
+  );
+  assert.ok((text.get(0) ?? 0) >= (framed.get(0) ?? 0) - 0.5);
+});
+
+test("it leaves something before and behind whatever is in the base", () => {
+  const most = (m: Mark, part: Partial<Design>) => {
+    const s = design({ base: 4, layer: 0.1, first: 0.2, ...part });
+    return depthOf({ ...m, depth: 5 }, [m], groundOf(s, 60));
+  };
+  const [before, behind] = [front({}), mark({})];
+  const tiles = { split: "own", across: 2, down: 1 } as const;
+  near(most(before, {}), 3.2, 1e-6);
+  near(most(before, { ...tiles, joint: "keys" }), 0.4, 1e-6);
+  near(most(before, { ...tiles, joint: "pins" }), 0.6, 1e-6);
+  near(most(behind, { ...tiles, joint: "pins" }), 0.6, 1e-6);
+  near(most(behind, { frame: "flat", frameHeight: 1 }), 0.6, 1e-6);
+  const layers = [design().layers[0], { ...design().layers[0], piece: true }];
+  near(most(before, { layers }), 0.8, 1e-6);
+  // Every part of it is in whole layers, and the first one from behind is the first of the print.
+  for (const share of [0.25, 0.5, 0.75]) {
+    const g = groundOf(design({ base: 4, layer: 0.12, first: 0.2 }), 60);
+    const deep = depthOf(behind, [behind], g, share);
+    near((deep - 0.2) / 0.12, Math.round((deep - 0.2) / 0.12), 1e-6);
+  }
+});
+
+test("what cannot be printed is told", async () => {
+  const notes = async (m: Mark) => (await made({ marks: [m] })).built.notes.map((n) => n.text);
+  assert.deepEqual(await notes(mark({})), []);
+  assert.match((await notes(mark({ text: "Ж ж" }))).join(), /this font lacks/);
+  const corner = mark({ text: "i", size: 2, x: 0, y: 0 });
+  const round = (await made({ shape: "circle", marks: [corner] })).built;
+  assert.match(round.notes.map((n) => n.text).join(), /beside the object/);
+});
+
+test("long texts are built in a moment", async () => {
+  const text = Array.from({ length: 10 }, () => "In memory of a long summer by the sea").join("\n");
+  const marks = Array.from({ length: 12 }, (_, i) =>
+    mark({ text, size: 3, filament: 1, side: i % 2 ? "front" : "back", y: (i + 1) / 13 }),
+  );
+  const from = performance.now();
+  await made({ width: 200, marks });
+  assert.ok(performance.now() - from < 20_000, `${Math.round(performance.now() - from)} ms`);
 });

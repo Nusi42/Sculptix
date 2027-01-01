@@ -89,7 +89,7 @@ export function readMark(raw: Readonly<Record<string, unknown>>, filaments: numb
   if (
     typeof raw.picture === "string" &&
     raw.picture.length <= MARK_PICTURE &&
-    /^data:image\/(png|webp);base64,/.test(raw.picture)
+    /^data:image\/(png|webp);base64,[A-Za-z0-9+/=]*$/.test(raw.picture)
   )
     out.picture = raw.picture;
   return out as unknown as Mark;
@@ -178,31 +178,31 @@ export function onObject(m: Mark, art: Art, place: MarkPlace, wide: number): (p:
 
 /** What is left behind something engraved, in mm. */
 const BEHIND = 0.8;
-/** How deep something can be engraved in a base, when what hangs it takes some of it. */
+/** What there is to engrave, in mm. */
 export interface Ground {
   base: number;
   layer: number;
   first: number;
-  /** How far holes reach into it from behind. */
-  holes: number;
-  /** Where pockets for layers that are printed by themselves end, if there are any. */
-  pockets: number | undefined;
+  /** How deep it can go from each side, clear of holes, joints and pockets in it. */
+  front: number;
+  back: number;
 }
-/** How far a mark really stands out or goes in: in whole layers on the front. */
-export function depthOf(m: Mark, all: readonly Mark[], g: Ground): number {
+/** How far a mark really stands out or goes in, or a part of it: always in whole layers. */
+export function depthOf(m: Mark, all: readonly Mark[], g: Ground, share = 1): number {
   const shown = all.filter((one) => !isEmpty(one));
   const cuts = (side: Mark["side"]) =>
     shown.some((one) => one.side === side && (side === "back" || one.look === "engraved"));
-  const whole = (v: number) => Math.max(1, Math.round(v / g.layer)) * g.layer;
-  if (m.side === "front" && m.look === "raised") return whole(m.depth);
+  const raised = m.side === "front" && m.look === "raised";
   // What is cut in from both sides must not meet.
   const room = (g.base - BEHIND) / (cuts("front") && cuts("back") ? 2 : 1);
-  if (m.side === "front") {
-    const most = Math.min(room, g.base - g.holes - 0.4);
-    return whole(Math.min(m.depth, Math.floor(most / g.layer + 1e-6) * g.layer));
-  }
-  const most = Math.min(room, g.pockets === undefined ? Infinity : g.pockets - 0.4);
-  return Math.max(g.first, Math.min(m.depth, most));
+  const most = raised ? Infinity : Math.min(room, g[m.side]);
+  // From behind the first layer comes first.
+  const first = m.side === "back" ? g.first : g.layer;
+  const layers = Math.min(
+    Math.round((m.depth * share - first) / g.layer),
+    Math.floor((most - first) / g.layer + 1e-6),
+  );
+  return first + Math.max(0, layers) * g.layer;
 }
 
 /** One colour or one depth of a mark. */
@@ -218,13 +218,39 @@ export interface Cut {
 
 export type Bodies = Map<number, Manifold>;
 
+/** One mark at each place: the later lie over the earlier, and what is alike becomes one. */
+export function layered(k: ManifoldToplevel, cuts: readonly Cut[]): Cut[] {
+  const out = new Map<string, Cut[]>();
+  for (const side of ["front", "back"] as const) {
+    let taken: CrossSection | undefined;
+    for (const c of cuts.filter((one) => one.side === side).reverse()) {
+      const region = taken ? c.region.subtract(taken) : c.region;
+      taken = taken ? taken.add(c.region) : c.region;
+      if (region.isEmpty()) continue;
+      const key = [side, c.raised, c.depth.toFixed(3), c.filament].join();
+      out.set(key, [...(out.get(key) ?? []), { ...c, region }]);
+    }
+  }
+  return [...out.values()].map((alike) => ({
+    ...alike[0],
+    region: alike.length === 1 ? alike[0].region : k.CrossSection.union(alike.map((c) => c.region)),
+  }));
+}
+
+/** What marks are cut into: the slot of its base, how thick that is, and its first layer, in mm. */
+export interface CutInto {
+  slot: number;
+  thick: number;
+  first: number;
+}
+
 /** `bodies` with a cut in them; `slot` is that of its own filament. */
 export function withCut(
   k: ManifoldToplevel,
   bodies: Bodies,
   { side, raised, region, depth }: Cut,
   slot: number | undefined,
-  base: number,
+  base: CutInto,
 ): Bodies {
   const tall = Math.max(...[...bodies.values()].map((b) => b.boundingBox().max[2])) + depth + 1;
   const column = region.extrude(tall + 1).translate(0, 0, -1);
@@ -242,29 +268,34 @@ export function withCut(
     }
     return out;
   }
+  const all = k.Manifold.union([...bodies.values()]);
+  if (!raised && (slot !== undefined || bodies.size === 1)) {
+    // All above the surface moved down; one cut instead of taking the letters out and putting them back.
+    const cutter = column.subtract(all.translate(0, 0, -depth));
+    for (const [at, b] of bodies) add(at, b.subtract(cutter));
+    if (slot !== undefined) add(slot, all.intersect(cutter));
+    return out;
+  }
   // The surface moved up or down, where the mark is: what is raised or cut in follows the relief.
   const moved = (b: Manifold) =>
     b
       .translate(0, 0, raised ? depth : -depth)
       .intersect(column)
       .trimByPlane([0, 0, 1], 0);
-  const below = raised ? region.extrude(depth + 0.01) : undefined;
-  if (slot === undefined) {
-    for (const [at, b] of bodies) {
-      add(at, b.subtract(column));
-      add(at, moved(b));
-    }
-    if (below) add(base, below);
+  const below = region.extrude(raised ? depth + 0.01 : base.first);
+  if (raised && (slot !== undefined || bodies.size === 1)) {
+    for (const [at, b] of bodies) add(at, b);
+    // The surface moved up leaves no gap as long as it moves less than the base is thick.
+    const block = depth < base.thick - 0.05 ? moved(all) : moved(all).add(below);
+    if (slot === undefined) add([...bodies.keys()][0], block);
+    else add(slot, block.subtract(all));
     return out;
   }
-  const all = k.Manifold.union([...bodies.values()]);
-  const now = below ? moved(all).add(below) : moved(all);
-  if (raised) {
-    for (const [at, b] of bodies) add(at, b);
-    add(slot, now.subtract(all));
-  } else {
-    for (const [at, b] of bodies) add(at, b.subtract(column).add(b.intersect(now)));
-    add(slot, all.intersect(column).subtract(now));
+  for (const [at, b] of bodies) {
+    add(at, b.subtract(column));
+    // Of what comes down only the base gets into the first layer.
+    add(at, raised || at === base.slot ? moved(b) : moved(b).subtract(below));
   }
+  add(base.slot, below);
   return out;
 }

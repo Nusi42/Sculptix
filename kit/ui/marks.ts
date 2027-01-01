@@ -69,8 +69,8 @@ export function pictureRows(o: PictureRows): PictureRowsMade {
   const shown = h("img", { alt: t("Picture") });
   const remove = button(t("Remove"), () => {
     put({ picture: "" });
-    // It goes away itself, and the keyboard would be nowhere.
-    pick.focus();
+    // It goes away itself, and the keyboard would be nowhere. A program may take all rows away.
+    if (pick.checkVisibility()) pick.focus();
   });
   return {
     picture: rows.follows(h("div", { class: "picked-picture" }, pick, shown, remove), () => {
