@@ -88,7 +88,9 @@ function help(o: Record<"panel" | "busy" | "places" | "buttons" | "except", stri
     // What a closed group says beside its title is no part of its name.
     const name = e.matches("summary")
       ? e.firstChild
-      : e.querySelector(".name > label, .name > span, :scope > label");
+      : (e.querySelector(".name > label, .name > span, :scope > label") ??
+        // The name of a line in a list is a button, with tags beside it that come and go.
+        e.querySelector(":scope > .name"));
     return ((name ?? e).textContent ?? "").trim().slice(0, 40);
   };
   const valueOf = (e: Element) =>

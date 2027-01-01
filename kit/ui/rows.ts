@@ -4,6 +4,8 @@
 import * as fields from "./controls.ts";
 import { afterClick, h } from "./dom.ts";
 import type { Say } from "./filament.ts";
+import { filamentChoice, type FilamentChoice } from "./filaments.ts";
+import { same } from "../work/saved.ts";
 import { formatLength, lengthStep, parseLength, type LengthUnit } from "../print/lengths.ts";
 
 export interface RowOptions {
@@ -48,6 +50,7 @@ let count = 0;
 
 export class Rows {
   private readonly syncs = new Map<HTMLElement, (() => void)[]>();
+  private readonly changed = new Map<HTMLElement, () => boolean>();
   private readonly t: Say;
 
   constructor({ t }: { t: Say }) {
@@ -71,6 +74,28 @@ export class Rows {
   forget(root: HTMLElement): void {
     for (const e of [...this.syncs.keys()])
       if (e !== root && root.contains(e)) this.syncs.delete(e);
+    for (const e of [...this.changed.keys()])
+      if (e !== root && root.contains(e)) this.changed.delete(e);
+  }
+
+  /**
+   * Counts a row in the title of its group while what it sets is not `usual`. Lists and objects are
+   * compared by what they hold.
+   */
+  counted<E extends HTMLElement>(row: E, now: () => unknown, usual: () => unknown): E {
+    this.changed.set(row, () => !same(now(), usual()));
+    return row;
+  }
+
+  /** How many of the counted rows below an element are not as usual, are there and have an effect. */
+  changes(root: HTMLElement): number {
+    return [...this.changed].filter(
+      ([e, isChanged]) =>
+        root.contains(e) &&
+        !e.classList.contains("blocked") &&
+        !hiddenBelow(e, root) &&
+        isChanged(),
+    ).length;
   }
 
   shownWhen<E extends HTMLElement>(e: E, when: () => boolean): E {
@@ -204,22 +229,39 @@ export class Rows {
     return this.row(label, this.follows(select, sync), o);
   }
 
-  /** A choice of few, each with its words or with an icon. */
+  /** A choice of few; without `inside` each is seen in its words, in a row of its own. */
   choice<T extends string>(
     label: string,
-    options: readonly { value: T; label: string; inside: Node }[],
+    options: readonly fields.Choice<T>[],
     get: Get<T>,
     put: Put<T>,
     o: RowOptions = {},
   ): HTMLElement {
     const { element, show } = fields.segments({ id: `choice${count++}`, label }, [...options], put);
-    return this.row(
+    const row = this.row(
       label,
       this.follows(element, () => {
         show(get());
       }),
       o,
     );
+    if (options.every((c) => c.inside === undefined)) row.classList.add("wide");
+    return row;
+  }
+
+  /** One of the filaments, chosen by its colour; the other options are those of `filamentChoice`. */
+  filament(
+    label: string,
+    o: RowOptions & Omit<FilamentChoice, "label" | "t" | "narrow">,
+  ): HTMLElement {
+    const { id, all, none, get, put, ...options } = o;
+    const choice = filamentChoice({
+      ...{ id, label, t: this.t, all, none, get, put },
+      narrow: false,
+    });
+    const row = this.row(label, this.follows(choice.element, choice.sync), options);
+    row.classList.add("wide");
+    return row;
   }
 
   /** Something that is on or off. */
@@ -236,6 +278,11 @@ export class Rows {
   }
 }
 
+const hiddenBelow = (e: HTMLElement, root: HTMLElement): boolean => {
+  const hidden = e.closest<HTMLElement>("[hidden]");
+  return hidden !== null && hidden !== root && root.contains(hidden);
+};
+
 /**
  * A part of the settings that opens and closes. The browser remembers which under
  * `storedAs`: a fixed name, never the translated title, and one of this app's own, as
@@ -247,19 +294,22 @@ export function group(
     storedAs: string;
     open: boolean;
     /**
-     * Says while it is closed how much in it is not the standard: `count` of those settings
-     * that are there and have an effect. Undefined for a group with nothing to count.
+     * Says while it is closed how much in it is not the standard: of the rows that are `counted`,
+     * or what `count` says where a program knows it without them; only what is there and has an
+     * effect. Undefined for a group with nothing to count.
      */
-    changed: { rows: Rows; t: Say; count: () => number } | undefined;
+    changed: { rows: Rows; t: Say; count?: () => number } | undefined;
   },
   ...rows: HTMLElement[]
 ): HTMLDetailsElement {
   const { changed } = o;
+  const inside = h("div", { class: "rows" }, ...rows);
+  const count = changed?.count ?? (() => changed?.rows.changes(inside) ?? 0);
   const e = h(
     "details",
     { class: "group" },
-    h("summary", {}, o.title, ...(changed ? [changedMark(changed)] : [])),
-    h("div", { class: "rows" }, ...rows),
+    h("summary", {}, o.title, ...(changed ? [changedMark({ ...changed, count })] : [])),
+    inside,
   );
   let was: string | null = null;
   try {

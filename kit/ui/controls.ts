@@ -55,20 +55,28 @@ export interface Named {
   described?: string | undefined;
 }
 
-/** A choice of few, each as an icon, with the name of the chosen one below. */
+/**
+ * A choice of few: each in its words, or as an icon with the name of the chosen one below. Words
+ * stand where no choice has an icon.
+ */
 export function segments<T extends string>(
   { id, label, described }: Named,
   choices: readonly Choice<T>[],
   put: (value: T) => void,
 ) {
   const word = h("span", { class: "word", "aria-hidden": "true" });
-  const all = radios(id, choices, put);
+  const inWords = choices.every((c) => c.inside === undefined);
+  const all = radios(
+    id,
+    inWords ? choices.map((c) => ({ ...c, inside: h("span", {}, c.label) })) : choices,
+    put,
+  );
   return {
     element: h(
       "div",
       { id, role: "radiogroup", "aria-label": label, "aria-describedby": described },
-      h("div", { class: "segments" }, ...all.map((a) => a.element)),
-      word,
+      h("div", { class: `segments${inWords ? " inwords" : ""}` }, ...all.map((a) => a.element)),
+      ...(inWords ? [] : [word]),
     ),
     show: (value: T) => {
       for (const a of all) {

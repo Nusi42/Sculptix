@@ -72,10 +72,6 @@ button.square:has(span) {
 input[type="color"] {
   flex: 0 0 38px;
 }
-.segments.choices label {
-  padding: 4px 6px;
-  text-align: center;
-}
 .unit {
   white-space: nowrap;
 }

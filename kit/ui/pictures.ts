@@ -12,7 +12,8 @@ export function canvasOf(width: number, height: number) {
 
 /** The picture in a file, ready to be drawn. */
 export async function imageOf(file: Blob): Promise<HTMLImageElement> {
-  const url = URL.createObjectURL(file);
+  // Without its type no browser takes a drawing for a picture.
+  const url = URL.createObjectURL(isDrawing(file) ? file.slice(0, file.size, DRAWING) : file);
   try {
     const image = new Image();
     image.src = url;
@@ -28,7 +29,15 @@ export async function imageOf(file: Blob): Promise<HTMLImageElement> {
   }
 }
 
-export const isDrawing = (file: Blob): boolean => file.type === "image/svg+xml";
+const DRAWING = "image/svg+xml";
+/** By its type, or by its name where the system gives none. */
+export const isDrawing = (file: Blob): boolean =>
+  file.type === DRAWING || (file.type === "" && /\.svg$/i.test(nameOf(file)));
+/** Whether a file is meant as a picture; the browser may still not know its kind. */
+export const isPicture = (file: Blob): boolean =>
+  file.type.startsWith("image/") ||
+  (file.type === "" && /\.(svg|png|jpe?g|webp|avif|gif|bmp|heic|heif|tiff?)$/i.test(nameOf(file)));
+const nameOf = (file: Blob) => (file instanceof File ? file.name : "");
 
 /** A PNG larger than this is a photo rather than a drawing, as characters of its address. */
 const LARGE = 150_000;

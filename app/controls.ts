@@ -1,7 +1,5 @@
 // The rows of the settings, and what is this program's own among them.
 import { LIMITS, type Design } from "../engine/design.ts";
-import { radios } from "../kit/ui/controls.ts";
-import { h } from "../kit/ui/dom.ts";
 import * as kit from "../kit/ui/rows.ts";
 import { icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
@@ -18,10 +16,12 @@ export const keyed = (key: string, row: HTMLElement): HTMLElement => {
 };
 
 /** Says which value of the design a row sets, to count what is not standard. */
-export const sets = (key: keyof Design, row: HTMLElement): HTMLElement => {
-  row.dataset.sets = key;
-  return row;
-};
+export const sets = (key: keyof Design, row: HTMLElement): HTMLElement =>
+  rows.counted(
+    row,
+    () => design()[key],
+    () => usual()[key],
+  );
 
 /** A number of the design. */
 export const setting = (
@@ -42,32 +42,21 @@ export const setting = (
   return sets(key, keyed(key, row));
 };
 
-let count = 0;
 /** A choice of few in words. */
-export function choiceRow<T extends string>(
+export const choiceRow = <T extends string>(
   label: string,
   options: readonly (readonly [T, string])[],
   get: () => T,
   put: (v: T) => void,
   o: kit.RowOptions = {},
-): HTMLElement {
-  const all = radios(
-    `choice${count++}`,
-    options.map(([value, text]) => ({ value, label: text, inside: h("span", {}, text) })),
+): HTMLElement =>
+  rows.choice(
+    label,
+    options.map(([value, text]) => ({ value, label: text })),
+    get,
     put,
+    o,
   );
-  const box = h(
-    "div",
-    { class: "segments choices", role: "radiogroup", "aria-label": label },
-    ...all.map((a) => a.element),
-  );
-  const sync = () => {
-    for (const { value, input } of all) input.checked = value === get();
-  };
-  const e = rows.row(label, rows.follows(box, sync), o);
-  e.classList.add("wide");
-  return e;
-}
 
 /** A choice of few, each as an icon, with the name of the chosen one below. */
 export function iconRow<T extends string>(
@@ -84,13 +73,5 @@ export function iconRow<T extends string>(
 }
 
 /** A part of the settings that opens and closes; `key` remembers which, in every language. */
-export function group(key: string, title: string, open: boolean, ...inside: HTMLElement[]) {
-  const all = inside.filter((e) => e.dataset.sets !== undefined);
-  const count = () =>
-    all.filter((e) => {
-      const name = e.dataset.sets as keyof Design;
-      return !e.hidden && !e.classList.contains("blocked") && design()[name] !== usual()[name];
-    }).length;
-  const changed = all.length > 0 ? { rows, t, count } : undefined;
-  return kit.group({ title, storedAs: `Sculptix.open.${key}`, open, changed }, ...inside);
-}
+export const group = (key: string, title: string, open: boolean, ...inside: HTMLElement[]) =>
+  kit.group({ title, storedAs: `Sculptix.open.${key}`, open, changed: { rows, t } }, ...inside);

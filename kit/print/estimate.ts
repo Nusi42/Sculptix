@@ -8,6 +8,10 @@ const START = 360;
 /** What filaments are made of, by the name that is on the spool: how much 1 cm³ weighs, in g. */
 export const MATERIALS = { PLA: 1.24, PETG: 1.27, ASA: 1.07 } as const;
 export type Material = keyof typeof MATERIALS;
+/** The material that a design names in small letters; PLA for one that is none of these. */
+export const materialOf = (name: string): Material =>
+  (Object.keys(MATERIALS) as Material[]).find((m) => m.toLowerCase() === name.toLowerCase()) ??
+  "PLA";
 /** The area a filament of 1.75 mm is cut through at, in mm². */
 export const THREAD = Math.PI * 0.875 ** 2;
 /** As many filaments as bits can say which of them a layer has. */

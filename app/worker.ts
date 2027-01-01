@@ -25,7 +25,8 @@ import { gainOf, shapeOf } from "../engine/relief.ts";
 import { sample } from "../engine/sample.ts";
 import { heightsOf } from "../engine/sculpt.ts";
 import type { ZipEntry } from "../kit/print/zip.ts";
-import { messageOf } from "../kit/work/message.ts";
+import { wasmOf } from "../kit/print/kernel.ts";
+import { serve } from "../kit/work/serve.ts";
 
 export interface Source {
   picture: Pixels;
@@ -85,9 +86,7 @@ export interface Answers {
   depth: ZipEntry;
 }
 
-const wasm = fetch(wasmUrl)
-  .then((r) => r.arrayBuffer())
-  .then((b) => new Uint8Array(b));
+const wasm = wasmOf(wasmUrl);
 
 interface Ready {
   design: Design;
@@ -193,13 +192,4 @@ async function run(r: Request): Promise<Answers[keyof Answers]> {
   }
 }
 
-addEventListener("message", (e: MessageEvent<Request>) => {
-  run(e.data).then(
-    (ok) => {
-      postMessage({ ok });
-    },
-    (error: unknown) => {
-      postMessage({ error: messageOf(error) });
-    },
-  );
-});
+serve<Request, Answers>(run);

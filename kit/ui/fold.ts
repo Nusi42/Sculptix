@@ -8,8 +8,10 @@ import { COMMON, draw } from "./icons.ts";
 /** Dragged to less than this share of the page they fold; more than the other they never take. */
 const LEAST = 0.12;
 const MOST = 0.7;
-/** The settings lie below the view, as in layout.css. */
-const BELOW = "(max-width: 760px)";
+/** For `matchMedia`: the settings lie below the view, as in layout.css. */
+export const BELOW = "(max-width: 760px)";
+/** For `matchMedia`: a phone, held either way, as in layout.css and frame.css. */
+export const PHONE = `${BELOW}, (max-height: 500px)`;
 
 export interface Folding {
   t: Say;

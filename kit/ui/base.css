@@ -537,6 +537,10 @@ button.info[aria-expanded="true"] {
   font-size: 12px;
   color: var(--soft);
 }
+.segments.inwords label {
+  padding: 4px 6px;
+  text-align: center;
+}
 .segments.words label {
   flex: none;
   padding: 0 12px;

@@ -2,10 +2,9 @@
 import {
   estimate,
   filamentChanges,
-  MATERIALS,
+  materialOf,
   printedVolume,
   type Estimate,
-  type Material,
 } from "../kit/print/estimate.ts";
 import type { Built } from "./build.ts";
 import { changedByHand, type Design } from "./design.ts";
@@ -26,10 +25,6 @@ const SHELL = 0.85;
  * longer, and a ball, with few corners, is quicker than a relief that lies.
  */
 const flow = (s: Design): number => (s.ball ? 26 : 18.5) * Math.sqrt(s.layer);
-
-/** As the kit calls it. */
-const madeOf = ({ material }: Design): Material =>
-  (Object.keys(MATERIALS) as Material[]).find((name) => name.toLowerCase() === material) ?? "PLA";
 
 /** So many metres of filament hold this volume, in mm³. */
 export const metresOf = (volume: number): number => estimate(volume, 0, 1, "PLA").metres;
@@ -63,9 +58,9 @@ export function takenBy(
       printed.reduce((a, b) => a + b, 0),
       plates,
       flow(s),
-      madeOf(s),
+      materialOf(s.material),
     ),
-    slots: printed.map((v) => estimate(v, 0, flow(s), madeOf(s))),
+    slots: printed.map((v) => estimate(v, 0, flow(s), materialOf(s.material))),
   };
 }
 

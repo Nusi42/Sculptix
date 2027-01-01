@@ -51,10 +51,10 @@ import { changesIn, takenBy } from "../engine/amounts.ts";
 import { changesOf } from "../engine/files.ts";
 import { brand } from "../kit/ui/brand.ts";
 import { exportArea, tooLarge } from "../kit/ui/export.ts";
-import { changesFact, changesText, priceOf, sizeText, takenText } from "../kit/ui/filament.ts";
-import { keep, keptJson } from "../kit/work/store.ts";
+import { changesFact, changesText, ownPrice, sizeText, takenText } from "../kit/ui/filament.ts";
+import { same } from "../kit/work/saved.ts";
 import EngineWorker from "./worker.ts?worker&inline";
-import { foldable } from "../kit/ui/fold.ts";
+import { foldable, PHONE } from "../kit/ui/fold.ts";
 import { setDirection } from "../kit/ui/lang.ts";
 import { aboutBox, linkOut } from "../kit/ui/about.ts";
 import { headTools, lookButtons } from "../kit/ui/tools.ts";
@@ -76,7 +76,7 @@ import {
   rememberStep,
   type Actions,
 } from "./panels.ts";
-import { fileName, openFile, saveFile } from "../kit/ui/files.ts";
+import { fileName, openFile, saveFile, tellLost } from "../kit/ui/files.ts";
 import { pack, readPicture, unpack } from "./platform.ts";
 import {
   mine,
@@ -120,11 +120,7 @@ const working = h("p", { id: "working", hidden: true });
 const busy = page.progress(working);
 
 /** Runs what a button asks for, and says what went wrong. */
-function act(run: () => Promise<void>): void {
-  run().catch((e: unknown) => {
-    if (!(e instanceof Superseded)) toast(t(messageOf(e)));
-  });
-}
+const act = page.runner(t, toast);
 
 // ---- The view ---------------------------------------------------------------------
 
@@ -371,8 +367,7 @@ view.lost = () => {
 const effect = new Effect();
 /** These are at the back, so the object is turned while they are used. */
 const AT_BACK = new Set(["hang", "magnetWidth", "magnetDepth"]);
-/** A phone, held either way. */
-const phone = matchMedia("(max-width: 760px), (max-height: 500px)");
+const phone = matchMedia(PHONE);
 /** What was chosen, said for a moment on a phone: a finger has no tooltip. */
 const explained = h("p", { id: "explained", "aria-hidden": "true", hidden: true });
 let explaining: ReturnType<typeof setTimeout> | undefined;
@@ -829,10 +824,8 @@ function resetAll(): boolean {
   const { labels, design: usual } = atStart();
   const next = { ...usual, printer, bedWidth, bedDepth, oneFilament };
   // A choice for the next picture is not seen here, so it alone is nothing to take back.
-  const same = (Object.keys(next) as (keyof Design)[]).every(
-    (key) => key in choiceOf(next) || JSON.stringify(next[key]) === JSON.stringify(now[key]),
-  );
-  if (same && edit.every((v) => v === 0) && labels.every((v, i) => v === was[i])) {
+  const asUsual = same(next, { ...now, ...choiceOf(next) });
+  if (asUsual && edit.every((v) => v === 0) && labels.every((v, i) => v === was[i])) {
     chooseNext(choiceOf(next));
     return false;
   }
@@ -859,8 +852,7 @@ async function openAny(file: File): Promise<void> {
         // What is opened is no choice of this user for what comes next.
         return { ...w, design: { ...w.design, ...choiceOf(design()) } };
       });
-      if (is && lost.length > 0)
-        toast(t("Not known to this version, so left out or changed: {0}", lost.join(", ")));
+      if (is) tellLost(lost, t, toast);
       return;
     }
     const name = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || t("Relief");
@@ -1242,7 +1234,14 @@ async function exportAs(kind: Kind): Promise<void> {
   const w = work();
   const [name, file] = [called(), nameOfFile()];
   const picture = smallPicture((await previewFor(w)).seen);
-  const text = instructions(name, named(w.design), await printFor(w), picture, price, mine.several);
+  const text = instructions(
+    name,
+    named(w.design),
+    await printFor(w),
+    picture,
+    price.get(),
+    mine.several,
+  );
   saveFile({ name: `${file}.html`, bytes: new TextEncoder().encode(text) });
 }
 
@@ -1301,8 +1300,12 @@ function showLegend(): void {
 }
 
 /** What 1 kg of filament costs belongs to the user, not to a piece of work. */
-const PRICE = "Sculptix.price";
-let price = priceOf(keptJson(PRICE));
+const price = ownPrice("Sculptix.price", {
+  before: undefined,
+  changed: () => {
+    showFacts();
+  },
+});
 
 /** A note of the engine, with the names and lengths of the page in it. */
 const said = ({ text, values }: Note): string =>
@@ -1355,7 +1358,7 @@ function showFacts(): void {
   const taken = takenBy(built, s, many, layout.plates, stops);
   area.facts([
     sizeText([sizeOf(built)], pieces * many, layout.plates, t),
-    takenText(taken.all, price, t),
+    takenText(taken.all, price.get(), t),
     cardShown
       ? changesText(print.changes, mine.several, t)
       : changesFact(print.changes, { several: mine.several && !changedByHand(s), t, toOne }),
@@ -1442,14 +1445,7 @@ aboutBox(about, {
 });
 const printing = printerRows({
   ...{ t, unit: units, bed: mine, ofDesign: design },
-  price: {
-    get: () => price,
-    put: (to) => {
-      price = to;
-      keep(PRICE, JSON.stringify(to));
-      showFacts();
-    },
-  },
+  price,
 });
 onUnit(() => {
   showFacts();

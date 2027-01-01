@@ -90,9 +90,7 @@ for (const { name, step, first = [] } of WAYS)
       // No setting of the object waits for the print of it, which takes seconds each time.
       ...(step === "object" && { busy: "never" }),
     });
-    // The line of the layer says so, and stays where it is.
-    const said = "Print as a piece of its own moves or removes Front";
-    expect(faults.filter((f) => f !== said)).toEqual([]);
+    expect(faults).toEqual([]);
   });
 
 test("the settings of a print stay in place while its facts are computed", async ({ page }) => {

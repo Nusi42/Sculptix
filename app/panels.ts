@@ -298,15 +298,15 @@ export function reliefPanel(a: Actions): HTMLElement {
           ),
         },
       ),
-      filamentRow(
-        "layer-filament",
-        t("Filament"),
-        { label: t("as the picture says"), icon: () => icon("picture"), colours: () => [] },
-        () => own("filament"),
-        (filament) => {
+      rows.filament(t("Filament"), {
+        id: "layer-filament",
+        all: () => d().filaments,
+        none: { label: t("as the picture says"), icon: () => icon("picture"), colours: () => [] },
+        get: () => own("filament"),
+        put: (filament) => {
           put({ filament });
         },
-      ),
+      }),
     ),
     group(
       "shape",
@@ -423,24 +423,6 @@ export function addLayer(mask: Uint8Array, name: string): number | undefined {
   });
   return index;
 }
-
-/** A row that chooses one of the filaments by its colour. */
-const filamentRow = (
-  id: string,
-  label: string,
-  none: Parameters<typeof filamentChoice>[0]["none"],
-  get: () => number,
-  put: (i: number) => void,
-  o: { when?: () => boolean; blocked?: () => string | undefined } = {},
-): HTMLElement => {
-  const choice = filamentChoice({
-    ...{ id, label, t, none, get, put, narrow: false },
-    all: () => d().filaments,
-  });
-  const row = rows.row(label, rows.follows(choice.element, choice.sync), o);
-  row.classList.add("wide");
-  return row;
-};
 
 /** What only this program knows of a filament, made anew with the list. */
 const further = new Map<number, HTMLElement>();
@@ -815,16 +797,16 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       bands,
       sets(
         "bodyFilament",
-        filamentRow(
-          "base-filament",
-          t("Filament of the base"),
-          undefined,
-          () => d().bodyFilament,
-          (bodyFilament) => {
+        rows.filament(t("Filament of the base"), {
+          id: "base-filament",
+          all: () => d().filaments,
+          none: undefined,
+          get: () => d().bodyFilament,
+          put: (bodyFilament) => {
             set({ bodyFilament });
           },
-          { when: () => !is("bands") },
-        ),
+          when: () => !is("bands"),
+        }),
       ),
       wish,
       setting("cutOff", t("Cut off before the print"), 0.05, {
@@ -998,10 +980,10 @@ export function objectPanel(): HTMLElement {
         }),
         sets(
           "frameFilament",
-          filamentRow(
-            "frame-filament",
-            t("Filament of the frame"),
-            {
+          rows.filament(t("Filament of the frame"), {
+            id: "frame-filament",
+            all: () => d().filaments,
+            none: {
               label: t("as the base"),
               icon: () => icon("plate"),
               colours: () => {
@@ -1010,18 +992,16 @@ export function objectPanel(): HTMLElement {
                 return d().style === "bands" ? [] : f.cycle.length > 1 ? f.cycle : [f.colour];
               },
             },
-            () => d().frameFilament,
-            (frameFilament) => {
+            get: () => d().frameFilament,
+            put: (frameFilament) => {
               set({ frameFilament });
             },
-            {
-              when: () => plain() && d().frame !== "none",
-              blocked: () =>
-                changedByHand(d())
-                  ? t("The filament is changed for the whole print at once.")
-                  : undefined,
-            },
-          ),
+            when: () => plain() && d().frame !== "none",
+            blocked: () =>
+              changedByHand(d())
+                ? t("The filament is changed for the whole print at once.")
+                : undefined,
+          }),
         ),
       ),
       plain,

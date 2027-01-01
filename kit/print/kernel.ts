@@ -11,3 +11,9 @@ export async function loadKernel(wasm: Uint8Array): Promise<Kernel> {
   kernel.setup();
   return kernel;
 }
+
+/** The kernel's file, fetched once and kept: every `loadKernel` of a worker takes the same. */
+export const wasmOf = (url: string): Promise<Uint8Array> =>
+  fetch(url)
+    .then((r) => r.arrayBuffer())
+    .then((b) => new Uint8Array(b));

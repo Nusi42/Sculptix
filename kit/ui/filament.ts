@@ -3,6 +3,7 @@ import { readNumber, typed } from "./controls.ts";
 import { button, h } from "./dom.ts";
 import type { Fact } from "./export.ts";
 import { CHANGE, type Estimate } from "../print/estimate.ts";
+import { keep, kept } from "../work/store.ts";
 
 /** The page's `t`, which puts the values in their places. */
 export type Say = (text: string, ...values: (string | number)[]) => string;
@@ -16,6 +17,26 @@ const moneyIn = (text: string) => readNumber(MONEY.exec(text.trim())?.[1] ?? "")
 export function priceOf(given: unknown): number {
   const n = typeof given === "string" ? moneyIn(given) : given;
   return typeof n === "number" && n > 0 && n < 1e6 ? n : 0;
+}
+
+/**
+ * What 1 kg costs this user, for `price` of `printerRows`. Kept in the browser under `storedAs`;
+ * `before` is what an earlier version kept elsewhere. `changed` runs after another price.
+ */
+export function ownPrice(
+  storedAs: string,
+  o: { before: number | undefined; changed: () => void },
+): { get: () => number; put: (price: number) => void } {
+  const was = kept(storedAs);
+  let now = was === null ? priceOf(o.before) : priceOf(was);
+  return {
+    get: () => now,
+    put: (price) => {
+      now = price;
+      keep(storedAs, String(price));
+      o.changed();
+    },
+  };
 }
 
 /** The field for the price, for the settings in the menu. `show` puts a price into it. */

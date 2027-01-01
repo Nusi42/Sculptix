@@ -1645,6 +1645,8 @@ test("new work begins in filaments the printer can change", async ({ page }) => 
 });
 
 test("one filament is for this object, and what was chosen for the next one", async ({ page }) => {
+  // Six pictures are made ready one after the other.
+  test.setTimeout(120_000);
   const errors = await open(page);
   // Also where the browser keeps nothing.
   await page.evaluate(() => {
@@ -2184,7 +2186,7 @@ for (const [name, viewport, part] of [0, 1, 2, 3, 4, 5].flatMap(
         language === "en"
           ? said
           : (
-              JSON.parse(readFileSync(`app/lang/${language}.json`, "utf8")) as Record<
+              JSON.parse(readFileSync(`kit/words/${language}.json`, "utf8")) as Record<
                 string,
                 string
               >

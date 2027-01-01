@@ -2,6 +2,7 @@
 import { DEFAULTS, holder, type Design } from "../engine/design.ts";
 import { guessedDistance, plain, type Filament } from "../engine/filaments.ts";
 import { filamentActions } from "../kit/ui/filaments.ts";
+import { same } from "../kit/work/saved.ts";
 import { t } from "./lang.ts";
 import { change, complete, design, mine } from "./state.ts";
 
@@ -32,7 +33,7 @@ export const choiceOf = ({ nextStyle, nextChange, nextMaterial }: Design) => ({
 export function chooseNext(choice: Partial<ReturnType<typeof choiceOf>>): void {
   const s = design();
   const next = { ...s, ...choice };
-  if (JSON.stringify(choiceOf(next)) !== JSON.stringify(choiceOf(s))) complete({ design: next });
+  if (!same(choiceOf(next), choiceOf(s))) complete({ design: next });
 }
 /** How the next picture is printed: what somebody chose stays, all else is as usual by now. */
 export function nextWay(now: Design): Way {

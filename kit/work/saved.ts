@@ -59,6 +59,9 @@ export const leftOut = (raw: Readonly<Record<string, unknown>>, taken: object): 
     .filter(([key, value]) => !holds((taken as Record<string, unknown>)[key], value))
     .map(([key]) => key);
 
+/** Whether two values hold the same, whatever the order of their names. */
+export const same = (a: unknown, b: unknown): boolean => holds(a, b) && holds(b, a);
+
 /** Whether all of `part` is in `all`, which may have more. */
 export function holds(all: unknown, part: unknown): boolean {
   if (typeof part !== "object" || part === null || typeof all !== "object" || all === null)

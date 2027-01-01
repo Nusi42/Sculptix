@@ -1,5 +1,6 @@
 // Saving and opening files.
 import { h } from "./dom.ts";
+import type { Say } from "./filament.ts";
 
 /** Hands a file to the browser's downloads. */
 export function saveFile(file: { name: string; bytes: Uint8Array<ArrayBuffer> }): void {
@@ -51,4 +52,16 @@ export async function openJson(file: File): Promise<unknown> {
   } catch {
     throw new Error("This file holds no design of this program.");
   }
+}
+
+/** As many of what was lost are named; the others are only said to be there. */
+const NAMED = 6;
+/**
+ * Says what a file had that this version does not know, if anything; `names` come as the page
+ * calls them, or as the file does where it is of a setting that the page has not.
+ */
+export function tellLost(names: readonly string[], t: Say, say: (text: string) => void): void {
+  if (names.length === 0) return;
+  const some = names.slice(0, NAMED).join(", ") + (names.length > NAMED ? "…" : "");
+  say(t("Not known to this version, so left out or changed: {0}", some));
 }

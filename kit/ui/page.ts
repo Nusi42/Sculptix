@@ -2,6 +2,9 @@
 // it is busy, take files and the usual keys. Texts come translated from the app.
 import { otherObject } from "./controls.ts";
 import { h, typing } from "./dom.ts";
+import type { Say } from "./filament.ts";
+import { Superseded } from "../work/desk.ts";
+import { messageOf } from "../work/message.ts";
 import { kept } from "../work/store.ts";
 
 export interface Announcer {
@@ -43,6 +46,32 @@ export function announcer(line: HTMLElement, forMs: number): Announcer {
       if (!lasts) hide();
     },
   });
+}
+
+/**
+ * Gives what runs the work of a button and says what went wrong with it. A question that a newer
+ * one took the place of went right.
+ */
+export const runner =
+  (t: Say, say: (text: string) => void) =>
+  (work: () => Promise<unknown>): void => {
+    // Also what it throws before its first wait.
+    void (async () => work())().catch((e: unknown) => {
+      if (!(e instanceof Superseded)) say(t(messageOf(e)));
+    });
+  };
+
+/**
+ * The line in the view that says how large the squares below the object are, in mm. Call
+ * `sync` after another unit or object.
+ */
+export function scaleLine(t: Say, square: () => number, length: (mm: number) => string) {
+  const element = h("p", { class: "scale" });
+  const sync = () => {
+    element.textContent = t("1 square = {0}", length(square()));
+  };
+  sync();
+  return { element, sync };
 }
 
 /**
