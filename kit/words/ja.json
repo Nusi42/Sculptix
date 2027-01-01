@@ -147,5 +147,8 @@
   "Licence (MIT)": "ライセンス (MIT)",
   "Manifold, the geometry library (Apache 2.0)": "Manifold：形状処理ライブラリ (Apache 2.0)",
   "{0}, a font for labels": "{0}：ラベル用フォント",
-  "Drop a design or a picture": "デザインか画像をドロップ"
+  "Drop a design or a picture": "デザインか画像をドロップ",
+  "Choose a picture…": "画像を選ぶ…",
+  "Remove": "削除",
+  "Picture": "画像"
 }

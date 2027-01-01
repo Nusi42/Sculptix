@@ -147,5 +147,8 @@
   "Licence (MIT)": "授權條款 (MIT)",
   "Manifold, the geometry library (Apache 2.0)": "Manifold，幾何運算函式庫 (Apache 2.0)",
   "{0}, a font for labels": "{0}，標籤字型",
-  "Drop a design or a picture": "拖放設計或圖片"
+  "Drop a design or a picture": "拖放設計或圖片",
+  "Choose a picture…": "選擇圖片…",
+  "Remove": "移除",
+  "Picture": "圖片"
 }

@@ -11,6 +11,7 @@ import { changesAlong, layersIn, stackOf, topOf, type Labels, type Paint } from 
 import { clamp, grid, lowest, sampleAt, type Grid } from "./raster.ts";
 import { outlinesOf } from "./trace.ts";
 import { inside } from "../kit/print/outline.ts";
+import { flatsOf } from "../kit/print/flats.ts";
 import type { Pixels } from "../kit/print/picture.ts";
 import {
   artOf,
@@ -732,19 +733,12 @@ class Maker {
         this.notes.push(note("There is nothing to print in one of your pictures."));
         return [];
       }
-      const layers = onObject(m, art, placeOfMark(m, art, this.wide, this.high), this.wide);
+      const move = onObject(m, art, placeOfMark(m, art, this.wide, this.high), this.wide);
       const depth = depthOf(m, s.marks, ground);
       const coloured = m.kind === "picture" && m.convert === "colours";
-      // The later colours lie on the earlier, and of several depths the deepest counts.
-      if (!coloured) layers.sort((a, b) => a.depth - b.depth);
-      let over: CrossSection | undefined;
-      return layers
-        .map((layer) => ({ ...layer, flat: k.CrossSection.nonZero(layer.polygons) }))
-        .reverse()
-        .flatMap(({ flat, colour, depth: share }): Cut[] => {
-          const seen = over ? flat.subtract(over) : flat;
-          over = over ? over.add(flat) : flat;
-          const region = seen.intersect(m.side === "front" ? front : back);
+      return flatsOf(k, art, { move, steps: "apart" }).flatMap(
+        ({ flat, colour, depth: share }): Cut[] => {
+          const region = flat.intersect(m.side === "front" ? front : back);
           if (region.isEmpty()) return [];
           const own = coloured ? steady.find((f) => f.colour === colour)?.i : m.filament;
           return [
@@ -756,7 +750,8 @@ class Maker {
               filament: byHand ? -1 : (own ?? -1),
             },
           ];
-        });
+        },
+      );
     });
   }
 

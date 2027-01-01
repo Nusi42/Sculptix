@@ -62,7 +62,6 @@ import { headTools, lookButtons } from "../kit/ui/tools.ts";
 import { CREATOR } from "../kit/ui/creator.ts";
 import { changeLanguage, language, t } from "./lang.ts";
 import { FONT_LICENSES } from "../kit/print/font-licenses.ts";
-import { keptPicture } from "../kit/ui/pictures.ts";
 import { MarkFrames, rememberArts } from "./marks.ts";
 import ortLicence from "./licences/onnxruntime.txt?raw";
 import { messageOf } from "../kit/work/message.ts";
@@ -655,8 +654,6 @@ stage.append(
   looks,
   h("div", { id: "corner" }, zoomBox, lamp),
 );
-/** The longer side of a picture that is put on, in points. */
-const MARK_SIDE = 800;
 type Kind = Format | "depth" | "instructions";
 const folding = foldable(document.querySelector("main") ?? document.body, {
   t,
@@ -1556,12 +1553,7 @@ const panels: Record<Step, HTMLElement> = {
       if (shown !== "object") show("object");
       view.aim(side === "back" ? "below" : "home");
     },
-    picture: (put) => {
-      act(async () => {
-        const file = await openFile("image/*,.svg");
-        if (file) put(await keptPicture(file, MARK_SIDE));
-      });
-    },
+    act,
   }),
   print: printPanel(grams, head.printerButton),
 };

@@ -147,5 +147,8 @@
   "Licence (MIT)": "Lisans (MIT)",
   "Manifold, the geometry library (Apache 2.0)": "Manifold, geometri kitaplığı (Apache 2.0)",
   "{0}, a font for labels": "{0}, etiketler için yazı tipi",
-  "Drop a design or a picture": "Bir tasarım ya da resim bırakın"
+  "Drop a design or a picture": "Bir tasarım ya da resim bırakın",
+  "Choose a picture…": "Resim seç…",
+  "Remove": "Kaldır",
+  "Picture": "Resim"
 }

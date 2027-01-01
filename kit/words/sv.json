@@ -147,5 +147,8 @@
   "Licence (MIT)": "Licens (MIT)",
   "Manifold, the geometry library (Apache 2.0)": "Manifold, geometribiblioteket (Apache 2.0)",
   "{0}, a font for labels": "{0}, ett typsnitt för etiketter",
-  "Drop a design or a picture": "Släpp en design eller en bild"
+  "Drop a design or a picture": "Släpp en design eller en bild",
+  "Choose a picture…": "Välj bild…",
+  "Remove": "Ta bort",
+  "Picture": "Bild"
 }

@@ -147,5 +147,8 @@
   "Licence (MIT)": "Ліцензія (MIT)",
   "Manifold, the geometry library (Apache 2.0)": "Manifold, бібліотека геометрії (Apache 2.0)",
   "{0}, a font for labels": "{0}, шрифт для написів",
-  "Drop a design or a picture": "Перетягніть сюди проєкт або зображення"
+  "Drop a design or a picture": "Перетягніть сюди проєкт або зображення",
+  "Choose a picture…": "Вибрати зображення…",
+  "Remove": "Прибрати",
+  "Picture": "Зображення"
 }

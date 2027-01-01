@@ -147,5 +147,8 @@
   "Licence (MIT)": "Лицензия (MIT)",
   "Manifold, the geometry library (Apache 2.0)": "Manifold, геометрическая библиотека (Apache 2.0)",
   "{0}, a font for labels": "{0}, шрифт для надписей",
-  "Drop a design or a picture": "Перетащите сюда проект или картинку"
+  "Drop a design or a picture": "Перетащите сюда проект или картинку",
+  "Choose a picture…": "Выбрать картинку…",
+  "Remove": "Убрать",
+  "Picture": "Картинка"
 }

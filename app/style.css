@@ -574,21 +574,10 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.marks img,
-.own-picture img {
+.marks img {
   height: 24px;
   max-width: 60px;
   object-fit: contain;
-}
-.own-picture {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.own-picture img {
-  height: 56px;
-  max-width: 120px;
-  background: #ffffff;
 }
 #sketch path {
   fill: none;

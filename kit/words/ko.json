@@ -147,5 +147,8 @@
   "Licence (MIT)": "라이선스 (MIT)",
   "Manifold, the geometry library (Apache 2.0)": "Manifold, 형상 처리 라이브러리 (Apache 2.0)",
   "{0}, a font for labels": "{0}, 라벨용 글꼴",
-  "Drop a design or a picture": "디자인이나 그림을 놓으세요"
+  "Drop a design or a picture": "디자인이나 그림을 놓으세요",
+  "Choose a picture…": "그림 고르기…",
+  "Remove": "제거",
+  "Picture": "그림"
 }

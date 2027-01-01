@@ -12,13 +12,16 @@ import {
   onObject,
   placeOfMark,
   type Mark,
+  type Written,
 } from "../engine/marks.ts";
-import type { Art } from "../kit/print/outline.ts";
+import type { Vec2 } from "../kit/print/outline.ts";
 import { FONTS } from "../kit/print/text.ts";
 import { otherObject } from "../kit/ui/controls.ts";
 import { button, h } from "../kit/ui/dom.ts";
-import { convertWords, markLook } from "../kit/ui/marks.ts";
+import { markLook, pictureRows } from "../kit/ui/marks.ts";
 import { AS_OBJECT, newIn } from "../kit/work/filaments.ts";
+import { openFile } from "../kit/ui/files.ts";
+import { keptPicture } from "../kit/ui/pictures.ts";
 import type { NumberRow } from "../kit/ui/rows.ts";
 import { group, iconRow, keyed, rows } from "./controls.ts";
 import { does, icon } from "./icons.ts";
@@ -27,11 +30,13 @@ import { design, isOpen, mine, set, work } from "./state.ts";
 import { length, unit } from "./units.ts";
 import type { View } from "./view.ts";
 
+/** The longer side of a picture that is put on, in points. */
+const MARK_SIDE = 800;
 /** The one whose settings are open. */
 let current = 0;
 /** What the engine made of each, for the work it was made from. */
-let arts: readonly (Art | undefined)[] = [];
-export const rememberArts = (all: readonly (Art | undefined)[]): void => {
+let arts: readonly (Written | undefined)[] = [];
+export const rememberArts = (all: readonly (Written | undefined)[]): void => {
   arts = all;
 };
 
@@ -62,8 +67,8 @@ const closed = (): string | undefined =>
 export interface MarkActions {
   /** Turns the object so that this side is seen. */
   look: (side: Mark["side"]) => void;
-  /** A picture that somebody chooses, as an address that can be kept. */
-  picture: (put: (address: string) => void) => void;
+  /** Runs what may fail, and tells it. */
+  act: (work: () => Promise<void>) => void;
 }
 
 export function marksGroup(a: MarkActions): HTMLElement {
@@ -118,17 +123,25 @@ export function marksGroup(a: MarkActions): HTMLElement {
   });
 
   const some = () => marks().length > 0;
+  const remove = () => {
+    set({ marks: marks().filter((_, i) => i !== current) }, "");
+  };
   const text = h("textarea", { rows: 3, maxlength: MARK_LETTERS, spellcheck: "false" });
   text.addEventListener("input", () => {
     put({ text: text.value });
   });
   const isPicture = () => some() && now().kind === "picture";
-  const pick = () => {
-    a.picture((picture) => {
-      put({ picture }, "");
-    });
-  };
-  const shown = h("img", { alt: t("Picture") });
+  const ofPicture = pictureRows({
+    ...{ rows, t, act: a.act, side: MARK_SIDE },
+    get: () => (isPicture() ? now() : NEW_MARK),
+    put: (part) => {
+      // Without its picture nothing is left of it.
+      if (part.picture === "") remove();
+      else put(part, "");
+    },
+    colours: { min: MARK_LIMITS.colours[0], max: MARK_LIMITS.colours[1] },
+    filaments: () => design().filaments.filter((f) => f.cycle.length < 2).length,
+  });
   const number = (
     key: keyof typeof MARK_LIMITS,
     label: string,
@@ -167,8 +180,9 @@ export function marksGroup(a: MarkActions): HTMLElement {
             text.focus();
           }),
           does("picture", t("Picture"), () => {
-            a.picture((picture) => {
-              add({ kind: "picture", picture });
+            a.act(async () => {
+              const file = await openFile("image/*,.svg");
+              if (file) add({ kind: "picture", picture: await keptPicture(file, MARK_SIDE) });
             });
           }),
         ),
@@ -212,36 +226,10 @@ export function marksGroup(a: MarkActions): HTMLElement {
       },
       { when: () => some() && !isPicture() },
     ),
-    rows.shownWhen(
-      rows.follows(
-        h("div", { class: "own-picture" }, shown, button(t("Another picture…"), pick)),
-        () => {
-          if (isPicture() && shown.getAttribute("src") !== now().picture) shown.src = now().picture;
-        },
-      ),
-      isPicture,
-    ),
-    rows.list(
-      t("Turn it into"),
-      () => Object.entries(convertWords(t)) as [Mark["convert"], string][],
-      () => now().convert,
-      (convert) => {
-        put({ convert });
-      },
-      { when: isPicture },
-    ),
-    number("colours", t("At most this many colours"), 1, {
-      when: () => isPicture() && now().convert === "colours",
-      count: true,
-    }),
-    rows.onOff(
-      t("Swap dark and light"),
-      () => now().invert,
-      (invert) => {
-        put({ invert });
-      },
-      { when: () => isPicture() && now().convert !== "colours" },
-    ),
+    rows.shownWhen(ofPicture.picture, isPicture),
+    ofPicture.convert,
+    ofPicture.colours,
+    ofPicture.invert,
     ...markLook<never>({
       ...{ rows, t, id: "mark-filament", more: [] },
       all: () => design().filaments,
@@ -258,14 +246,13 @@ export function marksGroup(a: MarkActions): HTMLElement {
           : isPicture() && now().convert === "colours"
             ? t("Each colour has its own filament.")
             : undefined),
-      row: {
-        when: some,
-        blocked: () =>
-          closed() ??
-          (now().side === "back"
+      raised: {
+        why: () =>
+          now().side === "back"
             ? t("The back lies on the print bed, so nothing can stand out of it.")
-            : undefined),
+            : undefined,
       },
+      row: { when: some, blocked: closed },
     }),
     number("size", t("Size"), 0.5, {
       far: 60,
@@ -295,10 +282,10 @@ export function marksGroup(a: MarkActions): HTMLElement {
         "div",
         { class: "buttons" },
         does("trash", t("Remove"), () => {
-          set({ marks: marks().filter((_, i) => i !== current) }, "");
+          remove();
         }),
       ),
-      some,
+      () => some() && !isPicture(),
     ),
   );
   return rows.counted(
@@ -357,32 +344,24 @@ export class MarkFrames {
       const place = placeOfMark(m, art, wide, high);
       const x = side === "back" ? wide - place.x : place.x;
       const at = this.view.onPage(side === "back" ? 0 : this.heights(x, place.y));
-      const path = (lines: readonly (readonly [number, number])[][]) =>
+      const move = onObject(m, art, place, wide);
+      const path = (lines: readonly (readonly Vec2[])[]) =>
         lines
-          .map(
-            (line) =>
-              `M${line
-                .map(([x, y]) =>
-                  at(x, y)
-                    .map((v) => v.toFixed(1))
-                    .join(" "),
-                )
-                .join("L")}Z`,
-          )
+          .map((line) => {
+            const points = line.map((p) =>
+              at(...move([p[0], p[1]]))
+                .map((v) => v.toFixed(1))
+                .join(" "),
+            );
+            return `M${points.join("L")}Z`;
+          })
           .join("");
       const { x0, x1, y0, y1 } = art;
-      const frame = [
-        {
-          depth: 1,
-          polygons: [
-            [
-              [x0, y0],
-              [x1, y0],
-              [x1, y1],
-              [x0, y1],
-            ] as [number, number][],
-          ],
-        },
+      const frame: Vec2[] = [
+        [x0, y0],
+        [x1, y0],
+        [x1, y1],
+        [x0, y1],
       ];
       let g = have[n] as SVGGElement | undefined;
       if (!g) {
@@ -393,18 +372,11 @@ export class MarkFrames {
       }
       g.dataset.mark = String(i);
       g.classList.toggle("chosen", i === current);
-      g.children[0].setAttribute(
-        "d",
-        path(onObject(m, { ...art, layers: frame }, place, wide)[0].polygons),
-      );
+      g.children[0].setAttribute("d", path([frame]));
       // The letters themselves only while they are moved: then the print does not show them yet.
       g.children[1].setAttribute(
         "d",
-        i === current && this.held
-          ? onObject(m, art, place, wide)
-              .map((l) => path(l.polygons))
-              .join("")
-          : "",
+        i === current && this.held ? art.layers.map((l) => path(l.polygons)).join("") : "",
       );
     });
   }

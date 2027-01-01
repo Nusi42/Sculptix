@@ -27,8 +27,7 @@ import { heightsOf } from "../engine/sculpt.ts";
 import type { ZipEntry } from "../kit/print/zip.ts";
 import { wasmOf } from "../kit/print/kernel.ts";
 import { serve } from "../kit/work/serve.ts";
-import { artOf } from "../engine/marks.ts";
-import type { Art } from "../kit/print/outline.ts";
+import { artOf, type Written } from "../engine/marks.ts";
 import { pixelsOf } from "../kit/ui/pictures.ts";
 
 export interface Source {
@@ -59,7 +58,7 @@ export interface Preview {
   /** How far apart the points of the printed surface are, in mm. */
   step: number;
   /** The outlines of each text and picture that is put on. */
-  arts: (Art | undefined)[];
+  arts: (Written | undefined)[];
 }
 
 export interface Print {

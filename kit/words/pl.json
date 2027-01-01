@@ -147,5 +147,8 @@
   "Licence (MIT)": "Licencja (MIT)",
   "Manifold, the geometry library (Apache 2.0)": "Manifold, biblioteka geometryczna (Apache 2.0)",
   "{0}, a font for labels": "{0}, czcionka do etykiet",
-  "Drop a design or a picture": "Upuść projekt lub obraz"
+  "Drop a design or a picture": "Upuść projekt lub obraz",
+  "Choose a picture…": "Wybierz obraz…",
+  "Remove": "Usuń",
+  "Picture": "Obraz"
 }

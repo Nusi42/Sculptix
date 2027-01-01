@@ -51,6 +51,34 @@ export interface PictureOptions {
   cropBottom: number;
 }
 
+/** All options of a picture, with the usual value for each that is not given. */
+export const usualPicture = (part: Partial<PictureOptions>): PictureOptions => ({
+  convert: "shape",
+  colourFrom: "filaments",
+  colours: 4,
+  background: true,
+  channel: "brightness",
+  invert: false,
+  brightness: 0,
+  contrast: 0,
+  autoThreshold: true,
+  threshold: 50,
+  steps: 4,
+  dots: 32,
+  dotShape: "round",
+  detail: 300,
+  blur: 1,
+  simplify: 0.3,
+  speck: 3,
+  fillHoles: false,
+  trim: true,
+  cropLeft: 0,
+  cropRight: 0,
+  cropTop: 0,
+  cropBottom: 0,
+  ...part,
+});
+
 /** How dark every point is, from 0 to 1, row by row from the bottom. */
 interface Ink {
   width: number;

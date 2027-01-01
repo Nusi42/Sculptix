@@ -1,10 +1,9 @@
 // Texts and pictures of one's own on the front or the back: where they lie, and how they are cut
 // into a relief or stand out of it.
 import type { CrossSection, Manifold, ManifoldToplevel } from "manifold-3d";
-import { CAPITAL } from "../kit/print/fonts.ts";
-import { boundsOf, signedArea, type Art, type Vec2 } from "../kit/print/outline.ts";
-import { trace, type PictureOptions, type Pixels } from "../kit/print/picture.ts";
-import { FONTS, textArt, type Font } from "../kit/print/text.ts";
+import type { Art, Vec2 } from "../kit/print/outline.ts";
+import { trace, usualPicture, type Pixels } from "../kit/print/picture.ts";
+import { capitalOf, FONTS, textArt, type Font } from "../kit/print/text.ts";
 
 export const MARK_CHOICES = {
   side: ["front", "back"],
@@ -99,50 +98,35 @@ export function readMark(raw: Readonly<Record<string, unknown>>, filaments: numb
 export const isEmpty = (m: Mark): boolean =>
   m.kind === "text" ? m.text.trim() === "" : m.picture === "";
 
-/** From one line to the next, in heights of a capital letter. */
-const LINE = 1.6;
-/** The height of a capital letter in the units of a font. */
-const capital = (font: Font) => (font === "strokes" ? 6 : CAPITAL);
-
-/** Lines of text below each other, each in the middle. */
-function linesOf(text: string, font: Font): Art | undefined {
-  const polygons = text
-    .trim()
-    .split(/\r?\n/)
-    .flatMap((line, i): Vec2[][] => {
-      const art = textArt(line.trim(), font);
-      if (!art) return [];
-      const middle = (art.x0 + art.x1) / 2;
-      const down = i * LINE * capital(font);
-      return art.layers.flatMap((l) =>
-        l.polygons.map((p) => p.map(([x, y]): Vec2 => [x - middle, y - down])),
-      );
-    });
-  if (polygons.length === 0) return undefined;
-  const layers = [{ polygons, depth: 1 }];
-  return { layers, ...boundsOf(layers) };
+/** A mark as outlines. */
+export interface Written extends Art {
+  /** What its size is the height of, in the units of the outlines: a capital letter, or the picture. */
+  unit: number;
 }
 
-const TRACED: Omit<PictureOptions, "convert" | "colours" | "invert"> = {
-  ...{ colourFrom: "filaments", background: true, channel: "brightness" },
-  ...{ brightness: 0, contrast: 0, autoThreshold: true, threshold: 50, steps: 4 },
-  ...{ dots: 32, dotShape: "round", detail: 400, blur: 1, simplify: 0.3, speck: 3 },
-  ...{ fillHoles: false, trim: true, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 },
-};
 /** What a picture was turned into last: that takes a while, and most changes leave it as it is. */
 const traced = new WeakMap<Pixels, { of: string; art: Art | undefined }>();
 
 /** A mark as outlines. `colours` are those of the filaments that a picture is split into. */
-export function artOf(m: Mark, pixels: Pixels | undefined, colours: readonly string[]) {
-  if (m.kind === "text") return linesOf(m.text, m.font);
+export function artOf(
+  m: Mark,
+  pixels: Pixels | undefined,
+  colours: readonly string[],
+): Written | undefined {
+  if (m.kind === "text") {
+    const art = textArt(m.text.trim(), m.font);
+    return art && { ...art, unit: capitalOf(m.font) };
+  }
   if (!pixels) return undefined;
-  const of = JSON.stringify([m.convert, m.colours, m.invert, colours]);
-  const last = traced.get(pixels);
-  if (last?.of === of) return last.art;
   const { convert, invert } = m;
-  const art = trace(pixels, { ...TRACED, convert, invert, colours: m.colours }, colours);
-  traced.set(pixels, { of, art });
-  return art;
+  const of = JSON.stringify([convert, m.colours, invert, colours]);
+  let last = traced.get(pixels);
+  if (last?.of !== of) {
+    const options = usualPicture({ convert, invert, colours: m.colours, detail: 400 });
+    traced.set(pixels, (last = { of, art: trace(pixels, options, colours) }));
+  }
+  const { art } = last;
+  return art && { ...art, unit: art.y1 - art.y0 };
 }
 
 /** Where a mark really is, in mm from the lower left as one looks at it. */
@@ -160,9 +144,9 @@ export interface MarkPlace {
 /** How much of the width and the height a mark may take. */
 const ROOM = 0.96;
 /** It gets smaller where there is less room, and stays within the edges. */
-export function placeOfMark(m: Mark, art: Art, wide: number, high: number): MarkPlace {
+export function placeOfMark(m: Mark, art: Written, wide: number, high: number): MarkPlace {
   const [w, h] = [Math.max(1e-6, art.x1 - art.x0), Math.max(1e-6, art.y1 - art.y0)];
-  const wanted = m.size / (m.kind === "text" ? capital(m.font) : h);
+  const wanted = m.size / Math.max(1e-6, art.unit);
   const angle = (m.turn * Math.PI) / 180;
   const [c, s] = [Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle))];
   const [across, up] = [w * c + h * s, w * s + h * c];
@@ -179,25 +163,17 @@ export function placeOfMark(m: Mark, art: Art, wide: number, high: number): Mark
   };
 }
 
-/** What a mark covers of the object, seen from the front, in mm. */
-export function onObject(m: Mark, art: Art, place: MarkPlace, wide: number): Art["layers"] {
+/** From a point of a mark's outlines to its place on the object as it is seen from the front, in mm. */
+export function onObject(m: Mark, art: Art, place: MarkPlace, wide: number): (p: Vec2) => Vec2 {
   const angle = (m.turn * Math.PI) / 180;
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   const [mx, my] = [(art.x0 + art.x1) / 2, (art.y0 + art.y1) / 2];
-  return art.layers.map((layer) => ({
-    ...layer,
-    polygons: layer.polygons
-      .filter((p) => signedArea(p) !== 0)
-      .map((p) => {
-        const there = p.map(([x, y]): Vec2 => {
-          const [u, v] = [(x - mx) * place.scale, (y - my) * place.scale];
-          const [a, b] = [place.x + u * c - v * s, place.y + u * s + v * c];
-          // Who looks at the back has its right on the left.
-          return [m.side === "back" ? wide - a : a, b];
-        });
-        return m.side === "back" ? there.reverse() : there;
-      }),
-  }));
+  return ([x, y]) => {
+    const [u, v] = [(x - mx) * place.scale, (y - my) * place.scale];
+    const [a, b] = [place.x + u * c - v * s, place.y + u * s + v * c];
+    // Who looks at the back has its right on the left.
+    return [m.side === "back" ? wide - a : a, b];
+  };
 }
 
 /** What is left behind something engraved, in mm. */

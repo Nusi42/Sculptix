@@ -190,8 +190,45 @@ function outline(path: string, from: number): Vec2[][] {
   return area < 0 ? loops.map((l) => l.toReversed()) : loops;
 }
 
-/** A line of text as outlines; undefined when there is nothing to draw. */
-export function textArt(text: string, font: Font): Art | undefined {
+/** How high a capital is, in the units of the font. */
+export const capitalOf = (font: Font): number => (OUTLINES[font] ? CAPITAL : CAP);
+
+/** From line to line, in heights of a capital. */
+const LINE = 1.6;
+
+/**
+ * A text as outlines, a line for each line of it; undefined when there is nothing to draw.
+ * The first line stands on y = 0.
+ */
+export function textArt(
+  text: string,
+  font: Font,
+  align: "left" | "middle" | "right" = "middle",
+): Art | undefined {
+  const lines = text.split(/\r?\n/).flatMap((line, i) => {
+    const art = lineArt(line, font);
+    return art ? [{ art, down: i * LINE * capitalOf(font) }] : [];
+  });
+  const [first] = lines;
+  if (!first || lines.length === 1) return first?.art;
+  const wide = Math.max(...lines.map(({ art }) => art.x1 - art.x0));
+  const part = { left: 0, middle: 0.5, right: 1 }[align];
+  const polygons = lines.flatMap(({ art, down }) => {
+    const aside = part * (wide - (art.x1 - art.x0)) - art.x0;
+    return art.layers.flatMap((l) =>
+      l.polygons.map((p) => p.map(([x, y]): Vec2 => [x + aside, y - down])),
+    );
+  });
+  return {
+    layers: [{ polygons, depth: 1 }],
+    x0: 0,
+    x1: wide,
+    y0: Math.min(...lines.map(({ art, down }) => art.y0 - down)),
+    y1: Math.max(...lines.map(({ art, down }) => art.y1 - down)),
+  };
+}
+
+function lineArt(text: string, font: Font): Art | undefined {
   const outlines = OUTLINES[font];
   if (!outlines) {
     const lines = strokes(text);
