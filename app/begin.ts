@@ -3,7 +3,7 @@ import { DEFAULTS, holder, type Design } from "../engine/design.ts";
 import { guessedDistance, plain, type Filament } from "../engine/filaments.ts";
 import { filamentActions } from "../kit/ui/filaments.ts";
 import { t } from "./lang.ts";
-import { change, design, mine } from "./state.ts";
+import { change, complete, design, mine } from "./state.ts";
 
 /** The filaments of a first visit: pictures are made of them, and the light one is the base. */
 export const usualFilaments = (): Filament[] => [
@@ -28,13 +28,17 @@ export const usualWay = (): Way => ({
 export const choiceOf = ({ nextStyle, nextChange, nextMaterial }: Design) => ({
   ...{ nextStyle, nextChange, nextMaterial },
 });
+/** Notes such a choice where nothing else changes, which is no step to undo. */
+export function chooseNext(choice: Partial<ReturnType<typeof choiceOf>>): void {
+  const s = design();
+  const next = { ...s, ...choice };
+  if (JSON.stringify(choiceOf(next)) !== JSON.stringify(choiceOf(s))) complete({ design: next });
+}
 /** How the next picture is printed: what somebody chose stays, all else is as usual by now. */
 export function nextWay(now: Design): Way {
   const usual = usualWay();
-  // Only a lithophane has the heights for another one.
-  const fits = now.nextStyle !== "lithophane" || now.style === "lithophane";
   return {
-    style: (fits && now.nextStyle) || usual.style,
+    style: now.nextStyle || usual.style,
     change: now.nextChange || usual.change,
     material: now.nextMaterial || usual.material,
   };

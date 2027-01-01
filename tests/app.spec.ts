@@ -1685,45 +1685,67 @@ test("one filament is for this object, and what was chosen for the next one", as
   expect(errors).toEqual([]);
 });
 
+/** Puts a saved file in place of what the browser keeps, and comes back. */
+async function comeBack(page: Page, name: string): Promise<void> {
+  const bytes = [...readFileSync(`tests/saved/${name}.sculptix`)];
+  // What is there is kept a moment after the last change.
+  await page.waitForTimeout(2500);
+  await page.evaluate(async (bytes) => {
+    const db = await new Promise<IDBDatabase>((done) => {
+      const ask = indexedDB.open("Sculptix", 1);
+      ask.onsuccess = () => {
+        done(ask.result);
+      };
+    });
+    await new Promise<void>((done) => {
+      const t = db.transaction("work", "readwrite");
+      t.oncomplete = () => {
+        done();
+      };
+      t.objectStore("work").put(Uint8Array.from(bytes), "last");
+    });
+    db.close();
+  }, bytes);
+  await page.reload();
+  await idle(page);
+}
+
 test("the way chosen in version 1.4 stays, and a file that is opened chooses nothing", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   const errors = await open(page);
-  const way = async () => (await project(page)).design.style;
-  const old = readFileSync("tests/saved/1.3.0_10.sculptix");
-  await page.waitForTimeout(2500);
-  await page.evaluate(
-    async (bytes) => {
-      const db = await new Promise<IDBDatabase>((done) => {
-        const ask = indexedDB.open("Sculptix", 1);
-        ask.onsuccess = () => {
-          done(ask.result);
-        };
-      });
-      await new Promise<void>((done) => {
-        const t = db.transaction("work", "readwrite");
-        t.oncomplete = () => {
-          done();
-        };
-        t.objectStore("work").put(Uint8Array.from(bytes), "last");
-      });
-      db.close();
-    },
-    [...old],
-  );
-  await page.reload();
-  await idle(page);
-  expect(await way()).toBe("bands");
+  const way = async () => {
+    const { style, change } = (await project(page)).design;
+    return `${style}, ${change}`;
+  };
+  // A map is of this way for itself only.
+  await comeBack(page, "1.3.0_4");
   await openDrawing(page);
-  expect(await way()).toBe("bands");
+  expect(await way()).toBe("areas, printer");
+  await comeBack(page, "1.3.0_10");
+  expect(await way()).toBe("bands, printer");
+  await openDrawing(page);
+  expect(await way()).toBe("bands, printer");
   await page.locator("#reset").click();
   await idle(page);
   const chooser = page.waitForEvent("filechooser");
   await page.locator("#open").click();
-  await (await chooser).setFiles({ name: "old.sculptix", mimeType: "", buffer: old });
-  await expect.poll(way).toBe("bands");
+  await (await chooser).setFiles("tests/saved/1.3.0_10.sculptix");
+  await expect.poll(way).toBe("bands, printer");
   await openDrawing(page);
-  expect(await way()).toBe("areas");
+  expect(await way()).toBe("areas, printer");
+  // A lithophane that was chosen outlives a file of another way.
+  await go(page, "colours");
+  await page.locator(".styles button", { hasText: "Lithophane" }).click();
+  await idle(page);
+  const again = page.waitForEvent("filechooser");
+  await page.locator("#open").click();
+  await (await again).setFiles("tests/saved/1.3.0_10.sculptix");
+  await expect.poll(way).toBe("bands, printer");
+  await openDrawing(page);
+  const { style, base, depth } = (await project(page)).design;
+  expect([style, base, depth]).toEqual(["lithophane", 0.8, 2.4]);
   expect(errors).toEqual([]);
 });
 

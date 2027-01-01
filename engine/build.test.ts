@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { testCard } from "./card.ts";
+import { rowsOf } from "./cuts.ts";
 import { DEFAULTS, type Design } from "./design.ts";
 import { SETS } from "./filaments.ts";
 import { bedFor, platesOf } from "./plates.ts";
 import { plainLayer } from "./relief.ts";
-import { design, made, volumeOf, wasm } from "./testing.ts";
+import { ball, design, made, volumeOf, wasm } from "./testing.ts";
 import { loadKernel } from "../kit/print/kernel.ts";
 import { gathered, settled, type Built } from "./build.ts";
 
@@ -33,6 +34,27 @@ test("the relief is as large as set, and as thick as its heights", async () => {
   assert.deepEqual(built.size.slice(0, 2), [80, 60]);
   const mean = heights.at.reduce((a, b) => a + b, 0) / heights.at.length;
   assert.ok(Math.abs(v / (mean * 80 * 60) - 1) < 0.03, String(v));
+});
+
+test("rows of tiles that stand are as high as they are built", async () => {
+  const loop = { frame: "round", hang: "loop", upright: true } as const;
+  for (const part of [
+    { upright: true },
+    loop,
+    { ...loop, shape: "heart" },
+    { ...loop, split: "own", across: 1, down: 2, joint: "none" },
+    { bend: 90, hang: "loop" },
+  ] satisfies Partial<Design>[]) {
+    const { s, built, heights } = await made(part);
+    const rows = rowsOf({ design: s, labels: ball().labels, light: heights }, built.cuts);
+    const high = built.pieces.map((p) => p.size[2]);
+    assert.equal(high.length, rows.length - 1);
+    for (const [i, h] of high.entries())
+      assert.ok(
+        Math.abs(rows[i + 1] - rows[i] - h) < 0.3,
+        `${JSON.stringify(part)}: ${rows.join()}, ${h}`,
+      );
+  }
 });
 
 const styles: Record<string, Partial<Design>> = {

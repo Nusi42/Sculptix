@@ -525,6 +525,11 @@ test("after a map that is a lithophane, the next picture is as thick as its kind
   await page.locator("[data-step=colours]").click();
   await page.locator(".styles button", { hasText: "Lithophane" }).click();
   await idle(page);
+  // Larger, it is no thicker: light has to come through.
+  await page.locator("[data-step=object]").click();
+  await page.getByRole("textbox", { name: "Width" }).fill("720");
+  await page.getByRole("textbox", { name: "Width" }).press("Enter");
+  await idle(page);
   await page.locator("#name").fill("sea");
   const download = page.waitForEvent("download");
   await page.locator("#store").click();

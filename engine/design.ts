@@ -242,6 +242,21 @@ export const DEFAULTS: Design = {
   apart: false,
 };
 
+/** Light shines through thin prints only. */
+const LITHOPHANE = { base: 0.8, depth: 2.4 };
+/** How thick it is in another style; the usual thickness comes back after a lithophane. */
+export function thicknessIn(
+  style: Design["style"],
+  s: Pick<Design, "style" | "base" | "depth" | "solidBase" | "solidDepth">,
+): Pick<Design, "base" | "depth" | "solidBase" | "solidDepth"> {
+  const { base, depth, solidBase, solidDepth } = s;
+  const [to, from] = [style === "lithophane", s.style === "lithophane"];
+  if (to === from) return { base, depth, solidBase, solidDepth };
+  return to
+    ? { ...LITHOPHANE, solidBase: base, solidDepth: depth }
+    : { base: solidBase, depth: solidDepth, solidBase, solidDepth };
+}
+
 /** What a number may be. */
 export const LIMITS = {
   light: [-1, 1],
@@ -264,7 +279,7 @@ export const LIMITS = {
   magnetDepth: [0.6, 10],
   bend: [0, 350],
   solidBase: [0.4, 20],
-  solidDepth: [0.4, 60],
+  solidDepth: [0.4, 300],
   bodyFilament: [0, 15],
   colours: [2, 48],
   smallest: [0, 20],

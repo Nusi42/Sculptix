@@ -123,10 +123,12 @@ export const complete = (part: Partial<Work>): void => {
 
 export const set = (part: Partial<Design>, tag = Object.keys(part).join()): void => {
   const s = design();
-  // A map made larger is made higher, too: it stays as steep as it was.
+  // A map made larger is made higher, too: it stays as steep as it was. A lithophane of it is as
+  // thick as light needs it, whatever its size.
+  const key = s.style === "lithophane" ? "solidDepth" : "depth";
   const depth =
     s.map && part.width !== undefined && part.depth === undefined
-      ? { depth: clamp((s.depth * part.width) / s.width, ...LIMITS.depth) }
+      ? { [key]: clamp((s[key] * part.width) / s.width, ...LIMITS[key]) }
       : {};
   change({ design: { ...s, ...depth, ...part } }, tag);
 };

@@ -2,6 +2,7 @@
 // shows both before anything is built.
 import type { Design } from "./design.ts";
 import { outlineOf } from "./outline.ts";
+import { inside } from "../kit/print/outline.ts";
 import { bedFor, fits, MARGIN } from "./plates.ts";
 import { clamp, type Grid } from "./raster.ts";
 
@@ -114,8 +115,19 @@ export function cutsOf(from: Pictured): Cuts {
 
 /** Where each row of tiles begins, from below, and where the last one ends, with frame and loop. */
 export function rowsOf(from: Pictured, { y }: Cuts): number[] {
-  const { y0, y1 } = extent(from);
-  return [y0, ...y, y1];
+  const { design: s, labels, light } = from;
+  const { y0, y1 } = extent({ ...from, design: { ...s, hang: "none" } });
+  if (s.hang !== "loop" || s.bend > 0) return [y0, ...y, y1];
+  const high = (light.height * s.width) / light.width;
+  const frame = s.frame === "none" ? 0 : s.frameWidth;
+  const top = topAt(outlineOf(s, labels, light), s.width / 2, high) + frame;
+  return [y0, ...y, Math.max(y1, top + LOOP.up + LOOP.wide)];
+}
+
+/** How high an outline reaches there, in mm. */
+export function topAt(loops: [number, number][][], x: number, high: number): number {
+  for (let y = high; y > 0; y -= 0.25) if (inside(loops, x, y)) return y;
+  return high;
 }
 
 /**

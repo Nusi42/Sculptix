@@ -11,6 +11,7 @@ import {
   tidyBands,
   type Design,
   type Layer,
+  thicknessIn,
 } from "../engine/design.ts";
 import { isChanging } from "../kit/print/spool.ts";
 import { SETS } from "../engine/filaments.ts";
@@ -25,8 +26,8 @@ import { choiceRow, group, iconRow, keyed, rows, sets, setting } from "./control
 import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { exactly, length, sizes, unit } from "./units.ts";
-import { filamentsDo } from "./begin.ts";
-import { bed, change, complete, design, isOpen, set, setLayer, work } from "./state.ts";
+import { chooseNext, filamentsDo } from "./begin.ts";
+import { bed, change, design, isOpen, set, setLayer, work } from "./state.ts";
 
 export interface Actions {
   openPicture: () => void;
@@ -573,19 +574,12 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           const s = d();
           if (style === s.style) {
             // Nothing changes here, but it holds for the next picture now.
-            complete({ design: { ...s, nextStyle: style } });
+            chooseNext({ nextStyle: style });
             return;
           }
-          const [to, from] = [style === "lithophane", s.style === "lithophane"];
-          if (to === from) {
-            set({ style, nextStyle: style });
-            return;
-          }
-          // Light shines through thin prints only; the usual thickness comes back afterwards.
-          const thick = to
-            ? { base: 0.8, depth: 2.4, solidBase: s.base, solidDepth: s.depth }
-            : { base: s.solidBase, depth: s.solidDepth };
+          const thick = thicknessIn(style, s);
           set({ style, nextStyle: style, ...thick });
+          if (style !== "lithophane" && s.style !== "lithophane") return;
           const said: [string, number][] = [
             [t("Thickness of the base"), thick.base],
             [t("Depth of the relief"), thick.depth],

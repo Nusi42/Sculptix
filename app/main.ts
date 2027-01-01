@@ -14,6 +14,7 @@ import {
   type Design,
   type Layer,
   type MapOrigin,
+  thicknessIn,
 } from "../engine/design.ts";
 import type { Format } from "../engine/files.ts";
 import { outlineOf } from "../engine/outline.ts";
@@ -98,7 +99,7 @@ import { isWriting, shownKey, Tools } from "./tools.ts";
 import { View, type Look } from "./view.ts";
 import type { Answers, Preview, Print, Request, Source } from "./worker.ts";
 import { exactly, length, onUnit, sizes, units } from "./units.ts";
-import { choiceOf, filamentsDo, nextWay, usualDesign, usualWay } from "./begin.ts";
+import { chooseNext, choiceOf, filamentsDo, nextWay, usualDesign, usualWay } from "./begin.ts";
 import { printerRows } from "../kit/ui/printer.ts";
 import type { Note } from "../engine/note.ts";
 
@@ -735,16 +736,6 @@ async function findDepth(): Promise<void> {
   }
 }
 
-/** How thick the next work is: a lithophane is thinner than all others, and a map begins its own way. */
-function thicknessFor(now: Design, style: Design["style"]): Partial<Design> {
-  const { solidBase, solidDepth } = DEFAULTS;
-  const usual = now.map ? { solidBase, solidDepth } : {};
-  if (style === "lithophane") return { ...usual, base: now.base, depth: now.depth };
-  const thin = now.style === "lithophane";
-  const depth = now.map ? DEFAULTS.depth : thin ? now.solidDepth : now.depth;
-  return { ...usual, base: thin ? now.solidBase : now.base, depth };
-}
-
 /** Something to work on, with the settings that belong to the printer and the user kept. */
 async function workOn(
   picture: Pixels,
@@ -787,7 +778,11 @@ async function workOn(
         ...{ source: DEFAULTS.source },
       }),
       ...way,
-      ...thicknessFor(now, style),
+      // A map is as deep as its mountains are high, which is nothing for the next work.
+      ...thicknessIn(
+        style,
+        now.map ? { ...now, ...thicknessIn("one", now), style: "one", depth: DEFAULTS.depth } : now,
+      ),
       ...more,
     },
   };
@@ -838,7 +833,7 @@ function resetAll(): boolean {
     (key) => key in choiceOf(next) || JSON.stringify(next[key]) === JSON.stringify(now[key]),
   );
   if (same && edit.every((v) => v === 0) && labels.every((v, i) => v === was[i])) {
-    complete({ design: { ...now, ...choiceOf(next) } });
+    chooseNext(choiceOf(next));
     return false;
   }
   chooseLayer(0);
@@ -855,6 +850,8 @@ async function openAny(file: File): Promise<void> {
   const done = busy(t("Opening…"));
   try {
     if (/\.sculptix$/i.test(file.name)) {
+      // What was chosen is in the work that is open, or comes with that of the last visit.
+      await opened.ready;
       const bytes = new Uint8Array(await file.arrayBuffer());
       let lost: string[] = [];
       const is = await opens(async () => {

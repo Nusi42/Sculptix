@@ -1,6 +1,6 @@
 // From heights and colours to solids that can be printed.
 import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
-import { cutsOf, jointOf, KEY, LOOP, stepOf, TAB, type Cuts } from "./cuts.ts";
+import { cutsOf, jointOf, KEY, LOOP, stepOf, TAB, topAt, type Cuts } from "./cuts.ts";
 import { fits } from "./plates.ts";
 import { usualColour } from "../kit/print/colour.ts";
 import { changedByHand, standing, type Design } from "./design.ts";
@@ -590,7 +590,7 @@ class Maker {
   hanging(): { cut?: Manifold; add?: Manifold } {
     const { s } = this;
     const across = this.wide / 2;
-    const top = this.topAt(across);
+    const top = topAt(this.loops, across, this.high);
     if (s.hang === "loop") {
       const y = top + (s.frame === "none" ? 0 : s.frameWidth) + LOOP.up;
       const ring = this.flat([circle(across, y, LOOP.wide)]).subtract(
@@ -639,16 +639,6 @@ class Maker {
       return { cut: this.block(this.k.CrossSection.nonZero(holes), -1, s.magnetDepth + 0.1) };
     }
     return {};
-  }
-
-  private topAt(x: number): number {
-    let top = 0;
-    for (let y = this.high; y > 0; y -= 0.25)
-      if (inside(this.loops, x, y)) {
-        top = y;
-        break;
-      }
-    return top || this.high;
   }
 
   /** Of the ball, from its middle to the back of the picture; a height comes on top. */
