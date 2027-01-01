@@ -1,6 +1,26 @@
 # Sculptix Release History
 DISCLAIMER: These release notes are AI generated and might contain incorrect statements.
 
+## v1.5.0 — 2027-01-01
+
+- **New: Pictures begin in colour.** A new picture starts as coloured areas in six filaments. If your printer does not change filaments by itself, switch off **Changes filaments by itself** in the menu, and new pictures begin in one filament. A first visit points you to the printer settings.
+- **New: Millimetres or inches.** Choose in the menu how lengths are shown and typed. In the United States the page begins with inches. Layer heights stay in mm.
+- **New: One button for one filament.** Where the line below the view warns of many filament changes, **One filament** puts the whole print into one. Changes you make by hand are now counted there, too.
+- **New: Choose your filament material.** **Material** offers PLA, PETG and ASA and is used for the weight. New pictures begin with PETG.
+- **Improved: Easier on a phone.** Tools and views show or tell their names, **New layer** and **Crop** stay in sight, and the directions to look from wait behind one button.
+- **Improved: Clearer messages.** A number that cannot be read, or goes beyond its limit, is explained below its field. Outdated messages disappear. Settings that cannot work with your print are switched off and say why.
+- **Improved: Reset to standard settings now resets the filament list, too.** Your picture and what the menu holds, such as the printer, stay. Undo brings everything back.
+- **Fixed: A crop frame was lost** when you went on to another step or tool. The picture is now cropped, and undo brings it back.
+- **Fixed: Work could get lost or be out of date** when you changed something while the program was still busy. This affected turning, brush strokes, exports, previews and what the AI found.
+- **Fixed: A new picture took over settings from the map or lithophane before it,** such as a wrong thickness. Making a map wider also made its lithophane thicker.
+- **Fixed: A layer printed as its own piece could lose parts or cut into the frame.**
+- **Fixed: Filament painting and changes by hand could give wrong results,** with wrong colours on very tall paintings, changes that moved each other, and filaments missing from the instructions. Changes by hand are now offered only for prints that lie flat.
+- **Fixed: Rainbow spools showed wrong colours on upright prints.**
+- **Fixed: Exports and instructions could be wrong.** An export after the test card saved the card, and the instructions could name joints, numbers or layer counts the print did not have. Some file names did not work on every system.
+- **Fixed: Two fingers to move the view could change your selection.**
+
+🎬 "They call it a Royale with cheese." — Pulp Fiction (1994)
+
 ## v1.4.0 — 2026-12-31
 
 - **New: Click the relief to choose a layer.** In Relief, with **Turn the view** in hand and more than one layer, a click on a part shows the settings of the layer that lies there.
