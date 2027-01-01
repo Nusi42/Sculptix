@@ -19,7 +19,7 @@ import type { Vec2 } from "../kit/print/outline.ts";
 import { FONTS } from "../kit/print/text.ts";
 import { otherObject } from "../kit/ui/controls.ts";
 import { button, h } from "../kit/ui/dom.ts";
-import { markLook, pictureRows } from "../kit/ui/marks.ts";
+import { markLook, pictureRows, type MarkLook } from "../kit/ui/marks.ts";
 import { AS_OBJECT, newIn } from "../kit/work/filaments.ts";
 import { openFile } from "../kit/ui/files.ts";
 import { keptPicture } from "../kit/ui/pictures.ts";
@@ -85,8 +85,8 @@ const nameOf = (side: Mark["side"]): string =>
 /** On the slope of a stand all that is raised is level. */
 const flat = (look: Mark["look"]): Mark["look"] => (look === "level" ? "raised" : look);
 /** One height, whatever the relief does below it. */
-const LEVEL = {
-  value: "level" as const,
+const LEVEL: MarkLook<"level">["more"][number] = {
+  value: "level",
   label: t("Raised, flat on top"),
   inside: icon("level"),
   why: () =>

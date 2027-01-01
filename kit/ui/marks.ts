@@ -1,6 +1,7 @@
 // A picture or text on an object: whether it stands out or is cut in, and in which filament;
 // the same two rows in every program.
 import type { PictureOptions } from "../print/picture.ts";
+import type { Choice } from "./controls.ts";
 import { button, h } from "./dom.ts";
 import type { Say } from "./filament.ts";
 import { filamentChoice, type FilamentChoice } from "./filaments.ts";
@@ -139,8 +140,8 @@ export interface MarkLook<More extends string> {
   object: NonNullable<FilamentChoice["none"]>;
   get: () => { look: Look | More; filament: number };
   put: (to: { look: Look | More } | { filament: number }) => void;
-  /** Further looks of the program, with their pictures. */
-  more: readonly { value: More; label: string; inside: Node }[];
+  /** Further looks of the program, with their pictures; `why` tells why one cannot be chosen now. */
+  more: readonly (Choice<More> & { inside: Node })[];
   /** Why it cannot stand out now, if it cannot: what lies on the bed has no room for that. */
   raised?: { why: () => string | undefined };
   /** Why its filament cannot be chosen, if there is a reason of the program's own. */
