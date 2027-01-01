@@ -77,7 +77,7 @@
       "bend": 350,
       "ball": true,
       "solidBase": 20,
-      "solidDepth": 60,
+      "solidDepth": 300,
       "style": "lithophane",
       "material": "asa",
       "nextStyle": "nozzle",
