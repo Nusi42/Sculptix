@@ -199,8 +199,10 @@ export function depthOf(m: Mark, all: readonly Mark[], g: Ground, share = 1): nu
   const cuts = (side: Mark["side"]) =>
     shown.some((one) => one.side === side && (side === "back" || one.look === "engraved"));
   const raised = m.side === "front" && m.look === "raised";
-  const both = cuts("front") && cuts("back");
-  if (!raised && g.base < leastBase(both && m.side === "front", m.side, g) - 1e-6) return 0;
+  // What a note names is rounded, and has to do.
+  const takes = (least: number) => g.base >= least - 0.006;
+  const both = cuts("front") && cuts("back") && takes(leastBase(false, "back", g));
+  if (!raised && !takes(leastBase(both && m.side === "front", m.side, g))) return 0;
   // What is cut in from both sides must not meet.
   const room = (g.base - BEHIND) / (both ? 2 : 1);
   const most = raised ? Infinity : Math.min(room, g[m.side]);

@@ -262,6 +262,14 @@ test("nothing is cut through a thin base, and what is covered is told", async ()
     const { notes } = (await made(s)).built;
     assert.match(notes.map((n) => n.text).join(), /too thin for what is cut in/);
   }
+  const depths = (base: number, first: number, layer: number) =>
+    both.map((m) => depthOf(m, both, groundOf(design({ base, first, layer }), 60)));
+  // The thickness that a note names is rounded, in inches to 0.022 for 0.56 mm.
+  assert.ok(depths(0.022 * 25.4, 0.2, 0.18).every((d) => d > 0));
+  // Where the back is left out, the front has the base for itself.
+  const [back, before] = depths(0.5, 0.3, 0.24);
+  assert.equal(back, 0);
+  near(before, 0.24, 1e-9);
   const over = (await made({ marks: [mark({}), mark({})] })).built;
   assert.match(over.notes.map((n) => n.text).join(), /covered by another/);
 });
@@ -272,6 +280,8 @@ test("the slot of a stand takes what is raised on the relief, not on the frame",
       ?.size[0] ?? 0;
   const marks = [front({ look: "raised", text: "HHHHH", y: 0, depth: 3, size: 8 })];
   near((await foot({ marks })) - (await foot({})), 3, 0.1);
+  const beside = [front({ look: "raised", text: "I", x: 0.02, y: 0, depth: 3, size: 5 })];
+  near(await foot({ marks: beside }), await foot({}), 0.01);
   const frame = { frame: "flat", frameHeight: 9, frameWidth: 6 } as const;
   near(await foot({ ...frame, marks }), await foot(frame), 0.01);
 });

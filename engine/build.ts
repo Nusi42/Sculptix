@@ -778,7 +778,9 @@ class Maker {
           note("A text or a picture is beside the object, or where it hangs, and is not printed."),
         );
       if (own.every((c) => c.depth > 0)) return own;
-      const both = s.marks.some((one) => one.side !== m.side && !isEmpty(one));
+      const both = s.marks.some(
+        (one) => one.side !== m.side && !isEmpty(one) && depthOf(one, s.marks, ground) > 0,
+      );
       this.notes.push(
         note("The base is too thin for what is cut in: make it {0} or more.", {
           mm: leastBase(both && m.side === "front", m.side, ground),
@@ -990,14 +992,18 @@ class Maker {
     const { width, height, at } = w.heights;
     // As thick as the object is where it stands in the slot.
     const DEEP = 9;
+    const across = clamp(this.wide * 0.5, 30, 140);
     let relief = 0;
     for (let y = Math.max(0, Math.floor(height - DEEP / this.scale)); y < height; y++)
       for (let x = Math.floor(width * 0.2); x < width * 0.8; x++)
         relief = Math.max(relief, at[y * width + x]);
     let thick = Math.max(relief, s.frame === "none" ? 0 : s.frameHeight);
     // A raised text stands on the relief, not on the frame.
+    const foot = this.flat([
+      box((this.wide - across) / 2, low - 1, (this.wide + across) / 2, low + DEEP),
+    ]);
     for (const c of marks)
-      if (c.raised && c.region.bounds().min[1] < low + DEEP)
+      if (c.raised && !c.region.intersect(foot).isEmpty())
         thick = Math.max(thick, relief + c.depth);
     const slot = thick + 0.5;
     const lean = (14 * Math.PI) / 180;
@@ -1024,7 +1030,6 @@ class Maker {
         ] as Vec2[]
       ).map(turned),
     ]);
-    const across = clamp(this.wide * 0.5, 30, 140);
     // The object lies on its back in the view, so the foot is turned instead of the object.
     const middle = this.wide / 2 + across / 2;
     const pose = [
