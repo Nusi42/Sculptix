@@ -4,7 +4,7 @@ import aboutPicture from "../docs/media/about.png?inline";
 import appIcon from "./public/icon.svg?inline";
 import ownLicence from "../LICENSE?raw";
 import { rgbOf, sharesOf } from "../kit/print/colour.ts";
-import { gathered, outerSize, settled, takesMarks } from "../engine/build.ts";
+import { gathered, outerSize, settled, standTakesMarks, takesMarks } from "../engine/build.ts";
 import { platesOf } from "../engine/plates.ts";
 import { bedsOf } from "../kit/print/plates.ts";
 import {
@@ -532,7 +532,9 @@ const zoomBox = h(
   fitButton,
   does("plus", t("Zoom in"), nearer, {}, "+"),
 );
-const rulers = new Rulers(view);
+/** Where the slope of a stand with texts is. */
+const slope = () => print?.built.pieces.find((p) => p.slope)?.slope;
+const rulers = new Rulers(view, () => slope() !== undefined);
 const frames = new MarkFrames({
   view,
   heights: (x, y) => {
@@ -540,6 +542,7 @@ const frames = new MarkFrames({
     const by = (g?.width ?? 1) / view.width;
     return g ? sampleAt(g, x * by - 0.5, g.height - y * by - 0.5) : 0;
   },
+  slope,
   shown: () => shown === "object" && step === "object",
   chosen: () => {
     still(() => {
@@ -1354,8 +1357,12 @@ const changesFilament = (s: Design): boolean =>
   s.style === "one" || s.style === "lithophane"
     ? s.frameFilament >= 0 ||
       s.layers.some((l) => l.piece && l.filament >= 0) ||
-      (takesMarks(s) &&
-        s.marks.some((m) => m.filament >= 0 || (m.kind === "picture" && m.convert === "colours")))
+      (s.stand && (s.ball || s.bend === 0) && s.standFilament >= 0) ||
+      s.marks.some(
+        (m) =>
+          (m.side === "stand" ? standTakesMarks : takesMarks)(s) &&
+          (m.filament >= 0 || (m.kind === "picture" && m.convert === "colours")),
+      )
     : true;
 
 /** Everything in one filament, as one step. */
@@ -1554,7 +1561,7 @@ const panels: Record<Step, HTMLElement> = {
   object: objectPanel({
     look: (side) => {
       if (shown !== "object") show("object");
-      view.aim(side === "back" ? "below" : "home");
+      view.aim(side === "back" ? "below" : side === "stand" ? "top" : "home");
     },
     act,
   }),

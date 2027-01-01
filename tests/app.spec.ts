@@ -1459,6 +1459,58 @@ test("texts and pictures are put on the back and the front, and pulled around", 
   expect(errors).toEqual([]);
 });
 
+test("the stand has a filament and texts of its own, which are pulled along its slope", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await plainly(page, "Sculptix.plain");
+  const errors = await open(page);
+  await go(page, "object");
+  const settings = page.locator("#settings");
+  const side = settings.getByRole("radiogroup", { name: "Side", exact: true });
+  await page.locator("[data-key=add-mark]").getByRole("button", { name: "Text" }).click();
+  await page.keyboard.type("Snail");
+  // Without a stand there is nothing to write on.
+  await expect(side.getByRole("radio", { name: "Stand", exact: true })).toBeDisabled();
+  await expect(settings.getByRole("radiogroup", { name: "Filament of the stand" })).toBeHidden();
+  await settings.getByLabel("Print a stand").check();
+  await settings
+    .getByRole("radiogroup", { name: "Filament of the stand" })
+    .getByRole("radio", { name: "Terracotta" })
+    .check({ force: true });
+  await side.getByRole("radio", { name: "Stand", exact: true }).check({ force: true });
+  await idle(page);
+  const design = async () => (await project(page)).design;
+  const kept = await design();
+  expect(kept.standFilament).toBe(2);
+  expect(kept.marks[0]).toMatchObject({ side: "stand", x: 0.5, y: 0.5 });
+  const frame = page.locator("#mark-frames .chosen");
+  const before = await frame.boundingBox();
+  if (!before) throw new Error("no frame");
+  // The width is told above the object, not across the letters.
+  const told = await page.locator("#rulers .size").first().boundingBox();
+  expect((told?.y ?? Infinity) + (told?.height ?? 0)).toBeLessThan(before.y);
+  const [x, y] = [before.x + before.width / 2, before.y + before.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y, { steps: 4 });
+  await page.mouse.up();
+  await idle(page);
+  const [pulled] = (await design()).marks;
+  expect(pulled.x).toBeGreaterThan(0.55);
+  const after = await frame.boundingBox();
+  expect(Math.abs((after?.x ?? 0) - before.x - 40)).toBeLessThan(4);
+  expect(Math.abs((after?.y ?? 0) - before.y)).toBeLessThan(4);
+  // Off again, it is kept, and its settings say why they wait.
+  await settings.getByLabel("Print a stand").uncheck();
+  await idle(page);
+  await expect(frame).toBeHidden();
+  const waits = settings.locator(".blocked", { hasText: "Switch on “Print a stand” first." });
+  await expect(waits.first()).toBeVisible();
+  expect((await design()).marks[0].side).toBe("stand");
+  expect(errors).toEqual([]);
+});
+
 test("a picture on the front stands out in a filament that is seen", async ({ page }) => {
   test.setTimeout(120_000);
   await plainly(page, "Sculptix.plain");

@@ -8,7 +8,7 @@ import { loadKernel } from "../kit/print/kernel.ts";
 import { note, type Note } from "./note.ts";
 import { box, circle, figures, outlineOf } from "./outline.ts";
 import { changesAlong, layersIn, stackOf, topOf, type Labels, type Paint } from "./paint.ts";
-import { clamp, grid, lowest, sampleAt, type Grid } from "./raster.ts";
+import { grid, lowest, sampleAt, type Grid } from "./raster.ts";
 import { outlinesOf } from "./trace.ts";
 import { inside } from "../kit/print/outline.ts";
 import { flatsOf } from "../kit/print/flats.ts";
@@ -22,6 +22,9 @@ import {
   leastBase,
   onObject,
   placeOfMark,
+  sideOf,
+  SLOPE,
+  standWide,
   withCut,
   type Bodies,
   type Cut,
@@ -57,6 +60,8 @@ export interface Piece {
   at?: [number, number, number];
   /** How it is turned in the whole, if it is, and an extra where it is used: a matrix by columns. */
   pose?: number[];
+  /** Of a stand with texts and pictures, where the lower left of the slope for them is in the whole. */
+  slope?: number[];
 }
 
 /** Where a piece is in the whole, as a matrix by columns; undefined for what is not shown there. */
@@ -233,6 +238,8 @@ export function groundOf(s: Design, high: number): Ground {
 }
 /** Whether texts and pictures of one's own can be on it: light would show them, a ball is round. */
 export const takesMarks = (s: Design): boolean => !s.ball && s.style !== "lithophane";
+/** Whether there is a stand with room for them: that of a ball is round, and what is bent needs none. */
+export const standTakesMarks = (s: Design): boolean => s.stand && !s.ball && s.bend === 0;
 
 /** A ball has no outline, no back and no edge to stand on. */
 const round = (s: Design): Design => ({
@@ -729,16 +736,17 @@ class Maker {
   /** The texts and pictures of one's own; `hole` is cut out of the back to hang it. */
   marks(hole: Manifold | undefined): Cut[] {
     const { s, k, w } = this;
-    if (!takesMarks(s)) return [];
     const front = s.frame === "none" ? this.outline : this.outline.offset(-LAP, "Round");
     const whole = this.framed;
+    const [across, up] = sideOf("stand", this.wide, this.high);
     const back = hole ? whole.subtract(hole.project().offset(0.8, "Round")) : whole;
     const ground = groundOf(s, this.high);
     // One that changes along the spool has no colour a picture could count on.
     const steady = s.filaments.map((f, i) => ({ ...f, i })).filter((f) => f.cycle.length < 2);
     const byHand = changedByHand(s);
+    const room = { front, back, stand: this.flat([box(0, 0, across, up)]) };
     const found = s.marks.map((m): Cut[] => {
-      if (isEmpty(m)) return [];
+      if (isEmpty(m) || !(m.side === "stand" ? standTakesMarks : takesMarks)(s)) return [];
       const pixels = w.pictures?.get(m.picture);
       const colours = steady.map((f) => f.colour);
       const art = artOf(m, pixels, colours);
@@ -755,17 +763,18 @@ class Maker {
             missing.join(" "),
           ),
         );
-      const move = onObject(m, art, placeOfMark(m, art, this.wide, this.high), this.wide);
+      const on = sideOf(m.side, this.wide, this.high);
+      const move = onObject(m, art, placeOfMark(m, art, ...on), this.wide);
       const coloured = m.kind === "picture" && m.convert === "colours";
       const own = flatsOf(k, art, { move, steps: "apart", within: 0.01 }).flatMap(
         ({ flat, colour, depth: share }): Cut[] => {
-          const region = flat.intersect(m.side === "front" ? front : back);
+          const region = flat.intersect(room[m.side]);
           if (region.isEmpty()) return [];
           const filament = coloured ? steady.find((f) => f.colour === colour)?.i : m.filament;
           return [
             {
               side: m.side,
-              raised: m.side === "front" && m.look === "raised",
+              raised: m.side !== "back" && m.look === "raised",
               region,
               depth: depthOf(m, s.marks, ground, coloured ? 1 : share),
               filament: byHand ? -1 : (filament ?? -1),
@@ -779,7 +788,11 @@ class Maker {
         );
       if (own.every((c) => c.depth > 0)) return own;
       const both = s.marks.some(
-        (one) => one.side !== m.side && !isEmpty(one) && depthOf(one, s.marks, ground) > 0,
+        (one) =>
+          one.side !== m.side &&
+          one.side !== "stand" &&
+          !isEmpty(one) &&
+          depthOf(one, s.marks, ground) > 0,
       );
       this.notes.push(
         note("The base is too thin for what is cut in: make it {0} or more.", {
@@ -986,13 +999,20 @@ class Maker {
       .find((at) => free(at) && field(at).subtract(room).isEmpty());
   }
 
-  /** A foot with a slot that the object leans in, and how it is seen with the object in it. */
-  stand(low: number, marks: readonly Cut[]): { foot: Manifold; pose: number[] } {
+  /**
+   * A foot with a slot that the object leans in, in the filament of slot `own`, and how it is seen
+   * with the object in it. Only one that is written on has a slope in front, `slope` says where.
+   */
+  stand(
+    low: number,
+    marks: readonly (Cut & { slot?: number | undefined })[],
+    own: number,
+  ): { bodies: Bodies; pose: number[]; slope?: number[] } {
     const { s, w } = this;
     const { width, height, at } = w.heights;
     // As thick as the object is where it stands in the slot.
     const DEEP = 9;
-    const across = clamp(this.wide * 0.5, 30, 140);
+    const across = standWide(this.wide);
     let relief = 0;
     for (let y = Math.max(0, Math.floor(height - DEEP / this.scale)); y < height; y++)
       for (let x = Math.floor(width * 0.2); x < width * 0.8; x++)
@@ -1003,21 +1023,21 @@ class Maker {
       box((this.wide - across) / 2, low - 1, (this.wide + across) / 2, low + DEEP),
     ]);
     for (const c of marks)
-      if (c.raised && !c.region.intersect(foot).isEmpty())
+      if (c.side === "front" && c.raised && !c.region.intersect(foot).isEmpty())
         thick = Math.max(thick, relief + c.depth);
     const slot = thick + 0.5;
     const lean = (14 * Math.PI) / 180;
     const long = slot + 40;
-    const profile = this.flat([
-      [
-        [0, 0],
-        [long, 0],
-        [long, 5],
-        [slot + 22, 16],
-        [6, 16],
-        [0, 9],
-      ],
-    ]);
+    const written = marks.filter((c) => c.side === "stand");
+    const before: Vec2[] =
+      written.length === 0
+        ? [
+            [6, 16],
+            [0, 9],
+            [0, 0],
+          ]
+        : [[...SLOPE.high], [...SLOPE.low], [SLOPE.low[0], 0]];
+    const profile = this.flat([[[long, 0], [long, 5], [slot + 22, 16], ...before]]);
     const [c, n] = [Math.cos(lean), Math.sin(lean)];
     const turned = ([x, y]: Vec2): Vec2 => [10 + x * c + y * n, 5 + y * c - x * n * 0.5];
     const cut = this.flat([
@@ -1031,12 +1051,46 @@ class Maker {
       ).map(turned),
     ]);
     // The object lies on its back in the view, so the foot is turned instead of the object.
-    const middle = this.wide / 2 + across / 2;
+    const left = (this.wide - across) / 2;
+    const [y, z] = [low - 10 * n - 5 * c, slot + 10 * c - 5 * n];
+    /** Where a place of the profile is in the whole. */
+    const seen = (px: number, py: number) => [y + px * n + py * c, z - px * c + py * n];
+    let bodies: Bodies = new Map([[own, profile.subtract(cut).extrude(across)]]);
+    // From the slope's own plane to the foot: along it, up it, and out of it.
+    const [a, b] = [0, 1].map(
+      (i) =>
+        (SLOPE.high[i] - SLOPE.low[i]) / Math.hypot(...SLOPE.high.map((v, j) => v - SLOPE.low[j])),
+    );
+    const onSlope = [0, 0, 1, 0, a, b, 0, 0, -b, a, 0, 0, ...SLOPE.low, 0, 1] as const;
+    for (const { raised, region, depth, slot: filled } of written) {
+      const [from, to] = raised ? [-0.05, depth] : [-depth, 1];
+      const block = this.block(region, from, to).transform([...onSlope]);
+      const next: Bodies = new Map();
+      const add = (at: number, more: Manifold) => {
+        if (more.isEmpty()) return;
+        next.set(at, next.get(at)?.add(more) ?? more);
+      };
+      for (const [at, body] of bodies) {
+        // What is raised takes nothing away from the others but where it holds on to them.
+        if (!raised || filled !== undefined) add(at, body.subtract(block));
+        else add(at, body);
+        if (!raised && filled !== undefined) add(filled, body.intersect(block));
+      }
+      if (raised) add(filled ?? own, block);
+      bodies = next;
+    }
+    bodies = unmarked(bodies);
+    const first = Math.min(...[...bodies.values()].map((body) => body.boundingBox().min[0]));
     const pose = [
       ...[0, n, -c, 0, -1, 0, 0, 0, 0, c, n, 0],
-      ...[middle, low - 10 * n - 5 * c, slot + 10 * c - 5 * n, 1],
+      ...[left + across, ...seen(first, 0), 1],
     ];
-    return { foot: profile.subtract(cut).extrude(across), pose };
+    if (written.length === 0) return { bodies, pose };
+    const slope = [
+      ...[1, 0, 0, 0, 0, a * n + b * c, b * n - a * c, 0],
+      ...[0, a * c - b * n, b * c + a * n, 0, left, ...seen(...SLOPE.low), 1],
+    ];
+    return { bodies, pose, slope };
   }
 }
 
@@ -1065,6 +1119,9 @@ function bent(m: Manifold, wide: number, degrees: number): Manifold {
 
 /** Whether the frame has a filament of its own; one that is changed by hand is changed for everything. */
 const ownFrame = (s: Design): boolean => s.frameFilament >= 0 && !changedByHand(s);
+/** The slot of the stand: a filament of its own, or that of the base. */
+const standSlot = ({ m, base }: Pick<Plan, "m" | "base">): number =>
+  m.s.standFilament >= 0 && !changedByHand(m.s) ? m.slot(m.s.standFilament) : base;
 
 /** Added to the slot of a mark's own filament, so that nothing else takes it for its own. */
 const MARKED = 1 << 16;
@@ -1110,7 +1167,8 @@ function planned(k: ManifoldToplevel, work: Work, notes: Note[]) {
     ...c,
     slot: c.filament >= 0 ? MARKED + m.slot(c.filament) : undefined,
   }));
-  for (const c of marks) if (c.raised) top = Math.max(top, m.highest + c.depth);
+  for (const c of marks)
+    if (c.raised && c.side === "front") top = Math.max(top, m.highest + c.depth);
   m.written = marks.filter((c) => c.side === "back").map((c) => c.region);
   return { m, draw, base, frame, framed, cut, add, marks, size, top };
 }
@@ -1412,10 +1470,10 @@ export async function build(
       pieces.push({ tile: n, ...own, ...(layer && { layer }) });
     }
     if (n === count - 1 && s.stand && s.bend === 0) {
-      const { foot, pose } = m.stand(size.y0, plan.marks);
-      const lying = foot.rotate(90, 0, 0);
-      const stand = piece("Stand", [[plan.base, lying]], m.slots, slots, undefined, stops);
-      pieces.push({ tile: n, ...stand, pose });
+      const { bodies, pose, slope } = m.stand(size.y0, plan.marks, standSlot(plan));
+      const upright = [...bodies].map(([at, b]) => [at, b.rotate(90, 0, 0)] as const);
+      const stand = piece("Stand", upright, m.slots, slots, undefined, stops);
+      pieces.push({ tile: n, ...stand, pose, ...(slope && { slope }) });
     }
   }
   for (let n = nth; s.ball && n < 2; n += of) {
@@ -1434,7 +1492,7 @@ export async function build(
     }
     if (!s.stand) continue;
     const foot = bowl(m);
-    const stand = piece("Stand", [[base, foot.foot]], m.slots, slots, undefined);
+    const stand = piece("Stand", [[standSlot(plan), foot.foot]], m.slots, slots, undefined);
     pieces.push({ tile: n, ...stand, pose: foot.pose });
   }
   for (const p of pieces) {

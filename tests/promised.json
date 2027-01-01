@@ -106,7 +106,8 @@
     ],
     "mark.side": [
       "front",
-      "back"
+      "back",
+      "stand"
     ],
     "mark.kind": [
       "text",
@@ -195,6 +196,10 @@
       80
     ],
     "frameFilament": [
+      -1,
+      15
+    ],
+    "standFilament": [
       -1,
       15
     ],

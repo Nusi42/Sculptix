@@ -593,9 +593,15 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       const filaments = SETS[k]?.map((f) => ({ ...f, name: t(f.name) }));
       if (!filaments) return;
       const layers = d().layers.map((l) => ({ ...l, filament: -1 }));
+      const marks = d().marks.map((m) =>
+        m.filament < filaments.length ? m : { ...m, filament: -1 },
+      );
       const byHand = !d().autoBands && d().style === "bands";
       set(
-        { filaments, bodyFilament: 0, frameFilament: -1, layers, bands: [], autoBands: true },
+        {
+          ...{ filaments, bodyFilament: 0, frameFilament: -1, standFilament: -1, layers, marks },
+          ...{ bands: [], autoBands: true },
+        },
         "",
       );
       a.say(
@@ -831,6 +837,31 @@ export const rememberBands = (bands: Design["bands"]): void => {
   lastBands = bands;
 };
 
+/** The filament of a part that usually has that of the base. */
+function ownFilament(part: "frame" | "stand", label: string, when: () => boolean): HTMLElement {
+  const key = `${part}Filament` as const;
+  return rows.filament(label, {
+    id: `${part}-filament`,
+    all: () => d().filaments,
+    none: {
+      label: t("as the base"),
+      icon: () => icon("plate"),
+      colours: () => {
+        const f = d().filaments[d().bodyFilament];
+        // Painted, it has the colours of the bands.
+        return d().style === "bands" ? [] : f.cycle.length > 1 ? f.cycle : [f.colour];
+      },
+    },
+    get: () => d()[key],
+    put: (filament) => {
+      set({ [key]: filament });
+    },
+    when,
+    blocked: () =>
+      changedByHand(d()) ? t("The filament is changed for the whole print at once.") : undefined,
+  });
+}
+
 export function objectPanel(a: MarkActions): HTMLElement {
   const plain = () => !d().ball;
   const flat = () => d().bend === 0 && plain();
@@ -981,28 +1012,7 @@ export function objectPanel(a: MarkActions): HTMLElement {
         }),
         sets(
           "frameFilament",
-          rows.filament(t("Filament of the frame"), {
-            id: "frame-filament",
-            all: () => d().filaments,
-            none: {
-              label: t("as the base"),
-              icon: () => icon("plate"),
-              colours: () => {
-                const f = d().filaments[d().bodyFilament];
-                // Painted, it has the colours of the bands.
-                return d().style === "bands" ? [] : f.cycle.length > 1 ? f.cycle : [f.colour];
-              },
-            },
-            get: () => d().frameFilament,
-            put: (frameFilament) => {
-              set({ frameFilament });
-            },
-            when: () => plain() && d().frame !== "none",
-            blocked: () =>
-              changedByHand(d())
-                ? t("The filament is changed for the whole print at once.")
-                : undefined,
-          }),
+          ownFilament("frame", t("Filament of the frame"), () => plain() && d().frame !== "none"),
         ),
       ),
       plain,
@@ -1061,6 +1071,10 @@ export function objectPanel(a: MarkActions): HTMLElement {
           },
           { when: () => flat() || d().ball },
         ),
+      ),
+      sets(
+        "standFilament",
+        ownFilament("stand", t("Filament of the stand"), () => (flat() || d().ball) && d().stand),
       ),
     ),
     marksGroup(a),

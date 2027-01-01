@@ -53,6 +53,16 @@ const WAYS: { name: string; step: string; first?: Set[] }[] = [
       choose("Side", "front"),
     ],
   },
+  {
+    name: "a text on the stand",
+    step: "object",
+    first: [
+      (panel) => panel.getByLabel("Print a stand").check(),
+      (panel) => panel.locator("[data-key=add-mark] .buttons button").first().click(),
+      (panel) => panel.locator("textarea").fill("For you"),
+      choose("Side", "stand"),
+    ],
+  },
   { name: "the print", step: "print" },
   {
     name: "a print in tiles",

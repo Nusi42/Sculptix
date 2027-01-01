@@ -285,3 +285,87 @@ test("the slot of a stand takes what is raised on the relief, not on the frame",
   const frame = { frame: "flat", frameHeight: 9, frameWidth: 6 } as const;
   near(await foot({ ...frame, marks }), await foot(frame), 0.01);
 });
+
+const stand = (built: Built) => {
+  const found = built.pieces.find((p) => p.name === "Stand");
+  assert.ok(found);
+  return found;
+};
+/** The volume of each filament of the stand; it has to be closed. */
+const ofStand = (built: Built): Map<number, number> =>
+  volumes({ ...built, pieces: [stand(built)] });
+
+test("the stand has a filament of its own, also that of a ball, but not where it is changed by hand", async () => {
+  for (const s of [{}, { ball: true }, { style: "lithophane" }] as Partial<Design>[]) {
+    const plain = (await made({ ...s, stand: true })).built;
+    const own = (await made({ ...s, stand: true, standFilament: 2 })).built;
+    assert.deepEqual([...ofStand(own).keys()], [2], JSON.stringify(s));
+    near(all(own), all(plain), 1e-3);
+    assert.deepEqual(stand(own).size, stand(plain).size);
+  }
+  const byHand = { style: "bands", change: "hand", stand: true, standFilament: 2 } as const;
+  const { built } = await made(byHand);
+  const without = (await made({ ...byHand, standFilament: -1 })).built;
+  assert.deepEqual([...ofStand(built).keys()], [...ofStand(without).keys()]);
+});
+
+test("texts on the stand are on a slope in front, which it only has for them", async () => {
+  const on = (part: Partial<Mark>) => mark({ side: "stand", text: "HI", size: 8, ...part });
+  const foot = async (marks: Mark[], s: Partial<Design> = {}) =>
+    (await made({ stand: true, marks, ...s })).built;
+  const plain = await foot([]);
+  assert.equal(stand(plain).slope, undefined);
+  // Flush, the stand is whole: what all others are measured by.
+  const flush = await foot([on({ filament: 2 })]);
+  const whole = all({ ...flush, pieces: [stand(flush)] });
+  const letters = ofStand(flush).get(2) ?? 0;
+  assert.ok(letters > 5, `${letters} mm³`);
+  const engraved = ofStand(await foot([on({})])).get(0) ?? 0;
+  near(whole - engraved, letters, 0.05, "engraved");
+  const raised = ofStand(await foot([on({ look: "raised" })])).get(0) ?? 0;
+  near(raised - whole, letters, 0.05, "raised");
+  const own = ofStand(await foot([on({ look: "raised", filament: 2 })]));
+  near(own.get(2) ?? 0, letters, letters * 0.15, "raised of its own");
+  // Nothing of the relief changes, and where nothing can be on the relief, the stand still takes it.
+  const relief = (built: Built) => all({ ...built, pieces: [built.pieces[0]] });
+  near(relief(flush), relief(plain), 1e-6);
+  const light = await foot([on({ filament: 2 })], { style: "lithophane" });
+  assert.ok((ofStand(light).get(2) ?? 0) > 5);
+  // Without a stand, or with one that is round, it is left out.
+  for (const s of [{ stand: false }, { ball: true }, { bend: 90 }] as Partial<Design>[])
+    assert.equal(volumes(await foot([on({ filament: 2 })], s)).get(2), undefined);
+});
+
+test("the slope of the stand is where its letters are seen, upright and from the left", async () => {
+  const spread = async (part: Partial<Mark>) => {
+    const { built } = await made({
+      ...{ stand: true, standFilament: 1 },
+      marks: [mark({ side: "stand", text: "I", size: 5, look: "raised", filament: 2, ...part })],
+    });
+    const { slope, pose, parts } = stand(built);
+    assert.ok(slope && pose);
+    const at = parts.find((p) => built.slots[p.slot].filament === 2)?.positions ?? [];
+    // Each point in the whole, and then along, up and out of the slope.
+    const ends = [0, 1, 2].map(() => [Infinity, -Infinity]);
+    for (let i = 0; i < at.length; i += 3) {
+      const p = [0, 1, 2].map(
+        (a) => pose[a] * at[i] + pose[4 + a] * at[i + 1] + pose[8 + a] * at[i + 2] + pose[12 + a],
+      );
+      for (const c of [0, 1, 2]) {
+        const v = [0, 1, 2].reduce((n, a) => n + (p[a] - slope[12 + a]) * slope[c * 4 + a], 0);
+        ends[c] = [Math.min(ends[c][0], v), Math.max(ends[c][1], v)];
+      }
+    }
+    return ends;
+  };
+  const [across, up, out] = await spread({ x: 0.2, y: 0.5, depth: 1 });
+  // A stand for 80 mm is 40 wide, its slope about 20 high.
+  const wide = Math.max(30, design().width / 2);
+  near((across[0] + across[1]) / 2, wide * 0.2, 0.1);
+  near((up[0] + up[1]) / 2, 10.1, 0.1);
+  near(up[1] - up[0], 5, 0.1);
+  near(out[0], 0, 0.06);
+  near(out[1], 1, 0.01);
+  const engraved = await spread({ look: "engraved", depth: 5 });
+  near(engraved[2][0], -2, 0.01, "never through to the slot or the bed");
+});

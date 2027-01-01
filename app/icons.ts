@@ -59,6 +59,8 @@ export const { icon, does } = iconSet({
   },
   text: { d: "M5 7V5h14v2M12 5v14M9 19h6" },
   "side-front": { d: "M4 5h13v14H4Z", fill: "M4 5h13v14H4Z" },
+  // From the side: what leans in a foot, whose slope is in front.
+  "side-stand": { d: "M13 3l4 12M3 20h18v-3l-4-2h-7z", fill: "M3 20h18v-3l-4-2h-7z" },
   "side-back": { d: "M4 5h13v14H4ZM20 8v14H7" },
   trash: { d: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" },
   picture: { d: "M3 5h18v14H3ZM3 16l5-5 4 4 3-3 6 5M15.500 8a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z" },

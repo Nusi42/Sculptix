@@ -61,12 +61,16 @@ export const choiceRow = <T extends string>(
 /** A choice of few, each as an icon, with the name of the chosen one below. */
 export function iconRow<T extends string>(
   label: string,
-  options: readonly (readonly [T, IconName, string])[],
+  /** `why` it cannot be chosen now comes last. */
+  options: readonly (readonly [T, IconName, string, (() => string | undefined)?])[],
   get: () => T,
   put: (v: T) => void,
   o: kit.RowOptions = {},
 ): HTMLElement {
-  const all = options.map(([value, glyph, name]) => ({ value, label: name, inside: icon(glyph) }));
+  const all = options.map(([value, glyph, name, why]) => ({
+    ...{ value, label: name, inside: icon(glyph) },
+    ...(why && { why }),
+  }));
   const e = rows.choice(label, all, get, put, o);
   if (options.length > 5) e.classList.add("wide");
   return e;

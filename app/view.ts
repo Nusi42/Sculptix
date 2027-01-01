@@ -192,6 +192,9 @@ export interface Scene {
   cuts: Cuts;
 }
 
+/** A sheet that lies level, this high above the ground. */
+export const level = (z: number): number[] => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, z, 1];
+
 export class View {
   readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGL2RenderingContext;
@@ -455,16 +458,39 @@ export class View {
 
   /** Turns places on the ground of the object into places on the page, from the corner of the view. */
   onPage(z = 0): (x: number, y: number) => [number, number] {
-    const { view } = this.camera();
-    return (x, y) => onCanvas(view, [x, y, z], this.canvas);
+    return this.onSheet(level(z));
   }
 
-  /** Which place of the object, this high above the ground, is under a place on the screen. */
-  onPlane(clientX: number, clientY: number, z: number): { x: number; y: number } | undefined {
+  /** Where the place x, y of a flat sheet is on the canvas; `m` is where the sheet is, by columns. */
+  onSheet(m: readonly number[]): (x: number, y: number) => [number, number] {
+    const { view } = this.camera();
+    const at = (x: number, y: number, a: number) => m[a] * x + m[4 + a] * y + m[12 + a];
+    return (x, y) => onCanvas(view, [at(x, y, 0), at(x, y, 1), at(x, y, 2)], this.canvas);
+  }
+
+  /** Whether one looks at the front of a sheet. */
+  faces(m: readonly number[]): boolean {
+    const { eye } = this.camera();
+    return [0, 1, 2].reduce((sum, a) => sum + (eye[a] - m[12 + a]) * m[8 + a], 0) > 0;
+  }
+
+  /** Which place of a sheet is under a place on the screen. */
+  underPointer(
+    clientX: number,
+    clientY: number,
+    m: readonly number[],
+  ): { x: number; y: number } | undefined {
     const { eye, ray } = this.rayAt(clientX, clientY);
-    if (Math.abs(ray[2]) < 1e-6) return undefined;
-    const d = (z - eye[2]) / ray[2];
-    return d > 0 ? { x: eye[0] + ray[0] * d, y: eye[1] + ray[1] * d } : undefined;
+    /** How far it reaches along a column of the sheet. */
+    const along = (v: readonly number[], column: number) =>
+      v[0] * m[column * 4] + v[1] * m[column * 4 + 1] + v[2] * m[column * 4 + 2];
+    const from = [0, 1, 2].map((a) => eye[a] - m[12 + a]);
+    const towards = along(ray, 2);
+    if (Math.abs(towards) < 1e-6) return undefined;
+    const d = -along(from, 2) / towards;
+    return d > 0
+      ? { x: along(from, 0) + along(ray, 0) * d, y: along(from, 1) + along(ray, 1) * d }
+      : undefined;
   }
 
   /** Whether one looks at the back of the object. */

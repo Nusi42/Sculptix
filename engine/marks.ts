@@ -1,12 +1,12 @@
-// Texts and pictures of one's own on the front or the back: where they lie, and how they are cut
-// into a relief or stand out of it.
+// Texts and pictures of one's own on the front, the back or the stand: where they lie, and how they
+// are cut in or stand out.
 import type { CrossSection, Manifold, ManifoldToplevel } from "manifold-3d";
 import type { Art, Vec2 } from "../kit/print/outline.ts";
 import { trace, usualPicture, type Pixels } from "../kit/print/picture.ts";
 import { capitalOf, FONTS, textArt, type Font } from "../kit/print/text.ts";
 
 export const MARK_CHOICES = {
-  side: ["front", "back"],
+  side: ["front", "back", "stand"],
   kind: ["text", "picture"],
   font: FONTS.map((f) => f.value),
   convert: ["shape", "edges", "dots", "steps", "colours"],
@@ -176,6 +176,17 @@ export function onObject(m: Mark, art: Art, place: MarkPlace, wide: number): (p:
   };
 }
 
+/** The sloped front that a stand gets for texts and pictures: its lower and its upper edge from the side. */
+export const SLOPE = { low: [-10, 3], high: [5.5, 16] } as const;
+const SLOPE_HIGH = Math.hypot(SLOPE.high[0] - SLOPE.low[0], SLOPE.high[1] - SLOPE.low[1]);
+/** How wide the stand of an object is, in mm. */
+export const standWide = (wide: number): number => Math.min(140, Math.max(30, wide * 0.5));
+/** How wide and high the side is that a mark lies on, for an object of this size, in mm. */
+export const sideOf = (side: Mark["side"], wide: number, high: number): [number, number] =>
+  side === "stand" ? [standWide(wide), SLOPE_HIGH] : [wide, high];
+/** How deep the slope can be engraved, clear of the slot behind it and the bed below it, in mm. */
+const SLOPE_DEEP = 2;
+
 /** What is left behind something engraved, in mm. */
 const BEHIND = 0.8;
 /** What there is to engrave, in mm. */
@@ -192,9 +203,12 @@ export const leastBase = (both: boolean, side: Mark["side"], g: Ground): number 
   g.layer + (both || side === "front" ? g.layer : 0) + (both || side === "back" ? g.first : 0);
 /**
  * How far a mark really stands out or goes in, or a part of it: always in whole layers. 0 where
- * the base is too thin to cut it in; the back goes first.
+ * the base is too thin to cut it in; the back goes first. Layers cross the slope of a stand, so there
+ * any depth is as good.
  */
 export function depthOf(m: Mark, all: readonly Mark[], g: Ground, share = 1): number {
+  if (m.side === "stand")
+    return Math.max(0.2, Math.min(m.depth, m.look === "raised" ? Infinity : SLOPE_DEEP) * share);
   const shown = all.filter((one) => !isEmpty(one));
   const cuts = (side: Mark["side"]) =>
     shown.some((one) => one.side === side && (side === "back" || one.look === "engraved"));

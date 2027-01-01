@@ -98,7 +98,8 @@ says how much to cut off first.
 
 ### A dedication on the back
 
-Put texts and pictures of your own on the back and the front: a few words for whoever gets it, a signature, a logo.
+Put texts and pictures of your own on the back, the front or the stand: a few words for whoever gets it, a signature,
+a title.
 Pull them to their place, and choose the font, the filament, and whether they are raised or engraved. The back stays
 flat, so that it prints well.
 
@@ -130,7 +131,7 @@ possible, or every part on its own; every print bed is a file.
   - a printable **test card** to measure how well your filaments cover
 - **Shapes**: rectangle, rounded, circle, oval, hexagon, heart, arch, or around the thing itself
 - **Balls**: the earth from the map, or any picture of a whole planet or moon, in two halves that printed pins hold in place
-- **Texts and pictures** of your own, such as a dedication on the back or a signature on the front: raised, engraved,
+- **Texts and pictures** of your own, such as a dedication on the back, a signature on the front or a title on the stand: raised, engraved,
   or level in another filament, each pulled to its place
 - **Frames**, keyholes, magnets, a loop, a stand, or bent up to almost a whole cylinder
 - **Weight, time and cost** of a print, roughly, before you slice it, and how often one nozzle changes the filament,

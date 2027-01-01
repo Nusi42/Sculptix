@@ -14,8 +14,12 @@ export class Rulers {
   private readonly line = document.createElementNS(NS, "path");
   private readonly words = [0, 1].map(() => h("p", { class: "size" }));
 
-  constructor(view: View) {
+  /** Whether something to read lies below the object: then its width is told above it. */
+  private readonly below: () => boolean;
+
+  constructor(view: View, below: () => boolean) {
     this.view = view;
+    this.below = below;
     const svg = document.createElementNS(NS, "svg");
     svg.append(this.line);
     this.element.append(svg, ...this.words);
@@ -44,18 +48,19 @@ export class Rulers {
           )
           .join("L")}`,
       );
-    stroke([x0, y0 - off], [x1, y0 - off]);
+    const [edge, out] = this.below() ? [y1, off] : [y0, -off];
+    stroke([x0, edge + out], [x1, edge + out]);
     if (!this.view.showsBall) stroke([x0 - off, y0], [x0 - off, y1]);
     const marks = (long: number) =>
       Array.from({ length: Math.floor(long / each + 1e-6) + 1 }, (_, i) => i);
     const tall = (i: number) => off * (i % 10 === 0 ? 0.7 : i % 5 === 0 ? 0.5 : 0.3);
     for (const i of marks(x1 - x0))
-      stroke([x0 + i * each, y0 - off], [x0 + i * each, y0 - off + tall(i)]);
+      stroke([x0 + i * each, edge + out], [x0 + i * each, edge + out - Math.sign(out) * tall(i)]);
     for (const i of this.view.showsBall ? [] : marks(y1 - y0))
       stroke([x0 - off, y0 + i * each], [x0 - off + tall(i), y0 + i * each]);
-    stroke([x1, y0 - off], [x1, y0 - off * 0.3]);
+    stroke([x1, edge + out], [x1, edge + out * 0.3]);
     if (!this.view.showsBall) stroke([x0 - off, y1], [x0 - off * 0.3, y1]);
-    else stroke([x0, y0 - off], [x0, y0 - off * 0.3]);
+    else stroke([x0, edge + out], [x0, edge + out * 0.3]);
     this.line.setAttribute("d", parts.join(""));
     const say = (e: HTMLElement, long: number, x: number, y: number) => {
       const [a, b] = at(x, y);
@@ -74,7 +79,7 @@ export class Rulers {
       e.style.top = `${v.toFixed(1)}px`;
       e.textContent = text;
     };
-    say(this.words[0], x1 - x0, (x0 + x1) / 2, y0 - off * 1.2);
+    say(this.words[0], x1 - x0, (x0 + x1) / 2, edge + out * 1.2);
     // A ball is as deep as it is wide.
     const ball = this.view.showsBall;
     this.words[1].hidden = ball;

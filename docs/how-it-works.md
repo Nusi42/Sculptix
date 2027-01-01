@@ -189,7 +189,9 @@ stands out follows the surface. That comes first, then the holes to hang it are 
 lies on the bed. Every depth is in whole layers. It leaves 0.8 mm of the base where that has as much room, half of the rest
 for each side where both are cut, and 0.4 mm before a hole, a joint, a pocket or under a low frame; the row says what depth is
 used. Where the base is too thin to keep a layer, the back is cut in first, and a note says what is left out. A filament of its own fills the cut. Numbers of tiles move to where there is room when the back is written on, and a
-tile without room has none. A ball has no side for texts and pictures, and a lithophane would show them in the light. A
+tile without room has none. A ball has no side for texts and pictures, and a lithophane would show them in the light. The
+stand of a flat object takes them in both cases but that of the ball: only then it gets a slope in front, 20 mm high, and what
+is engraved there is at most 2 mm deep, clear of the slot and the bed. A
 new picture begins without them: a dedication is for one print.
 
 **Seams** go where they are seen least: not through your layers, and rather through busy

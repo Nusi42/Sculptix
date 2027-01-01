@@ -117,6 +117,8 @@ export interface Design {
   magnetWidth: number;
   magnetDepth: number;
   stand: boolean;
+  /** -1: that of the base. */
+  standFilament: number;
   /** Degrees; 0 is flat. */
   bend: number;
   /** Around a ball that the picture covers from pole to pole; its width is the equator. */
@@ -204,6 +206,7 @@ export const DEFAULTS: Design = {
   magnetWidth: 6,
   magnetDepth: 2,
   stand: false,
+  standFilament: -1,
   bend: 0,
   ball: false,
   solidBase: 2,
@@ -279,6 +282,7 @@ export const LIMITS = {
   frameWidth: [1, 60],
   frameHeight: [0.6, 80],
   frameFilament: [-1, 15],
+  standFilament: [-1, 15],
   magnetWidth: [2, 30],
   magnetDepth: [0.6, 10],
   bend: [0, 350],
@@ -356,6 +360,7 @@ export const holder: Holder<Design, Filament> = {
       filaments: [...list],
       bodyFilament: at(s.bodyFilament, true),
       frameFilament: at(s.frameFilament),
+      standFilament: at(s.standFilament),
       layers: s.layers.map((l) => ({ ...l, filament: at(l.filament) })),
       marks: s.marks.map((m) => ({ ...m, filament: at(m.filament) })),
     };
@@ -427,6 +432,7 @@ export function readDesign(from: unknown): Design {
   out.map ??= null;
   const whole = [
     "frameFilament",
+    "standFilament",
     "bodyFilament",
     "colours",
     "stack",
@@ -457,6 +463,7 @@ export function readDesign(from: unknown): Design {
   const most = (out.filaments as Filament[]).length - 1;
   out.bodyFilament = Math.min(out.bodyFilament as number, most);
   out.frameFilament = Math.min(out.frameFilament as number, most);
+  out.standFilament = Math.min(out.standFilament as number, most);
 
   const layers = list(given.layers)
     .slice(0, MOST_LAYERS)

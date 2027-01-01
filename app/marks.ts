@@ -1,6 +1,6 @@
 // Texts and pictures of one's own on the object: their settings, and their outlines over the
 // view, which can be pulled to another place.
-import { groundOf, settled, takesMarks } from "../engine/build.ts";
+import { groundOf, settled, standTakesMarks, takesMarks } from "../engine/build.ts";
 import { changedByHand, holder, type Design } from "../engine/design.ts";
 import {
   depthOf,
@@ -11,6 +11,7 @@ import {
   NEW_MARK,
   onObject,
   placeOfMark,
+  sideOf,
   type Mark,
   type Written,
 } from "../engine/marks.ts";
@@ -28,7 +29,7 @@ import { does, icon } from "./icons.ts";
 import { t } from "./lang.ts";
 import { design, isOpen, mine, set, work } from "./state.ts";
 import { length, unit } from "./units.ts";
-import type { View } from "./view.ts";
+import { level, type View } from "./view.ts";
 
 /** The longer side of a picture that is put on, in points. */
 const MARK_SIDE = 800;
@@ -51,18 +52,35 @@ const sizeOf = (s: Design): [number, number] => {
   const { width, height } = work().picture;
   return [s.width, (s.width * height) / width];
 };
+/** The same of the side that a mark lies on. */
+const plateOf = (side: Mark["side"]): [number, number] => sideOf(side, ...sizeOf(design()));
 
-/** The filament for something new on the front: in that of the relief it would hardly be seen. */
-const standingOut = (): number =>
-  changedByHand(design()) ? AS_OBJECT : newIn(holder, design(), { several: mine.several });
+/** The filament for something new: on the back that of the object, elsewhere one that is seen. */
+const standingOut = (side: Mark["side"]): number => {
+  const s = design();
+  if (side === "back" || changedByHand(s)) return AS_OBJECT;
+  const on = side === "stand" && s.standFilament >= 0 ? [s.standFilament] : [];
+  return newIn(holder, s, { several: mine.several, on });
+};
 
-/** Why nothing can be put on it now. */
-const closed = (): string | undefined =>
-  takesMarks(design())
-    ? undefined
-    : design().ball
-      ? t("A ball has no flat side for texts and pictures.")
-      : t("Light would show texts and pictures in a lithophane.");
+/** Why nothing can be put on this side now. */
+function closed(side = now().side): string | undefined {
+  const s = design();
+  if (s.ball) return t("A ball has no flat side for texts and pictures.");
+  if (side !== "stand")
+    return takesMarks(s) ? undefined : t("Light would show texts and pictures in a lithophane.");
+  if (standTakesMarks(s)) return undefined;
+  return s.bend > 0
+    ? t("A bent object stands by itself and has no stand.")
+    : t("Switch on “Print a stand” first.");
+}
+const SIDES = ["front", "back", "stand"] as const;
+/** The side for something new: that of the one in use, or the next that takes it. */
+const sideForNew = (): Mark["side"] | undefined =>
+  [marks()[current]?.side ?? NEW_MARK.side, NEW_MARK.side, ...SIDES].find((one) => !closed(one));
+
+const nameOf = (side: Mark["side"]): string =>
+  side === "front" ? t("Front") : side === "back" ? t("Back") : t("Stand");
 
 export interface MarkActions {
   /** Turns the object so that this side is seen. */
@@ -79,11 +97,15 @@ export function marksGroup(a: MarkActions): HTMLElement {
   };
   const add = (part: Partial<Mark>) => {
     const all = marks();
-    const [, high] = sizeOf(design());
-    const size = part.kind === "picture" ? high * 0.4 : Math.min(12, high * 0.1);
-    const before = all[current];
-    const side = before?.side ?? NEW_MARK.side;
-    const filament = side === "front" ? standingOut() : AS_OBJECT;
+    const side = sideForNew() ?? NEW_MARK.side;
+    const [, high] = plateOf(side);
+    const size =
+      side === "stand"
+        ? high * (part.kind === "picture" ? 0.8 : 0.4)
+        : part.kind === "picture"
+          ? high * 0.4
+          : Math.min(12, high * 0.1);
+    const filament = standingOut(side);
     choose(all.length);
     set({ marks: [...all, { ...NEW_MARK, side, look: "raised", size, filament, ...part }] }, "");
     a.look(side);
@@ -101,12 +123,12 @@ export function marksGroup(a: MarkActions): HTMLElement {
     list.replaceChildren(
       ...marks().map((m, i) => {
         const name = m.kind === "text" ? m.text.trim().split("\n")[0] || t("Text") : t("Picture");
-        const side = m.side === "front" ? t("Front") : t("Back");
+        const side = nameOf(m.side);
         return button(
           h(
             "span",
             {},
-            icon(m.side === "front" ? "side-front" : "side-back"),
+            icon(`side-${m.side}`),
             m.kind === "picture" && m.picture !== ""
               ? h("img", { src: m.picture, alt: "" })
               : h("span", {}, name),
@@ -164,7 +186,7 @@ export function marksGroup(a: MarkActions): HTMLElement {
     really !== undefined && Math.abs(really - set) > 0.045 ? length(really) : undefined;
   const placed = () => {
     const art = arts[current];
-    return art && isOpen() ? placeOfMark(now(), art, ...sizeOf(design())) : undefined;
+    return art && isOpen() ? placeOfMark(now(), art, ...plateOf(now().side)) : undefined;
   };
   /** In the middle of the way that is left at the edges, or there. */
   const share = (key: "x" | "y") => ({
@@ -172,7 +194,7 @@ export function marksGroup(a: MarkActions): HTMLElement {
     used: () => {
       const at = placed();
       if (!at) return undefined;
-      const really = at[key] / sizeOf(design())[key === "x" ? 0 : 1];
+      const really = at[key] / plateOf(now().side)[key === "x" ? 0 : 1];
       return Math.abs(really - now()[key]) > 0.005 ? `${Math.round(really * 100)} %` : undefined;
     },
   });
@@ -200,7 +222,7 @@ export function marksGroup(a: MarkActions): HTMLElement {
         ),
         {
           blocked: () =>
-            closed() ??
+            (sideForNew() ? undefined : closed("front")) ??
             (marks().length >= MOST_MARKS ? t("There are as many as there can be.") : undefined),
           help: t("For a dedication on the back, say, or a signature on the front."),
         },
@@ -210,17 +232,18 @@ export function marksGroup(a: MarkActions): HTMLElement {
     iconRow(
       t("Side"),
       [
-        ["front", "side-front", t("Front")],
-        ["back", "side-back", t("Back")],
+        ["front", "side-front", nameOf("front"), () => closed("front")],
+        ["back", "side-back", nameOf("back"), () => closed("back")],
+        ["stand", "side-stand", nameOf("stand"), () => closed("stand")],
       ],
       () => now().side,
       (side) => {
         const m = now();
-        const fresh = side === "front" && m.look === "raised" && m.filament < 0;
-        put({ side, ...(fresh && { filament: standingOut() }) });
+        const fresh = side !== "back" && m.look === "raised" && m.filament < 0;
+        put({ side, ...(fresh && { filament: standingOut(side) }) });
         a.look(side);
       },
-      { when: some, blocked: closed },
+      { when: some, blocked: () => (sideForNew() ? undefined : closed("front")) },
     ),
     rows.row(
       t("Text"),
@@ -264,7 +287,7 @@ export function marksGroup(a: MarkActions): HTMLElement {
             ? t("On the back everything is cut in, so that it stays flat.")
             : undefined,
       },
-      row: { when: some, blocked: closed },
+      row: { when: some, blocked: () => closed() },
     }),
     number("size", t("Size"), 0.5, {
       far: 60,
@@ -281,7 +304,7 @@ export function marksGroup(a: MarkActions): HTMLElement {
       length: unit,
       used: () => {
         const s = design();
-        return some() && takesMarks(s)
+        return some() && !closed()
           ? less(now().depth, depthOf(now(), s.marks, groundOf(settled(s).design, sizeOf(s)[1])))
           : undefined;
       },
@@ -316,6 +339,7 @@ export class MarkFrames {
   readonly element = document.createElementNS(NS, "svg");
   private readonly view: View;
   private readonly heights: (x: number, y: number) => number;
+  private readonly slope: () => readonly number[] | undefined;
   private readonly chosen: () => void;
   /** Whether the object is seen with the settings of its marks. */
   private readonly shown: () => boolean;
@@ -326,36 +350,55 @@ export class MarkFrames {
     view: View;
     /** How high the relief is, in mm. */
     heights: (x: number, y: number) => number;
+    /** Where the slope of the stand is, once one is made. */
+    slope: () => readonly number[] | undefined;
     shown: () => boolean;
     chosen: () => void;
   }) {
     this.view = o.view;
     this.heights = o.heights;
+    this.slope = o.slope;
     this.shown = o.shown;
     this.chosen = o.chosen;
     this.element.id = "mark-frames";
     this.element.setAttribute("aria-hidden", "true");
   }
 
+  /** Where the sheet is that a mark lies on, seen from the front; undefined if there is none. */
+  private sheet(m: Mark): readonly number[] | undefined {
+    if (m.side === "back") return level(0);
+    if (m.side === "stand") return this.slope();
+    const [wide, high] = sizeOf(design());
+    return level(this.heights(m.x * wide, m.y * high));
+  }
+
+  /** Whether one looks at the side that a mark is on. */
+  private sees({ side }: Mark): boolean {
+    if (closed(side) !== undefined) return false;
+    if (side !== "stand") return this.view.fromBelow === (side === "back");
+    const slope = this.slope();
+    return slope !== undefined && this.view.faces(slope);
+  }
+
   draw(): void {
     const s = design();
-    const side = this.view.fromBelow ? "back" : "front";
     const all =
-      isOpen() && this.shown() && takesMarks(s) && s.bend === 0
+      isOpen() && this.shown() && s.bend === 0
         ? s.marks.flatMap((m, i) => {
             const art = arts[i];
-            return art && m.side === side && !isEmpty(m) ? [{ m, i, art }] : [];
+            return art && !isEmpty(m) && this.sees(m) ? [{ m, i, art }] : [];
           })
         : [];
     this.element.toggleAttribute("hidden", all.length === 0);
     const have = [...this.element.children];
     while (have.length > all.length) have.pop()?.remove();
-    const [wide, high] = all.length > 0 ? sizeOf(s) : [0, 0];
     all.forEach(({ m: kept, i, art }, n) => {
       const m = i === current && this.held ? { ...kept, ...this.held } : kept;
+      const [wide, high] = plateOf(m.side);
       const place = placeOfMark(m, art, wide, high);
-      const x = side === "back" ? wide - place.x : place.x;
-      const at = this.view.onPage(side === "back" ? 0 : this.heights(x, place.y));
+      const at = this.view.onSheet(
+        this.sheet({ ...m, x: place.x / wide, y: place.y / high }) ?? level(0),
+      );
       const move = onObject(m, art, place, wide);
       const path = (lines: readonly (readonly Vec2[])[]) =>
         lines
@@ -394,8 +437,9 @@ export class MarkFrames {
   }
 
   private pulled(g: SVGGElement): void {
-    let from: { x: number; y: number; mark: Mark; z: number } | undefined;
-    const there = (e: PointerEvent, z: number) => this.view.onPlane(e.clientX, e.clientY, z);
+    let from: { x: number; y: number; mark: Mark; sheet: readonly number[] } | undefined;
+    const there = (e: PointerEvent, sheet: readonly number[]) =>
+      this.view.underPointer(e.clientX, e.clientY, sheet);
     g.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       const i = Number(g.dataset.mark);
@@ -403,19 +447,18 @@ export class MarkFrames {
         current = i;
         this.chosen();
       }
-      const [wide, high] = sizeOf(design());
       const m = now();
-      const z = m.side === "back" ? 0 : this.heights(m.x * wide, m.y * high);
-      const p = there(e, z);
+      const sheet = this.sheet(m);
+      const p = sheet && there(e, sheet);
       if (!p) return;
       e.stopPropagation();
       g.setPointerCapture(e.pointerId);
-      from = { ...p, mark: m, z };
+      from = { ...p, mark: m, sheet };
     });
     g.addEventListener("pointermove", (e) => {
-      const p = from && there(e, from.z);
+      const p = from && there(e, from.sheet);
       if (!from || !p) return;
-      const [wide, high] = sizeOf(design());
+      const [wide, high] = plateOf(from.mark.side);
       const art = arts[current];
       if (!art) return;
       // From where it really is: near an edge that is not where it was set.
