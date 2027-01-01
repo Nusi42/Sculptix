@@ -5,7 +5,22 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { crc32, deflateSync } from "node:zlib";
 import { build, settled } from "../engine/build.ts";
-import { CHOICES, DEFAULTS, LIMITS, MAP_SHOW, readDesign, type Design } from "../engine/design.ts";
+import {
+  CHOICES,
+  DEFAULTS,
+  LAST_LAYER,
+  LIMITS,
+  MAP_SHOW,
+  MOST_CHANGES,
+  MOST_FILAMENTS,
+  MOST_LAYERS,
+  PART_LIMITS,
+  readDesign,
+  ROUTE_POINTS,
+  type Design,
+} from "../engine/design.ts";
+import { PROJECTIONS } from "../engine/projection.ts";
+import { FINISHES, SPOOL_LIMITS } from "../kit/print/colour.ts";
 import { plain } from "../engine/filaments.ts";
 import { adjusted, paintOf } from "../engine/paint.ts";
 import { projectFile, type Project } from "../engine/project.ts";
@@ -13,7 +28,14 @@ import { brightness } from "../engine/raster.ts";
 import { gainOf, plainLayer, shapeOf } from "../engine/relief.ts";
 import { heightsOf } from "../engine/sculpt.ts";
 import { ball, wasm } from "../engine/testing.ts";
-import { savedFaults, writeSamples, type Samples } from "../kit/testing/saved.ts";
+import {
+  promiseFaults,
+  savedFaults,
+  writePromise,
+  writeSamples,
+  type Promised,
+  type Samples,
+} from "../kit/testing/saved.ts";
 import { unzip, zip } from "../kit/print/zip.ts";
 import { decodePng } from "../kit/readme/png.ts";
 
@@ -73,6 +95,23 @@ const samples: Samples<Project> = {
   without: {},
 };
 
+const PROMISED = "tests/promised.json";
+/** What a file may hold, lists by how long they may be. */
+const promised: Promised = {
+  choices: { ...CHOICES, "map.projection": PROJECTIONS, "filament.finish": FINISHES },
+  limits: {
+    ...LIMITS,
+    ...PART_LIMITS,
+    "band.from": [0, LAST_LAYER],
+    "bands.length": [0, MOST_CHANGES],
+    "filament.cycle.length": [0, SPOOL_LIMITS.colours],
+    "filament.name.length": [0, SPOOL_LIMITS.name],
+    "filaments.length": [1, MOST_FILAMENTS],
+    "layers.length": [1, MOST_LAYERS],
+    "map.route.length": [0, ROUTE_POINTS],
+  },
+};
+
 /** A PNG as every browser reads it. */
 function png({ width, height, data }: { width: number; height: number; data: Uint8ClampedArray }) {
   const chunk = (name: string, inside: Uint8Array) => {
@@ -99,6 +138,7 @@ function png({ width, height, data }: { width: number; height: number; data: Uin
 }
 
 if (process.argv.includes("--write")) {
+  writePromise(PROMISED, promised);
   const { picture, depth, labels } = ball(40, 30);
   const edit = Float32Array.from(labels, (l, i) => (l === 1 ? 0.05 : 0) - (i % 7 === 0 ? 0.01 : 0));
   const project = (name: string, design: Partial<Design>, more: Partial<Project> = {}) => ({
@@ -159,6 +199,10 @@ if (process.argv.includes("--write")) {
 
 test("every file that a version wrote opens as it did, and the newest have every setting", async () => {
   assert.deepEqual(await savedFaults(samples), []);
+});
+
+test("a file may hold all that it could before", () => {
+  assert.deepEqual(promiseFaults(PROMISED, promised), []);
 });
 
 test("what is of another program, newer or partly unknown is told", async () => {

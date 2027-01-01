@@ -1,11 +1,11 @@
 // The picture in the about box: the snail in colours and a frame, as the page's own 3D view shows it.
 import { test } from "@playwright/test";
 import { pathToFileURL } from "node:url";
-import { visitedBefore } from "../visit.ts";
+import { visitedBefore } from "../../kit/testing/page.ts";
 
 test("about", async ({ page }) => {
   await page.setViewportSize({ width: 1372, height: 747 });
-  await visitedBefore(page);
+  await visitedBefore(page, "Sculptix");
   await page.goto(pathToFileURL("dist/site/index.html").href);
   await page.locator("[data-step=object]").click();
   await page.locator("#facts").getByText("150 × 112.5 × 9").waitFor();

@@ -1,7 +1,7 @@
 // The guard of what people have saved: samples of files as each version wrote them, and what
 // they gave. They stay as they are for good; when one of them no longer opens as it did,
 // something people have saved would mean something else.
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { holds } from "../work/saved.ts";
 
@@ -92,6 +92,50 @@ export async function writeSamples<Work>(
     writeFileSync(file, bytes);
     writeFileSync(file + GAVE, `${JSON.stringify(gave, null, 2)}\n`);
   }
+}
+
+/** What a file may hold, by names of the program's own, such as "mark.size" for a part of a part. */
+export interface Promised {
+  /** Every list to choose from. "" is a choice like any other. */
+  choices: Readonly<Record<string, readonly string[]>>;
+  /** What each number may be. */
+  limits: Readonly<Record<string, readonly [least: number, most: number]>>;
+}
+
+/** What a file could have before and no longer can. */
+function narrower(was: Promised, now: Promised): string[] {
+  const gone = Object.entries(was.choices).flatMap(([name, all]) =>
+    all
+      .filter((v) => !now.choices[name]?.includes(v))
+      .map((v) => `${name} has no ${JSON.stringify(v)} any more`),
+  );
+  const less = Object.entries(was.limits).flatMap(([name, [least, most]]) => {
+    const [low, high] = now.limits[name] ?? [Infinity, -Infinity];
+    return low > least || high < most ? [`${name} is narrower than ${least} to ${most}`] : [];
+  });
+  return [...gone, ...less];
+}
+
+/**
+ * The guard of what a file may hold: no choice goes, no limit becomes narrower, and everything
+ * new is promised too. `file` is usually "tests/promised.json"; a line for each fault.
+ */
+export function promiseFaults(file: string, now: Promised): string[] {
+  if (!existsSync(file)) return [`there is no ${file}: write it with writePromise`];
+  const was = JSON.parse(readFileSync(file, "utf8")) as Promised;
+  const faults = narrower(was, now);
+  const isNew = narrower(now, was).length > 0;
+  return isNew && faults.length === 0 ? [`${file} lacks something new: write it anew`] : faults;
+}
+
+/** Promises what is there now. It is refused when that is less than what was promised. */
+export function writePromise(file: string, now: Promised): void {
+  const faults = existsSync(file)
+    ? narrower(JSON.parse(readFileSync(file, "utf8")) as Promised, now)
+    : [];
+  if (faults.length > 0) throw new Error(faults.join("; "));
+  const { choices, limits } = now;
+  writeFileSync(file, `${JSON.stringify({ choices, limits }, null, 2)}\n`);
 }
 
 function namesIn(folder: string): string[] {

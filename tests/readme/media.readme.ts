@@ -2,10 +2,10 @@
 import { test, type Page } from "@playwright/test";
 import { pathToFileURL } from "node:url";
 import { Recorder } from "../../kit/readme/recorder.ts";
-import { visitedBefore } from "../visit.ts";
+import { visitedBefore } from "../../kit/testing/page.ts";
 
 async function open(page: Page, file = "dist/site/index.html"): Promise<Recorder> {
-  await visitedBefore(page);
+  await visitedBefore(page, "Sculptix");
   await page.goto(pathToFileURL(file).href);
   await page.waitForFunction(
     () => document.querySelector<HTMLInputElement>("#name")?.value === "Snail",

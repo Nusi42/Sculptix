@@ -578,7 +578,8 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
             return;
           }
           const thick = thicknessIn(style, s);
-          set({ style, nextStyle: style, ...thick });
+          // Each click is a step of its own, however quickly they follow.
+          set({ style, nextStyle: style, ...thick }, "");
           if (style !== "lithophane" && s.style !== "lithophane") return;
           const said: [string, number][] = [
             [t("Thickness of the base"), thick.base],

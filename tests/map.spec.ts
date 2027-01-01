@@ -3,8 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { square, tile } from "../engine/testing.ts";
-import { drawsAll } from "../kit/testing/graphics.ts";
-import { asUsual } from "./visit.ts";
+import { asUsual } from "../kit/testing/page.ts";
 
 const LIGHT = pathToFileURL("dist/site/index.html").href;
 
@@ -112,10 +111,8 @@ async function openMap(page: Page) {
   };
 }
 
-// Without a graphics card the look of a print takes seconds, which most tests need not wait for.
 test.beforeEach(async ({ page }) => {
-  drawsAll(page);
-  await asUsual(page);
+  await asUsual(page, "Sculptix");
 });
 
 test("a piece of the map becomes a relief with a layer for each kind of thing", async ({
@@ -230,7 +227,7 @@ for (const [name, width, height] of [
       isMobile: true,
     });
     const page = await context.newPage();
-    await asUsual(page);
+    await asUsual(page, "Sculptix");
     await open(page);
     const { map, field, take } = await openMap(page);
     await field.fill("Newtown");
@@ -274,7 +271,7 @@ test("the scale stands clear of the buttons where one reads from the right", asy
 }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 780 }, locale: "ar" });
   const page = await context.newPage();
-  await asUsual(page);
+  await asUsual(page, "Sculptix");
   await open(page);
   await page.locator("[data-step=picture]").click();
   await page.getByRole("button", { name: "خريطة…" }).click();

@@ -20,6 +20,9 @@ export const pageTests: PlaywrightTestConfig = {
   outputDir: "test-results",
   fullyParallel: true,
   reporter: "list",
+  // Each page computes in workers of its own, besides the drawing: as many browsers as
+  // Playwright starts by itself keep each other waiting until tests run out of time.
+  workers: "20%",
   // With many browsers at once a solid can take longer than the usual 5 s.
   expect: { timeout: 15_000 },
   use: {

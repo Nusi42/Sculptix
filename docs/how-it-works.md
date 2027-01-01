@@ -206,7 +206,8 @@ top: `changesIn` counts the layers in which a printer with one nozzle has to cha
 A file that a release has written opens in every later one and gives the same thing. `engine/project.ts`
 takes older formats to today's step by step, and names what a file has that this version does not know.
 `tests/saved/` holds files as each version wrote them, and `tests/saved.test.ts` opens every one of
-them; after a new setting, `node tests/saved.test.ts --write` writes those of the version in work.
+them. `tests/promised.json` is every choice and every limit a file could ever have, of which none may
+go. After a new setting, `node tests/saved.test.ts --write` writes both for the version in work.
 
 | Entry          | Content                                                                                                                  |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------ |

@@ -1,0 +1,323 @@
+{
+  "choices": {
+    "source": [
+      "ai",
+      "brightness",
+      "flat"
+    ],
+    "shape": [
+      "rectangle",
+      "rounded",
+      "circle",
+      "oval",
+      "hexagon",
+      "heart",
+      "arch",
+      "subject"
+    ],
+    "frame": [
+      "none",
+      "flat",
+      "round",
+      "bevel",
+      "stepped"
+    ],
+    "hang": [
+      "none",
+      "keyhole",
+      "magnets",
+      "loop"
+    ],
+    "style": [
+      "one",
+      "areas",
+      "bands",
+      "layers",
+      "nozzle",
+      "lithophane"
+    ],
+    "follow": [
+      "picture",
+      "relief"
+    ],
+    "change": [
+      "printer",
+      "hand"
+    ],
+    "split": [
+      "fit",
+      "own",
+      "none"
+    ],
+    "joint": [
+      "keys",
+      "click",
+      "pins",
+      "none"
+    ],
+    "halves": [
+      "pins",
+      "filament",
+      "none"
+    ],
+    "material": [
+      "pla",
+      "petg",
+      "asa"
+    ],
+    "nextStyle": [
+      "",
+      "one",
+      "areas",
+      "bands",
+      "layers",
+      "nozzle",
+      "lithophane"
+    ],
+    "nextChange": [
+      "",
+      "printer",
+      "hand"
+    ],
+    "nextMaterial": [
+      "",
+      "pla",
+      "petg",
+      "asa"
+    ],
+    "map.projection": [
+      "web",
+      "equal",
+      "plate",
+      "globe"
+    ],
+    "filament.finish": [
+      "matt",
+      "glossy",
+      "silk",
+      "translucent"
+    ]
+  },
+  "limits": {
+    "light": [
+      -1,
+      1
+    ],
+    "contrast": [
+      -1,
+      1
+    ],
+    "saturation": [
+      -1,
+      1
+    ],
+    "depth": [
+      0.4,
+      300
+    ],
+    "lean": [
+      0,
+      1
+    ],
+    "squash": [
+      0,
+      1
+    ],
+    "detail": [
+      0,
+      1.5
+    ],
+    "smooth": [
+      0,
+      1
+    ],
+    "curve": [
+      -2,
+      2
+    ],
+    "steps": [
+      0,
+      60
+    ],
+    "width": [
+      20,
+      3000
+    ],
+    "base": [
+      0.4,
+      20
+    ],
+    "corner": [
+      0,
+      200
+    ],
+    "frameWidth": [
+      1,
+      60
+    ],
+    "frameHeight": [
+      0.6,
+      80
+    ],
+    "frameFilament": [
+      -1,
+      15
+    ],
+    "magnetWidth": [
+      2,
+      30
+    ],
+    "magnetDepth": [
+      0.6,
+      10
+    ],
+    "bend": [
+      0,
+      350
+    ],
+    "solidBase": [
+      0.4,
+      20
+    ],
+    "solidDepth": [
+      0.4,
+      300
+    ],
+    "bodyFilament": [
+      0,
+      15
+    ],
+    "colours": [
+      2,
+      48
+    ],
+    "smallest": [
+      0,
+      20
+    ],
+    "skin": [
+      0.2,
+      5
+    ],
+    "stack": [
+      2,
+      8
+    ],
+    "cutOff": [
+      0,
+      100
+    ],
+    "layer": [
+      0.04,
+      0.6
+    ],
+    "first": [
+      0.08,
+      0.8
+    ],
+    "fineness": [
+      0.1,
+      2
+    ],
+    "bedWidth": [
+      60,
+      3000
+    ],
+    "bedDepth": [
+      60,
+      3000
+    ],
+    "across": [
+      1,
+      20
+    ],
+    "down": [
+      1,
+      20
+    ],
+    "play": [
+      0,
+      0.6
+    ],
+    "copies": [
+      1,
+      50
+    ],
+    "map.x": [
+      0,
+      1
+    ],
+    "map.y": [
+      0,
+      1
+    ],
+    "map.wide": [
+      0.000001,
+      1
+    ],
+    "map.tall": [
+      0.01,
+      100
+    ],
+    "map.rise": [
+      0,
+      1000
+    ],
+    "map.sunk": [
+      0,
+      1
+    ],
+    "filament.distance": [
+      0.1,
+      30
+    ],
+    "filament.metres": [
+      0.05,
+      200
+    ],
+    "layer.lift": [
+      -1,
+      1.5
+    ],
+    "layer.strength": [
+      0,
+      3
+    ],
+    "layer.detail": [
+      0,
+      3
+    ],
+    "layer.round": [
+      0,
+      1.5
+    ],
+    "band.from": [
+      0,
+      2000
+    ],
+    "bands.length": [
+      0,
+      40
+    ],
+    "filament.cycle.length": [
+      0,
+      12
+    ],
+    "filament.name.length": [
+      0,
+      60
+    ],
+    "filaments.length": [
+      1,
+      16
+    ],
+    "layers.length": [
+      1,
+      24
+    ],
+    "map.route.length": [
+      0,
+      4000
+    ]
+  }
+}

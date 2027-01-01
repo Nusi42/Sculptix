@@ -1,15 +1,23 @@
 // The built page, opened from disk like the offline file.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
-import { extname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { PRINTERS } from "../kit/print/printers.ts";
 import { projectFile } from "../engine/project.ts";
 import { unzip } from "../kit/print/zip.ts";
-import { drawsAll, loseGraphics, plainly, seenIn } from "../kit/testing/graphics.ts";
-import { asUsual, visitedBefore } from "./visit.ts";
+import { loseGraphics, plainly, seenIn } from "../kit/testing/graphics.ts";
+import {
+  asUsual,
+  covered,
+  drop,
+  firstVisitFaults,
+  inLanguage,
+  keepsNothing,
+  tooWide,
+  untranslated,
+  visitedBefore,
+} from "../kit/testing/page.ts";
+import { copyFaults, serveSite } from "../kit/testing/site.ts";
 import { alike } from "../kit/testing/pictures.ts";
 
 /** The program for the disk, with the AI inside. */
@@ -114,10 +122,8 @@ async function openDrawing(page: Page): Promise<void> {
   await idle(page);
 }
 
-// Without a graphics card the look of a print takes seconds, which most tests need not wait for.
 test.beforeEach(async ({ page }) => {
-  drawsAll(page);
-  await asUsual(page);
+  await asUsual(page, "Sculptix");
 });
 
 test("shows a sample at first and makes a 3MF of it", async ({ page }) => {
@@ -211,8 +217,7 @@ test("two fingers move the view and leave the selection alone", async ({ browser
     ...{ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
   });
   const page = await context.newPage();
-  await asUsual(page);
-  await visitedBefore(page);
+  await asUsual(page, "Sculptix");
   const errors = await open(page);
   const fingers = await context.newCDPSession(page);
   const touch = async (type: "touchStart" | "touchMove" | "touchEnd", ...at: number[][]) => {
@@ -821,7 +826,7 @@ for (const [held, viewport] of [
   test(`a phone held ${held} names the tools and shows what comes next`, async ({ browser }) => {
     const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
     const page = await context.newPage();
-    await visitedBefore(page);
+    await visitedBefore(page, "Sculptix");
     const errors = await open(page);
     const said = page.locator("#explained");
     const inSight = async (id: string) => {
@@ -864,7 +869,7 @@ test("a finger takes every corner of the crop frame, also a little beside it", a
     ...{ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
   });
   const page = await context.newPage();
-  await visitedBefore(page);
+  await visitedBefore(page, "Sculptix");
   const errors = await open(page);
   await page.locator('[data-tool="crop"]').click();
   const text = page.locator("#options .unit");
@@ -1128,7 +1133,7 @@ test("the reset is in the header on the narrowest phone, and its message can be 
     colorScheme: "light",
   });
   const page = await context.newPage();
-  await asUsual(page);
+  await asUsual(page, "Sculptix");
   await open(page);
   const tops = await page
     .locator("#more > :visible")
@@ -1579,18 +1584,10 @@ test("a first visit is led to the printer, once", async ({ browser }) => {
   });
   const page = await context.newPage();
   await plainly(page, "Sculptix.plain");
-  await open(page);
-  const hint = page.locator("#welcome");
-  await expect(hint).toBeInViewport({ ratio: 1 });
-  // It hangs at the button of the menu.
-  const [box, menu] = await Promise.all([hint.boundingBox(), page.locator("#menu").boundingBox()]);
-  expect(Math.abs((box?.y ?? 0) - (menu?.y ?? 0) - (menu?.height ?? 0))).toBeLessThan(12);
-  await hint.getByRole("button", { name: "Set up printer" }).tap();
-  await expect(hint).toHaveCount(0);
-  await expect(page.locator("#printing select")).toBeFocused();
-  await page.reload();
-  await idle(page);
-  await expect(hint).toHaveCount(0);
+  const faults = await firstVisitFaults(page, async () => {
+    await open(page);
+  });
+  expect(faults).toEqual([]);
   await context.close();
 });
 
@@ -1761,6 +1758,14 @@ test("choosing what is chosen already is no step", async ({ page }) => {
   await idle(page);
   expect((await project(page)).design.nextStyle).toBe("");
   await expect(page.locator("#undo")).toBeDisabled();
+  // Every other choice is a step, however quickly they follow.
+  await page.evaluate(() => {
+    for (const nth of [0, 2])
+      document.querySelectorAll<HTMLButtonElement>(".styles button")[nth].click();
+  });
+  await page.locator("#undo").click();
+  await idle(page);
+  expect((await project(page)).design.style).toBe("one");
   expect(errors).toEqual([]);
 });
 
@@ -1906,23 +1911,13 @@ test("text with a picture beside it can be pasted into the name", async ({ page 
 
 test("under a dialog no file is taken, and dragged text never is", async ({ page }) => {
   const errors = await open(page);
-  const drop = (text: boolean) =>
-    page.evaluate((text) => {
-      const dataTransfer = new DataTransfer();
-      if (text) dataTransfer.setData("text/plain", "word");
-      else dataTransfer.items.add(new File(["no picture"], "dropped.png", { type: "image/png" }));
-      const e = new DragEvent("dragover", { dataTransfer, bubbles: true, cancelable: true });
-      document.body.dispatchEvent(e);
-      const marked = document.body.classList.contains("over");
-      document.body.dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true }));
-      return [e.defaultPrevented, marked];
-    }, text);
-  expect(await drop(true)).toEqual([false, false]);
+  const file = { name: "dropped.png", content: "no picture", type: "image/png" };
+  expect(await drop(page, "word")).toEqual({ taken: false, marked: false });
   await page.keyboard.press("?");
-  expect(await drop(false)).toEqual([true, false]);
+  expect(await drop(page, file)).toEqual({ taken: true, marked: false });
   await expect(page.locator("#toast")).toBeHidden();
   await page.keyboard.press("Escape");
-  expect(await drop(false)).toEqual([true, true]);
+  expect(await drop(page, file)).toEqual({ taken: true, marked: true });
   await expect(page.locator("#toast")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -1967,32 +1962,30 @@ test("a layer is renamed in the list", async ({ page }) => {
 });
 
 test("every text goes through the translation", async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem("Sculptix.language", "test");
-  });
+  await inLanguage(page, "Sculptix", "test");
   await open(page);
-  await go(page, "print");
-  const makers = Object.keys(PRINTERS);
-  const plain = await page.evaluate((names) => {
-    const out: string[] = [];
-    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    while (walk.nextNode()) {
-      const { textContent, parentElement } = walk.currentNode;
-      const text = textContent?.trim() ?? "";
-      if (!/\p{L}{3}/u.test(text)) continue;
-      if (parentElement?.closest("script,style,pre,kbd,#language,#about summary,#about h2,h1"))
-        continue;
-      // What the user has named, and what is called the same everywhere.
-      if (parentElement?.closest("optgroup")?.label) continue;
-      if (names.some((n) => text.startsWith(n))) continue;
-      if (/⟦.*⟧/s.test(text)) continue;
-      out.push(text);
-    }
-    return out;
-  }, makers);
-  const formats = ["3MF", "STL", "OBJ", "PLA", "PETG", "ASA"];
+  const makers = new RegExp(`^(${Object.keys(PRINTERS).join("|")})`);
   const sources = ["OpenStreetMap", "OpenMapTiles", "OpenFreeMap", "Terrain Tiles"];
-  expect(plain.filter((s) => ![...formats, ...sources].includes(s))).toEqual([]);
+  const layer = /^\d+ · [\d.]+ mm$/;
+  for (const step of ["picture", "relief", "colours", "object", "print"]) {
+    await go(page, step);
+    expect(
+      await untranslated(page, { same: [makers, layer, ...sources], except: "optgroup" }),
+    ).toEqual([]);
+  }
+});
+
+test("in a browser that keeps nothing everything works, and it is told", async ({ page }) => {
+  await keepsNothing(page);
+  const errors = await open(page);
+  await go(page, "object");
+  await page.getByRole("textbox", { name: "Width" }).fill("90");
+  await page.getByRole("textbox", { name: "Width" }).press("Enter");
+  await expect(page.locator("#toast")).toContainText("for the next visit");
+  await idle(page);
+  expect((await project(page)).design.width).toBe(90);
+  expect((await saved(page, () => page.locator("#export").click())).name).toMatch(/3mf$/);
+  expect(errors).toEqual([]);
 });
 
 test("brightness, contrast and colour strength show in the picture", async ({ page }) => {
@@ -2132,51 +2125,28 @@ test("a phone has room for everything", async ({ page }) => {
   const errors = await open(page);
   for (const step of ["relief", "colours", "object", "print"]) {
     await go(page, step);
-    const over = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(over).toBeLessThanOrEqual(0);
+    expect(await tooWide(page)).toBe(0);
+    expect(await covered(page, "#steps button, #more > *, #looks button, .export > *")).toEqual([]);
   }
   expect(errors).toEqual([]);
 });
 
 test("the website loads the AI from beside the page and asks nobody else", async ({ page }) => {
-  const TYPES: Record<string, string> = {
-    ".html": "text/html",
-    ".js": "text/javascript",
-    ".svg": "image/svg+xml",
-  };
-  const server = createServer((request, response) => {
-    const path = new URL(request.url ?? "/", "http://localhost").pathname;
-    const name = path === "/" ? "/index.html" : path;
-    try {
-      const bytes = readFileSync(`dist/site${name}`);
-      response.setHeader("content-type", TYPES[extname(name)] ?? "application/octet-stream");
-      response.end(bytes);
-    } catch {
-      response.statusCode = 404;
-      response.end();
-    }
-  });
-  await new Promise<void>((done) => {
-    server.listen(0, "127.0.0.1", done);
-  });
+  const site = await serveSite("dist/site");
   try {
-    const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
     const asked: string[] = [];
     page.on("request", (r) => asked.push(r.url()));
-    const errors = await open(page, at);
+    const errors = await open(page, site.url);
     expect(asked.some((u) => u.includes("/ai/"))).toBe(false);
     await openDrawing(page);
     expect((await project(page)).depth).toBeDefined();
     expect(asked.some((u) => u.includes("/ai/depth."))).toBe(true);
     // What keeps the page for visits without a network knows the folder that never changes.
     expect(readFileSync("dist/site/sw.js", "utf8")).toContain('LASTING = "/ai/"');
-    expect(asked.filter((u) => !/^(data|blob):/.test(u) && !u.startsWith(at))).toEqual([]);
+    expect(asked.filter((u) => !/^(data|blob):/.test(u) && !u.startsWith(site.url))).toEqual([]);
     expect(errors).toEqual([]);
   } finally {
-    server.closeAllConnections();
-    server.close();
+    site.stop();
   }
 });
 
@@ -2195,7 +2165,7 @@ for (const [name, viewport, part] of [0, 1, 2, 3, 4, 5].flatMap(
     test.setTimeout(90_000);
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
-    await asUsual(page);
+    await asUsual(page, "Sculptix");
     await page.goto(LIGHT);
     const all = await page
       .locator("#language option")
@@ -2265,7 +2235,7 @@ test("on a phone the settings fold away and take the size they are dragged to", 
     ...{ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
   });
   const page = await context.newPage();
-  await asUsual(page);
+  await asUsual(page, "Sculptix");
   await open(page);
   const fold = page.locator("#fold");
   const high = async () => (await page.locator("#stage").boundingBox())?.height ?? 0;
@@ -2316,7 +2286,7 @@ for (const part of [0, 1, 2, 3, 4, 5])
     test.setTimeout(100_000);
     const context = await browser.newContext({ hasTouch: true });
     const page = await context.newPage();
-    await asUsual(page);
+    await asUsual(page, "Sculptix");
     await page.goto(LIGHT);
     const all = await page
       .locator("#language option")
@@ -2402,66 +2372,13 @@ test("a print under way is waited for by the next step and by the export", async
 test("the website opens at once from its copy, however bad the connection is", async ({
   browser,
 }) => {
-  let how: "well" | "silent" | "broken" = "well";
-  let title = "Sculptix";
-  const page0 = readFileSync("dist/site/index.html", "utf8");
-  const server = createServer((request, response) => {
-    const path = new URL(request.url ?? "/", "http://localhost").pathname;
-    if (path === "/") {
-      if (how === "silent") return;
-      response.setHeader("content-type", "text/html");
-      const html = page0.replace("<html ", `<html data-copy="${title}" `);
-      if (how === "well") response.end(html);
-      else {
-        response.setHeader("content-length", String(Buffer.byteLength(html)));
-        response.write(html.slice(0, 100_000));
-        setTimeout(() => response.destroy(), 100);
-      }
-      return;
-    }
-    try {
-      const bytes = readFileSync(`dist/site${path}`);
-      if (path.endsWith(".js")) response.setHeader("content-type", "text/javascript");
-      response.end(bytes);
-    } catch {
-      response.statusCode = 404;
-      response.end();
-    }
-  });
-  await new Promise<void>((done) => {
-    server.listen(0, "127.0.0.1", done);
-  });
+  test.setTimeout(120_000);
   const context = await browser.newContext();
-  try {
-    const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-    const visit = async (query = "") => {
-      const page = await context.newPage();
-      await asUsual(page);
-      await page.goto(at + query, { waitUntil: "commit", timeout: 5000 });
-      await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
-      const shown = await page.evaluate(() => document.documentElement.dataset.copy);
-      return { page, shown };
-    };
-    const first = await visit();
-    await first.page.evaluate(async () => {
-      await navigator.serviceWorker.ready;
-    });
-    const kept = () =>
-      first.page.evaluate(async () => {
-        const cache = await caches.open("Sculptix");
-        const copy = await cache.match("./");
-        return /data-copy="(.*?)"/.exec((await copy?.text()) ?? "")?.[1];
-      });
-    for (how of ["silent", "broken"] as const) expect((await visit("?a")).shown).toBe("Sculptix");
-    // What broke off has not spoiled the copy; a newer page shows on the visit after.
-    expect(await kept()).toBe("Sculptix");
-    [how, title] = ["well", "Newer"];
-    expect((await visit()).shown).toBe("Sculptix");
-    await expect.poll(kept).toBe("Newer");
-    expect((await visit()).shown).toBe("Newer");
-  } finally {
-    await context.close();
-    server.closeAllConnections();
-    server.close();
-  }
+  const faults = await copyFaults(context, {
+    folder: "dist/site",
+    before: (page) => asUsual(page, "Sculptix"),
+    ready: (page) => expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 }),
+  });
+  expect(faults).toEqual([]);
+  await context.close();
 });

@@ -4,3 +4,4 @@ HISTORY.md
 *.local.md
 # Files as the versions wrote them (kit/testing/saved.ts).
 tests/saved/
+tests/promised.json

@@ -297,6 +297,22 @@ export const LIMITS = {
   copies: [1, 50],
 } as const satisfies Partial<Record<keyof Design, readonly [number, number]>>;
 
+/** The same for the parts of a design. */
+export const PART_LIMITS = {
+  "map.x": [0, 1],
+  "map.y": [0, 1],
+  "map.wide": [1e-6, 1],
+  "map.tall": [0.01, 100],
+  "map.rise": [0, 1000],
+  "map.sunk": [0, 1],
+  "filament.distance": [0.1, 30],
+  "filament.metres": SPOOL_LIMITS.metres,
+  "layer.lift": [-1, 1.5],
+  "layer.strength": [0, 3],
+  "layer.detail": [0, 3],
+  "layer.round": [0, 1.5],
+} as const satisfies Record<string, readonly [number, number]>;
+
 export const MOST_LAYERS = 24;
 export const MOST_FILAMENTS = 16;
 /** Of the filament, that somebody sets by hand. */
@@ -374,12 +390,12 @@ export function readDesign(from: unknown): Design {
   const m = isObject(given.map) ? given.map : undefined;
   out.map = m && {
     projection: PROJECTIONS.find((p) => p === m.projection) ?? "web",
-    x: number(m.x, 0, 1, 0.5),
-    y: number(m.y, 0, 1, 0.5),
-    wide: number(m.wide, 1e-6, 1, 1e-4),
-    tall: number(m.tall, 0.01, 100, 0.75),
-    rise: number(m.rise, 0, 1000, 0.05),
-    sunk: number(m.sunk, 0, 1, 0.05),
+    x: number(m.x, ...PART_LIMITS["map.x"], 0.5),
+    y: number(m.y, ...PART_LIMITS["map.y"], 0.5),
+    wide: number(m.wide, ...PART_LIMITS["map.wide"], 1e-4),
+    tall: number(m.tall, ...PART_LIMITS["map.tall"], 0.75),
+    rise: number(m.rise, ...PART_LIMITS["map.rise"], 0.05),
+    sunk: number(m.sunk, ...PART_LIMITS["map.sunk"], 0.05),
     show: Object.fromEntries(
       Object.entries(MAP_SHOW).map(([key, usual]) => {
         const v = isObject(m.show) ? m.show[key] : undefined;
@@ -416,9 +432,9 @@ export function readDesign(from: unknown): Design {
       );
       return {
         ...usual,
-        distance: number(f.distance, 0.1, 30, usual.distance),
+        distance: number(f.distance, ...PART_LIMITS["filament.distance"], usual.distance),
         cycle: cycle.length > 1 ? cycle.slice(0, SPOOL_LIMITS.colours) : [],
-        metres: number(f.metres, ...SPOOL_LIMITS.metres, 1),
+        metres: number(f.metres, ...PART_LIMITS["filament.metres"], 1),
         finish: FINISHES.find((one) => one === f.finish) ?? usual.finish,
       };
     });
@@ -433,10 +449,10 @@ export function readDesign(from: unknown): Design {
       const usual = plainLayer(i === 0 ? "Background" : `Layer ${i}`);
       return {
         name: text(l.name, 60, usual.name),
-        lift: number(l.lift, -1, 1.5, 0),
-        strength: number(l.strength, 0, 3, 1),
-        detail: number(l.detail, 0, 3, 1),
-        round: number(l.round, 0, 1.5, 0),
+        lift: number(l.lift, ...PART_LIMITS["layer.lift"], 0),
+        strength: number(l.strength, ...PART_LIMITS["layer.strength"], 1),
+        detail: number(l.detail, ...PART_LIMITS["layer.detail"], 1),
+        round: number(l.round, ...PART_LIMITS["layer.round"], 0),
         shown: l.shown !== false,
         piece: i > 0 && l.piece === true,
         filament: Math.round(number(l.filament, -1, most, -1)),
