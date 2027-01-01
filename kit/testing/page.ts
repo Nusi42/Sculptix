@@ -68,7 +68,7 @@ export const drop = (
   }, what);
 
 /** The same in every language. */
-const SAME = /^(PLA|PETG|ASA|mm|in|3MF|STL|STEP|OBJ|[\d.,\s×%°-]*(mm|in)?)$/;
+const SAME = /^(PLA|PETG|ASA|mm|in|3MF|STL|STEP|OBJ|[\d.,\s×·%°-]*(mm|in)?)$/;
 /**
  * What is on the page and was not translated, in the language "test" (`inLanguage`), hidden parts
  * and texts for screen readers included. `same` is what this program calls the same everywhere,

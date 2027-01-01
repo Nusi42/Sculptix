@@ -1968,12 +1968,11 @@ test("every text goes through the translation", async ({ page }) => {
   await open(page);
   const makers = new RegExp(`^(${Object.keys(PRINTERS).join("|")})`);
   const sources = ["OpenStreetMap", "OpenMapTiles", "OpenFreeMap", "Terrain Tiles"];
-  const layer = /^\d+ · [\d.]+ mm$/;
   for (const step of ["picture", "relief", "colours", "object", "print"]) {
     await go(page, step);
-    expect(
-      await untranslated(page, { same: [makers, layer, ...sources], except: "optgroup" }),
-    ).toEqual([]);
+    expect(await untranslated(page, { same: [makers, ...sources], except: "optgroup" })).toEqual(
+      [],
+    );
   }
 });
 
