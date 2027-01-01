@@ -229,3 +229,49 @@ test("long texts are built in a moment", async () => {
   await made({ width: 200, marks });
   assert.ok(performance.now() - from < 20_000, `${Math.round(performance.now() - from)} ms`);
 });
+
+test("several front marks of different depths are built with many filaments", async () => {
+  const marks = Array.from({ length: 8 }, (_, i) =>
+    front({
+      text: "Hi",
+      size: 8,
+      depth: 0.3 + 0.2 * (i % 4),
+      filament: (i % 4) - 1,
+      y: (i + 1) / 9,
+    }),
+  );
+  for (const style of ["layers", "nozzle"] as const) {
+    const from = performance.now();
+    const plain = all((await made({ style, width: 100, base: 3 })).built);
+    near(all((await made({ style, width: 100, base: 3, marks })).built), plain, 60, style);
+    assert.ok(performance.now() - from < 25_000, style);
+  }
+});
+
+test("nothing is cut through a thin base, and what is covered is told", async () => {
+  const both = [mark({ text: "HHH" }), front({ text: "HHH" })];
+  for (const [base, first, layer] of [
+    [0.4, 0.4, 0.12],
+    [0.4, 0.2, 0.28],
+    [0.5, 0.3, 0.24],
+    [0.6, 0.3, 0.32],
+  ]) {
+    const s = design({ base, first, layer, marks: both });
+    const sum = both.reduce((n, m) => n + depthOf(m, both, groundOf(s, 60)), 0);
+    assert.ok(base - sum >= layer - 1e-6, `${base}, ${first}, ${layer}: ${sum}`);
+    const { notes } = (await made(s)).built;
+    assert.match(notes.map((n) => n.text).join(), /too thin for what is cut in/);
+  }
+  const over = (await made({ marks: [mark({}), mark({})] })).built;
+  assert.match(over.notes.map((n) => n.text).join(), /covered by another/);
+});
+
+test("the slot of a stand takes what is raised on the relief, not on the frame", async () => {
+  const foot = async (part: Partial<Design>) =>
+    (await made({ stand: true, depth: 0.4, ...part })).built.pieces.find((p) => p.name === "Stand")
+      ?.size[0] ?? 0;
+  const marks = [front({ look: "raised", text: "HHHHH", y: 0, depth: 3, size: 8 })];
+  near((await foot({ marks })) - (await foot({})), 3, 0.1);
+  const frame = { frame: "flat", frameHeight: 9, frameWidth: 6 } as const;
+  near(await foot({ ...frame, marks }), await foot(frame), 0.01);
+});

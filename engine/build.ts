@@ -19,6 +19,7 @@ import {
   depthOf,
   isEmpty,
   layered,
+  leastBase,
   onObject,
   placeOfMark,
   withCut,
@@ -736,7 +737,7 @@ class Maker {
     // One that changes along the spool has no colour a picture could count on.
     const steady = s.filaments.map((f, i) => ({ ...f, i })).filter((f) => f.cycle.length < 2);
     const byHand = changedByHand(s);
-    const cuts = s.marks.flatMap((m): Cut[] => {
+    const found = s.marks.map((m): Cut[] => {
       if (isEmpty(m)) return [];
       const pixels = w.pictures?.get(m.picture);
       const colours = steady.map((f) => f.colour);
@@ -756,29 +757,39 @@ class Maker {
         );
       const move = onObject(m, art, placeOfMark(m, art, this.wide, this.high), this.wide);
       const coloured = m.kind === "picture" && m.convert === "colours";
-      const found = flatsOf(k, art, { move, steps: "apart", within: 0.01 }).flatMap(
+      const own = flatsOf(k, art, { move, steps: "apart", within: 0.01 }).flatMap(
         ({ flat, colour, depth: share }): Cut[] => {
           const region = flat.intersect(m.side === "front" ? front : back);
           if (region.isEmpty()) return [];
-          const own = coloured ? steady.find((f) => f.colour === colour)?.i : m.filament;
+          const filament = coloured ? steady.find((f) => f.colour === colour)?.i : m.filament;
           return [
             {
               side: m.side,
               raised: m.side === "front" && m.look === "raised",
               region,
               depth: depthOf(m, s.marks, ground, coloured ? 1 : share),
-              filament: byHand ? -1 : (own ?? -1),
+              filament: byHand ? -1 : (filament ?? -1),
             },
           ];
         },
       );
-      if (found.length === 0)
+      if (own.length === 0)
         this.notes.push(
           note("A text or a picture is beside the object, or where it hangs, and is not printed."),
         );
-      return found;
+      if (own.every((c) => c.depth > 0)) return own;
+      const both = s.marks.some((one) => one.side !== m.side && !isEmpty(one));
+      this.notes.push(
+        note("The base is too thin for what is cut in: make it {0} or more.", {
+          mm: leastBase(both && m.side === "front", m.side, ground),
+        }),
+      );
+      return [];
     });
-    return layered(k, cuts);
+    const { cuts, covered } = layered(k, found);
+    if (covered > 0)
+      this.notes.push(note("A text or a picture is covered by another one, and is not printed."));
+    return cuts;
   }
 
   /** The outline with its frame. */
@@ -979,12 +990,15 @@ class Maker {
     const { width, height, at } = w.heights;
     // As thick as the object is where it stands in the slot.
     const DEEP = 9;
-    let thick = s.frame === "none" ? 0 : s.frameHeight;
+    let relief = 0;
     for (let y = Math.max(0, Math.floor(height - DEEP / this.scale)); y < height; y++)
       for (let x = Math.floor(width * 0.2); x < width * 0.8; x++)
-        thick = Math.max(thick, at[y * width + x]);
-    const raised = marks.filter((c) => c.raised && c.region.bounds().min[1] < DEEP);
-    thick += Math.max(0, ...raised.map((c) => c.depth));
+        relief = Math.max(relief, at[y * width + x]);
+    let thick = Math.max(relief, s.frame === "none" ? 0 : s.frameHeight);
+    // A raised text stands on the relief, not on the frame.
+    for (const c of marks)
+      if (c.raised && c.region.bounds().min[1] < low + DEEP)
+        thick = Math.max(thick, relief + c.depth);
     const slot = thick + 0.5;
     const lean = (14 * Math.PI) / 180;
     const long = slot + 40;

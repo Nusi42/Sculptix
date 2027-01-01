@@ -187,14 +187,22 @@ export interface Ground {
   front: number;
   back: number;
 }
-/** How far a mark really stands out or goes in, or a part of it: always in whole layers. */
+/** How thick a base has to be for what is cut in from these sides: a layer of it stays. */
+export const leastBase = (both: boolean, side: Mark["side"], g: Ground): number =>
+  g.layer + (both || side === "front" ? g.layer : 0) + (both || side === "back" ? g.first : 0);
+/**
+ * How far a mark really stands out or goes in, or a part of it: always in whole layers. 0 where
+ * the base is too thin to cut it in; the back goes first.
+ */
 export function depthOf(m: Mark, all: readonly Mark[], g: Ground, share = 1): number {
   const shown = all.filter((one) => !isEmpty(one));
   const cuts = (side: Mark["side"]) =>
     shown.some((one) => one.side === side && (side === "back" || one.look === "engraved"));
   const raised = m.side === "front" && m.look === "raised";
+  const both = cuts("front") && cuts("back");
+  if (!raised && g.base < leastBase(both && m.side === "front", m.side, g) - 1e-6) return 0;
   // What is cut in from both sides must not meet.
-  const room = (g.base - BEHIND) / (cuts("front") && cuts("back") ? 2 : 1);
+  const room = (g.base - BEHIND) / (both ? 2 : 1);
   const most = raised ? Infinity : Math.min(room, g[m.side]);
   // From behind the first layer comes first.
   const first = m.side === "back" ? g.first : g.layer;
@@ -218,23 +226,35 @@ export interface Cut {
 
 export type Bodies = Map<number, Manifold>;
 
-/** One mark at each place: the later lie over the earlier, and what is alike becomes one. */
-export function layered(k: ManifoldToplevel, cuts: readonly Cut[]): Cut[] {
+/**
+ * One mark at each place: the later lie over the earlier, and what is alike becomes one. `marks` are
+ * the cuts of each; `covered` is how many have nothing left.
+ */
+export function layered(
+  k: ManifoldToplevel,
+  marks: readonly (readonly Cut[])[],
+): { cuts: Cut[]; covered: number } {
   const out = new Map<string, Cut[]>();
-  for (const side of ["front", "back"] as const) {
-    let taken: CrossSection | undefined;
-    for (const c of cuts.filter((one) => one.side === side).reverse()) {
-      const region = taken ? c.region.subtract(taken) : c.region;
-      taken = taken ? taken.add(c.region) : c.region;
+  const taken: Partial<Record<Mark["side"], CrossSection>> = {};
+  let covered = 0;
+  for (const cuts of [...marks].reverse()) {
+    let left = 0;
+    for (const c of [...cuts].reverse()) {
+      const over = taken[c.side];
+      const region = over ? c.region.subtract(over) : c.region;
+      taken[c.side] = over ? over.add(c.region) : c.region;
       if (region.isEmpty()) continue;
-      const key = [side, c.raised, c.depth.toFixed(3), c.filament].join();
+      left++;
+      const key = [c.side, c.raised, c.depth.toFixed(3), c.filament].join();
       out.set(key, [...(out.get(key) ?? []), { ...c, region }]);
     }
+    if (cuts.length > 0 && left === 0) covered++;
   }
-  return [...out.values()].map((alike) => ({
+  const cuts = [...out.values()].map((alike) => ({
     ...alike[0],
     region: alike.length === 1 ? alike[0].region : k.CrossSection.union(alike.map((c) => c.region)),
   }));
+  return { cuts, covered };
 }
 
 /** What marks are cut into: the slot of its base, how thick that is, and its first layer, in mm. */
@@ -268,7 +288,8 @@ export function withCut(
     }
     return out;
   }
-  const all = k.Manifold.union([...bodies.values()]);
+  // As one of its own: each cut would remember all faces of those before, more and more of them.
+  const all = k.Manifold.union([...bodies.values()]).asOriginal();
   if (!raised && (slot !== undefined || bodies.size === 1)) {
     // All above the surface moved down; one cut instead of taking the letters out and putting them back.
     const cutter = column.subtract(all.translate(0, 0, -depth));

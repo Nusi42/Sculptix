@@ -188,7 +188,7 @@ earlier. On the front the relief is moved up or down by the depth within the out
 stands out follows the surface. That comes first, then the holes to hang it are cut, then the back, where all is cut in, as it
 lies on the bed. Every depth is in whole layers. It leaves 0.8 mm of the base where that has as much room, half of the rest
 for each side where both are cut, and 0.4 mm before a hole, a joint, a pocket or under a low frame; the row says what depth is
-used. A filament of its own fills the cut. Numbers of tiles move to where there is room when the back is written on, and a
+used. Where the base is too thin to keep a layer, the back is cut in first, and a note says what is left out. A filament of its own fills the cut. Numbers of tiles move to where there is room when the back is written on, and a
 tile without room has none. A ball has no side for texts and pictures, and a lithophane would show them in the light. A
 new picture begins without them: a dedication is for one print.
 
