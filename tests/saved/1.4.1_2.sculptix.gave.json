@@ -80,6 +80,9 @@
       "solidDepth": 60,
       "style": "areas",
       "material": "petg",
+      "nextStyle": "one",
+      "nextChange": "printer",
+      "nextMaterial": "pla",
       "filaments": [
         {
           "name": "Bone",

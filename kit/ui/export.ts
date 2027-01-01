@@ -99,7 +99,10 @@ export function exportArea<F extends string>(footer: HTMLElement, o: Exporting<F
       );
       // One of them may be on its way to be clicked.
       afterClick(facts, () => {
+        const used = facts.contains(document.activeElement);
         facts.replaceChildren(...spans);
+        // The button may be gone: the keyboard goes on from its successor, or from the next one.
+        if (used) (facts.querySelector("button") ?? save).focus({ preventScroll: true });
       });
     },
     /** What is wrong comes first. One that says the same as before stays, with its `lead`. */

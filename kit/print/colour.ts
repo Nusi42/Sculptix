@@ -71,6 +71,9 @@ export interface Spool {
   metres: number;
 }
 
+/** What every program takes of a filament: metres of one colour, colours in turn, letters. */
+export const SPOOL_LIMITS = { metres: [0.05, 200], colours: 12, name: 60 } as const;
+
 /** The colour of a spool `metres` after its cycle began; one runs into the next. */
 export function colourAlong({ colour, cycle, metres: each }: Spool, metres: number): Rgb {
   const n = cycle.length;

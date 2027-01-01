@@ -97,8 +97,8 @@ import {
 import { isWriting, shownKey, Tools } from "./tools.ts";
 import { View, type Look } from "./view.ts";
 import type { Answers, Preview, Print, Request, Source } from "./worker.ts";
-import { exactly, length, onUnit, sizes, units, wasHere } from "./units.ts";
-import { nextMaterial, nextWay, rememberWay, usualDesign, usualWay } from "./begin.ts";
+import { exactly, length, onUnit, sizes, units } from "./units.ts";
+import { filamentsDo, nextWay, usualDesign, usualWay } from "./begin.ts";
 import { printerRows } from "../kit/ui/printer.ts";
 import type { Note } from "../engine/note.ts";
 
@@ -746,9 +746,8 @@ async function workOn(
   const packed = await pack(picture);
   const now = isOpen() ? design() : usualDesign();
   if (depth) depths.set(picture, Promise.resolve(depth));
-  const way = isOpen() ? nextWay(now) : usualWay();
+  const way = nextWay(now);
   const style = more.style ?? way.style;
-  rememberWay();
   return {
     name,
     picture,
@@ -778,9 +777,9 @@ async function workOn(
         ...{ source: DEFAULTS.source },
       }),
       ...way,
-      material: nextMaterial(now),
       // A lithophane is thinner than all others.
-      base: now.style === "lithophane" && style !== now.style ? now.solidBase : now.base,
+      ...(now.style === "lithophane" &&
+        style !== now.style && { base: now.solidBase, depth: now.solidDepth }),
       ...more,
     },
   };
@@ -830,7 +829,6 @@ function resetAll(): boolean {
     (key) => JSON.stringify(next[key]) === JSON.stringify(now[key]),
   );
   if (same && edit.every((v) => v === 0) && labels.every((v, i) => v === was[i])) return false;
-  rememberWay();
   chooseLayer(0);
   tools.select(undefined);
   change({ labels, edit: new Float32Array(edit.length), design: next });
@@ -1317,11 +1315,7 @@ const changesFilament = (s: Design): boolean =>
 
 /** Everything in one filament, as one step. */
 function toOne(): void {
-  const s = design();
-  const layers = s.layers.map((l) => ({ ...l, filament: -1 }));
-  // A lithophane is of one filament already, and too thin for a relief.
-  const style = s.style === "lithophane" ? s.style : "one";
-  change({ design: { ...s, style, frameFilament: -1, layers } });
+  filamentsDo.toOne();
   toast(t("Done. Undo brings your design back."));
 }
 /** What is known by now; while a print is made anew, what was known of the last one stays. */
@@ -1456,10 +1450,7 @@ find("head").append(
 );
 const opened = start({
   first: sample,
-  decode: (...picture) => {
-    wasHere();
-    return unpack(...picture);
-  },
+  decode: unpack,
   lost: () => {
     toast(t("The browser cannot keep your work for the next visit. Use “Save”."), "lasting");
   },

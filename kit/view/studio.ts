@@ -175,10 +175,10 @@ void main() {
     }
   }
 #endif
-  vec3 v = normalize(eye - p);
+  vec3 v = normalize(eye - p), face = n;
   float rough, sheen = 1.0, silk = 0.0, clear = 0.0, bump = 1.0, alpha = 1.0;
   if (ground) {
-    n = vec3(0, 0, 1);
+    n = face = vec3(0, 0, 1);
     if (bed.z > 0.0) {
       vec2 on = p.xy - bed.xy;
       vec2 q = abs(on) - bed.zw + 6.0;
@@ -241,10 +241,13 @@ void main() {
   if (first) {
     float by = dither();
     for (int i = 0; i < SKIES; i++) {
-      // As on the lamp: a little aside at each point, so that none has an edge.
+      // As on the lamp: a little aside at each point, so that none has an edge. Along the face, or
+      // it would lie in the shadow of its own nearer part.
       vec2 aside = turned(by + float(i) * 0.618) * vec2(BLUR * sqrt(fract(by * 7.0 + float(i) * 0.382)), 0);
-      vec3 q = (skyViews[i] * vec4(p + n * off * 1.8, 1)).xyz * 0.5 + 0.5;
-      float one = max(dot(n, skyWays[i]), 0.0) * texture(skies, vec4(q.xy + aside, float(i), q.z)) * 2.0;
+      vec3 a = a_across(face), wide = vec3(skyViews[i][0].x, skyViews[i][1].x, skyViews[i][2].x);
+      vec3 beside = (a * aside.x + cross(face, a) * aside.y) * 2.0 / length(wide);
+      vec3 q = (skyViews[i] * vec4(p + n * off * 1.8 + beside, 1)).xyz * 0.5 + 0.5;
+      float one = max(dot(n, skyWays[i]), 0.0) * texture(skies, vec4(q.xy, float(i), q.z)) * 2.0;
       one = mix(one, 1.0, 0.7 * clear);
       open += one / float(SKIES);
       shade += clamp(one + 0.35, 0.0, 1.0) / float(SKIES);

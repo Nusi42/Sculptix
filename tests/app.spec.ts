@@ -1626,6 +1626,8 @@ test("new work begins in filaments the printer can change", async ({ page }) => 
     await idle(page);
   }
   // What is there stays; what comes begins in one filament, also after another visit.
+  // It is kept a moment after the last change.
+  await page.waitForTimeout(2500);
   await page.reload();
   await idle(page);
   await openDrawing(page);
@@ -1641,6 +1643,44 @@ test("new work begins in filaments the printer can change", async ({ page }) => 
   await page.locator("#reset").click();
   await idle(page);
   expect((await project(page)).design.style).toBe("one");
+  expect(errors).toEqual([]);
+});
+
+test("one filament is for this object, and what was chosen for the next one", async ({ page }) => {
+  const errors = await open(page);
+  // Also where the browser keeps nothing.
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new Error("full");
+    };
+  });
+  const way = async () => (await project(page)).design.style;
+  const another = async () => {
+    await go(page, "picture");
+    await page.getByRole("button", { name: "Try the snail" }).click();
+    await expect.poll(async () => (await project(page)).design.style).not.toBe("one");
+    await idle(page);
+  };
+  const toOne = async () => {
+    await go(page, "object");
+    await page.locator("#facts").getByRole("button", { name: "One filament" }).click();
+    await idle(page);
+    expect(await way()).toBe("one");
+    await another();
+  };
+  await toOne();
+  expect(await way()).toBe("areas");
+  await go(page, "colours");
+  await page.locator(".styles button", { hasText: "Mixed colours" }).click();
+  await idle(page);
+  await toOne();
+  expect(await way()).toBe("layers");
+  // A choice that was taken back is none.
+  for (let n = 0; n < 3; n++) await page.locator("#undo").click();
+  await idle(page);
+  expect(await way()).toBe("areas");
+  await another();
+  expect(await way()).toBe("areas");
   expect(errors).toEqual([]);
 });
 

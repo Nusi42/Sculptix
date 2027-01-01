@@ -93,8 +93,8 @@ export function changesText(times: number, several: boolean, t: Say): string {
 const changing = (times: number) => Math.round((times * CHANGE.minutes) / 60);
 
 /**
- * The same as a line of `facts`, with the way out where the changes take an hour or more or are
- * done by hand: `toOne` puts the whole object into one filament, as one step, and says so.
+ * The same as a line of `facts`, with the way out where the text says at least an hour more or the
+ * changes are done by hand: `toOne` puts the whole object into one filament, as one step, and says so.
  */
 export function changesFact(
   times: number,

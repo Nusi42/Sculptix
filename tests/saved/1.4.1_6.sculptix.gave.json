@@ -80,6 +80,9 @@
       "solidDepth": 60,
       "style": "lithophane",
       "material": "asa",
+      "nextStyle": "nozzle",
+      "nextChange": "hand",
+      "nextMaterial": "pla",
       "filaments": [
         {
           "name": "Bone",

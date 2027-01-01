@@ -13,19 +13,19 @@ import {
   type Layer,
 } from "../engine/design.ts";
 import { isChanging } from "../kit/print/spool.ts";
-import { guessedDistance, plain, SETS, type Filament } from "../engine/filaments.ts";
+import { SETS } from "../engine/filaments.ts";
 import { layersIn, stackOf } from "../engine/paint.ts";
 import { clamp } from "../engine/raster.ts";
 import { inOnePiece } from "../engine/plates.ts";
 import { plainLayer } from "../engine/relief.ts";
 import { otherObject, readNumber, typed } from "../kit/ui/controls.ts";
-import { afterRemoval, filamentChoice, filamentList } from "../kit/ui/filaments.ts";
+import { filamentChoice, filamentList } from "../kit/ui/filaments.ts";
 import { button, h } from "../kit/ui/dom.ts";
 import { choiceRow, group, iconRow, keyed, rows, sets, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { exactly, length, sizes, unit } from "./units.ts";
-import { chooseMaterial, usualFilaments } from "./begin.ts";
+import { filamentsDo } from "./begin.ts";
 import { bed, change, design, isOpen, set, setLayer, work } from "./state.ts";
 
 export interface Actions {
@@ -441,13 +441,6 @@ const filamentRow = (
   return row;
 };
 
-const setFilament = (i: number, part: Partial<Filament>) => {
-  set(
-    { filaments: d().filaments.map((f, k) => (k === i ? { ...f, ...part } : f)) },
-    `filament ${i}`,
-  );
-};
-
 /** What only this program knows of a filament, made anew with the list. */
 const further = new Map<number, HTMLElement>();
 function moreOf(i: number): HTMLElement[] {
@@ -460,7 +453,8 @@ function moreOf(i: number): HTMLElement[] {
       t("Hides below"),
       () => d().filaments[i]?.distance ?? 1,
       (distance) => {
-        setFilament(i, { distance });
+        const filaments = d().filaments.map((f, k) => (k === i ? { ...f, distance } : f));
+        set({ filaments }, `distance ${i}`);
       },
       { min: 0.1, max: 30, far: 10, step: 0.1, unit: "mm" },
     ),
@@ -468,22 +462,6 @@ function moreOf(i: number): HTMLElement[] {
   further.set(i, all);
   rows.sync(all);
   return [all];
-}
-
-function removeFilament(i: number): void {
-  const s = d();
-  const moved = (n: number) => afterRemoval(n, i, -1);
-  // Each is a step of its own, however quickly they follow.
-  const to = {
-    filaments: s.filaments.filter((_, k) => k !== i),
-    bodyFilament: afterRemoval(s.bodyFilament, i, 0),
-    frameFilament: moved(s.frameFilament),
-    layers: s.layers.map((l) => ({ ...l, filament: moved(l.filament) })),
-    bands: tidyBands(
-      s.bands.filter((b) => b.filament !== i).map((b) => ({ ...b, filament: moved(b.filament) })),
-    ),
-  };
-  set(to, "");
 }
 
 const STYLE_ICONS: Record<Design["style"], IconName> = {
@@ -501,35 +479,12 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
     label: t("Filaments in the printer"),
     icons: { icon },
     t,
-    all: () => d().filaments,
-    change: (i, to) => {
-      const { colour } = to;
-      setFilament(i, colour === undefined ? to : { colour, distance: guessedDistance(colour) });
-    },
-    added: (colour) => {
-      set({ filaments: [...d().filaments, plain("", colour)] }, "");
-    },
-    remove: removeFilament,
-    usual: () => {
-      const { layers } = d();
-      const to = { filaments: usualFilaments(), bodyFilament: 0, frameFilament: -1 };
-      set({ ...to, layers: layers.map((l) => ({ ...l, filament: -1 })) }, "");
-    },
+    ...filamentsDo,
     say: a.say,
     most: MOST_FILAMENTS,
     more: moreOf,
     // The slider follows by itself.
     form: () => "",
-    finishes: {
-      of: (i) => d().filaments[i]?.finish ?? "matt",
-      put: (i, finish) => {
-        setFilament(i, { finish });
-      },
-    },
-    turns: {
-      of: (i) => d().filaments[i] ?? { cycle: [], metres: 1 },
-      put: setFilament,
-    },
   });
   const filaments = rows.follows(mine.element, mine.sync);
   const is = (...styles: Design["style"][]) => styles.includes(d().style);
@@ -618,14 +573,14 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           const s = d();
           const [to, from] = [style === "lithophane", s.style === "lithophane"];
           if (to === from) {
-            set({ style });
+            set({ style, nextStyle: style });
             return;
           }
           // Light shines through thin prints only; the usual thickness comes back afterwards.
           const thick = to
             ? { base: 0.8, depth: 2.4, solidBase: s.base, solidDepth: s.depth }
             : { base: s.solidBase, depth: s.solidDepth };
-          set({ style, ...thick });
+          set({ style, nextStyle: style, ...thick });
           const said: [string, number][] = [
             [t("Thickness of the base"), thick.base],
             [t("Depth of the relief"), thick.depth],
@@ -773,8 +728,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           CHOICES.material.map((m) => [m, m.toUpperCase()] as const),
           () => d().material,
           (material) => {
-            chooseMaterial(material);
-            set({ material });
+            set({ material, nextMaterial: material });
           },
         ),
       ),
@@ -842,7 +796,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           ],
           () => d().change,
           (by) => {
-            set({ change: by });
+            set({ change: by, nextChange: by });
           },
           { when: () => is("bands"), blocked: noOrder },
         ),

@@ -55,6 +55,9 @@
       "solidDepth": 7,
       "style": "bands",
       "material": "pla",
+      "nextStyle": "",
+      "nextChange": "",
+      "nextMaterial": "",
       "filaments": [
         {
           "name": "Bone",

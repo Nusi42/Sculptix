@@ -80,6 +80,9 @@
       "solidDepth": 0.4,
       "style": "bands",
       "material": "asa",
+      "nextStyle": "areas",
+      "nextChange": "hand",
+      "nextMaterial": "petg",
       "filaments": [
         {
           "name": "Bone",

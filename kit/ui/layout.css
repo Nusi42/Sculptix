@@ -111,6 +111,13 @@ footer {
     width: 0;
   }
 }
+/* Large enough for a finger, though in a line of text. */
+@media (pointer: coarse) {
+  #notes .lead,
+  #facts .lead {
+    min-height: 28px;
+  }
+}
 /* A phone: the stage on top, the settings below it. */
 @media (max-width: 760px) {
   main {

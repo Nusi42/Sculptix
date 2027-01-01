@@ -14,10 +14,16 @@
    the page it is drawn darker, or lighter on a dark page; an own drawing gets that with `drawn`. */
 #inset,
 .drawn {
-  --drawn: oklch(from var(--part) min(l, 0.75) c h);
+  --drawn: var(--part);
 }
-:root[data-theme="dark"] :is(#inset, .drawn) {
-  --drawn: oklch(from var(--part) max(l, 0.55) c h);
+@supports (color: oklch(from red l c h)) {
+  #inset,
+  .drawn {
+    --drawn: oklch(from var(--part) min(l, 0.75) c h);
+  }
+  :root[data-theme="dark"] :is(#inset, .drawn) {
+    --drawn: oklch(from var(--part) max(l, 0.55) c h);
+  }
 }
 #inset svg {
   display: block;

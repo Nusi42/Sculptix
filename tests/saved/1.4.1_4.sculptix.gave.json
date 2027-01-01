@@ -80,6 +80,9 @@
       "solidDepth": 60,
       "style": "layers",
       "material": "pla",
+      "nextStyle": "bands",
+      "nextChange": "",
+      "nextMaterial": "asa",
       "filaments": [
         {
           "name": "Bone",

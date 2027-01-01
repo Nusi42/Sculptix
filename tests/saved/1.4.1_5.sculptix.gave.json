@@ -80,6 +80,9 @@
       "solidDepth": 0.4,
       "style": "nozzle",
       "material": "petg",
+      "nextStyle": "layers",
+      "nextChange": "printer",
+      "nextMaterial": "",
       "filaments": [
         {
           "name": "Bone",

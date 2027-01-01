@@ -22,6 +22,13 @@ export interface Opening<W> {
   fit: (work: W) => W;
   /** Runs after every change; `before` is how it was, `by` what changed it. */
   changed: (before: W, by: Way) => void;
+  /** Whether a change is one of what the program had chosen: see `untouched`. */
+  touched?: (before: W, after: W) => boolean;
+  /**
+   * Whether work that a version without `untouched` kept is still what the program had chosen:
+   * asked once, as afterwards it is known. Without this it is not.
+   */
+  wasUntouched?: (work: W) => boolean;
   /** How many steps undo takes back; the same change again within a second is one. */
   steps: number;
   /** How many ms it stays unchanged before it is kept: 0, unless packing takes long. */
@@ -30,21 +37,26 @@ export interface Opening<W> {
   lost: () => void;
 }
 
+/** Where `untouched` is kept, which is no part of the work itself. */
+const besides = (key: string) => `${key}: untouched`;
+
 export class OpenWork<W extends object> {
   /** Settles once `now` is there; rejects when `first` does. */
   readonly ready: Promise<void>;
   private current: W | undefined;
   private readonly o: Opening<W>;
-  private readonly history: History<W>;
+  private readonly history: History<{ work: W; untouched: boolean }>;
+  private usual = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** The keeping that runs now; it goes on until nothing is left to keep. */
   private keeping: Promise<void> | undefined;
   private unkept = false;
   private told = false;
+  private keptUsual: boolean | undefined;
 
   private constructor(o: Opening<W>) {
     this.o = o;
-    this.history = new History<W>({ steps: o.steps });
+    this.history = new History({ steps: o.steps });
     this.ready = this.begin();
     // Who does not wait for it is not told; `open` and `start` hear of it.
     this.ready.catch(() => undefined);
@@ -81,6 +93,12 @@ export class OpenWork<W extends object> {
       } catch {
         // It cannot be read any more: begin anew.
       }
+    // A first visit begins with what the program chose.
+    const known = await store.kept(besides(key));
+    if (typeof known === "boolean") this.keptUsual = known;
+    this.usual =
+      work === undefined ||
+      (typeof known === "boolean" ? known : this.o.wasUntouched?.(work) === true);
     this.current = fit(work ?? (await first()));
   }
 
@@ -91,18 +109,27 @@ export class OpenWork<W extends object> {
     if (!this.current) throw new Error("the work is not there yet");
     return this.current;
   }
+  /**
+   * Whether what the program chose for this user, such as the usual filaments, is still that: see
+   * `touched`. It may then be exchanged with `amend`. Undo brings it back with the work.
+   */
+  get untouched(): boolean {
+    return this.usual;
+  }
   /** Shows another work, at once or when the first is there; steps with the same tag in quick succession are one. */
-  async open(work: W, tag = ""): Promise<void> {
+  async open(work: W, tag = "", untouched = false): Promise<void> {
     if (!this.current) await this.ready;
-    this.step(work, tag, "open");
+    this.step(work, tag, "open", untouched);
   }
   /** Changes a part; the same parts changed again at once are one step. */
-  change(part: Partial<W>, tag = Object.keys(part).join()): void {
-    this.step({ ...this.now, ...part }, tag, "change");
+  change(part: Partial<W>, tag = Object.keys(part).join(), untouched?: boolean): void {
+    const next = { ...this.now, ...part };
+    const still = this.usual && !this.o.touched?.(this.now, next);
+    this.step(next, tag, "change", untouched ?? still);
   }
   /** Changes a part that is no step to undo, such as a result that came later. */
   amend(part: Partial<W>): void {
-    this.show({ ...this.now, ...part }, "amend");
+    this.show({ work: { ...this.now, ...part }, untouched: this.usual }, "amend");
   }
   get canUndo(): boolean {
     return this.history.canUndo;
@@ -112,11 +139,11 @@ export class OpenWork<W extends object> {
   }
   undo(): void {
     if (!this.canUndo) return;
-    this.show(this.history.undo(this.now), "undo");
+    this.show(this.history.undo(this.whole), "undo");
   }
   redo(): void {
     if (!this.canRedo) return;
-    this.show(this.history.redo(this.now), "redo");
+    this.show(this.history.redo(this.whole), "redo");
   }
   /** Keeps what is not kept yet, and rejects when the browser does not. */
   async settled(): Promise<void> {
@@ -125,15 +152,19 @@ export class OpenWork<W extends object> {
     else await this.keeping;
   }
 
-  private step(work: W, tag: string, by: Way): void {
-    this.history.push(this.now, tag);
-    this.show(work, by);
+  private get whole(): { work: W; untouched: boolean } {
+    return { work: this.now, untouched: this.usual };
+  }
+  private step(work: W, tag: string, by: Way, untouched: boolean): void {
+    this.history.push(this.whole, tag);
+    this.show({ work, untouched }, by);
   }
 
-  private show(work: W | undefined, by: Way): void {
-    if (!work) return;
+  private show(next: { work: W; untouched: boolean } | undefined, by: Way): void {
+    if (!next) return;
     const before = this.now;
-    this.current = this.o.fit(work);
+    this.current = this.o.fit(next.work);
+    this.usual = next.untouched;
     this.unkept = true;
     clearTimeout(this.timer);
     const keep = () => {
@@ -155,7 +186,15 @@ export class OpenWork<W extends object> {
       try {
         while (this.unkept) {
           this.unkept = false;
-          await this.o.store.keep(this.o.key, await this.o.pack(this.now));
+          const { usual } = this;
+          const packed = await this.o.pack(this.now);
+          const { store, key } = this.o;
+          // At once: a page that is closed now would lose what waits for the other.
+          await Promise.all([
+            store.keep(key, packed),
+            ...(usual === this.keptUsual ? [] : [store.keep(besides(key), usual)]),
+          ]);
+          this.keptUsual = usual;
         }
       } catch (e) {
         // Asked again, it tries again.

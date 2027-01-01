@@ -11,6 +11,15 @@ export function kept(name: string): string | null {
   }
 }
 
+/** Whether an earlier visit kept anything under a name that begins so, for `before` of `ownUnit`. */
+export function visited(program: string): boolean {
+  try {
+    return Object.keys(localStorage).some((name) => name.startsWith(program));
+  } catch {
+    return false;
+  }
+}
+
 /** Whether it could be kept. When not, it holds until the page is closed. */
 export function keep(name: string, text: string): boolean {
   try {

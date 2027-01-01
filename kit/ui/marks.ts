@@ -74,16 +74,23 @@ export function markLook<More extends string = never>(o: MarkLook<More>): HTMLEl
   );
   // What fills the cut up to the surface is neither raised nor engraved any more.
   const word = looks.querySelector(".word");
+  const cut = looks.querySelector('input[value="engraved"]');
   rows.follows(looks, () => {
     const { look, filament } = get();
-    if (word && look === "engraved") word.textContent = filament < 0 ? t("Engraved") : t("Flush");
+    const name = look === "engraved" && filament >= 0 ? t("Flush") : t("Engraved");
+    cut?.setAttribute("aria-label", name);
+    cut?.closest("label")?.setAttribute("title", name);
+    if (word && look === "engraved") word.textContent = name;
   });
   return [
     looks,
     rows.row(t("Filament"), rows.follows(choice.element, choice.sync), {
       ...(o.row.when && { when: o.row.when }),
       blocked: () =>
-        o.blocked() ?? (o.all().length < 2 ? t("Add a second filament first.") : undefined),
+        o.blocked() ??
+        (o.all().length < 2 && !(get().filament >= 0)
+          ? t("Add a second filament first.")
+          : undefined),
     }),
   ];
 }

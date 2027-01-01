@@ -1,5 +1,6 @@
 // A design: everything that is set, without the picture and what was drawn by hand.
-import { FINISHES } from "../kit/print/colour.ts";
+import { FINISHES, SPOOL_LIMITS } from "../kit/print/colour.ts";
+import { AS_OBJECT, type Holder } from "../kit/work/filaments.ts";
 import { plain, SETS, type Filament } from "./filaments.ts";
 import { PROJECTIONS, type Projection } from "./projection.ts";
 import { plainLayer } from "./relief.ts";
@@ -25,18 +26,24 @@ export interface Band {
   from: number;
 }
 
+const STYLES = ["one", "areas", "bands", "layers", "nozzle", "lithophane"] as const;
+const CHANGES = ["printer", "hand"] as const;
+const MATERIALS = ["pla", "petg", "asa"] as const;
 export const CHOICES = {
   source: ["ai", "brightness", "flat"],
   shape: ["rectangle", "rounded", "circle", "oval", "hexagon", "heart", "arch", "subject"],
   frame: ["none", "flat", "round", "bevel", "stepped"],
   hang: ["none", "keyhole", "magnets", "loop"],
-  style: ["one", "areas", "bands", "layers", "nozzle", "lithophane"],
+  style: STYLES,
   follow: ["picture", "relief"],
-  change: ["printer", "hand"],
+  change: CHANGES,
   split: ["fit", "own", "none"],
   joint: ["keys", "click", "pins", "none"],
   halves: ["pins", "filament", "none"],
-  material: ["pla", "petg", "asa"],
+  material: MATERIALS,
+  nextStyle: ["", ...STYLES],
+  nextChange: ["", ...CHANGES],
+  nextMaterial: ["", ...MATERIALS],
 } as const;
 
 export type Choice<K extends keyof typeof CHOICES> = (typeof CHOICES)[K][number];
@@ -120,6 +127,10 @@ export interface Design {
   style: Choice<"style">;
   /** What its filaments are made of, for the weight. */
   material: Choice<"material">;
+  /** What somebody has chosen, for the next picture, too; empty while it is the usual. */
+  nextStyle: Choice<"nextStyle">;
+  nextChange: Choice<"nextChange">;
+  nextMaterial: Choice<"nextMaterial">;
   filaments: Filament[];
   bodyFilament: number;
   /** How many colours an area or layer print may show. */
@@ -197,6 +208,9 @@ export const DEFAULTS: Design = {
   style: "one",
   // As before files named one; new work begins with PETG.
   material: "pla",
+  nextStyle: "",
+  nextChange: "",
+  nextMaterial: "",
   filaments: [plain("Stone", "#cfc8bb", 4), ...SETS["Black, grey, white"]],
   bodyFilament: 0,
   colours: 6,
@@ -290,6 +304,32 @@ export const tidyBands = (bands: readonly Band[]): Band[] =>
     .filter((b, i) => b.filament !== bands[i - 1]?.filament)
     .map((b, i) => (i === 0 ? { ...b, from: 0 } : b));
 
+/** Where a design names filaments. */
+export const holder: Holder<Design, Filament> = {
+  list: (s) => s.filaments,
+  put: (s, list, to) => {
+    let other = false;
+    const at = (n: number, object?: true) => {
+      const now = to({ at: n, ...(object && { object }) }).at;
+      other ||= now !== n;
+      return now;
+    };
+    const next = {
+      ...s,
+      filaments: [...list],
+      bodyFilament: at(s.bodyFilament, true),
+      frameFilament: at(s.frameFilament),
+      layers: s.layers.map((l) => ({ ...l, filament: at(l.filament) })),
+    };
+    const bands = s.bands.map((b) => ({ ...b, filament: at(b.filament) }));
+    if (!other) return next;
+    const left = tidyBands(bands.filter((b) => b.filament !== AS_OBJECT));
+    return { ...next, bands: left, autoBands: s.autoBands || left.length === 0 };
+  },
+  // A lithophane is of one filament already, and too thin for a relief.
+  one: (s) => ({ ...s, style: s.style === "lithophane" ? s.style : "one" }),
+};
+
 const COLOUR = /^#[0-9a-f]{6}$/;
 type Loose = Record<string, unknown>;
 const isObject = (v: unknown): v is Loose => typeof v === "object" && v !== null;
@@ -355,15 +395,15 @@ export function readDesign(from: unknown): Design {
     .slice(0, MOST_FILAMENTS)
     .filter((f) => typeof f.colour === "string" && COLOUR.test(f.colour))
     .map((f): Filament => {
-      const usual = plain(text(f.name, 60, ""), f.colour as string);
+      const usual = plain(text(f.name, SPOOL_LIMITS.name, ""), f.colour as string);
       const cycle = (Array.isArray(f.cycle) ? f.cycle : []).filter(
         (c): c is string => typeof c === "string" && COLOUR.test(c),
       );
       return {
         ...usual,
         distance: number(f.distance, 0.1, 30, usual.distance),
-        cycle: cycle.length > 1 ? cycle.slice(0, 12) : [],
-        metres: number(f.metres, 0.05, 200, 1),
+        cycle: cycle.length > 1 ? cycle.slice(0, SPOOL_LIMITS.colours) : [],
+        metres: number(f.metres, ...SPOOL_LIMITS.metres, 1),
         finish: FINISHES.find((one) => one === f.finish) ?? usual.finish,
       };
     });

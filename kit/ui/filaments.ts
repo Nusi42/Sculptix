@@ -1,7 +1,8 @@
 // The list of the user's filaments, each with its colour and a name: the same in every
 // program, and the choice of one of them by its colour. It holds no filaments: the app hands
 // in what there is and hears what is wanted.
-import { addedColour, FINISHES, type Finish, type Spool } from "../print/colour.ts";
+import { addedColour, FINISHES, SPOOL_LIMITS, type Finish, type Spool } from "../print/colour.ts";
+import { begun, inOne, removed, type Filament, type Holder } from "../work/filaments.ts";
 import { colourField, number } from "./controls.ts";
 import { button, h } from "./dom.ts";
 import type { Say } from "./filament.ts";
@@ -59,12 +60,72 @@ const SPOOLS = [
   { name: "Ocean", cycle: ["#0b2545", "#13708a", "#4fb7b3", "#d9efe4"], metres: 6 },
   { name: "Forest", cycle: ["#23391f", "#5b7d3a", "#b4b765", "#7a5a3a"], metres: 6 },
 ] as const;
-/** More colours than this in turn no spool has. */
-const MOST_COLOURS = 12;
-
 /** The number of a filament once another is gone; `instead` if it was that one. */
 export const afterRemoval = (n: number, gone: number, instead: number): number =>
   n === gone ? instead : n > gone ? n - 1 : n;
+
+/**
+ * What `filamentList` does to a design, each as the step of undo it is: spread it into the
+ * options of the list. `toOne` is for the button "One filament".
+ */
+export function filamentActions<D, F extends Filament>(o: {
+  holder: Holder<D, F>;
+  now: () => D;
+  /**
+   * One step, or a part of the last one with the same `tag`. `untouched` is true for the usual
+   * list, which then goes on following the page, and else undefined.
+   */
+  put: (d: D, tag: string, untouched?: true) => void;
+  /** The usual list for the page's colours of now. */
+  usual: () => readonly F[];
+  /** A new one of this colour. */
+  made: (colour: string) => F;
+  /** What else follows when one is changed to this, such as a guess from its colour. */
+  changed?: (f: F, to: Partial<Filament>) => F;
+}) {
+  const { holder, now, put, usual, made } = o;
+  const all = () => holder.list(now());
+  const listed = (list: readonly F[], tag: string) => {
+    put(
+      holder.put(now(), list, (use) => use),
+      tag,
+    );
+  };
+  const change = (i: number, to: Partial<Filament>) => {
+    listed(
+      all().map((f, k) => {
+        if (k !== i) return f;
+        const next = { ...f, ...to };
+        return o.changed?.(next, to) ?? next;
+      }),
+      `filament ${i} ${Object.keys(to).join()}`,
+    );
+  };
+  const of = (i: number) => all()[i] ?? made("#ffffff");
+  return {
+    all,
+    change,
+    added: (colour: string) => {
+      listed([...all(), made(colour)], "");
+    },
+    remove: (i: number) => {
+      put(removed(holder, now(), i), "");
+    },
+    usual: () => {
+      put(begun(holder, now(), usual()), "", true);
+    },
+    turns: { of, put: change },
+    finishes: {
+      of: (i: number) => of(i).finish,
+      put: (i: number, finish: Finish) => {
+        change(i, { finish });
+      },
+    },
+    toOne: () => {
+      put(inOne(holder, now()), "");
+    },
+  };
+}
 
 export function filamentList(o: FilamentList) {
   const { t } = o;
@@ -124,7 +185,7 @@ export function filamentList(o: FilamentList) {
       const { cycle: now } = of(i);
       set(now.length > 1 ? [...now, "#ffffff"] : [o.all()[i]?.colour ?? "", "#1f7fd1"]);
     });
-    add.disabled = cycle.length >= MOST_COLOURS;
+    add.disabled = cycle.length >= SPOOL_LIMITS.colours;
     const buttons = h("div", { class: "buttons" }, add);
     const ready = h(
       "div",
@@ -145,8 +206,8 @@ export function filamentList(o: FilamentList) {
       t,
       id,
       label,
-      min: 0.05,
-      max: 200,
+      min: SPOOL_LIMITS.metres[0],
+      max: SPOOL_LIMITS.metres[1],
       far: 20,
       step: 0.05,
       unit: () => "m",
@@ -196,7 +257,7 @@ export function filamentList(o: FilamentList) {
     const name = h("input", {
       type: "text",
       class: "filament-name",
-      maxlength: 60,
+      maxlength: SPOOL_LIMITS.name,
       placeholder: usual,
       "aria-label": t("Name"),
     });

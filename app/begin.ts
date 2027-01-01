@@ -1,9 +1,9 @@
 // What new work begins with; what a file lacks is in engine/design.ts and stays as it was.
-import { DEFAULTS, type Design } from "../engine/design.ts";
-import { plain, type Filament } from "../engine/filaments.ts";
-import { keep, kept, keptJson } from "../kit/work/store.ts";
+import { DEFAULTS, holder, type Design } from "../engine/design.ts";
+import { guessedDistance, plain, type Filament } from "../engine/filaments.ts";
+import { filamentActions } from "../kit/ui/filaments.ts";
 import { t } from "./lang.ts";
-import { mine } from "./state.ts";
+import { change, design, mine } from "./state.ts";
 
 /** The filaments of a first visit: pictures are made of them, and the light one is the base. */
 export const usualFilaments = (): Filament[] => [
@@ -15,41 +15,43 @@ export const usualFilaments = (): Filament[] => [
   plain(t("White"), "#f4f4f0", 5),
 ];
 
+type Way = Pick<Design, "style" | "change" | "material">;
 /** How a picture is printed until somebody chooses, and who changes the filament if it is painted. */
-export const usualWay = (): Pick<Design, "style" | "change"> =>
-  mine.several ? { style: "areas", change: "printer" } : { style: "one", change: "hand" };
+export const usualWay = (): Way => ({
+  ...(mine.several
+    ? ({ style: "areas", change: "printer" } as const)
+    : ({ style: "one", change: "hand" } as const)),
+  material: "petg",
+});
 
-const BEGAN = "Sculptix.began";
-/** How the next picture is printed: what somebody chose stays, what was usual is asked anew. */
-export function nextWay({ style, change, map }: Design): Pick<Design, "style" | "change"> {
+/** How the next picture is printed: what somebody chose stays, all else is as usual by now. */
+export function nextWay(now: Design): Way {
   const usual = usualWay();
-  const before = keptJson(BEGAN) as Partial<typeof usual> | null | undefined;
+  // Only a lithophane has the heights for another one.
+  const fits = now.nextStyle !== "lithophane" || now.style === "lithophane";
   return {
-    style: map || style === (before?.style ?? "one") ? usual.style : style,
-    change: change === (before?.change ?? "printer") ? usual.change : change,
+    style: (fits && now.nextStyle) || usual.style,
+    change: now.nextChange || usual.change,
+    material: now.nextMaterial || usual.material,
   };
 }
-/** Remembers what was usual when work began, also for the next visit. */
-export const rememberWay = (): void => {
-  keep(BEGAN, JSON.stringify(usualWay()));
-};
-
-const USUAL_MATERIAL = "petg";
-const MATERIAL = "Sculptix.material";
-/** Also holds where the browser keeps nothing. */
-let material = kept(MATERIAL);
-/** Somebody has chosen what the filaments are made of. */
-export const chooseMaterial = (chosen: Design["material"]): void => {
-  material = chosen;
-  keep(MATERIAL, chosen);
-};
-/** That of the next work: a choice stays, but what only a file brought along does not. */
-export const nextMaterial = (now: Design): Design["material"] =>
-  now.material === material ? now.material : USUAL_MATERIAL;
 
 export const usualDesign = (): Design => ({
   ...DEFAULTS,
   filaments: usualFilaments(),
-  material: USUAL_MATERIAL,
   ...usualWay(),
+});
+
+/** What the list of filaments does, and the button that puts everything into one. */
+export const filamentsDo = filamentActions({
+  holder,
+  now: design,
+  put: (next, tag, usual) => {
+    // With the usual ones it is printed in the same way as before.
+    change({ design: usual ? { ...next, style: design().style } : next }, tag);
+  },
+  usual: usualFilaments,
+  made: (colour) => plain("", colour),
+  changed: (f, to) =>
+    to.colour !== undefined && !("cycle" in to) ? { ...f, distance: guessedDistance(f.colour) } : f,
 });

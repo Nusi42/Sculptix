@@ -82,6 +82,8 @@ export class UserBed {
     keep(this.changer, this.answer);
   }
   private set(to: OwnBed): void {
+    // What a design from elsewhere says of its beds is no answer of this user.
+    if (!this.answer) this.say(true);
     this.own = to;
     keep(this.storedAs, JSON.stringify(to));
     this.changed();
