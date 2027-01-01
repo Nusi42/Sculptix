@@ -47,6 +47,23 @@ test("cutting off a piece brings the colour asked for to the top", () => {
   assert.ok(blue > 130, String(blue));
 });
 
+test("a changing spool goes upwards in a print that stands", () => {
+  const f = { ...plain("x", "#ff0000"), cycle: ["#ff0000", "#0000ff"], metres: 0.5 };
+  const s = design({ filaments: [f], width: 20, first: 0.2, layer: 0.2, cutOff: 0 });
+  // Thick below and thin above: the lower half takes most of the filament.
+  const g = grid(
+    20,
+    40,
+    Float32Array.from({ length: 800 }, (_, i) => (i < 400 ? 1 : 9)),
+  );
+  const up = changingColours({ ...s, upright: true }, g, 1);
+  assert.equal(up.length, 200);
+  const turns = (from: number, to: number) =>
+    up.slice(from, to).reduce((sum, c, i, all) => sum + Math.abs(c[0] - (all[i - 1] ?? c)[0]), 0);
+  assert.ok(turns(0, 100) > 3 * turns(100, 200));
+  assert.deepEqual(changingColours({ ...s, bend: 90 }, g, 1), up);
+});
+
 test("four filaments make many colours, melted or in thin layers", () => {
   const s = design({ filaments: CMYW, stack: 5, bodyFilament: 0 });
   const all = stacks(s);

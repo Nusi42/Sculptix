@@ -27,7 +27,11 @@ function session(name: Exclude<Name, "runtime">): Promise<ort.InferenceSession> 
     ort.env.logLevel = "error";
     made = ort.InferenceSession.create(new Uint8Array(bytes));
     sessions.set(name, made);
-    files.delete(name);
+    // One that failed may be tried again.
+    made.then(
+      () => files.delete(name),
+      () => sessions.delete(name),
+    );
   }
   return made;
 }

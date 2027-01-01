@@ -19,6 +19,17 @@ function ask(question: Question, transfer: Transferable[] = []): Promise<Grid | 
       if ("error" in e.data) one?.failed(new Error(e.data.error));
       else one?.done(e.data.ok);
     });
+    // It answers its own errors; one that arrives here ended it, as a lack of memory does.
+    worker.addEventListener("error", () => {
+      worker?.terminate();
+      worker = undefined;
+      // The next one gets its files anew.
+      given.clear();
+      looked = undefined;
+      for (const { failed } of waiting.values())
+        failed(new Error("The AI stopped: this may be too much for the browser."));
+      waiting.clear();
+    });
   }
   const id = next++;
   const to = worker;

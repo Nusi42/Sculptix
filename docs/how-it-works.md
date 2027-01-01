@@ -128,7 +128,13 @@ the same, so a design always gives the same print.
 **Changing spools** (`changingColours`): the volume of each layer says how many metres of
 filament it takes, and so which colour comes out. “Cut off before the print” moves the
 colours; a click on a colour finds how much brings it to the upper half. It counts solid
-prints: with infill each colour reaches higher.
+prints: with infill each colour reaches higher. In a print that stands, each layer goes through one
+row of the picture.
+
+**What lies and what stands**: colours that come from the order of the layers (mixed colours, filament
+changes by hand) need a relief that lies flat. Upright, bent or as a ball the printer changes the
+filament, and a note says so. Changes by hand count for everything on the bed: then the frame has no
+filament of its own, and no layer is a piece of its own.
 
 These are predictions from a colour value and a distance. A real filament can differ;
 print a test card before a large print.

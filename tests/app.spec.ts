@@ -1,5 +1,5 @@
 // The built page, opened from disk like the offline file.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -140,6 +140,109 @@ test("the AI finds the depth of a picture, and a thing in it", async ({ page }) 
   expect(share).toBeGreaterThan(0.18);
   expect(share).toBeLessThan(0.24);
   expect(errors).toEqual([]);
+});
+
+test("what the AI finds late gives way to what was done meanwhile", async ({ page }) => {
+  const errors = await open(page, WHOLE);
+  const buffer = Buffer.from(await drawing(page), "base64");
+  const file = { name: "disc.png", mimeType: "image/png", buffer };
+  const choose = async (button: Locator) => {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button.click()]);
+    await chooser.setFiles(file);
+  };
+  await choose(page.locator("#open"));
+  await expect(page.locator("#name")).toHaveValue("disc");
+  // The estimate goes on for the picture that is turned.
+  await page.getByRole("button", { name: "Turn", exact: true }).click();
+  await idle(page);
+  const turned = await project(page);
+  expect([turned.width, turned.height]).toEqual([300, 400]);
+  expect([turned.depth?.width, turned.depth?.height]).toEqual([300, 400]);
+  // A depth map that is opened while the AI works stays.
+  await choose(page.locator("#open"));
+  await expect.poll(() => page.locator("body").getAttribute("data-busy")).not.toBeNull();
+  await page.locator("[data-step=relief]").click();
+  await choose(page.getByRole("button", { name: "Use a depth map…" }));
+  await idle(page);
+  const { depth } = await project(page);
+  expect([depth?.width, depth?.height]).toEqual([400, 300]);
+  expect(errors).toEqual([]);
+});
+
+test("Invert takes the selection as the tolerance left it", async ({ page }) => {
+  const errors = await open(page);
+  await page.locator("[data-tool=wand]").click();
+  const tolerance = (to: string) =>
+    page
+      .locator("#options label", { hasText: "Tolerance" })
+      .locator("input")
+      .evaluate((e: HTMLInputElement, value) => {
+        e.value = value;
+        e.dispatchEvent(new Event("input", { bubbles: true }));
+      }, to);
+  /** What share of the picture is selected after a click and a wider tolerance. */
+  const share = async (invert: boolean) => {
+    await tolerance("1");
+    await page.mouse.click(...(await place(page, 0.25, 0.2)));
+    await tolerance("60");
+    if (invert) await page.getByRole("button", { name: "Invert", exact: true }).click();
+    await page.locator("#to-layer").click();
+    await idle(page);
+    const { labels } = await project(page);
+    await page.locator("#undo").click();
+    await idle(page);
+    return labels.reduce((a, b) => a + b, 0) / labels.length;
+  };
+  const inside = await share(false);
+  expect(inside).toBeGreaterThan(0.1);
+  expect(inside + (await share(true))).toBeCloseTo(1, 5);
+  expect(errors).toEqual([]);
+});
+
+test("two fingers move the view and leave the selection alone", async ({ browser }) => {
+  const context = await browser.newContext({
+    ...{ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
+  });
+  const page = await context.newPage();
+  await asUsual(page);
+  await visitedBefore(page);
+  const errors = await open(page);
+  const fingers = await context.newCDPSession(page);
+  const touch = async (type: "touchStart" | "touchMove" | "touchEnd", ...at: number[][]) => {
+    const places = await Promise.all(at.map(([x, y]) => place(page, x, y)));
+    await fingers.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: places.map(([x, y], id) => ({ x, y, id })),
+    });
+  };
+  const pinch = async () => {
+    await touch("touchStart", [0.45, 0.5]);
+    await touch("touchStart", [0.45, 0.5], [0.6, 0.5]);
+    await touch("touchMove", [0.44, 0.5], [0.61, 0.5]);
+    await touch("touchEnd");
+  };
+  const tap = async (x: number, y: number) => {
+    await page.touchscreen.tap(...(await place(page, x, y)));
+    // Twice at once would close the lasso.
+    await page.waitForTimeout(400);
+  };
+  const made = page.locator("#to-layer");
+  await page.locator("[data-tool=wand]").tap();
+  await pinch();
+  await expect(made).toBeDisabled();
+  await tap(0.5, 0.5);
+  await expect(made).toBeEnabled();
+  await page.locator("[data-tool=lasso]").tap();
+  await page.getByRole("button", { name: "Select nothing" }).tap();
+  await tap(0.4, 0.45);
+  await tap(0.6, 0.45);
+  await pinch();
+  await tap(0.5, 0.6);
+  await expect(made).toBeDisabled();
+  await page.keyboard.press("Enter");
+  await expect(made).toBeEnabled();
+  expect(errors).toEqual([]);
+  await context.close();
 });
 
 test("brushes change the relief, and undo takes it back", async ({ page }) => {

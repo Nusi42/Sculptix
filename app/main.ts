@@ -41,6 +41,7 @@ import { gramsSaid, instructions, pieceName } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { Desk, Superseded } from "../kit/work/desk.ts";
 import { changesIn, takenBy } from "../engine/amounts.ts";
+import { changesOf } from "../engine/files.ts";
 import { brand } from "../kit/ui/brand.ts";
 import { exportArea, tooLarge } from "../kit/ui/export.ts";
 import { changesText, onBeds, priceField, priceOf, takenText } from "../kit/ui/filament.ts";
@@ -142,13 +143,15 @@ let look: Look = "clay";
 let step: Step = "picture";
 
 let preview: Preview | undefined;
+/** The work that the preview shows; it is a moment behind. */
+let previewed: Work | undefined;
 let print: Print | undefined;
 /** The work the print was made from; another one means that it is out of date. */
 let printed: Work | undefined;
 
 const tools = new Tools({
   view,
-  shape: () => preview?.shape,
+  shape: () => (previewed?.picture === work().picture ? preview?.shape : undefined),
   ground: () => settled(design()).design.base,
   sculpts: () => hasRelief(),
   selected: showMarks,
@@ -289,7 +292,13 @@ async function printOf(from: Source): Promise<Print> {
     stopHelpers();
     const built = gathered(shares.map((p) => p.built));
     const layout = platesOf(built.pieces, s);
-    return { built, layout, bands: shares[0].bands, changes: changesIn(built, layout, s) };
+    return {
+      built,
+      layout,
+      bands: shares[0].bands,
+      along: shares[0].along,
+      changes: changesIn(built, layout, s),
+    };
   } catch (e) {
     // Without one share the others are of no use.
     if (!(e instanceof Superseded)) stopPrint();
@@ -310,6 +319,7 @@ async function showPreview(): Promise<void> {
       return;
     }
     preview = p;
+    previewed = w;
     rememberBands(p.bands);
     rememberStep(p.step);
     view.width = w.design.width;
@@ -437,10 +447,9 @@ async function newPrint(w: Work): Promise<void> {
 let cardShown = false;
 function showScene(): void {
   if (!print) return;
-  const { built, layout } = print;
+  const { built, layout, along } = print;
   const s = printed?.design ?? design();
   const colours = built.slots.map(({ colour }) => sharesOf(colour));
-  const along = !cardShown && preview && preview.along.length > 0 ? preview.along : undefined;
   view.setScene({
     pieces: built.pieces,
     cuts: built.cuts,
@@ -453,7 +462,9 @@ function showScene(): void {
     together: shown === "object" && built.pieces.some((p) => p.at ?? p.name.endsWith("half")),
     first: s.first,
     layer: s.layer,
-    ...(along && { along: along.map(([r, g, b]) => [r / 255, g / 255, b / 255] as const) }),
+    ...(along.length > 0 && {
+      along: along.map(([r, g, b]) => [r / 255, g / 255, b / 255] as const),
+    }),
   });
   const count = layersIn(Math.max(...built.pieces.map((p) => p.size[2])), s);
   cutSlider.disabled = false;
@@ -697,19 +708,23 @@ const partsOn = (parts: number, beds: number): string =>
 // ---- What can be done ------------------------------------------------------------------
 
 const depths = new WeakMap<Pixels, Promise<Grid>>();
+function depthIs(picture: Pixels, found: Promise<Grid>): Promise<Grid> {
+  depths.set(picture, found);
+  found.catch(() => depths.delete(picture));
+  return found;
+}
 /** Asks the AI for the depth of the picture, once for each. */
 async function findDepth(): Promise<void> {
-  const { picture } = work();
-  let found = depths.get(picture);
-  if (!found) {
-    found = estimateDepth(picture);
-    depths.set(picture, found);
-    found.catch(() => depths.delete(picture));
-  }
+  const { picture, depth: before } = work();
+  const found = depths.get(picture) ?? depthIs(picture, estimateDepth(picture));
   const done = busy(t("The AI estimates the depth…"));
   try {
     const depth = await found;
-    if (work().picture === picture && work().depth !== depth) complete({ depth });
+    const now = work();
+    // A depth map that was opened meanwhile stays; one that was there comes back with undo.
+    if (now.picture !== picture || now.depth !== before || depth === before) return;
+    if (before) change({ depth });
+    else complete({ depth });
   } finally {
     done();
   }
@@ -915,7 +930,7 @@ async function openMap(gpx?: Route): Promise<void> {
 async function sample(): Promise<Work> {
   const done = busy(t("Opening…"));
   try {
-    const { picture, depth } = await quick.ask({ do: "sample" });
+    const { picture, depth } = await sure.ask({ do: "sample" });
     return await workOn(picture, t("Snail"), depth, {
       // Those of somebody who has been here before are their own.
       ...(!isOpen() && {
@@ -934,8 +949,10 @@ async function sample(): Promise<Work> {
   }
 }
 
-/** Crops, turns or mirrors the picture and everything that lies on it, as one step. */
-/** Whether it was done. */
+/**
+ * Crops, turns or mirrors the picture and everything that lies on it, as one step.
+ * Says whether it was done.
+ */
 function rearrange(...all: Rearrange[]): Promise<boolean> {
   const { picture } = work();
   const framed = all.some((how) => how.do === "crop");
@@ -966,7 +983,13 @@ async function rearrangeNow(all: readonly Rearrange[]): Promise<boolean> {
   // What was set meanwhile stays.
   if (now !== w) next = after(now, all) ?? next;
   // The AI would see the cut picture otherwise: with less around it, it knows less.
+  const asked = depths.get(w.picture);
   if (next.depth) depths.set(picture, Promise.resolve(next.depth));
+  else if (asked)
+    void depthIs(
+      picture,
+      asked.then((depth) => after({ ...w, depth }, all)?.depth ?? depth),
+    );
   tools.select(undefined);
   change({ ...next, picture, packed });
   view.fitAll();
@@ -1036,9 +1059,19 @@ async function savePrint(format: Format): Promise<void> {
   }
 }
 
+/** The preview of this work, also when the one that is shown is of another. */
+async function previewFor(w: Work): Promise<Preview> {
+  if (preview && previewed === w) return preview;
+  const done = busy(t("Shaping…"));
+  try {
+    return await sure.ask({ do: "preview", from: sourceOf(w) });
+  } finally {
+    done();
+  }
+}
+
 /** A small picture of how the print will look. */
-function smallPicture(): string {
-  const p = preview?.seen ?? work().picture;
+function smallPicture(p: Pixels): string {
   const from = h("canvas", { width: p.width, height: p.height });
   from.getContext("2d")?.putImageData(new ImageData(p.data, p.width, p.height), 0, 0);
   const by = Math.min(1, 640 / Math.max(p.width, p.height));
@@ -1087,8 +1120,10 @@ const actions: Actions = {
     act(async () => {
       const file = await openFile("image/*");
       if (!file) return;
+      const { picture } = work();
       const depth = brightness(await readPicture(file));
-      const { width, height } = work().picture;
+      if (work().picture !== picture) return;
+      const { width, height } = picture;
       change({
         depth: resize(depth, width, height),
         design: { ...design(), source: "ai" },
@@ -1101,16 +1136,19 @@ const actions: Actions = {
     act(findDepth);
   },
   splitByDepth: (count) => {
-    if (!preview) return;
-    const { shape } = preview;
-    const labels = byDepth(shape, depthSteps(shape, count));
-    const layers = Array.from({ length: count }, (_, i) =>
-      plainLayer(i === 0 ? t("Background") : i === count - 1 ? t("Front") : t("Layer {0}", i)),
-    );
-    chooseLayer(count - 1);
-    const had = design().layers.length > 1;
-    change({ labels, design: { ...design(), layers } });
-    if (had) toast(t("Undo brings your layers back."));
+    act(async () => {
+      const { picture } = work();
+      const { shape } = await previewFor(work());
+      if (work().picture !== picture) return;
+      const labels = byDepth(shape, depthSteps(shape, count));
+      const layers = Array.from({ length: count }, (_, i) =>
+        plainLayer(i === 0 ? t("Background") : i === count - 1 ? t("Front") : t("Layer {0}", i)),
+      );
+      chooseLayer(count - 1);
+      const had = design().layers.length > 1;
+      change({ labels, design: { ...design(), layers } });
+      if (had) toast(t("Undo brings your layers back."));
+    });
   },
   selectLayer: (index) => {
     tools.flash(work().labels.map((l) => (l === index ? 1 : 0)));
@@ -1127,9 +1165,15 @@ const actions: Actions = {
     act(async () => {
       const done = busy(t("Shaping…"));
       try {
-        const w = work();
-        const cutOff = await sure.ask({ do: "cut", from: sourceOf(w), colour });
-        if (work().picture === w.picture) set({ cutOff });
+        const { picture } = work();
+        // What was changed meanwhile takes another length.
+        for (let w: Work | undefined; w !== work() && work().picture === picture;) {
+          w = work();
+          const cutOff = await sure.ask({ do: "cut", from: sourceOf(w), colour });
+          if (work() !== w) continue;
+          set({ cutOff });
+          break;
+        }
       } finally {
         done();
       }
@@ -1187,13 +1231,15 @@ function toLayer(which: "new" | "current"): void {
 
 async function exportAs(kind: Kind): Promise<void> {
   if (kind === "depth") {
-    if (!preview) return;
-    saveFile(await sure.ask({ do: "depth", heights: preview.heights, name: nameOfFile() }));
+    const name = nameOfFile();
+    const { heights } = await previewFor(work());
+    saveFile(await sure.ask({ do: "depth", heights, name }));
     return;
   }
   if (kind !== "instructions") return savePrint(kind);
   const w = work();
-  const [name, file, picture] = [called(), nameOfFile(), smallPicture()];
+  const [name, file] = [called(), nameOfFile()];
+  const picture = smallPicture((await previewFor(w)).seen);
   const text = instructions(name, named(w.design), await printFor(w), picture, price);
   saveFile({ name: `${file}.html`, bytes: new TextEncoder().encode(text) });
 }
@@ -1291,7 +1337,8 @@ function showFacts(): void {
   const { built, layout } = print;
   const pieces = built.pieces.reduce((n, p) => n + p.count, 0);
   const many = cardShown ? 1 : s.copies;
-  const taken = takenBy(built, s, many, layout.plates);
+  const stops = changesOf(s, built, print.bands);
+  const taken = takenBy(built, s, many, layout.plates, stops);
   area.facts([
     [sizeOf(built), partsOn(pieces * many, layout.plates)].filter(Boolean).join(" · "),
     takenText(taken.all, price, t),
@@ -1305,7 +1352,7 @@ function showFacts(): void {
     })),
   ]);
   grams.replaceChildren(
-    ...built.slots.map((slot, i) =>
+    ...stops.slots.map((slot, i) =>
       h(
         "tr",
         {},
@@ -1542,6 +1589,7 @@ onChange((another, amended) => {
       view.fitAll();
     }
   }
+  if (w.picture !== lastPicture) rememberBands([]);
   lastPicture = w.picture;
   tools.showHint();
   showFacts();

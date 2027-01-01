@@ -270,9 +270,14 @@ export const MOST_CHANGES = 40;
 /** The last layer, counted from 1, before which the filament can change. */
 export const LAST_LAYER = 2000;
 
-/** Whether somebody changes the filament while it prints; a ball takes a printer that does. */
-export const changedByHand = (s: Pick<Design, "style" | "change" | "ball">): boolean =>
-  s.style === "bands" && s.change === "hand" && !s.ball;
+/** Whether it stands on an edge while it prints, so that the layers cross the relief. */
+export const standing = (s: Pick<Design, "ball" | "upright" | "bend">): boolean =>
+  !s.ball && (s.upright || s.bend > 0);
+
+/** Whether somebody changes the filament while it prints; that works only for what lies flat. */
+export const changedByHand = (
+  s: Pick<Design, "style" | "change" | "ball" | "upright" | "bend">,
+): boolean => s.style === "bands" && s.change === "hand" && !s.ball && !standing(s);
 
 /** Filament changes in which every one changes something, and the first is where the print begins. */
 export const tidyBands = (bands: readonly Band[]): Band[] =>

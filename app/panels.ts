@@ -1,6 +1,7 @@
 // The settings, in the order the work goes: picture, relief, colours, object, print.
 import {
   changedByHand,
+  standing,
   LAST_LAYER,
   LIMITS,
   MOST_CHANGES,
@@ -298,7 +299,9 @@ export function reliefPanel(a: Actions): HTMLElement {
               ? t("A ball has no pieces of its own.")
               : d().style === "lithophane"
                 ? fromColours()
-                : undefined,
+                : changedByHand(d())
+                  ? t("The filament is changed for the whole print at once.")
+                  : undefined,
           help: t(
             "It is printed separately, in another colour if you like, and sits in a pocket. That gives two colours without a printer that changes them.",
           ),
@@ -539,6 +542,13 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
     const f = d().filaments[d().bodyFilament];
     return is("one") && isChanging(f);
   };
+  /** Why the layers cannot have colours of their own. */
+  const noOrder = () =>
+    d().ball
+      ? t("Colours that come from the order of the layers do not work on a ball.")
+      : standing(d())
+        ? t("Colours that come from the order of the layers do not work in an upright print.")
+        : undefined;
   const wish = h("div", { class: "buttons" });
   rows.follows(wish, () => {
     wish.hidden = !changing();
@@ -552,7 +562,12 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           () => {
             a.cutFor(c);
           },
-          { class: "wish", style: `background:${c}`, "aria-label": t("Colour {0}", i + 1) },
+          {
+            class: "wish",
+            style: `background:${c}`,
+            "aria-label": t("Colour {0}", i + 1),
+            disabled: d().ball,
+          },
         ),
       ),
     );
@@ -817,7 +832,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           (by) => {
             set({ change: by });
           },
-          { when: () => is("bands") },
+          { when: () => is("bands"), blocked: noOrder },
         ),
       ),
       sets(
@@ -848,6 +863,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       wish,
       setting("cutOff", t("Cut off before the print"), 0.05, {
         when: changing,
+        blocked: () => (d().ball ? noOrder() : undefined),
         far: 20,
         unit: "m",
         help: t(
@@ -1270,7 +1286,10 @@ export function printPanel(
       setting("play", t("Play in the joints"), 0.01, {
         when: () => thick() || (d().ball && d().style !== "lithophane" && d().halves === "pins"),
         // Pieces of their own need it, too.
-        blocked: () => (d().ball || d().layers.some((l) => l.piece) ? undefined : whole()),
+        blocked: () =>
+          d().ball || (d().layers.some((l) => l.piece) && !changedByHand(d()))
+            ? undefined
+            : whole(),
         length: unit,
         help: t("Also around layers that are pieces of their own."),
       }),

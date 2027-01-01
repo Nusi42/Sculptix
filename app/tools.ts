@@ -1,5 +1,5 @@
 // The tools that work on the relief in the 3D view: selecting, sculpting, turning.
-import { gestures } from "../kit/view/gestures.ts";
+import { gestures, type Stroke as Held } from "../kit/view/gestures.ts";
 import {
   boxMask,
   combined,
@@ -232,6 +232,8 @@ export class Tools {
   /** The last click of a picking tool, to do it again in another way. */
   private clicked:
     { tool: Tool; at: Place; before: Uint8Array | undefined; how: How; times: number } | undefined;
+  /** What the AI was asked last, as long as nothing else was selected since. */
+  private asked: Tools["clicked"];
   /** Shown for a moment in place of the selection. */
   private flashed: Uint8Array | undefined;
   private flashing: ReturnType<typeof setTimeout> | undefined;
@@ -456,10 +458,10 @@ export class Tools {
   }
 
   private withSelection(): HTMLElement[] {
-    const mask = this.selection;
-    const off = { disabled: mask === undefined };
+    const off = { disabled: this.selection === undefined, "data-needs": "selection" };
     const change = (f: (mask: Uint8Array, width: number) => Uint8Array) => () => {
-      if (mask) this.select(f(mask, work().picture.width));
+      // The tolerance may have changed it since.
+      if (this.selection) this.select(f(this.selection, work().picture.width));
     };
     const layerNew = does(
       "layerNew",
@@ -555,6 +557,7 @@ export class Tools {
   }
 
   select(mask: Uint8Array | undefined): void {
+    this.clicked = this.asked = undefined;
     this.selection = mask?.some((v) => v > 0) ? mask : undefined;
     clearTimeout(this.flashing);
     this.flashed = undefined;
@@ -581,6 +584,8 @@ export class Tools {
         this.moving = this.space || (looks && view.flat);
         if (e.button !== 0 || this.moving || this.turning || looks || !this.canUse())
           return undefined;
+        if (this.tool === "pick" || this.tool === "wand" || this.tool === "near")
+          return this.tap(e);
         this.begin(e);
         if (!this.working) return undefined;
         return {
@@ -774,8 +779,11 @@ export class Tools {
         ? nearer(shape, x, y, this.tolerance)
         : wand(picture, x, y, this.tolerance, this.touching);
     this.clicked = c;
+    this.asked = undefined;
     this.selection = combined(c.before, found, c.how);
     if (!this.selection.some((v) => v > 0)) this.selection = undefined;
+    for (const b of this.options.querySelectorAll<HTMLButtonElement>("[data-needs]"))
+      b.disabled = this.selection === undefined;
     this.host.selected();
   }
 
@@ -792,6 +800,20 @@ export class Tools {
     view.draw();
   }
 
+  /** A click counts when it is let go: a second finger means the view, and undo does not know it. */
+  private tap(from: PointerEvent): Held {
+    const { tool } = this;
+    let still = true;
+    return {
+      move: (e) => {
+        if (Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > 8) still = false;
+      },
+      end: (letGo) => {
+        if (letGo && still && this.tool === tool && this.canUse()) this.begin(from);
+      },
+    };
+  }
+
   private begin(e: PointerEvent): void {
     const { host, tool } = this;
     const how: How =
@@ -804,11 +826,16 @@ export class Tools {
         const free = { shift: !e.shiftKey, alt: !e.altKey };
         this.draft = { kind: tool, from, to: from, how, free, even: false, middle: false };
       } else if (this.draft?.kind === "lasso") {
+        const { points, far } = this.draft;
+        this.had = { count: points.length, far };
         const [fx, fy] = host.view.placeOf(this.draft.points[0].x, this.draft.points[0].y);
         const [px, py] = host.view.placeOf(from.x, from.y);
-        if (this.draft.points.length > 2 && Math.hypot(fx - px, fy - py) < 10) this.close();
+        if (this.draft.points.length > 2 && Math.hypot(fx - px, fy - py) < 10) this.closing = true;
         else this.draft.points.push(from);
-      } else this.draft = { kind: "lasso", points: [from], next: undefined, how, far: 0 };
+      } else {
+        this.had = { count: 0, far: 0 };
+        this.draft = { kind: "lasso", points: [from], next: undefined, how, far: 0 };
+      }
       host.view.draw();
       return;
     }
@@ -824,6 +851,7 @@ export class Tools {
       this.clicked = same
         ? { ...last, times: last.times + 1 }
         : { tool, at: { x, y }, before: this.selection, how, times: 0 };
+      this.asked = this.clicked;
       void this.pickAt(this.clicked);
       return;
     }
@@ -835,6 +863,7 @@ export class Tools {
     const shape = host.shape();
     if (!shape || shape.width !== width || shape.height !== height) return;
     if (tool === "select") {
+      this.asked = undefined;
       const start = how === "new" ? undefined : this.selection;
       this.unpainted = this.selection;
       this.selection = start ? start.slice() : new Uint8Array(width * height);
@@ -888,6 +917,9 @@ export class Tools {
     }, 60);
   }
   private painting = true;
+  /** The corners of the lasso before this touch, and whether the touch closes it. */
+  private had = { count: 0, far: 0 };
+  private closing = false;
   private unpainted: Uint8Array | undefined;
   private falling = false;
 
@@ -897,6 +929,7 @@ export class Tools {
     if (draft) {
       const to = this.host.view.place(e.clientX, e.clientY);
       if (!to) return;
+      if (this.closing) return;
       if (draft.kind === "lasso") {
         const last = draft.points[draft.points.length - 1];
         const far = Math.hypot(to.x - last.x, to.y - last.y);
@@ -984,8 +1017,15 @@ export class Tools {
     if (draft?.kind === "lasso") {
       const { width } = work().picture;
       // Drawn in one go it closes by itself; a click was only a corner.
-      if (!keep) this.draft = undefined;
-      else if (draft.far > width / 40) this.close();
+      const { closing } = this;
+      this.closing = false;
+      if (!keep) {
+        // Two fingers move the view; the corners before stay.
+        draft.points.length = Math.min(draft.points.length, this.had.count);
+        draft.far = this.had.far;
+        if (draft.points.length === 0) this.draft = undefined;
+        this.host.view.draw();
+      } else if (closing || draft.far > width / 40) this.close();
       return;
     }
     if (draft) {
@@ -1022,8 +1062,11 @@ export class Tools {
     const done = this.host.busy(t("The AI looks at the picture…"));
     try {
       const soft = await selectAt(picture, [{ ...c.at, on: true }], c.times);
-      if (work().picture === picture)
-        this.select(combined(c.before, sharpMask(soft, brightness(picture)), c.how));
+      // Something else may have been selected meanwhile.
+      if (work().picture !== picture || this.asked !== c) return;
+      const inHand = this.clicked === c;
+      this.select(combined(c.before, sharpMask(soft, brightness(picture)), c.how));
+      if (inHand) this.clicked = c;
     } catch (e) {
       this.host.toast(t(e instanceof Error ? e.message : String(e)));
     } finally {

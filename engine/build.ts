@@ -3,11 +3,11 @@ import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d
 import { cutsOf, jointOf, KEY, LOOP, stepOf, TAB, type Cuts } from "./cuts.ts";
 import { fits } from "./plates.ts";
 import { usualColour } from "../kit/print/colour.ts";
-import { changedByHand, type Design } from "./design.ts";
+import { changedByHand, standing, type Design } from "./design.ts";
 import { loadKernel } from "../kit/print/kernel.ts";
 import { note, type Note } from "./note.ts";
 import { box, circle, figures, outlineOf } from "./outline.ts";
-import { layersIn, stackOf, topOf, type Labels, type Paint } from "./paint.ts";
+import { changesAlong, layersIn, stackOf, topOf, type Labels, type Paint } from "./paint.ts";
 import { clamp, grid, lowest, sampleAt, type Grid } from "./raster.ts";
 import { outlinesOf } from "./trace.ts";
 import { inside } from "../kit/print/outline.ts";
@@ -31,6 +31,8 @@ export interface Piece {
   size: [number, number, number];
   /** How often it is needed for one object. */
   count: number;
+  /** Where the filament is changed by hand: the volume from each change to the next, in mm³. */
+  bands?: number[];
   /** One of the picture's layers, printed by itself. */
   layer?: true;
   /** The number of the tile it is part of. */
@@ -114,9 +116,18 @@ const PIN = { width: 2, deep: 8, base: 3.4, every: 50 };
 /** What a design needs so that it works: a base thick enough for what goes into its back. */
 export function settled(from: Design): { design: Design; notes: Note[] } {
   const notes: Note[] = [];
-  const s = from.ball ? round(from) : from;
-  if (s.ball && (s.style === "layers" || (s.style === "bands" && from.change === "hand")))
+  const s: Design = from.ball
+    ? round(from)
+    : standing(from) && from.style === "bands"
+      ? { ...from, change: "printer" }
+      : from;
+  const byLayers = s.style === "layers" || (s.style === "bands" && from.change === "hand");
+  if (s.ball && (byLayers || changesAlong({ ...s, ball: false })))
     notes.push(note("Colours that come from the order of the layers do not work on a ball."));
+  if (standing(s) && byLayers)
+    notes.push(
+      note("Colours that come from the order of the layers do not work in an upright print."),
+    );
   let base = s.base;
   const need = (least: number, why: Note) => {
     if (base >= least - 1e-6) return;
@@ -920,7 +931,8 @@ const joined = (from: Bodies, slot: number, more: Manifold): Bodies => {
 /** The layers that are printed by themselves, and the pockets they leave. */
 function inlaysOf({ m, top }: Plan) {
   const { s, w } = m;
-  if (s.bend !== 0 || s.ball || s.style === "lithophane") return [];
+  // One that lies on the bed by itself would get the changes at the heights of the whole.
+  if (s.bend !== 0 || s.ball || s.style === "lithophane" || changedByHand(s)) return [];
   // The frame stays whole, also where it lies over the edge of the picture.
   const within = s.frame === "none" ? m.outline : m.outline.offset(-LAP, "Round");
   return s.layers.flatMap((layer, i) => {
@@ -1154,6 +1166,9 @@ export async function build(
   const slots: Slot[] = [];
   const pieces: Piece[] = [];
   let tiles: Built["tiles"];
+  const stops = changedByHand(s)
+    ? work.paint.bands.slice(1).map((b) => topOf(b.from - 1, s))
+    : undefined;
   for (let n = nth; n < count; n += of) {
     // The kernel never gives memory back, so each tile gets a new one.
     if (n > nth) {
@@ -1167,15 +1182,15 @@ export async function build(
     for (const { name, layer, bodies } of drawn(plan, tile)) {
       let list = [...bodies];
       if (s.bend > 0) list = list.map(([slot, b]) => [slot, bent(b, m.wide, s.bend)]);
-      const standing = s.upright || s.bend > 0;
-      if (standing) list = list.map(([slot, b]) => [slot, b.rotate(90, 0, 0)]);
-      const own = piece(name, list, m.slots, slots, !standing);
+      const stands = standing(s);
+      if (stands) list = list.map(([slot, b]) => [slot, b.rotate(90, 0, 0)]);
+      const own = piece(name, list, m.slots, slots, !stands, stops);
       pieces.push({ tile: n, ...own, ...(layer && { layer }) });
     }
     if (n === count - 1 && s.stand && s.bend === 0) {
       const { foot, pose } = m.stand(size.y0);
       const lying = foot.rotate(90, 0, 0);
-      const stand = piece("Stand", [[plan.base, lying]], m.slots, slots, false);
+      const stand = piece("Stand", [[plan.base, lying]], m.slots, slots, false, stops);
       pieces.push({ tile: n, ...stand, pose });
     }
   }
@@ -1252,6 +1267,8 @@ function piece(
   /** Those of the whole print, which grow as they are met. */
   slots: Slot[],
   placed: boolean,
+  /** The heights at which somebody changes the filament. */
+  stops?: readonly number[],
 ): Omit<Piece, "tile"> {
   const low = [Infinity, Infinity, Infinity];
   const high = [-Infinity, -Infinity, -Infinity];
@@ -1284,9 +1301,23 @@ function piece(
         surface: body.surfaceArea(),
       };
     });
+  const volumes = stops && [0, ...stops].map(() => 0);
+  if (stops && volumes)
+    for (const [, body] of bodies) {
+      let above = body.translate(0, 0, -low[2]);
+      let rest = above.volume();
+      for (const [i, z] of stops.entries()) {
+        above = above.trimByPlane([0, 0, 1], z);
+        const more = above.volume();
+        volumes[i] += rest - more;
+        rest = more;
+      }
+      volumes[stops.length] += rest;
+    }
   return {
     name,
     parts,
+    ...(volumes && { bands: volumes }),
     size: [high[0] - low[0], high[1] - low[1], high[2] - low[2]],
     count: 1,
     ...(placed && { at: [low[0], low[1], low[2]] as [number, number, number] }),

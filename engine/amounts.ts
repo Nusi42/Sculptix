@@ -1,7 +1,8 @@
 // What a print takes: of each filament, and altogether.
 import { estimate, filamentChanges, printedVolume, type Estimate } from "../kit/print/estimate.ts";
 import type { Built } from "./build.ts";
-import type { Design } from "./design.ts";
+import { changedByHand, type Design } from "./design.ts";
+import type { changesOf } from "./files.ts";
 import type { Layout } from "../kit/print/plates.ts";
 import { isChanging } from "../kit/print/spool.ts";
 
@@ -24,17 +25,28 @@ export const metresOf = (volume: number): number => estimate(volume, 0, 1, "PLA"
 
 export interface Taken {
   all: Estimate;
-  /** For each of `Built.slots`. */
+  /** For each filament of the print. */
   slots: Estimate[];
 }
 
 /** For so many copies, on so many plates. */
-export function takenBy(built: Built, s: Design, copies: number, plates: number): Taken {
+export function takenBy(
+  built: Built,
+  s: Design,
+  copies: number,
+  plates: number,
+  { changes, slots }: ReturnType<typeof changesOf> = { changes: [], slots: built.slots },
+): Taken {
   const solid = isSolid(s);
-  const printed = built.slots.map(() => 0);
-  for (const { parts, count } of built.pieces)
-    for (const { slot, volume, surface } of parts)
-      printed[slot] += (solid ? volume : printedVolume(volume, surface, SHELL)) * count * copies;
+  const printed = slots.map(() => 0);
+  for (const { parts, count, bands } of built.pieces)
+    if (bands && changes.length > 0)
+      bands.forEach((volume, i) => {
+        printed[i === 0 ? 0 : changes[i - 1].filament - 1] += volume * count * copies;
+      });
+    else
+      for (const { slot, volume, surface } of parts)
+        printed[slot] += (solid ? volume : printedVolume(volume, surface, SHELL)) * count * copies;
   return {
     all: estimate(
       printed.reduce((a, b) => a + b, 0),
@@ -49,7 +61,7 @@ export function takenBy(built: Built, s: Design, copies: number, plates: number)
 /** How often a printer with one nozzle changes the filament by itself, on all the plates. */
 export function changesIn(built: Built, layout: Pick<Layout, "items">, s: Design): number {
   // Whoever changes it by hand is told when, and that is one piece of work a band.
-  if (s.style === "bands" && s.change === "hand" && !s.ball) return 0;
+  if (changedByHand(s)) return 0;
   if (built.slots.length < 2) return 0;
   const plates = new Map<number, Set<number>>();
   for (const { plate, thing } of layout.items)

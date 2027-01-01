@@ -1,5 +1,4 @@
 // The slow work, off the page's thread: heights and colours for the view, solids and files.
-import { isChanging } from "../kit/print/spool.ts";
 import { cutsOf, finestOf, type Cuts } from "../engine/cuts.ts";
 import wasmUrl from "manifold-3d/manifold.wasm?url";
 import { build, settled, type Built, type Share } from "../engine/build.ts";
@@ -11,7 +10,9 @@ import { changesOf, platesAs, together, writeDepthPng, type Format } from "../en
 import type { Note } from "../engine/note.ts";
 import {
   adjusted,
+  changesAlong,
   changingColours,
+  coloursByLayer,
   cutFor,
   paintOf,
   type Paint,
@@ -59,6 +60,8 @@ export interface Print {
   built: Built;
   layout: Layout;
   bands: Band[];
+  /** The colour of each layer, where they come from its height; else empty. */
+  along: Rgb[];
   /** How often a printer with one nozzle changes the filament. */
   changes: number;
 }
@@ -127,11 +130,9 @@ function preview(from: Source): Preview {
   const step = finestOf(pictured, cuts);
   const counts = paint.tones.map(() => 0);
   if (paint.tones.length > 0) for (const t of paint.map) counts[t]++;
-  const f = design.filaments[design.bodyFilament];
-  const along =
-    design.style === "one" && isChanging(f)
-      ? changingColours(design, heights, (design.width / picture.width) ** 2)
-      : [];
+  const along = changesAlong(design)
+    ? changingColours(design, heights, (design.width / picture.width) ** 2)
+    : [];
   const { seen, bands, tones, error } = paint;
   return { shape, heights, picture, seen, bands, tones, counts, error, along, cuts, step };
 }
@@ -143,7 +144,8 @@ async function print(from: Source, share: Share): Promise<Print> {
   built.notes.unshift(...notes);
   const layout = platesOf(built.pieces, design);
   const { bands } = paint;
-  return { built, layout, bands, changes: changesIn(built, layout, design) };
+  const along = coloursByLayer(design, heights, (design.width / heights.width) ** 2, bands);
+  return { built, layout, bands, along, changes: changesIn(built, layout, design) };
 }
 
 async function run(r: Request): Promise<Answers[keyof Answers]> {
@@ -162,7 +164,7 @@ async function run(r: Request): Promise<Answers[keyof Answers]> {
       const built = await testCard(await wasm, r.design);
       const s: Design = { ...r.design, copies: 1, style: "areas" };
       const layout = platesOf(built.pieces, s);
-      return { built, layout, bands: [], changes: changesIn(built, layout, s) };
+      return { built, layout, bands: [], along: [], changes: changesIn(built, layout, s) };
     }
     case "save": {
       const { built, layout, bands } = r.print;

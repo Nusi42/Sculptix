@@ -8,6 +8,9 @@ import { projectFile } from "./project.ts";
 import { grid } from "./raster.ts";
 import { sample } from "./sample.ts";
 import { readStl } from "../kit/print/stl.ts";
+import { settled } from "./build.ts";
+import { takenBy } from "./amounts.ts";
+import { plainLayer } from "./relief.ts";
 import { ball, design, made, volumeOf } from "./testing.ts";
 import { unzip, zip } from "../kit/print/zip.ts";
 
@@ -68,6 +71,40 @@ test("changes by hand are where the bands begin", async () => {
     assert.ok(Math.abs(c.next - (s.first + paint.bands[i + 1].from * s.layer)) < 1e-9);
     assert.equal(slots[c.filament - 1].filament, paint.bands[i + 1].filament);
   });
+});
+
+test("changes by hand work only for what lies flat, and count for the whole print", async () => {
+  const byHand = {
+    ...{ style: "bands", change: "hand", autoBands: false },
+    filaments: [...SETS["Black, grey, white"]],
+    bands: [
+      { filament: 0, from: 0 },
+      { filament: 2, from: 8 },
+    ],
+  } satisfies Partial<Design>;
+  for (const part of [{ upright: true }, { bend: 90 }]) {
+    const { s, built, paint } = await made({ ...byHand, ...part });
+    assert.equal(changesOf(s, built, paint.bands).changes.length, 0);
+    assert.equal(built.slots.length, 2);
+    assert.match(
+      settled(s)
+        .notes.map((n) => n.text)
+        .join(),
+      /upright/,
+    );
+  }
+  // A piece of its own would lie lower than the changes count.
+  const layers = [plainLayer("Background"), { ...plainLayer("Ball"), piece: true }];
+  const { s, built, paint } = await made({ ...byHand, layers });
+  assert.deepEqual(
+    built.pieces.map((p) => p.name),
+    ["Relief"],
+  );
+  const stops = changesOf(s, built, paint.bands);
+  const { all, slots } = takenBy(built, s, 2, 1, stops);
+  assert.equal(slots.length, 2);
+  assert.ok(slots.every((x) => x.weight > 0.1));
+  assert.ok(Math.abs(slots[0].weight + slots[1].weight - all.weight) < 1e-6);
 });
 
 test("a depth map is a grey PNG with 16 bits", async () => {

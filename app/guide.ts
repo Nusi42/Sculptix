@@ -1,9 +1,9 @@
 // What to do at the printer, as a page to print or keep beside it.
 import { sizes } from "./units.ts";
 import { credits } from "./map.ts";
-import { isChanging } from "../kit/print/spool.ts";
-import type { Design } from "../engine/design.ts";
-import { layersIn, topOf } from "../engine/paint.ts";
+import { changedByHand, standing, type Design } from "../engine/design.ts";
+import { changesOf } from "../engine/files.ts";
+import { changesAlong, layersIn, topOf } from "../engine/paint.ts";
 import { h } from "../kit/ui/dom.ts";
 import { language, t } from "./lang.ts";
 import type { Print } from "./worker.ts";
@@ -36,7 +36,8 @@ export function instructions(
   price: number,
 ): string {
   const { built, layout, bands } = print;
-  const taken = takenBy(built, s, s.copies, layout.plates);
+  const stops = changesOf(s, built, bands);
+  const taken = takenBy(built, s, s.copies, layout.plates, stops);
   const swatch = (colour: string) => h("i", { class: "s", style: `background:${colour}` });
   const table = (head: string[], rows: (string | Node)[][]) =>
     h(
@@ -64,7 +65,7 @@ export function instructions(
           ),
         ]
       : []),
-    ...((s.upright || s.bend > 0) && !s.ball
+    ...(standing(s)
       ? [t("Add a brim: it stands on a narrow edge.")]
       : [t("No supports. It lies on its back.")]),
     ...(s.style === "one"
@@ -79,7 +80,8 @@ export function instructions(
     const slots = new Set(things.flatMap((i) => built.pieces[i].parts.map((x) => x.slot)));
     return h("span", {}, ...[...slots].flatMap((i) => [swatch(own(i).colour), `${own(i).name} `]));
   };
-  const changes = bands
+  // Where the layers cross the relief, a band is at no height of the print.
+  const changes = (s.ball || standing(s) ? [] : bands)
     .slice(1)
     .map((b, i) => [
       String(b.from + 1),
@@ -88,7 +90,6 @@ export function instructions(
       h("span", {}, swatch(s.filaments[b.filament].colour), s.filaments[b.filament].name),
     ]);
   const mixing = built.slots.some((x) => x.shares);
-  const body = s.filaments[s.bodyFilament];
   const joint = built.tiles?.joint;
   const tiles = built.pieces.filter((p) => /^Relief \d+-\d+$/.test(p.name));
   const grid = tiles.map((p) => (/(\d+)-(\d+)/.exec(p.name) ?? []).slice(1).map(Number));
@@ -111,7 +112,7 @@ export function instructions(
       t("Filaments"),
       table(
         [t("No."), t("Filament"), "", ""],
-        built.slots.map((x, i) => [
+        stops.slots.map((x, i) => [
           String(i + 1),
           h("span", {}, swatch(x.colour), x.name),
           gramsSaid(taken.slots[i]),
@@ -128,7 +129,7 @@ export function instructions(
           h(
             "p",
             {},
-            s.change === "hand" && !s.ball
+            changedByHand(s)
               ? t(
                   "Start with {0}. In the slicer, add a pause or a filament change at each of these layers. The 3MF holds them for PrusaSlicer.",
                   s.filaments[bands[0].filament].name,
@@ -139,7 +140,7 @@ export function instructions(
           ),
         )
       : []),
-    ...(s.style === "one" && isChanging(body)
+    ...(changesAlong(s)
       ? part(
           t("The changing filament"),
           list(

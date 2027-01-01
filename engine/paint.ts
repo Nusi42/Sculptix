@@ -13,7 +13,7 @@ import {
   type Rgb,
 } from "../kit/print/colour.ts";
 import { blended, over } from "./colour.ts";
-import type { Band, Design } from "./design.ts";
+import { changedByHand, standing, type Band, type Design } from "./design.ts";
 import { metresOf } from "./amounts.ts";
 import { isChanging } from "../kit/print/spool.ts";
 import { evened, withoutSpecks } from "../kit/print/labels.ts";
@@ -393,6 +393,27 @@ function bandsPainting(p: Pixels, labs: Float32Array, s: Design, relief: Grid): 
   };
 }
 
+/** Whether the colours come from a filament that changes along the spool; a ball has them anyhow. */
+export const changesAlong = (s: Design): boolean =>
+  s.style === "one" && !s.ball && isChanging(s.filaments[s.bodyFilament] ?? s.filaments[0]);
+
+/** The colour of each layer, where a layer has only one whatever body it is in; else nothing. */
+export function coloursByLayer(
+  s: Design,
+  heights: Grid,
+  area: number,
+  bands: readonly Band[],
+): Rgb[] {
+  if (changesAlong(s)) return changingColours(s, heights, area);
+  if (!changedByHand(s)) return [];
+  let highest = 0;
+  for (const v of heights.at) highest = Math.max(highest, v);
+  return Array.from({ length: layersIn(highest, s) }, (_, l) => {
+    const band = bands.findLast((b) => b.from <= l) ?? bands[0];
+    return rgbOf(usualColour(s.filaments[band.filament]));
+  });
+}
+
 /** The colours of a changing filament by height: for each layer, what comes out of the nozzle. */
 export function changingColours(
   s: Design,
@@ -401,6 +422,7 @@ export function changingColours(
   area: number,
 ): Rgb[] {
   const f = s.filaments[s.bodyFilament];
+  if (standing(s)) return changingUpwards(s, heights, Math.sqrt(area));
   let highest = 0;
   for (const v of heights.at) highest = Math.max(highest, v);
   const count = layersIn(highest, s);
@@ -416,6 +438,22 @@ export function changingColours(
     used += metres;
   }
   return out;
+}
+
+/** The same for a print that stands: each layer goes through one row of the picture. */
+function changingUpwards(s: Design, heights: Grid, scale: number): Rgb[] {
+  const f = s.filaments[s.bodyFilament];
+  const { width, height, at } = heights;
+  let used = s.cutOff;
+  return Array.from({ length: layersIn(height * scale, s) }, (_, l) => {
+    const thick = l === 0 ? s.first : s.layer;
+    const row = clamp(height - 1 - Math.floor((topOf(l, s) - thick / 2) / scale), 0, height - 1);
+    let sum = 0;
+    for (let x = 0; x < width; x++) sum += at[row * width + x];
+    const metres = metresOf(sum * scale * thick);
+    used += metres;
+    return colourAlong(f, used - metres / 2);
+  });
 }
 
 /** How much to cut off a changing filament so that the relief's upper half gets a colour. */
@@ -482,10 +520,13 @@ export function paintOf(
     case "one": {
       const heights = inMm();
       const seen = even(rgbOf(body.colour));
-      if (isChanging(body)) {
-        const colours = changingColours(s, heights, (s.width / p.width) ** 2);
+      if (changesAlong(s)) {
+        const scale = s.width / p.width;
+        const colours = changingColours(s, heights, scale ** 2);
+        const up = standing(s);
         for (let i = 0; i < heights.at.length; i++) {
-          const c = colours[Math.min(colours.length, layersIn(heights.at[i], s)) - 1];
+          const high = up ? (p.height - Math.floor(i / p.width) - 0.5) * scale : heights.at[i];
+          const c = colours[clamp(layersIn(high, s), 1, colours.length) - 1];
           seen.data.set([c[0], c[1], c[2], 255], i * 4);
         }
       }
