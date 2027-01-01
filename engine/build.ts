@@ -39,8 +39,38 @@ export interface Piece {
   tile: number;
   /** Where it belongs in the whole, for the view that puts all together; undefined for extras. */
   at?: [number, number, number];
-  /** What an extra needs to be shown where it is used: a matrix, column by column. */
+  /** How it is turned in the whole, if it is, and an extra where it is used: a matrix by columns. */
   pose?: number[];
+}
+
+/** Where a piece is in the whole, as a matrix by columns; undefined for what is not shown there. */
+export const standOf = ({ at, pose }: Pick<Piece, "at" | "pose">): number[] | undefined =>
+  pose ?? (at && [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...at, 1]);
+
+/** From where to where the object reaches with all its tiles, without extras. */
+export function reachOf(pieces: readonly Pick<Piece, "at" | "pose" | "size">[]): {
+  low: [number, number, number];
+  high: [number, number, number];
+} {
+  const low: [number, number, number] = [Infinity, Infinity, Infinity];
+  const high: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  for (const p of pieces) {
+    const m = p.at && standOf(p);
+    if (!m) continue;
+    for (const a of [0, 1, 2]) {
+      const ends = p.size.map((v, i) => m[i * 4 + a] * v);
+      low[a] = Math.min(low[a], m[12 + a] + ends.reduce((n, v) => n + Math.min(0, v), 0));
+      high[a] = Math.max(high[a], m[12 + a] + ends.reduce((n, v) => n + Math.max(0, v), 0));
+    }
+  }
+  return { low, high };
+}
+
+/** How wide, high and deep the object is when it is done: bent, that is not what was printed flat. */
+export function outerSize({ pieces, size }: Built, s: Design): [number, number, number] {
+  if (s.bend === 0 || s.ball) return size;
+  const { low, high } = reachOf(pieces);
+  return [high[0] - low[0], high[2] - low[2], high[1] - low[1]];
 }
 
 /** A filament of the print: one the user has, or one a mixing nozzle melts. */
@@ -1180,13 +1210,20 @@ export async function build(
       if (s.bend > 0) list = list.map(([slot, b]) => [slot, bent(b, m.wide, s.bend)]);
       const stands = standing(s);
       if (stands) list = list.map(([slot, b]) => [slot, b.rotate(90, 0, 0)]);
-      const own = piece(name, list, m.slots, slots, !stands, stops);
+      const own = piece(
+        name,
+        list,
+        m.slots,
+        slots,
+        s.bend > 0 ? "stands" : stands ? "upright" : "lies",
+        stops,
+      );
       pieces.push({ tile: n, ...own, ...(layer && { layer }) });
     }
     if (n === count - 1 && s.stand && s.bend === 0) {
       const { foot, pose } = m.stand(size.y0);
       const lying = foot.rotate(90, 0, 0);
-      const stand = piece("Stand", [[plan.base, lying]], m.slots, slots, false, stops);
+      const stand = piece("Stand", [[plan.base, lying]], m.slots, slots, undefined, stops);
       pieces.push({ tile: n, ...stand, pose });
     }
   }
@@ -1197,16 +1234,16 @@ export async function build(
     }
     const { m, base } = plan;
     const { name, bodies, pose } = half(plan, n === 0 ? 1 : -1);
-    pieces.push({ tile: n, ...piece(name, bodies, m.slots, slots, false), pose });
+    pieces.push({ tile: n, ...piece(name, bodies, m.slots, slots, undefined), pose });
     if (n === 0) continue;
     const pin = pinOf(m);
     if (pin) {
-      const one = piece("Pin", [[base, pin]], m.slots, slots, false);
+      const one = piece("Pin", [[base, pin]], m.slots, slots, undefined);
       pieces.push({ tile: n, ...one, count: PEG.at.length });
     }
     if (!s.stand) continue;
     const foot = bowl(m);
-    const stand = piece("Stand", [[base, foot.foot]], m.slots, slots, false);
+    const stand = piece("Stand", [[base, foot.foot]], m.slots, slots, undefined);
     pieces.push({ tile: n, ...stand, pose: foot.pose });
   }
   for (const p of pieces) {
@@ -1256,13 +1293,24 @@ function slotIn(slots: Slot[], own: Slot): number {
   return at < 0 ? slots.push(own) - 1 : at;
 }
 
+/** How a piece is printed of an object that lies on its back, or stands when it is bent. */
+type How = "lies" | "upright" | "stands";
+/** Where it belongs: what was turned to print it lies down again. */
+function placeOf([x, y, z]: readonly number[], how: How | undefined): Pick<Piece, "at" | "pose"> {
+  if (how === undefined) return {};
+  if (how === "upright")
+    return { at: [x, z, 0], pose: [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, x, z, -y, 1] };
+  return { at: [x, y, how === "stands" ? 0 : z] };
+}
+
 function piece(
   name: string,
   bodies: readonly (readonly [number, Manifold])[],
   own: readonly Slot[],
   /** Those of the whole print, which grow as they are met. */
   slots: Slot[],
-  placed: boolean,
+  /** Undefined for an extra. */
+  how: How | undefined,
   /** The heights at which somebody changes the filament. */
   stops?: readonly number[],
 ): Omit<Piece, "tile"> {
@@ -1316,6 +1364,6 @@ function piece(
     ...(volumes && { bands: volumes }),
     size: [high[0] - low[0], high[1] - low[1], high[2] - low[2]],
     count: 1,
-    ...(placed && { at: [low[0], low[1], low[2]] as [number, number, number] }),
+    ...placeOf(low, how),
   };
 }

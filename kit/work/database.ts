@@ -9,6 +9,8 @@ export interface Store {
   keep: (key: string, value: unknown, beside?: Readonly<Record<string, unknown>>) => Promise<void>;
   /** Undefined when nothing was kept, or nothing can be read. */
   kept: (key: string) => Promise<unknown>;
+  /** The same, but rejects when nothing can be read: so that it is not taken for nothing there. */
+  read?: (key: string) => Promise<unknown>;
 }
 
 const TABLE = "work";
@@ -34,7 +36,20 @@ export function browserStore(program: string): Store {
       opened = undefined;
       throw e;
     }));
+  const read = async (key: string) => {
+    const db = await database();
+    return await new Promise<unknown>((done, failed) => {
+      const ask = db.transaction(TABLE).objectStore(TABLE).get(key);
+      ask.onsuccess = () => {
+        done(ask.result);
+      };
+      ask.onerror = () => {
+        failed(new Error("not read"));
+      };
+    });
+  };
   return {
+    read,
     keep: async (key, value, beside = {}) => {
       const db = await database();
       await new Promise<void>((done, failed) => {
@@ -55,16 +70,7 @@ export function browserStore(program: string): Store {
     },
     kept: async (key) => {
       try {
-        const db = await database();
-        return await new Promise<unknown>((done) => {
-          const ask = db.transaction(TABLE).objectStore(TABLE).get(key);
-          ask.onsuccess = () => {
-            done(ask.result);
-          };
-          ask.onerror = () => {
-            done(undefined);
-          };
-        });
+        return await read(key);
       } catch {
         return undefined;
       }

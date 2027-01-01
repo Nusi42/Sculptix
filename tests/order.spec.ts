@@ -48,7 +48,7 @@ const WAYS: { name: string; step: string; first?: Set[] }[] = [
   {
     name: "a print in tiles",
     step: "print",
-    first: [(panel) => panel.getByLabel("Split into tiles").selectOption("own")],
+    first: [choose("Split into tiles", "own")],
   },
 ];
 

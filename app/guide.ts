@@ -2,6 +2,7 @@
 import { sizes } from "./units.ts";
 import { credits } from "./map.ts";
 import { changedByHand, standing, type Design } from "../engine/design.ts";
+import { outerSize } from "../engine/build.ts";
 import { changesOf } from "../engine/files.ts";
 import { changesAlong, layersIn, topOf } from "../engine/paint.ts";
 import { h } from "../kit/ui/dom.ts";
@@ -107,7 +108,7 @@ export function instructions(
     "body",
     {},
     h("h1", {}, name),
-    h("p", {}, sizes(built.size)),
+    h("p", {}, sizes(outerSize(built, s))),
     h("img", { src: picture, alt: "" }),
     ...part(t("Settings of the slicer"), list(...tips)),
     ...part(

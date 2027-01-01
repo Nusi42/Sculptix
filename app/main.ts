@@ -4,7 +4,7 @@ import aboutPicture from "../docs/media/about.png?inline";
 import appIcon from "./public/icon.svg?inline";
 import ownLicence from "../LICENSE?raw";
 import { rgbOf, sharesOf } from "../kit/print/colour.ts";
-import { gathered, settled } from "../engine/build.ts";
+import { gathered, outerSize, settled } from "../engine/build.ts";
 import { platesOf } from "../engine/plates.ts";
 import { bedsOf } from "../kit/print/plates.ts";
 import {
@@ -1318,10 +1318,13 @@ const said = ({ text, values }: Note): string =>
 
 /** What it takes of each filament. */
 const grams = h("table", { id: "grams" });
-function sizeOf({ pieces, size }: Print["built"]): string {
-  if (!design().ball || cardShown) return sizes(size);
+function sizeOf(built: Print["built"]): string {
+  const { pieces, size } = built;
+  const s = printed?.design ?? design();
+  if (cardShown) return sizes(size);
+  if (!s.ball) return sizes(outerSize(built, s));
   const all = Math.max(...pieces.filter((p) => p.name.endsWith("half")).map((p) => p.size[0]));
-  return t("Ø {0}, with the relief {1}", length(design().width / Math.PI), length(all));
+  return t("Ø {0}, with the relief {1}", length(s.width / Math.PI), length(all));
 }
 /** Whether the printer may have to change the filament, as far as the settings tell. */
 const changesFilament = (s: Design): boolean =>

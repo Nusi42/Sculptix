@@ -259,9 +259,7 @@ export class Rows {
       ...{ id, label, t: this.t, all, none, get, put },
       narrow: false,
     });
-    const row = this.row(label, this.follows(choice.element, choice.sync), options);
-    row.classList.add("wide");
-    return row;
+    return this.row(label, this.follows(choice.element, choice.sync), options);
   }
 
   /** Something that is on or off. */

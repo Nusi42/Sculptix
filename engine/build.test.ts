@@ -8,7 +8,7 @@ import { bedFor, platesOf } from "./plates.ts";
 import { plainLayer } from "./relief.ts";
 import { ball, design, made, volumeOf, wasm } from "./testing.ts";
 import { loadKernel } from "../kit/print/kernel.ts";
-import { gathered, settled, type Built } from "./build.ts";
+import { gathered, outerSize, reachOf, settled, type Built } from "./build.ts";
 
 /** Every part is closed and stands on the plate, and its volume is what is told. */
 function sound(built: Built): number {
@@ -34,6 +34,42 @@ test("the relief is as large as set, and as thick as its heights", async () => {
   assert.deepEqual(built.size.slice(0, 2), [80, 60]);
   const mean = heights.at.reduce((a, b) => a + b, 0) / heights.at.length;
   assert.ok(Math.abs(v / (mean * 80 * 60) - 1) < 0.03, String(v));
+});
+
+test("put together, the parts are the whole: each where it belongs, and as large as is told", async () => {
+  const tiles = { split: "own", across: 2, down: 2 } as const;
+  for (const part of [
+    {},
+    { ...tiles, joint: "none" },
+    { ...tiles, joint: "keys", frame: "round", hang: "loop" },
+    { ...tiles, copies: 3, stand: true },
+    { upright: true },
+    { ...tiles, upright: true, joint: "none", frame: "flat" },
+    { bend: 90 },
+    { bend: 350, frame: "flat" },
+  ] satisfies Partial<Design>[]) {
+    const { s, built } = await made(part);
+    const name = JSON.stringify(part);
+    const { low, high } = reachOf(built.pieces);
+    const own = built.pieces.filter((p) => p.at);
+    const [wide, tall, deep] = outerSize(built, s);
+    const told = s.bend > 0 ? [wide, deep, tall] : [wide, tall, deep];
+    told.forEach((v, a) => {
+      assert.ok(Math.abs(high[a] - low[a] - v) < 0.05, `${name}: ${high[a] - low[a]}, ${v}`);
+    });
+    assert.ok(Math.abs(low[2]) < 0.01, name);
+    // No two lie in the same place, and together they cover all of it.
+    if (s.joint === "none" && own.length === 4) {
+      const covers = own.map((p) => reachOf([p]));
+      const area = covers.reduce((n, r) => n + (r.high[0] - r.low[0]) * (r.high[1] - r.low[1]), 0);
+      assert.ok(Math.abs(area / (wide * tall) - 1) < 0.01, `${name}: ${area}`);
+      assert.equal(new Set(covers.map((r) => r.low.slice(0, 2).map(Math.round).join())).size, 4);
+    }
+  }
+  // A screen of half a circle is narrower than flat, and far deeper than a relief.
+  const { s, built } = await made({ bend: 180 });
+  const [wide, tall, deep] = outerSize(built, s);
+  assert.ok(wide < 75 && Math.abs(tall - 60) < 0.05 && deep > 20, [wide, tall, deep].join());
 });
 
 test("rows of tiles that stand are as high as they are built", async () => {

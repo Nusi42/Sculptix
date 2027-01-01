@@ -750,11 +750,11 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       }),
       sets(
         "follow",
-        choiceRow(
+        iconRow(
           t("Heights"),
           [
-            ["picture", t("from the colours")],
-            ["relief", t("from the relief")],
+            ["picture", "picture", t("from the colours")],
+            ["relief", "contours", t("from the relief")],
           ],
           () => d().follow,
           (follow) => {
@@ -770,11 +770,11 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       ),
       sets(
         "change",
-        choiceRow(
+        iconRow(
           t("Who changes the filament"),
           [
-            ["printer", t("the printer")],
-            ["hand", t("I do")],
+            ["printer", "printed", t("the printer")],
+            ["hand", "person", t("I do")],
           ],
           () => d().change,
           (by) => {
@@ -1139,12 +1139,12 @@ export function printPanel(
       ),
       sets(
         "split",
-        rows.list(
+        iconRow(
           t("Split into tiles"),
-          () => [
-            ["fit", t("Only if too large")],
-            ["own", t("As many as I say")],
-            ["none", t("Never")],
+          [
+            ["fit", "split-fit", t("Only if too large")],
+            ["own", "split-own", t("As many as I say")],
+            ["none", "split-none", t("Never")],
           ],
           () => d().split,
           (split) => {

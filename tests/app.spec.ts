@@ -17,7 +17,7 @@ import {
   untranslated,
   visitedBefore,
 } from "../kit/testing/page.ts";
-import { copyFaults, serveSite } from "../kit/testing/site.ts";
+import { copyFaults, devFaults, serveSite } from "../kit/testing/site.ts";
 import { alike } from "../kit/testing/pictures.ts";
 
 /** The program for the disk, with the AI inside. */
@@ -488,7 +488,7 @@ test("weight and time are told, and the cost once there is a price", async ({ pa
 test("a small print is split when asked, and its tiles click together", async ({ page }) => {
   const errors = await open(page);
   await go(page, "print");
-  await page.getByLabel("Split into tiles").selectOption("own");
+  await page.getByRole("radio", { name: "As many as I say" }).check();
   await page.getByRole("radio", { name: "Tabs that click in" }).check();
   await expect(page.locator("#facts span").first()).toHaveText(/ · Parts: 4$/);
   await page.getByText("Every part on a print bed of its own").click();
@@ -540,7 +540,7 @@ test("a lithophane 2 m wide is split into plates by itself", async ({ page }) =>
     timeout: 60_000,
   });
   await expect(page.locator("#notes")).toBeHidden();
-  await expect(page.getByLabel("Split into tiles")).toBeVisible();
+  await expect(page.getByRole("radiogroup", { name: "Split into tiles" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -1204,7 +1204,7 @@ test("what is to be known about a print lies below the view, whatever step it is
   await expect(notes).toContainText("to hold the keyhole");
   await go(page, "print");
   await expect(notes).toBeInViewport();
-  await page.getByRole("combobox", { name: "Split into tiles" }).selectOption("none");
+  await page.getByRole("radio", { name: "Never" }).check();
   await choosePrinter(page, "Bambu Lab A1 mini");
   await go(page, "object");
   const width = page.getByRole("textbox", { name: "Width", exact: true });
@@ -1323,6 +1323,35 @@ test("rulers tell how large the print is", async ({ page }) => {
   await expect(rulers.locator(".size")).toHaveText(["600 mm", "450 mm"]);
   await go(page, "print");
   await expect(rulers).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("the object is put together, also one that stands while it prints", async ({ page }) => {
+  const errors = await open(page);
+  await openDrawing(page);
+  await go(page, "print");
+  await page.getByRole("radio", { name: "As many as I say" }).check();
+  await page.getByRole("switch", { name: "Print it upright" }).check();
+  await idle(page);
+  const shows = async (view: string) => {
+    await page.locator(`#looks [data-value=${view}]`).click();
+    await idle(page);
+  };
+  const rulers = page.locator("#rulers .size");
+  // Only what is whole has a width and a height; on the bed the tiles stand apart.
+  await shows("plates");
+  await expect(rulers.first()).toBeHidden();
+  await shows("object");
+  await expect(rulers).toHaveText(["150 mm", "112.5 mm"]);
+  // Bent, it is narrower than flat, and the facts say the same as the rulers.
+  await go(page, "object");
+  await page.getByRole("textbox", { name: "Bend around" }).fill("180");
+  await page.getByRole("textbox", { name: "Bend around" }).press("Enter");
+  await idle(page);
+  const [wide, deep] = (await rulers.allTextContents()).map(parseFloat);
+  expect(wide).toBeLessThan(120);
+  expect(deep).toBeGreaterThan(40);
+  await expect(page.locator("#facts")).toContainText(`${wide} × 112.5 × ${deep} mm`);
   expect(errors).toEqual([]);
 });
 
@@ -2368,6 +2397,15 @@ test("a print under way is waited for by the next step and by the export", async
   expect(await page.evaluate(() => (window as unknown as { asked: string[] }).asked.length)).toBe(
     1,
   );
+});
+
+test("the page also starts as it is while somebody works on it", async ({ page }) => {
+  test.setTimeout(120_000);
+  const faults = await devFaults(page, {
+    before: (page) => asUsual(page, "Sculptix"),
+    ready: (page) => expect(page.locator("#name")).toHaveValue(/./, { timeout: 60_000 }),
+  });
+  expect(faults).toEqual([]);
 });
 
 test("the website opens at once from its copy, however bad the connection is", async ({

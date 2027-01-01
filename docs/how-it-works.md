@@ -175,6 +175,10 @@ places. `engine/plates.ts` says how much of the bed is free and how often each p
 **Tiles** are as many as the bed needs, or as many as you set. Joints need tiles of some size,
 33 mm for keys and 43 mm for tabs when a print is cut both ways; smaller tiles get none, and that
 is told. Upright prints are split, too, with tiles no higher than the bed is wide or deep.
+
+**Object** shows the whole put together, **Print bed** the pieces as they are printed. Each piece has its
+place in the whole (`at` and `pose` in `engine/build.ts`): one that is printed upright lies down again,
+and a bent one stands without a bed. The size below the view is that of the whole, bent if it is bent.
 Lithophanes get tiles without joints or numbers, as light would show them. Only bent objects stay
 whole.
 
@@ -206,8 +210,8 @@ top: `changesIn` counts the layers in which a printer with one nozzle has to cha
 A file that a release has written opens in every later one and gives the same thing. `engine/project.ts`
 takes older formats to today's step by step, and names what a file has that this version does not know.
 `tests/saved/` holds files as each version wrote them, and `tests/saved.test.ts` opens every one of
-them. `tests/promised.json` is every choice and every limit a file could ever have, of which none may
-go. After a new setting, `node tests/saved.test.ts --write` writes both for the version in work.
+them. `tests/promised.json` is every choice and every limit of what a file may hold since 1.5.0, of which
+none may go. After a new setting, `node tests/saved.test.ts --write` writes both for the version in work.
 
 | Entry          | Content                                                                                                                  |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------ |

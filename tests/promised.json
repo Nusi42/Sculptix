@@ -96,6 +96,13 @@
       "glossy",
       "silk",
       "translucent"
+    ],
+    "map.show": [
+      "green",
+      "water",
+      "roads",
+      "buildings",
+      "sea"
     ]
   },
   "limits": {
@@ -318,6 +325,22 @@
     "map.route.length": [
       0,
       4000
+    ],
+    "layer.name.length": [
+      0,
+      60
+    ],
+    "name.length": [
+      0,
+      100
+    ],
+    "picture.side": [
+      1,
+      1600
+    ],
+    "printer.length": [
+      0,
+      80
     ]
   }
 }

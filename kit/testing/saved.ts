@@ -133,8 +133,11 @@ export function writePromise(file: string, now: Promised): void {
   const faults = existsSync(file)
     ? narrower(JSON.parse(readFileSync(file, "utf8")) as Promised, now)
     : [];
-  if (faults.length > 0) throw new Error(faults.join("; "));
   const { choices, limits } = now;
+  // JSON has no word for infinity.
+  for (const [name, [least, most]] of Object.entries(limits))
+    if (!Number.isFinite(least) || !Number.isFinite(most)) faults.push(`${name} has no limit`);
+  if (faults.length > 0) throw new Error(faults.join("; "));
   writeFileSync(file, `${JSON.stringify({ choices, limits }, null, 2)}\n`);
 }
 

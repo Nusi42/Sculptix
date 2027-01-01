@@ -90,8 +90,11 @@ export interface Ground {
   beds: readonly Bed[];
   /** How high the layers of the print are, in mm. */
   layer: number;
-  /** The sizes beside are those of all solids together, or of the first one. */
-  measured: "all" | "first";
+  /**
+   * The sizes beside are those of all solids together, of the first one, or of so many of the
+   * first together: a part in several filaments is several solids.
+   */
+  measured: "all" | "first" | number;
 }
 
 interface Drawn {
@@ -249,10 +252,13 @@ export class SolidsView {
     const [low, high] = [all.map(least), all.map(most)].map(
       ([x = 0, y = 0, z = 0]) => [x, y, z] as V3,
     ) as [V3, V3];
-    const first = ground.measured === "first" ? parts[0] : undefined;
+    const few = ground.measured === "first" ? 1 : ground.measured;
+    const measured = few === "all" ? [] : parts.slice(0, few);
     [this.lowest, this.highest] = [low, high];
-    this.low = first?.min ?? low;
-    this.high = first?.max ?? high;
+    const along = (a: number, side: "min" | "max") => measured.map((p) => p[side][a] ?? 0);
+    const any = measured.length > 0;
+    this.low = any ? (low.map((_, a) => Math.min(...along(a, "min"))) as V3) : low;
+    this.high = any ? (high.map((_, a) => Math.max(...along(a, "max"))) as V3) : high;
     this.middle = low.map((v, a) => (v + (high[a] ?? 0)) / 2) as V3;
     const [wide, deep, tall] = high.map((v, a) => v - (low[a] ?? 0)) as V3;
     this.radius = Math.max(20, Math.hypot(wide, deep, tall) / 2);

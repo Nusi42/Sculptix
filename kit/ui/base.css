@@ -523,6 +523,17 @@ button.info[aria-expanded="true"] {
 .segments label:hover {
   color: var(--accent);
 }
+/* The button itself stays unseen, also where "blocked" would show it half. */
+.segments input:disabled {
+  opacity: 0;
+  cursor: default;
+}
+.segments label:has(:disabled) {
+  opacity: 0.5;
+}
+.segments label:has(:disabled):not(:has(:checked)):hover {
+  color: inherit;
+}
 .segments label:has(:checked) {
   background: var(--accent);
   color: var(--on-accent);
@@ -540,6 +551,7 @@ button.info[aria-expanded="true"] {
 /* Each as wide as its words need, and what is left is shared. */
 .segments.inwords label {
   flex: 1 1 auto;
+  min-width: min-content;
   padding: 4px 6px;
   text-align: center;
 }

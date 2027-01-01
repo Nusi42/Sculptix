@@ -4,7 +4,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { extname } from "node:path";
+import { extname, resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
 const TYPES: Record<string, string> = {
@@ -147,6 +147,42 @@ export async function copyFaults(
   } finally {
     await context.setOffline(false);
     site.stop();
+  }
+  return faults;
+}
+
+/**
+ * Whether the page also starts as `npm run dev` shows it: unbundled, where something used before
+ * it is there is an error that the build may hide. `before` and `ready` are as in `copyFaults`.
+ */
+export async function devFaults(
+  page: Page,
+  o: {
+    before: (page: Page) => Promise<unknown>;
+    ready: (page: Page) => Promise<unknown>;
+  },
+): Promise<string[]> {
+  const faults: string[] = [];
+  page.on("pageerror", (e) => faults.push(e.message));
+  const vite = await import("vite");
+  const server = await vite.createServer({
+    // Its own, as somebody may be working with the other one.
+    cacheDir: resolve("node_modules/.vite-test"),
+    // What is installed may lie elsewhere, behind a link.
+    server: { host: "127.0.0.1", port: 0, fs: { strict: false } },
+    logLevel: "error",
+  });
+  try {
+    await server.listen();
+    await o.before(page);
+    const url = server.resolvedUrls?.local[0];
+    if (url === undefined) return ["the server did not start"];
+    const answer = await page.goto(url);
+    if (!answer?.ok()) return [`the server has no page: ${answer?.status() ?? "no answer"}`];
+    await o.ready(page).catch(() => faults.push("the page does not get ready"));
+  } finally {
+    await page.close();
+    await server.close();
   }
   return faults;
 }

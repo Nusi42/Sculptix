@@ -125,6 +125,13 @@ export const { icon, does } = iconSet({
   },
   magnets: { d: "M5 4h4v8a3 3 0 0 0 6 0V4h4v8a7 7 0 0 1-14 0ZM5 8h4M15 8h4" },
   loop: { d: "M12 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM4 11h16v9H4Z" },
+  "split-fit": { d: "M3 6h18v12H3ZM12 3v3M12 8v2.500M12 13.500V16M12 18v3" },
+  "split-own": {
+    d: "M3 4h7.500v6.500H3ZM13.500 4H21v6.500h-7.500ZM3 13.500h7.500V20H3ZM13.500 13.500H21V20h-7.500Z",
+  },
+  "split-none": { d: "M3 6h18v12H3Z", fill: "M3 6h18v12H3Z" },
+  contours: { d: "M3 19a9 13 0 0 1 18 0ZM3.600 14.500h16.800M5.500 10h13" },
+  person: { d: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21c0-4 3.500-6 8-6s8 2 8 6" },
   "joint-keys": { d: "M12 3v4M12 17v4", fill: "M5 7l7 3 7-3v10l-7-3-7 3Z" },
   "joint-click": { d: "M3 5h8v5h5l2 2-2 2h-5v5H3M21 5h-3v4M21 19h-3v-4" },
   pin: {

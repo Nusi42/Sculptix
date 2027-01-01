@@ -51,6 +51,11 @@ export class OpenWork<W extends object> {
   /** The keeping that runs now; it goes on until nothing is left to keep. */
   private keeping: Promise<void> | undefined;
   private unkept = false;
+  /** Whether what is kept could not be read: it may be there, and is not written over. */
+  private unread = false;
+  /** Counts what is kept, as the newest may overtake one that is still being packed. */
+  private made = 0;
+  private stored = 0;
   private told = false;
 
   private constructor(o: Opening<W>) {
@@ -62,7 +67,7 @@ export class OpenWork<W extends object> {
     // A phone may close a page that nobody looks at without another word.
     if (typeof document !== "undefined")
       document.addEventListener("visibilitychange", () => {
-        if (document.hidden) this.settled().catch(() => undefined);
+        if (document.hidden) this.leave().catch(() => undefined);
       });
   }
 
@@ -82,9 +87,16 @@ export class OpenWork<W extends object> {
   }
 
   private async begin(): Promise<void> {
-    const { store, key, earlier, unpack, first, fit } = this.o;
+    const { key, earlier, unpack, first, fit } = this.o;
     // Both at once, before the work is unpacked: another page may keep other work meanwhile.
-    const [before, known] = await Promise.all([store.kept(key), store.kept(besides(key))]);
+    const both = () => Promise.all([this.read(key), this.read(besides(key))]);
+    const [before, known] = await both()
+      // Once more, as the browser may only have been busy.
+      .catch(both)
+      .catch(() => {
+        this.unread = true;
+        return [undefined, undefined];
+      });
     const packed = before ?? (earlier === undefined ? undefined : keptJson(earlier));
     let work: W | undefined;
     if (packed !== undefined)
@@ -97,6 +109,11 @@ export class OpenWork<W extends object> {
     const now = fit(work ?? (await first()));
     this.usual = work === undefined || (typeof known === "boolean" ? known : this.looksUsual(now));
     this.current = now;
+  }
+
+  private read(key: string): Promise<unknown> {
+    const { store } = this.o;
+    return store.read ? store.read(key) : store.kept(key);
   }
 
   /** Of work from before there was a mark. */
@@ -192,12 +209,7 @@ export class OpenWork<W extends object> {
       await Promise.resolve();
       try {
         while (this.unkept) {
-          this.unkept = false;
-          const { usual } = this;
-          const packed = await this.o.pack(this.now);
-          const { store, key } = this.o;
-          // Always together: another page may have kept another work with another mark.
-          await store.keep(key, packed, { [besides(key)]: usual });
+          await this.write();
         }
       } catch (e) {
         // Asked again, it tries again.
@@ -208,5 +220,38 @@ export class OpenWork<W extends object> {
       }
     })();
     return this.keeping;
+  }
+
+  private async write(): Promise<void> {
+    this.unkept = false;
+    const { usual } = this;
+    const nth = ++this.made;
+    const { store, key } = this.o;
+    const made = this.o.pack(this.now);
+    // Where it need not wait it does not: see `leave`.
+    const packed = made instanceof Promise ? ((await made) as unknown) : made;
+    if (this.unread) {
+      if ((await this.read(key)) !== undefined) throw new Error("other work is kept there");
+      this.unread = false;
+    }
+    if (nth < this.stored) return;
+    this.stored = nth;
+    // Always together: another page may have kept another work with another mark.
+    await store.keep(key, packed, { [besides(key)]: usual });
+  }
+
+  /** The page may be gone the next moment: the newest does not wait for the one before it. */
+  private async leave(): Promise<void> {
+    if (!this.keeping || !this.unkept) {
+      await this.settled();
+      return;
+    }
+    clearTimeout(this.timer);
+    try {
+      await this.write();
+    } catch (e) {
+      this.unkept = true;
+      throw e;
+    }
   }
 }

@@ -10,7 +10,7 @@ import { bandsOf, type Bands, type Body, type Scene as Drawing } from "../kit/vi
 import { sharesOf, type Finish } from "../kit/print/colour.ts";
 import { clamp, sampleAt, type Grid, type Pixels } from "../engine/raster.ts";
 import { stand, type bedsOf, type Placed } from "../kit/print/plates.ts";
-import type { Piece } from "../engine/build.ts";
+import { reachOf, standOf, type Piece } from "../engine/build.ts";
 
 type V3 = [number, number, number];
 type Colour = readonly [number, number, number];
@@ -413,7 +413,7 @@ export class View {
     );
   }
 
-  private bounds(): { middle: V3; wide: number; high: number } {
+  private bounds(): { middle: V3; wide: number; high: number; tall?: number } {
     const s = this.scene;
     if (this.mode === "relief" || !s) {
       const h = this.heights;
@@ -427,11 +427,11 @@ export class View {
         const wide = Math.max(...halves.map((p) => p.size[0]));
         return { middle: [0, 0, wide / 2], wide, high: wide };
       }
-      const own = s.pieces.filter((p) => p.at);
-      const min = [0, 1].map((a) => Math.min(...own.map((p) => p.at?.[a] ?? 0)));
-      const max = [0, 1].map((a) => Math.max(...own.map((p) => (p.at?.[a] ?? 0) + p.size[a])));
-      const middle: V3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, 0];
-      return { middle, wide: max[0] - min[0], high: max[1] - min[1] };
+      const { low, high: top } = reachOf(s.pieces);
+      const [wide, high, up] = [0, 1, 2].map((a) => top[a] - low[a]);
+      // What stands is higher than deep: its middle is in the middle of the view then.
+      const tall = up > high ? up : 0;
+      return { middle: [low[0] + wide / 2, low[1] + high / 2, tall / 2], wide, high, tall };
     }
     // The beds lie around 0, 0.
     const [wide, high] = [0, 1].map(
@@ -473,7 +473,9 @@ export class View {
 
   private camera(): { view: number[]; eye: V3; turn: number[]; seen: number[]; before: number[] } {
     const c = this.cam;
-    const { middle, wide, high } = this.bounds();
+    const { middle, wide, high: deep, tall = 0 } = this.bounds();
+    // With room for the buttons above what stands.
+    const high = tall > 0 ? tall * 1.2 + deep / 2 : deep;
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
     const f = 1 / Math.tan(FIELD_OF_VIEW / 2);
     // What is seen from the side comes nearer at its edges.
@@ -575,7 +577,7 @@ export class View {
     const high: V3 = [-Infinity, -Infinity, -Infinity];
     const bodies: Body[] = [];
     for (const { piece, stand } of this.standing(s)) {
-      const { size, at } = s.pieces[piece];
+      const { size, at, pose } = s.pieces[piece];
       for (let corner = 0; corner < 8; corner++) {
         const p = size.map((v, a) => ((corner >> a) & 1 ? v : 0));
         for (const a of [0, 1, 2]) {
@@ -585,8 +587,9 @@ export class View {
         }
       }
       // Of all the lines only those that cross this piece.
-      const across = (all: readonly number[], a: 0 | 1) =>
-        all.map((v) => v - (at?.[a] ?? 0)).filter((v) => v > -0.5 && v < size[a] + 0.5);
+      const across = (all: readonly number[], a: 0 | 1, long = size[a]) =>
+        all.map((v) => v - (at?.[a] ?? 0)).filter((v) => v > -0.5 && v < long + 0.5);
+      const up = across(s.cuts.y, 1, size[pose ? 2 : 1]);
       for (const b of this.batches)
         if (b.piece === piece)
           bodies.push({
@@ -597,7 +600,10 @@ export class View {
             layers: { grew: [0, 0, 1], from: 0, first: s.first, height: s.layer },
             cut: Number.isFinite(this.cut) ? [0, 0, 1, this.cut] : undefined,
             seams:
-              s.together && at ? { x: across(s.cuts.x, 0), y: across(s.cuts.y, 1) } : undefined,
+              s.together && at
+                ? // What was printed upright was as high as the picture.
+                  { x: across(s.cuts.x, 0), ...(pose ? { y: [], z: up } : { y: up }) }
+                : undefined,
             glow: 0,
             box: undefined,
           });
@@ -608,13 +614,10 @@ export class View {
   /** Which piece stands where: together as one object, or on the plates. */
   private standing(s: Scene): { piece: number; stand: number[] }[] {
     return s.together
-      ? s.pieces.flatMap((p, piece) =>
-          p.at
-            ? [{ piece, stand: [...STAYS.slice(0, 12), ...p.at, 1] }]
-            : p.pose
-              ? [{ piece, stand: p.pose }]
-              : [],
-        )
+      ? s.pieces.flatMap((p, piece) => {
+          const stand = standOf(p);
+          return stand ? [{ piece, stand }] : [];
+        })
       : s.items.map((i) => ({ piece: i.thing, stand: [...stand(i, s.beds[i.plate])] }));
   }
 
@@ -684,8 +687,11 @@ export class View {
       gl.uniform1i(u("along"), 1);
       gl.uniform2f(u("layers"), s.first, s.layer);
     }
-    for (const { piece, stand } of this.standing(s))
+    for (const { piece, stand } of this.standing(s)) {
+      // What is used with the object, a stand say, is not cut with it.
+      if (!s.pieces[piece].at) gl.uniform2i(u("seamCount"), 0, 0);
       for (const b of this.batches) if (b.piece === piece) mesh(b, stand);
+    }
     gl.bindVertexArray(null);
   }
 

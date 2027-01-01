@@ -30,6 +30,8 @@ export interface Choice<T extends string> {
   label: string;
   /** What is seen of it; its label otherwise only is a tooltip. */
   inside?: Node;
+  /** Why it cannot be chosen now: it is disabled then, and says so. Only `segments` asks. */
+  why?: () => string | undefined;
 }
 
 /** A radio button for each choice, in a label of its own. */
@@ -38,13 +40,13 @@ export function radios<T extends string>(
   choices: readonly Choice<T>[],
   put: (value: T) => void,
 ) {
-  return choices.map(({ value, label, inside }) => {
+  return choices.map(({ value, label, inside, why }) => {
     const input = h("input", { type: "radio", name: id, value, "aria-label": label });
     input.addEventListener("change", () => {
       put(value);
     });
     const element = h("label", { title: label }, input, ...(inside ? [inside] : []));
-    return { value, label, input, element };
+    return { value, label, why, input, element };
   });
 }
 
@@ -82,6 +84,11 @@ export function segments<T extends string>(
       for (const a of all) {
         a.input.checked = a.value === value;
         if (a.input.checked) word.textContent = a.label;
+        if (!a.why) continue;
+        const reason = a.why();
+        a.input.disabled = reason !== undefined;
+        a.element.title = reason === undefined ? a.label : `${a.label}: ${reason}`;
+        a.input.ariaDescription = reason ?? null;
       }
     },
   };

@@ -1,5 +1,5 @@
 // A project as a file: a ZIP with the settings, the picture and what was done by hand.
-import { readDesign, type Design } from "./design.ts";
+import { NAME_LIMITS, readDesign, type Design } from "./design.ts";
 import { grid, type Grid } from "./raster.ts";
 import { unzip, zip } from "../kit/print/zip.ts";
 import { leftOut, saved, type Header, type Step } from "../kit/work/saved.ts";
@@ -107,7 +107,7 @@ function read({ about, files }: Raw): Opened {
         Float32Array.from(new Uint16Array(kept.slice().buffer), (v) => v / 65535),
       );
   }
-  const name = typeof about.name === "string" ? about.name.slice(0, 100) : "Sculptix";
+  const name = typeof about.name === "string" ? about.name.slice(0, NAME_LIMITS.work) : "Sculptix";
   const given = typeof about.design === "object" && about.design ? about.design : {};
   const lost = [
     ...leftOut({ ...given }, design),

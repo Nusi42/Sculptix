@@ -108,7 +108,7 @@ uniform vec3 layers; // where they begin that way, how high the first one is, an
 uniform bool banded; // the filament changes its colour, see RUNS
 ${RUNS}
 uniform int finish; // the place in FINISHES
-uniform vec2 seams[MOST_SEAMS]; uniform ivec2 seamCount;
+uniform vec3 seams[MOST_SEAMS]; uniform ivec3 seamCount;
 uniform bool ground; uniform vec4 bed; uniform float square; // its middle and half its size; none is a table
 uniform float glow; uniform vec3 glowing; uniform bool boxed; uniform vec3 middle; uniform mat3 box;
 #ifdef CUT
@@ -227,11 +227,12 @@ void main() {
     sheen = finish == MATT ? 0.0 : 1.0;
     silk = finish == SILK ? 1.0 : 0.0;
     clear = finish == TRANSLUCENT ? 1.0 : 0.0;
-    vec2 thin = max(fwidth(at.xy), 1e-5);
-    for (int i = 0; i < max(seamCount.x, seamCount.y); i++) {
-      vec2 off = abs(at.xy - seams[i]) / max(thin, 0.2);
+    vec3 thin = max(fwidth(at), 1e-5);
+    for (int i = 0; i < max(seamCount.x, max(seamCount.y, seamCount.z)); i++) {
+      vec3 off = abs(at - seams[i]) / max(thin, 0.2);
       if (i < seamCount.x) own *= mix(0.25, 1.0, smoothstep(0.5, 1.5, off.x));
       if (i < seamCount.y) own *= mix(0.25, 1.0, smoothstep(0.5, 1.5, off.y));
+      if (i < seamCount.z) own *= mix(0.25, 1.0, smoothstep(0.5, 1.5, off.z));
     }
   }
   float s = max(dot(n, sun), 0.0) * (first ? lamp(p, n) : lit(sunMap, sunView, p, n, off));
@@ -304,8 +305,8 @@ export interface Body {
   layers: { grew: V3; from: number; first: number; height: number };
   /** What lies beyond this plane is cut away. */
   cut: Plane | undefined;
-  /** Where it is cut into tiles for the printer: lines across x and across y. */
-  seams: { x: readonly number[]; y: readonly number[] } | undefined;
+  /** Where it is cut into tiles for the printer: lines across x, y and z of the piece as it was printed. */
+  seams: { x: readonly number[]; y: readonly number[]; z?: readonly number[] } | undefined;
   /** How much of the other colour it has, and the box that is limited to. */
   glow: number;
   box: { middle: V3; sides: readonly number[] } | undefined;
@@ -852,14 +853,14 @@ export class Studio {
     gl.uniform3fv(at("grew"), layers.grew);
     gl.uniform3f(at("layers"), layers.from, layers.first, layers.height);
     if (cut) gl.uniform4fv(at("cut"), cut);
-    const [across, along] = [seams?.x ?? [], seams?.y ?? []];
-    const most = Math.max(across.length, along.length);
+    const [across, along, up] = [seams?.x ?? [], seams?.y ?? [], seams?.z ?? []];
+    const most = Math.max(across.length, along.length, up.length);
     if (most > MOST_SEAMS) throw new Error(`cannot show ${most} seams`);
-    gl.uniform2i(at("seamCount"), across.length, along.length);
+    gl.uniform3i(at("seamCount"), across.length, along.length, up.length);
     if (most > 0)
-      gl.uniform2fv(
+      gl.uniform3fv(
         at("seams"),
-        Array.from({ length: most }, (_, i) => [across[i] ?? 0, along[i] ?? 0]).flat(),
+        Array.from({ length: most }, (_, i) => [across[i] ?? 0, along[i] ?? 0, up[i] ?? 0]).flat(),
       );
     gl.uniform1f(at("glow"), glow);
     gl.uniform1i(at("boxed"), box ? 1 : 0);

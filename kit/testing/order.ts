@@ -21,6 +21,8 @@ export interface Order {
   quiet?: number;
 }
 interface Use {
+  /** What all controls said before. */
+  was: string;
   /** "Width: 0" */
   name: string;
   /** The row it is in. */
@@ -32,13 +34,16 @@ interface Use {
 interface Helper {
   settle: (quiet: number) => Promise<void>;
   count: () => number;
+  all: () => string;
   use: (nth: number, quiet: number) => Promise<Use | undefined>;
 }
 type Helped = Window & { kitOrder?: Helper };
 
 /**
- * Uses every control that is shown, each up and down, and takes it back. What went wrong, a line
- * each, to be compared with an empty list; how to get to the settings is up to the test.
+ * Uses every control that is shown and takes it back: a number goes up, and to 0 or its least, a
+ * list to its last other choice. What went wrong, a line each, to be compared with an empty list;
+ * how to get to the settings is up to the test. Numbers have to be shown in mm and with a decimal
+ * point, as with `asUsual`; what else stands in a field is left alone.
  */
 export async function orderFaults(page: Page, o: Order): Promise<string[]> {
   const quiet = o.quiet ?? 70;
@@ -69,8 +74,8 @@ export async function orderFaults(page: Page, o: Order): Promise<string[]> {
     await page.keyboard.press("Control+z");
     await settle();
     // All that follow would be looked at in another state.
-    const now = await page.evaluate(() => (window as Helped).kitOrder?.count());
-    if (now !== count) return [...faults, `${use.name} is not taken back by one undo`];
+    const now = await page.evaluate(() => (window as Helped).kitOrder?.all());
+    if (now !== use.was) return [...faults, `${use.name} is not taken back by one undo`];
   }
   return faults;
 }
@@ -93,10 +98,18 @@ function help(o: Record<"panel" | "busy" | "places" | "buttons" | "except", stri
         e.querySelector(":scope > .name"));
     return ((name ?? e).textContent ?? "").trim().slice(0, 40);
   };
+  const pressed = (b: Element) => b.ariaPressed ?? b.ariaChecked ?? b.className;
+  /** What the controls in it say, and which buttons are pressed. */
   const valueOf = (e: Element) =>
-    [...e.querySelectorAll<HTMLInputElement>("input, select")]
+    [...e.querySelectorAll<HTMLInputElement>(`input, select, ${o.buttons}`)]
       .filter(seen)
-      .map((i) => (i.matches("[type=checkbox], [type=radio]") ? i.checked : i.value))
+      .map((i) =>
+        i.matches("[type=checkbox], [type=radio]")
+          ? i.checked
+          : i.matches("input, select")
+            ? i.value
+            : pressed(i),
+      )
       .join();
   /** Where something lies in the panel, however far that is scrolled. */
   const top = (e: Element) =>
@@ -110,12 +123,7 @@ function help(o: Record<"panel" | "busy" | "places" | "buttons" | "except", stri
           (e.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
       )
       .map((e) => ({ e, name: nameOf(e), value: valueOf(e), top: Math.round(top(e)) }));
-  /** What all controls say, and which buttons are pressed. */
-  const all = () =>
-    valueOf(root) +
-    [...root.querySelectorAll(o.buttons)]
-      .map((b) => b.ariaPressed ?? b.ariaChecked ?? b.className)
-      .join();
+  const all = () => valueOf(root);
   const write = (i: HTMLInputElement | HTMLSelectElement, value: string) => {
     i.value = value;
     for (const type of ["input", "change"]) i.dispatchEvent(new Event(type, { bubbles: true }));
@@ -126,17 +134,21 @@ function help(o: Record<"panel" | "busy" | "places" | "buttons" | "except", stri
     name: string;
     use: () => void;
   }
+  const controls = () => [
+    ...root.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>(
+      `input:not([type=range], [type=color], [type=file]), select, ${o.buttons}`,
+    ),
+  ];
+  const rowOf = (i: HTMLElement) => {
+    const around = i.closest(".row");
+    return around ? nameOf(around) : i.textContent.trim() || (i.ariaLabel ?? "");
+  };
   /** Everything that can be set, each with how to do so. */
   const uses = (): Way[] =>
-    [
-      ...root.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>(
-        `input:not([type=range], [type=color], [type=file]), select, ${o.buttons}`,
-      ),
-    ]
+    controls()
       .filter((i) => seen(i) && !i.disabled && (o.except === "" || !i.closest(o.except)))
       .flatMap((i): Way[] => {
-        const around = i.closest(".row");
-        const row = around ? nameOf(around) : i.textContent.trim() || (i.ariaLabel ?? "");
+        const row = rowOf(i);
         const click = (name: string): Way => ({
           ...{ control: i, row, name },
           use: () => {
@@ -156,7 +168,7 @@ function help(o: Record<"panel" | "busy" | "places" | "buttons" | "except", stri
         if (i.type === "radio") return i.checked ? [] : [click(`${row}: ${i.value}`)];
         const n = Number(i.value);
         if (i.value === "" || Number.isNaN(n)) return [];
-        // Up, and down to the least, where something may switch off.
+        // At 0, or the least it can be, something may switch off.
         return [String(n + 2), "0"].map((v) => ({
           ...{ control: i, row, name: `${row}: ${v}` },
           use: () => {
@@ -178,22 +190,29 @@ function help(o: Record<"panel" | "busy" | "places" | "buttons" | "except", stri
   const helper: Helper = {
     settle: (quiet) => settled(quiet, () => undefined),
     count: () => uses().length,
+    all,
     use: async (nth, quiet) => {
       const one = uses()[nth];
       if (!one) return undefined;
       const { control, name, row } = one;
       const [before, was] = [above(control), all()];
       const at = top(control);
+      // One that is made anew by its own use is the same one in the same row.
+      const same = () => controls().filter((i) => rowOf(i) === row);
+      const place = same().findIndex((i) => i === control);
       let moved = 0;
       one.use();
       await settled(quiet, () => {
         if (control.isConnected && seen(control))
           moved = Math.max(moved, Math.abs(top(control) - at));
       });
-      const faults: Use["faults"] = moved > 1 ? [{ text: `moves by ${Math.round(moved)} px` }] : [];
       const changed = all() !== was;
-      if (!control.isConnected) return { name, row, faults, changed };
-      const after = above(control);
+      const now = control.isConnected ? control : same()[place];
+      if (!now || !seen(now))
+        return { name, row, was, changed, faults: [{ text: "takes itself away" }] };
+      moved = Math.max(moved, Math.abs(top(now) - at));
+      const faults: Use["faults"] = moved > 1 ? [{ text: `moves by ${Math.round(moved)} px` }] : [];
+      const after = above(now);
       let gone = false;
       for (const b of before) {
         // One that was made anew is known by its name; the text of a paragraph may change.
@@ -206,7 +225,7 @@ function help(o: Record<"panel" | "busy" | "places" | "buttons" | "except", stri
         if (!a) continue;
         if (a.value !== b.value) faults.push({ text: `changes ${b.name}`, changes: b.name });
       }
-      return { name, row, faults, changed };
+      return { name, row, was, faults, changed };
     },
   };
   (window as Helped).kitOrder = helper;

@@ -14,6 +14,7 @@ import {
   MOST_CHANGES,
   MOST_FILAMENTS,
   MOST_LAYERS,
+  NAME_LIMITS,
   PART_LIMITS,
   readDesign,
   ROUTE_POINTS,
@@ -23,7 +24,7 @@ import { PROJECTIONS } from "../engine/projection.ts";
 import { FINISHES, SPOOL_LIMITS } from "../kit/print/colour.ts";
 import { plain } from "../engine/filaments.ts";
 import { adjusted, paintOf } from "../engine/paint.ts";
-import { projectFile, type Project } from "../engine/project.ts";
+import { MOST_SIDE, projectFile, type Project } from "../engine/project.ts";
 import { brightness } from "../engine/raster.ts";
 import { gainOf, plainLayer, shapeOf } from "../engine/relief.ts";
 import { heightsOf } from "../engine/sculpt.ts";
@@ -98,7 +99,12 @@ const samples: Samples<Project> = {
 const PROMISED = "tests/promised.json";
 /** What a file may hold, lists by how long they may be. */
 const promised: Promised = {
-  choices: { ...CHOICES, "map.projection": PROJECTIONS, "filament.finish": FINISHES },
+  choices: {
+    ...CHOICES,
+    "map.projection": PROJECTIONS,
+    "filament.finish": FINISHES,
+    "map.show": Object.keys(MAP_SHOW),
+  },
   limits: {
     ...LIMITS,
     ...PART_LIMITS,
@@ -109,6 +115,10 @@ const promised: Promised = {
     "filaments.length": [1, MOST_FILAMENTS],
     "layers.length": [1, MOST_LAYERS],
     "map.route.length": [0, ROUTE_POINTS],
+    "layer.name.length": [0, NAME_LIMITS.layer],
+    "name.length": [0, NAME_LIMITS.work],
+    "picture.side": [1, MOST_SIDE],
+    "printer.length": [0, NAME_LIMITS.printer],
   },
 };
 

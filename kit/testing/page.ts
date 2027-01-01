@@ -46,7 +46,7 @@ export const keepsNothing = async (page: Page): Promise<void> => {
 
 /**
  * Drags a file, or a text, over the page and lets go. `taken` is whether the page keeps the
- * browser from opening it, `marked` whether it shows that it may be dropped.
+ * browser from opening it, which takes both, `marked` whether it shows that it may be dropped.
  */
 export const drop = (
   page: Page,
@@ -61,18 +61,19 @@ export const drop = (
       document.body.dispatchEvent(e);
       return e.defaultPrevented;
     };
-    const taken = send("dragover");
+    const over = send("dragover");
     const marked = document.body.classList.contains("over");
-    send("drop");
-    return { taken, marked };
+    return { taken: send("drop") && over, marked };
   }, what);
 
-/** The same in every language. */
-const SAME = /^(PLA|PETG|ASA|mm|in|3MF|STL|STEP|OBJ|[\d.,\s×·%°-]*(mm|in)?)$/;
+/** The same in every language, keys to press included. */
+const SAME =
+  /^(((Ctrl|Shift|Alt)\+)+\w+|PLA|PETG|ASA|mm|in|3MF|STL|STEP|OBJ|[\d.,\s×·%°-]*(mm|in)?)$/;
 /**
  * What is on the page and was not translated, in the language "test" (`inLanguage`), hidden parts
  * and texts for screen readers included. `same` is what this program calls the same everywhere,
- * `except` where the user's own words are.
+ * `except` where the user's own words are; what is said there in a tooltip, or to who hears the
+ * page, is looked at all the same.
  */
 export const untranslated = (
   page: Page,
@@ -83,14 +84,21 @@ export const untranslated = (
       const out = new Set<string>();
       const look = (text: string | null) => {
         const s = text?.trim() ?? "";
-        if (/\p{L}{2}/u.test(s) && !s.includes("⟦")) out.add(s);
+        // One text may be within another; what is between them is looked at, too.
+        let rest = s;
+        for (let was = ""; was !== rest;) [was, rest] = [rest, rest.replace(/⟦[^⟦⟧]*⟧/g, "\n")];
+        for (const part of rest === s ? [s] : rest.split(/\n|·/)) {
+          const words = rest === s ? s : part.replace(/^[\s\p{P}×]+|[\s\p{P}×]+$/gu, "");
+          if (/\p{L}{2}/u.test(words)) out.add(words);
+        }
       };
-      const skip = `script, style, pre, kbd, h1, #language, #about h2, #about summary, #inset${except && `, ${except}`}`;
+      const names = "script, style, pre, kbd, h1, #language, #about h2, #about summary, #inset";
+      const skip = names + (except && `, ${except}`);
       const all = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let n = all.nextNode(); n; n = all.nextNode())
         if (!n.parentElement?.closest(skip)) look(n.textContent);
       for (const e of document.querySelectorAll("body *"))
-        if (!e.closest(skip))
+        if (!e.closest(names))
           for (const name of ["aria-label", "title", "alt", "placeholder", "data-word"])
             look(e.getAttribute(name));
       return [...out];
@@ -101,17 +109,23 @@ export const untranslated = (
       ),
     );
 
-/** Which of these, such as the buttons over the view, have something else lying on them. */
+/**
+ * Which of these, such as the buttons over the view, have something else lying on their middle or
+ * on their left or right end. None at all to look at is a fault, too.
+ */
 export const covered = (page: Page, which: string): Promise<string[]> =>
-  page.locator(which).evaluateAll((all) =>
-    all.flatMap((e) => {
+  page.locator(which).evaluateAll((all, which) => {
+    const seen = all.filter((e) => e.getBoundingClientRect().width > 0 && e.checkVisibility());
+    if (seen.length === 0) return [`nothing of ${which} is seen`];
+    return seen.flatMap((e) => {
       const { left, top, width, height } = e.getBoundingClientRect();
-      if (width === 0 || !e.checkVisibility()) return [];
-      const there = document.elementFromPoint(left + width / 2, top + height / 2);
       const name = e.ariaLabel ?? (e.textContent.trim() || e.id);
-      return e.contains(there) ? [] : [`${name} lies under ${there?.id ?? "nothing"}`];
-    }),
-  );
+      const on = [width / 2, 3, width - 3]
+        .map((x) => document.elementFromPoint(left + x, top + height / 2))
+        .find((there) => !e.contains(there));
+      return on === undefined ? [] : [`${name} lies under ${on?.id ?? "nothing"}`];
+    });
+  }, which);
 
 /** By how many px the page is wider than the window. */
 export const tooWide = (page: Page): Promise<number> =>
@@ -140,8 +154,8 @@ export async function firstVisitFaults(page: Page, open: () => Promise<void>): P
   await hint.getByRole("button").first().click();
   if (await hint.isVisible()) faults.push("the hint stays when it was followed");
   // The menu opens, and the keyboard is there.
-  const at = await page.evaluate(() => document.activeElement?.closest("#menu-box") !== null);
-  if (!at) faults.push("the hint does not lead into the menu");
+  const at = await page.evaluate(() => document.querySelector("#menu-box #printer:focus") !== null);
+  if (!at) faults.push("the hint does not lead to the printer");
   await open();
   if (await hint.isVisible()) faults.push("a second visit has the hint, too");
   return faults;

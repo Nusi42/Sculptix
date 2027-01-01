@@ -313,6 +313,8 @@ export const PART_LIMITS = {
   "layer.round": [0, 1.5],
 } as const satisfies Record<string, readonly [number, number]>;
 
+/** How many letters a name has at most. */
+export const NAME_LIMITS = { work: 100, layer: 60, printer: 80 } as const;
 export const MOST_LAYERS = 24;
 export const MOST_FILAMENTS = 16;
 /** Of the filament, that somebody sets by hand. */
@@ -385,7 +387,10 @@ export function readDesign(from: unknown): Design {
         : usual;
     } else if (typeof usual === "boolean") out[key] = typeof v === "boolean" ? v : usual;
   }
-  out.printer = typeof given.printer === "string" ? given.printer.slice(0, 80) : DEFAULTS.printer;
+  out.printer =
+    typeof given.printer === "string"
+      ? given.printer.slice(0, NAME_LIMITS.printer)
+      : DEFAULTS.printer;
   let left = ROUTE_POINTS * 2;
   const m = isObject(given.map) ? given.map : undefined;
   out.map = m && {
@@ -448,7 +453,7 @@ export function readDesign(from: unknown): Design {
     .map((l, i): Layer => {
       const usual = plainLayer(i === 0 ? "Background" : `Layer ${i}`);
       return {
-        name: text(l.name, 60, usual.name),
+        name: text(l.name, NAME_LIMITS.layer, usual.name),
         lift: number(l.lift, ...PART_LIMITS["layer.lift"], 0),
         strength: number(l.strength, ...PART_LIMITS["layer.strength"], 1),
         detail: number(l.detail, ...PART_LIMITS["layer.detail"], 1),

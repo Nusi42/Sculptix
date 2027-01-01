@@ -65,7 +65,8 @@ export const same = (a: unknown, b: unknown): boolean => holds(a, b) && holds(b,
 /** Whether all of `part` is in `all`, which may have more. */
 export function holds(all: unknown, part: unknown): boolean {
   if (typeof part !== "object" || part === null || typeof all !== "object" || all === null)
-    return Object.is(all, part);
+    // 0 and -0 are the same number, and something that is none is the same as itself.
+    return all === part || Object.is(all, part);
   if (Array.isArray(part))
     return (
       Array.isArray(all) && all.length === part.length && part.every((p, i) => holds(all[i], p))
