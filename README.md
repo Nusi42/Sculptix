@@ -122,6 +122,8 @@ possible, or every part on its own; every print bed is a file.
   - a printable **test card** to measure how well your filaments cover
 - **Shapes**: rectangle, rounded, circle, oval, hexagon, heart, arch, or around the thing itself
 - **Balls**: the earth from the map, or any picture of a whole planet or moon, in two halves that printed pins hold in place
+- **Texts and pictures** of your own, such as a dedication on the back or a signature on the front: raised, engraved,
+  or level in another filament, each pulled to its place
 - **Frames**, keyholes, magnets, a loop, a stand, or bent up to almost a whole cylinder
 - **Weight, time and cost** of a print, roughly, before you slice it, and how often one nozzle changes the filament,
   with a button that puts all of it into one
@@ -223,7 +225,8 @@ Maps are made of data from [OpenStreetMap](https://www.openstreetmap.org/copyrig
 [OpenFreeMap](https://openfreemap.org) in the schema of [OpenMapTiles](https://www.openmaptiles.org/); heights come from the
 [Terrain Tiles](https://registry.opendata.aws/terrain-tiles) ([sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)), places from
 [Photon](https://photon.komoot.io/). Whoever publishes such a print has to name OpenStreetMap.
-[Manifold](https://github.com/elalish/manifold) (Apache-2.0) computes the solids. **About** shows the licences.
+[Manifold](https://github.com/elalish/manifold) (Apache-2.0) computes the solids.
+The fonts are open ones, too. **About** shows the licences.
 [HueForge](https://shop.thehueforge.com/) made painting with filament known; Sculptix is independent of it.
 
 ## License

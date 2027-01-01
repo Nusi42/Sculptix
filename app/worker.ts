@@ -27,6 +27,9 @@ import { heightsOf } from "../engine/sculpt.ts";
 import type { ZipEntry } from "../kit/print/zip.ts";
 import { wasmOf } from "../kit/print/kernel.ts";
 import { serve } from "../kit/work/serve.ts";
+import { artOf } from "../engine/marks.ts";
+import type { Art } from "../kit/print/outline.ts";
+import { pixelsOf } from "../kit/ui/pictures.ts";
 
 export interface Source {
   picture: Pixels;
@@ -55,6 +58,8 @@ export interface Preview {
   cuts: Cuts;
   /** How far apart the points of the printed surface are, in mm. */
   step: number;
+  /** The outlines of each text and picture that is put on. */
+  arts: (Art | undefined)[];
 }
 
 export interface Print {
@@ -121,29 +126,47 @@ function prepared(from: Source): Ready {
   const { picture, light, gain } = kept;
   const shape = shapeOf({ light, gain, depth: from.depth, labels: from.labels }, design);
   const relief = heightsOf(shape, from.edit);
-  const pictured = { design, labels: from.labels, light };
-  const cuts = cutsOf(pictured);
-  const rows = standing(design) && changesAlong(design) ? rowsOf(pictured, cuts) : undefined;
+  const source = { design, labels: from.labels, light };
+  const cuts = cutsOf(source);
+  const rows = standing(design) && changesAlong(design) ? rowsOf(source, cuts) : undefined;
   const { paint, heights } = paintOf(picture, light, relief, design, from.labels, rows);
   return { design, notes, picture, light, shape, relief, paint, heights, cuts, rows };
 }
 
-function preview(from: Source): Preview {
+/** The pictures that are put on, by their addresses; most changes leave them as they are. */
+const pictured = new Map<string, Pixels>();
+async function picturesOf({ marks }: Design): Promise<ReadonlyMap<string, Pixels>> {
+  const wanted = new Set(
+    marks.flatMap((m) => (m.kind === "picture" && m.picture ? [m.picture] : [])),
+  );
+  for (const address of pictured.keys()) if (!wanted.has(address)) pictured.delete(address);
+  for (const address of wanted)
+    if (!pictured.has(address)) {
+      const { width, height, data } = await pixelsOf(address);
+      pictured.set(address, { width, height, data });
+    }
+  return new Map(pictured);
+}
+
+async function preview(from: Source): Promise<Preview> {
+  const pictures = await picturesOf(from.design);
   const { shape, heights, paint, design, picture, light, cuts, rows } = prepared(from);
-  const pictured = { design, labels: from.labels, light };
-  const step = finestOf(pictured, cuts);
+  const step = finestOf({ design, labels: from.labels, light }, cuts);
   const counts = paint.tones.map(() => 0);
   if (paint.tones.length > 0) for (const t of paint.map) counts[t]++;
   const along = changesAlong(design)
     ? changingColours(design, heights, (design.width / picture.width) ** 2, rows)
     : [];
   const { seen, bands, tones, error } = paint;
-  return { shape, heights, picture, seen, bands, tones, counts, error, along, cuts, step };
+  const steady = design.filaments.filter((f) => f.cycle.length < 2).map((f) => f.colour);
+  const arts = design.marks.map((m) => artOf(m, pictures.get(m.picture), steady));
+  return { shape, heights, picture, seen, bands, tones, counts, error, along, cuts, step, arts };
 }
 
 async function print(from: Source, share: Share): Promise<Print> {
   const { design, notes, paint, heights, light, rows } = prepared(from);
-  const work = { design, heights, paint, light, labels: from.labels };
+  const pictures = await picturesOf(design);
+  const work = { design, heights, paint, light, labels: from.labels, pictures };
   const built = await build(await wasm, work, share);
   built.notes.unshift(...notes);
   const layout = platesOf(built.pieces, design);

@@ -182,6 +182,14 @@ whole.
 place in the whole (`at` and `pose` in `engine/build.ts`): one that is printed upright lies down again,
 and a bent one stands without a bed. The size below the view is that of the whole, bent if it is bent.
 
+**Texts and pictures** (`engine/marks.ts`) become outlines, which are scaled, turned and moved; on the back
+they are mirrored, as one looks at it from behind. On the front a copy of the relief is moved up or down by the depth
+and takes the place of the relief within the outlines, so what stands out follows the surface. The
+depth there is in whole layers, so that thin layers keep their colours. On the back all is cut in, as it
+lies on the bed. At least 0.8 mm stay behind what is cut in, and the row says what depth is used. A filament of its
+own fills the cut, and nothing reaches into a keyhole or a magnet. Numbers of tiles move to a
+corner where the back is written on. A ball has no side for them, and a lithophane would show them in the light.
+
 **Seams** go where they are seen least: not through your layers, and rather through busy
 parts of the picture than through a clear sky. Every tile has its row and column on its back. The view draws them
 on the relief before anything is built (`engine/cuts.ts`).

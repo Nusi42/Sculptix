@@ -1,4 +1,5 @@
 // What several tests need.
+import type { Pixels } from "../kit/print/picture.ts";
 import { readFileSync } from "node:fs";
 import { build, settled, type Built, type PartMesh, type Share } from "./build.ts";
 import { DEFAULTS, type Design } from "./design.ts";
@@ -47,6 +48,7 @@ export async function made(
   part: Partial<Design> = {},
   share?: Share,
   other?: Uint8Array,
+  pictures?: ReadonlyMap<string, Pixels>,
 ): Promise<Made> {
   const { picture, depth, labels: usual } = ball();
   const labels = other ?? usual;
@@ -60,7 +62,11 @@ export async function made(
     s,
     paint,
     heights,
-    built: await build(wasm, { design: own, heights, paint, light, labels }, share),
+    built: await build(
+      wasm,
+      { design: own, heights, paint, light, labels, ...(pictures && { pictures }) },
+      share,
+    ),
   };
 }
 

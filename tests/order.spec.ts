@@ -44,6 +44,15 @@ const WAYS: { name: string; step: string; first?: Set[] }[] = [
     step: "object",
     first: [choose("Shape", "rounded"), choose("Frame", "round"), choose("To hang it", "magnets")],
   },
+  {
+    name: "texts on the object",
+    step: "object",
+    first: [
+      (panel) => panel.locator("[data-key=add-mark] .buttons button").first().click(),
+      (panel) => panel.locator("textarea").fill("For you"),
+      choose("Side", "front"),
+    ],
+  },
   { name: "the print", step: "print" },
   {
     name: "a print in tiles",

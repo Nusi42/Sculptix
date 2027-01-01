@@ -103,6 +103,34 @@
       "roads",
       "buildings",
       "sea"
+    ],
+    "mark.side": [
+      "front",
+      "back"
+    ],
+    "mark.kind": [
+      "text",
+      "picture"
+    ],
+    "mark.font": [
+      "strokes",
+      "rounded",
+      "sans",
+      "narrow",
+      "slab",
+      "hand",
+      "stencil"
+    ],
+    "mark.convert": [
+      "shape",
+      "edges",
+      "dots",
+      "steps",
+      "colours"
+    ],
+    "mark.look": [
+      "raised",
+      "engraved"
     ]
   },
   "limits": {
@@ -301,6 +329,46 @@
     "band.from": [
       0,
       2000
+    ],
+    "mark.colours": [
+      2,
+      8
+    ],
+    "mark.filament": [
+      -1,
+      15
+    ],
+    "mark.size": [
+      2,
+      1000
+    ],
+    "mark.depth": [
+      0.2,
+      5
+    ],
+    "mark.x": [
+      0,
+      1
+    ],
+    "mark.y": [
+      0,
+      1
+    ],
+    "mark.turn": [
+      -180,
+      180
+    ],
+    "mark.picture.length": [
+      0,
+      4000000
+    ],
+    "mark.text.length": [
+      0,
+      400
+    ],
+    "marks.length": [
+      0,
+      12
     ],
     "bands.length": [
       0,

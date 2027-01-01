@@ -20,6 +20,14 @@ import {
   ROUTE_POINTS,
   type Design,
 } from "../engine/design.ts";
+import {
+  MARK_CHOICES,
+  MARK_LETTERS,
+  MARK_LIMITS,
+  MARK_PICTURE,
+  MOST_MARKS,
+  NEW_MARK,
+} from "../engine/marks.ts";
 import { PROJECTIONS } from "../engine/projection.ts";
 import { FINISHES, SPOOL_LIMITS } from "../kit/print/colour.ts";
 import { plain } from "../engine/filaments.ts";
@@ -75,7 +83,15 @@ const samples: Samples<Project> = {
     const from = { light, gain: gainOf(brightness(picture)), depth: p.depth, labels: p.labels };
     const relief = heightsOf(shapeOf(from, design), p.edit);
     const { paint, heights } = paintOf(seen, light, relief, design, p.labels);
-    const { size, pieces } = await build(wasm, { design, heights, paint, light, labels: p.labels });
+    const pictures = new Map(
+      design.marks.flatMap((m) => {
+        if (m.picture === "") return [];
+        const { width, height, data } = decodePng(Buffer.from(m.picture.split(",")[1], "base64"));
+        return [[m.picture, { width, height, data: new Uint8ClampedArray(data) }] as const];
+      }),
+    );
+    const work = { design, heights, paint, light, labels: p.labels, pictures };
+    const { size, pieces } = await build(wasm, work);
     const volume = sum(pieces.flatMap((o) => o.parts.map((part) => part.volume * o.count)));
     const [width, depth, height] = size;
     return { ...kept, volume, width, deep: depth, height };
@@ -91,12 +107,15 @@ const samples: Samples<Project> = {
       layers: [plainLayer("Background")],
       filaments: [plain("", "#000000")],
       bands: [{ filament: 0, from: 0 }],
+      marks: [NEW_MARK],
     },
   },
   without: {},
 };
 
 const PROMISED = "tests/promised.json";
+const ofMarks = <V>(all: Readonly<Record<string, V>>) =>
+  Object.fromEntries(Object.entries(all).map(([key, v]) => [`mark.${key}`, v]));
 /** What a file may hold, lists by how long they may be. */
 const promised: Promised = {
   choices: {
@@ -104,11 +123,16 @@ const promised: Promised = {
     "map.projection": PROJECTIONS,
     "filament.finish": FINISHES,
     "map.show": Object.keys(MAP_SHOW),
+    ...ofMarks(MARK_CHOICES),
   },
   limits: {
     ...LIMITS,
     ...PART_LIMITS,
     "band.from": [0, LAST_LAYER],
+    ...ofMarks(MARK_LIMITS),
+    "mark.picture.length": [0, MARK_PICTURE],
+    "mark.text.length": [0, MARK_LETTERS],
+    "marks.length": [0, MOST_MARKS],
     "bands.length": [0, MOST_CHANGES],
     "filament.cycle.length": [0, SPOOL_LIMITS.colours],
     "filament.name.length": [0, SPOOL_LIMITS.name],
@@ -189,6 +213,22 @@ if (process.argv.includes("--write")) {
     },
   });
   const usual = { width: 80, fineness: 1, layers, filaments };
+  const address = `data:image/png;base64,${Buffer.from(png(picture)).toString("base64")}`;
+  const marks = [
+    { ...NEW_MARK, text: "For you\n2027", size: 9, font: "slab" as const, filament: 1, y: 0.7 },
+    {
+      ...{ ...NEW_MARK, kind: "picture" as const, picture: address, convert: "colours" as const },
+      ...{ size: 20, x: 0.3, y: 0.3, colours: 3, turn: 20 },
+    },
+    {
+      ...{ ...NEW_MARK, side: "front" as const, look: "raised" as const, text: "Sculptix" },
+      ...{ depth: 0.9, x: 0.6, y: 0.1, size: 6 },
+    },
+    {
+      ...{ ...NEW_MARK, side: "front" as const, kind: "picture" as const, picture: address },
+      ...{ invert: true, x: 0.8, y: 0.8, size: 12 },
+    },
+  ];
   await writeSamples(
     samples,
     await Promise.all(
@@ -201,6 +241,7 @@ if (process.argv.includes("--write")) {
         project("Bands", { ...usual, style: "bands", shape: "circle", follow: "relief" }),
         project("Light", { ...usual, style: "lithophane", base: 0.8, depth: 2.4, bend: 60 }),
         project("World", { ...usual, width: 160, ball: true, source: "brightness" }),
+        project("Texts", { ...usual, marks }),
         project("Tiles", { ...usual, width: 120, split: "own", joint: "click", copies: 2 }),
       ].map((p) => file.write(p)),
     ),

@@ -1415,6 +1415,88 @@ test("a wide and low print that is bent is seen as a whole", async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
+test("texts and pictures are put on the back and the front, and pulled around", async ({
+  page,
+}) => {
+  await plainly(page, "Sculptix.plain");
+  const errors = await open(page);
+  await go(page, "object");
+  const add = page.locator("[data-key=add-mark]");
+  await add.getByRole("button", { name: "Text", exact: true }).click();
+  // One writes at once, and sees the back.
+  await page.keyboard.type("For you\n2027");
+  await idle(page);
+  const marks = async () => (await project(page)).design.marks;
+  const [first] = await marks();
+  expect(first).toMatchObject({
+    side: "back",
+    kind: "text",
+    text: "For you\n2027",
+    x: 0.5,
+    y: 0.5,
+  });
+  const frame = page.locator("#mark-frames .chosen");
+  const before = await frame.boundingBox();
+  if (!before) throw new Error("no frame");
+  const [x, y] = [before.x + before.width / 2, before.y + before.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 50, y - 40, { steps: 4 });
+  await page.mouse.up();
+  await idle(page);
+  // As one looks at it: right is right, and up is up.
+  const [pulled] = await marks();
+  expect(pulled.x).toBeGreaterThan(0.55);
+  expect(pulled.y).toBeGreaterThan(0.55);
+  const after = await frame.boundingBox();
+  expect(Math.abs((after?.x ?? 0) - before.x - 50)).toBeLessThan(4);
+  expect(Math.abs((after?.y ?? 0) - before.y + 40)).toBeLessThan(4);
+  // One pull is one step.
+  await page.keyboard.press("Control+z");
+  await idle(page);
+  expect((await marks())[0]).toEqual(first);
+  expect(errors).toEqual([]);
+});
+
+test("a picture on the front stands out in a filament that is seen", async ({ page }) => {
+  test.setTimeout(120_000);
+  await plainly(page, "Sculptix.plain");
+  const errors = await open(page);
+  await go(page, "object");
+  const add = page.locator("[data-key=add-mark]");
+  const marks = async () => (await project(page)).design.marks;
+  await add.getByRole("button", { name: "Text", exact: true }).click();
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    add.getByRole("button", { name: "Picture", exact: true }).click(),
+  ]);
+  const buffer = Buffer.from(await drawing(page), "base64");
+  await chooser.setFiles({ name: "disc.png", mimeType: "image/png", buffer });
+  await expect(page.locator(".marks button")).toHaveCount(2);
+  await page
+    .getByRole("radiogroup", { name: "Side" })
+    .getByRole("radio", { name: "Front" })
+    .check();
+  await idle(page);
+  const second = (await marks())[1];
+  expect(second).toMatchObject({ side: "front", kind: "picture", look: "raised" });
+  expect(second.filament).toBeGreaterThan(0);
+  expect(second.picture).toMatch(/^data:image\//);
+  const raised = page.getByRole("radio", { name: "Raised" });
+  await expect(raised).toBeEnabled();
+  await page.locator(".marks button").first().click();
+  await expect(raised).toBeDisabled();
+  await page.locator("#settings").getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.locator(".marks button")).toHaveCount(1);
+  // A ball has no side for them, and says so; they come back with the flat form.
+  await page.getByRole("radiogroup", { name: "Form" }).getByRole("radio", { name: "Ball" }).check();
+  await expect(add.getByRole("button", { name: "Text", exact: true })).toBeDisabled();
+  await idle(page);
+  await page.getByRole("radiogroup", { name: "Form" }).getByRole("radio", { name: "Flat" }).check();
+  await expect(add.getByRole("button", { name: "Text", exact: true })).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
 test("the finest detail is shown, and what the picture gives at most", async ({ page }) => {
   const errors = await open(page);
   await go(page, "print");
@@ -2059,9 +2141,13 @@ test("every text goes through the translation", async ({ page }) => {
   const sources = ["OpenStreetMap", "OpenMapTiles", "OpenFreeMap", "Terrain Tiles"];
   for (const step of ["picture", "relief", "colours", "object", "print"]) {
     await go(page, step);
-    expect(await untranslated(page, { same: [makers, ...sources], except: "optgroup" })).toEqual(
-      [],
-    );
+    if (step === "object") {
+      await page.locator("[data-key=add-mark] .buttons button").first().click();
+      await expect(page.locator(".marks button")).toHaveCount(1);
+    }
+    expect(
+      await untranslated(page, { same: [makers, ...sources], except: "optgroup, .marks" }),
+    ).toEqual([]);
   }
 });
 

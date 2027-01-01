@@ -30,6 +30,7 @@ import {
   type Grid,
   type Pixels,
   type Rearrange,
+  sampleAt,
 } from "../engine/raster.ts";
 import { plainLayer } from "../engine/relief.ts";
 import { byDepth, depthSteps } from "../engine/select.ts";
@@ -60,6 +61,9 @@ import { aboutBox, linkOut } from "../kit/ui/about.ts";
 import { headTools, lookButtons } from "../kit/ui/tools.ts";
 import { CREATOR } from "../kit/ui/creator.ts";
 import { changeLanguage, language, t } from "./lang.ts";
+import { FONT_LICENSES } from "../kit/print/font-licenses.ts";
+import { keptPicture } from "../kit/ui/pictures.ts";
+import { MarkFrames, rememberArts } from "./marks.ts";
 import ortLicence from "./licences/onnxruntime.txt?raw";
 import { messageOf } from "../kit/work/message.ts";
 import {
@@ -326,6 +330,7 @@ async function showPreview(): Promise<void> {
     previewed = w;
     rememberBands(p.bands);
     rememberStep(p.step);
+    rememberArts(p.arts);
     view.width = w.design.width;
     view.cuts = p.cuts;
     const s = w.design;
@@ -529,10 +534,25 @@ const zoomBox = h(
   does("plus", t("Zoom in"), nearer, {}, "+"),
 );
 const rulers = new Rulers(view);
+const frames = new MarkFrames({
+  view,
+  heights: (x, y) => {
+    const g = preview?.heights;
+    const by = (g?.width ?? 1) / view.width;
+    return g ? sampleAt(g, x * by - 0.5, g.height - y * by - 0.5) : 0;
+  },
+  shown: () => shown === "object" && step === "object",
+  chosen: () => {
+    still(() => {
+      rows.sync(panels.object);
+    });
+  },
+});
 const drawDraft = view.drawn;
 view.drawn = () => {
   drawDraft();
   rulers.draw();
+  frames.draw();
   crop.draw();
   fitButton.textContent = `${Math.round(view.nearness * 100)} %`;
 };
@@ -628,12 +648,15 @@ const looks = h(
 );
 stage.append(
   rulers.element,
+  frames.element,
   tools.sketch,
   crop.layer,
   crop.grips.element,
   looks,
   h("div", { id: "corner" }, zoomBox, lamp),
 );
+/** The longer side of a picture that is put on, in points. */
+const MARK_SIDE = 800;
 type Kind = Format | "depth" | "instructions";
 const folding = foldable(document.querySelector("main") ?? document.body, {
   t,
@@ -1330,7 +1353,9 @@ function sizeOf(built: Print["built"]): string {
 /** Whether the printer may have to change the filament, as far as the settings tell. */
 const changesFilament = (s: Design): boolean =>
   s.style === "one" || s.style === "lithophane"
-    ? s.frameFilament >= 0 || s.layers.some((l) => l.piece && l.filament >= 0)
+    ? s.frameFilament >= 0 ||
+      s.layers.some((l) => l.piece && l.filament >= 0) ||
+      s.marks.some((m) => m.filament >= 0 || (m.kind === "picture" && m.convert === "colours"))
     : true;
 
 /** Everything in one filament, as one step. */
@@ -1442,6 +1467,7 @@ aboutBox(about, {
     { name: "Sculptix (MIT)", text: ownLicence },
     { name: "Manifold (Apache 2.0)", text: apache },
     { name: "ONNX Runtime (MIT)", text: ortLicence },
+    ...FONT_LICENSES,
     { name: "Depth Anything V2 Small (Apache 2.0)", text: apache },
     { name: "Segment Anything, SlimSAM (Apache 2.0)", text: apache },
   ],
@@ -1525,7 +1551,18 @@ const panels: Record<Step, HTMLElement> = {
   picture: picturePanel(actions),
   relief: reliefPanel(actions),
   colours: coloursPanel(actions, legend),
-  object: objectPanel(),
+  object: objectPanel({
+    look: (side) => {
+      if (shown !== "object") show("object");
+      view.aim(side === "back" ? "below" : "home");
+    },
+    picture: (put) => {
+      act(async () => {
+        const file = await openFile("image/*,.svg");
+        if (file) put(await keptPicture(file, MARK_SIDE));
+      });
+    },
+  }),
   print: printPanel(grams, head.printerButton),
 };
 settings.setAttribute("aria-label", t("Settings"));

@@ -454,9 +454,38 @@ export class View {
   }
 
   /** Turns places on the ground of the object into places on the page, from the corner of the view. */
-  onPage(): (x: number, y: number) => [number, number] {
+  onPage(z = 0): (x: number, y: number) => [number, number] {
     const { view } = this.camera();
-    return (x, y) => onCanvas(view, [x, y, 0], this.canvas);
+    return (x, y) => onCanvas(view, [x, y, z], this.canvas);
+  }
+
+  /** Which place of the object, this high above the ground, is under a place on the screen. */
+  onPlane(clientX: number, clientY: number, z: number): { x: number; y: number } | undefined {
+    const { eye, ray } = this.rayAt(clientX, clientY);
+    if (Math.abs(ray[2]) < 1e-6) return undefined;
+    const d = (z - eye[2]) / ray[2];
+    return d > 0 ? { x: eye[0] + ray[0] * d, y: eye[1] + ray[1] * d } : undefined;
+  }
+
+  /** Whether one looks at the back of the object. */
+  get fromBelow(): boolean {
+    return this.cam.tilt < 0;
+  }
+
+  /** From the eye through a place on the screen. */
+  private rayAt(clientX: number, clientY: number): { eye: V3; ray: V3 } {
+    const { left, top, width, height } = this.canvas.getBoundingClientRect();
+    const { eye, turn } = this.camera();
+    const t = Math.tan(FIELD_OF_VIEW / 2);
+    const from = [
+      (((clientX - left) / width) * 2 - 1) * t * (width / height),
+      (1 - ((clientY - top) / height) * 2) * t,
+      -1,
+    ];
+    const ray = [0, 1, 2].map(
+      (a) => turn[a * 4] * from[0] + turn[a * 4 + 1] * from[1] + turn[a * 4 + 2] * from[2],
+    ) as V3;
+    return { eye, ray };
   }
 
   /** How far away all corners are seen as one looks at first, with room for the rulers. */
@@ -724,17 +753,7 @@ export class View {
   pick(clientX: number, clientY: number, beside = false): { x: number; y: number } | undefined {
     const g = this.heights;
     if (!g || this.mode !== "relief") return undefined;
-    const { left, top, width, height } = this.canvas.getBoundingClientRect();
-    const { eye, turn } = this.camera();
-    const t = Math.tan(FIELD_OF_VIEW / 2);
-    const from = [
-      (((clientX - left) / width) * 2 - 1) * t * (width / height),
-      (1 - ((clientY - top) / height) * 2) * t,
-      -1,
-    ];
-    const ray = [0, 1, 2].map(
-      (a) => turn[a * 4] * from[0] + turn[a * 4 + 1] * from[1] + turn[a * 4 + 2] * from[2],
-    );
+    const { eye, ray } = this.rayAt(clientX, clientY);
     const scale = this.width / g.width;
     const at = (d: number) => {
       const [px, py, pz] = [0, 1, 2].map((a) => eye[a] + ray[a] * d);
@@ -845,7 +864,8 @@ export class View {
       home: relief ? { turn: CORNER.turn, tilt: 0.38 } : START,
       front: { turn: 0, tilt: 0 },
       top: { turn: 0, tilt: Math.PI / 2 },
-      below: { turn: 0, tilt: -Math.PI / 2 },
+      // With what is above still above.
+      below: { turn: Math.PI, tilt: -Math.PI / 2 },
     };
     Object.assign(this.cam, looks[from], { away: 1, x: 0, y: 0 });
     this.draw();

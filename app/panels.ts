@@ -24,6 +24,7 @@ import { filamentChoice, filamentList } from "../kit/ui/filaments.ts";
 import { button, h } from "../kit/ui/dom.ts";
 import { choiceRow, group, iconRow, keyed, rows, sets, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
+import { marksGroup, type MarkActions } from "./marks.ts";
 import { t } from "./lang.ts";
 import { exactly, length, sizes, unit } from "./units.ts";
 import { chooseNext, filamentsDo } from "./begin.ts";
@@ -830,7 +831,7 @@ export const rememberBands = (bands: Design["bands"]): void => {
   lastBands = bands;
 };
 
-export function objectPanel(): HTMLElement {
+export function objectPanel(a: MarkActions): HTMLElement {
   const plain = () => !d().ball;
   const flat = () => d().bend === 0 && plain();
   /** A map has to be the whole world for a ball. */
@@ -1062,6 +1063,7 @@ export function objectPanel(): HTMLElement {
         ),
       ),
     ),
+    marksGroup(a),
   );
 }
 

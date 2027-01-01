@@ -525,6 +525,71 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
 .pieces #rulers path {
   stroke: var(--soft);
 }
+#mark-frames {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#mark-frames g {
+  cursor: move;
+  pointer-events: all;
+  touch-action: none;
+}
+#mark-frames path {
+  fill: transparent;
+}
+#mark-frames .chosen path:first-child {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+#mark-frames path:last-child {
+  fill: var(--accent);
+  fill-rule: nonzero;
+  opacity: 0.6;
+}
+#settings textarea {
+  font: inherit;
+  min-width: 0;
+  resize: vertical;
+}
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.marks button {
+  max-width: 100%;
+}
+.marks button > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.marks button span span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.marks img,
+.own-picture img {
+  height: 24px;
+  max-width: 60px;
+  object-fit: contain;
+}
+.own-picture {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.own-picture img {
+  height: 56px;
+  max-width: 120px;
+  background: #ffffff;
+}
 #sketch path {
   fill: none;
   stroke: #ffffff;

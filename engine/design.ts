@@ -2,6 +2,7 @@
 import { FINISHES, SPOOL_LIMITS } from "../kit/print/colour.ts";
 import { AS_OBJECT, type Holder } from "../kit/work/filaments.ts";
 import { plain, SETS, type Filament } from "./filaments.ts";
+import { MOST_MARKS, readMark, type Mark } from "./marks.ts";
 import { PROJECTIONS, type Projection } from "./projection.ts";
 import { plainLayer } from "./relief.ts";
 
@@ -123,6 +124,8 @@ export interface Design {
   /** What a lithophane has put aside: the thickness of the base and the depth of the relief. */
   solidBase: number;
   solidDepth: number;
+  /** Texts and pictures of one's own on the front and the back. */
+  marks: Mark[];
   // The colours
   style: Choice<"style">;
   /** What its filaments are made of, for the weight. */
@@ -205,6 +208,7 @@ export const DEFAULTS: Design = {
   ball: false,
   solidBase: 2,
   solidDepth: 7,
+  marks: [],
   style: "one",
   // As before files named one; new work begins with PETG.
   material: "pla",
@@ -353,6 +357,7 @@ export const holder: Holder<Design, Filament> = {
       bodyFilament: at(s.bodyFilament, true),
       frameFilament: at(s.frameFilament),
       layers: s.layers.map((l) => ({ ...l, filament: at(l.filament) })),
+      marks: s.marks.map((m) => ({ ...m, filament: at(m.filament) })),
     };
     const bands = s.bands.map((b) => ({ ...b, filament: at(b.filament) }));
     if (!other) return next;
@@ -464,6 +469,9 @@ export function readDesign(from: unknown): Design {
       };
     });
   out.layers = layers.length > 0 ? layers : DEFAULTS.layers;
+  out.marks = list(given.marks)
+    .slice(0, MOST_MARKS)
+    .map((m) => readMark(m, most + 1));
   out.bands = list(given.bands)
     .slice(0, MOST_CHANGES)
     .map((b) => ({
