@@ -1,5 +1,6 @@
 // Choosing a piece of the map, with a stand-in for the services: the real ones are for people.
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { square, tile } from "../engine/testing.ts";
 import { drawsAll } from "../kit/testing/graphics.ts";
@@ -493,6 +494,48 @@ test("the world becomes a ball of two halves", async ({ page }) => {
   await expect(form.getByRole("radio", { name: "Flat" })).toBeChecked();
   await expect(page.getByRole("textbox", { name: "Width" })).toHaveValue("150");
   await expect(page.getByRole("textbox", { name: "Depth of the relief" })).toHaveValue("7");
+  expect(errors).toEqual([]);
+});
+
+test("after a map that is a lithophane, the next picture is as thick as its kind", async ({
+  page,
+}) => {
+  const { errors } = await open(page);
+  const { map, take } = await openMap(page);
+  await take.click();
+  await expect(map).toHaveCount(0);
+  await idle(page);
+  const openFile = async (name: string, buffer: Buffer) => {
+    const chooser = page.waitForEvent("filechooser");
+    await page.locator("#open").click();
+    await (await chooser).setFiles({ name, mimeType: "", buffer });
+    await expect(page.locator("#name")).toHaveValue(name.replace(/\..*/, ""));
+    await idle(page);
+  };
+  const png = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 80, height: 40 });
+    canvas.getContext("2d")?.fillRect(20, 10, 30, 20);
+    return canvas.toDataURL().split(",")[1];
+  });
+  const thick = async () => {
+    await page.locator("[data-step=object]").click();
+    const field = (name: string) => page.getByRole("textbox", { name }).inputValue();
+    return [await field("Thickness of the base"), await field("Depth of the relief")];
+  };
+  await page.locator("[data-step=colours]").click();
+  await page.locator(".styles button", { hasText: "Lithophane" }).click();
+  await idle(page);
+  await page.locator("#name").fill("sea");
+  const download = page.waitForEvent("download");
+  await page.locator("#store").click();
+  const path = await (await download).path();
+  await openFile("box.png", Buffer.from(png, "base64"));
+  expect(await thick()).toEqual(["0.8", "2.4"]);
+  // Nobody has chosen it for the next one: that is as usual again.
+  await page.locator("#reset").click();
+  await openFile("sea.sculptix", readFileSync(path));
+  await openFile("box.png", Buffer.from(png, "base64"));
+  expect(await thick()).toEqual(["2", "7"]);
   expect(errors).toEqual([]);
 });
 

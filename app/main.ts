@@ -98,7 +98,7 @@ import { isWriting, shownKey, Tools } from "./tools.ts";
 import { View, type Look } from "./view.ts";
 import type { Answers, Preview, Print, Request, Source } from "./worker.ts";
 import { exactly, length, onUnit, sizes, units } from "./units.ts";
-import { filamentsDo, nextWay, usualDesign, usualWay } from "./begin.ts";
+import { choiceOf, filamentsDo, nextWay, usualDesign, usualWay } from "./begin.ts";
 import { printerRows } from "../kit/ui/printer.ts";
 import type { Note } from "../engine/note.ts";
 
@@ -735,6 +735,16 @@ async function findDepth(): Promise<void> {
   }
 }
 
+/** How thick the next work is: a lithophane is thinner than all others, and a map begins its own way. */
+function thicknessFor(now: Design, style: Design["style"]): Partial<Design> {
+  const { solidBase, solidDepth } = DEFAULTS;
+  const usual = now.map ? { solidBase, solidDepth } : {};
+  if (style === "lithophane") return { ...usual, base: now.base, depth: now.depth };
+  const thin = now.style === "lithophane";
+  const depth = now.map ? DEFAULTS.depth : thin ? now.solidDepth : now.depth;
+  return { ...usual, base: thin ? now.solidBase : now.base, depth };
+}
+
 /** Something to work on, with the settings that belong to the printer and the user kept. */
 async function workOn(
   picture: Pixels,
@@ -773,13 +783,11 @@ async function workOn(
       shape: now.shape === "subject" ? "rectangle" : now.shape,
       // Nor what a map begins with.
       ...(now.map && {
-        ...{ ball: false, width: DEFAULTS.width, depth: DEFAULTS.depth },
+        ...{ ball: false, width: DEFAULTS.width },
         ...{ source: DEFAULTS.source },
       }),
       ...way,
-      // A lithophane is thinner than all others.
-      ...(now.style === "lithophane" &&
-        style !== now.style && { base: now.solidBase, depth: now.solidDepth }),
+      ...thicknessFor(now, style),
       ...more,
     },
   };
@@ -825,10 +833,14 @@ function resetAll(): boolean {
   const { printer, bedWidth, bedDepth, oneFilament } = now;
   const { labels, design: usual } = atStart();
   const next = { ...usual, printer, bedWidth, bedDepth, oneFilament };
+  // A choice for the next picture is not seen here, so it alone is nothing to take back.
   const same = (Object.keys(next) as (keyof Design)[]).every(
-    (key) => JSON.stringify(next[key]) === JSON.stringify(now[key]),
+    (key) => key in choiceOf(next) || JSON.stringify(next[key]) === JSON.stringify(now[key]),
   );
-  if (same && edit.every((v) => v === 0) && labels.every((v, i) => v === was[i])) return false;
+  if (same && edit.every((v) => v === 0) && labels.every((v, i) => v === was[i])) {
+    complete({ design: { ...now, ...choiceOf(next) } });
+    return false;
+  }
   chooseLayer(0);
   tools.select(undefined);
   change({ labels, edit: new Float32Array(edit.length), design: next });
@@ -845,7 +857,11 @@ async function openAny(file: File): Promise<void> {
     if (/\.sculptix$/i.test(file.name)) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       let lost: string[] = [];
-      const is = await opens(() => unpackedWork(bytes, unpack, (names) => (lost = names)));
+      const is = await opens(async () => {
+        const w = await unpackedWork(bytes, unpack, (names) => (lost = names));
+        // What is opened is no choice of this user for what comes next.
+        return { ...w, design: { ...w.design, ...choiceOf(design()) } };
+      });
       if (is && lost.length > 0)
         toast(t("Not known to this version, so left out or changed: {0}", lost.join(", ")));
       return;
@@ -1315,8 +1331,14 @@ const changesFilament = (s: Design): boolean =>
 
 /** Everything in one filament, as one step. */
 function toOne(): void {
+  const { style, autoBands, bands } = design();
+  const byHand = style === "bands" && !autoBands && bands.length > 0;
   filamentsDo.toOne();
-  toast(t("Done. Undo brings your design back."));
+  toast(
+    byHand
+      ? t("Your own filament changes were replaced. Undo brings them back.")
+      : t("Done. Undo brings your design back."),
+  );
 }
 /** What is known by now; while a print is made anew, what was known of the last one stays. */
 function showFacts(): void {

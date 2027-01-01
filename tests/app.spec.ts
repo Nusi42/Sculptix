@@ -1568,7 +1568,8 @@ test("filament changes by hand say their limits, and which lie above the print",
   await go(page, "object");
   const facts = page.locator("#facts");
   await expect(facts).toContainText(`Filament changes by hand: about ${made}`);
-  await expect(facts.getByRole("button", { name: "One filament" })).toBeVisible();
+  await facts.getByRole("button", { name: "One filament" }).click();
+  await expect(page.locator("#toast")).toContainText("Your own filament changes were replaced.");
   expect(errors).toEqual([]);
 });
 
@@ -1681,6 +1682,63 @@ test("one filament is for this object, and what was chosen for the next one", as
   expect(await way()).toBe("areas");
   await another();
   expect(await way()).toBe("areas");
+  expect(errors).toEqual([]);
+});
+
+test("the way chosen in version 1.4 stays, and a file that is opened chooses nothing", async ({
+  page,
+}) => {
+  const errors = await open(page);
+  const way = async () => (await project(page)).design.style;
+  const old = readFileSync("tests/saved/1.3.0_10.sculptix");
+  await page.waitForTimeout(2500);
+  await page.evaluate(
+    async (bytes) => {
+      const db = await new Promise<IDBDatabase>((done) => {
+        const ask = indexedDB.open("Sculptix", 1);
+        ask.onsuccess = () => {
+          done(ask.result);
+        };
+      });
+      await new Promise<void>((done) => {
+        const t = db.transaction("work", "readwrite");
+        t.oncomplete = () => {
+          done();
+        };
+        t.objectStore("work").put(Uint8Array.from(bytes), "last");
+      });
+      db.close();
+    },
+    [...old],
+  );
+  await page.reload();
+  await idle(page);
+  expect(await way()).toBe("bands");
+  await openDrawing(page);
+  expect(await way()).toBe("bands");
+  await page.locator("#reset").click();
+  await idle(page);
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator("#open").click();
+  await (await chooser).setFiles({ name: "old.sculptix", mimeType: "", buffer: old });
+  await expect.poll(way).toBe("bands");
+  await openDrawing(page);
+  expect(await way()).toBe("areas");
+  expect(errors).toEqual([]);
+});
+
+test("choosing what is chosen already is no step", async ({ page }) => {
+  const errors = await open(page);
+  await go(page, "colours");
+  await page.locator(".styles button", { hasText: "Coloured areas" }).click();
+  await idle(page);
+  expect((await project(page)).design.nextStyle).toBe("areas");
+  await expect(page.locator("#undo")).toBeDisabled();
+  // A reset finds nothing to take back, but forgets that.
+  await page.locator("#reset").click();
+  await idle(page);
+  expect((await project(page)).design.nextStyle).toBe("");
+  await expect(page.locator("#undo")).toBeDisabled();
   expect(errors).toEqual([]);
 });
 

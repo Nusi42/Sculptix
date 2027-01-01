@@ -68,6 +68,12 @@ const tell = (another: boolean, amended = false) => {
   for (const f of listeners) f(another, amended);
 };
 
+/** Until version 1.4 new work began in one filament that the printer changes: all else was chosen. */
+const choices = ({ map, style, change: by }: Design): Partial<Design> =>
+  map
+    ? {}
+    : { ...(style !== "one" && { nextStyle: style }), ...(by === "hand" && { nextChange: by }) };
+
 /** Goes on with the work of the last visit, or begins with `first`. */
 export function start(o: {
   first: () => Promise<Work>;
@@ -83,7 +89,7 @@ export function start(o: {
     pack: (w) => projects.write(projectOf(w)),
     unpack: (packed) => {
       if (!(packed instanceof Uint8Array)) throw new Error("no work");
-      return unpackedWork(packed as Uint8Array<ArrayBuffer>, o.decode);
+      return unpackedWork(packed as Uint8Array<ArrayBuffer>, o.decode, undefined, choices);
     },
     fit: onBed,
     changed: (_, by) => {
@@ -148,10 +154,13 @@ export async function unpackedWork(
   bytes: Uint8Array<ArrayBuffer>,
   decode: Decode,
   lost: (names: string[]) => void = () => undefined,
+  /** What somebody chose in work that does not say so. */
+  chosen: (s: Design) => Partial<Design> = () => ({}),
 ): Promise<Work> {
   const p = await projects.read(bytes);
   if (p.lost.length > 0) lost(p.lost);
   const picture = await decode(p.picture, p.width, p.height);
-  const { name, design: d, depth, labels, edit } = p;
-  return { name, picture, packed: p.picture, depth, labels, edit, design: d };
+  const { name, depth, labels, edit } = p;
+  const made = p.chose ? p.design : { ...p.design, ...chosen(p.design) };
+  return { name, picture, packed: p.picture, depth, labels, edit, design: made };
 }

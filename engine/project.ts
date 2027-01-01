@@ -25,7 +25,11 @@ export interface Raw {
 const STEPS: readonly Step<Raw>[] = [];
 
 /** A project out of a file, and the names of what the file had that this version does not know. */
-export type Opened = Project & { lost: string[] };
+export type Opened = Project & {
+  lost: string[];
+  /** Whether it says what somebody chose for the next picture, which version 1.4 did not. */
+  chose: boolean;
+};
 /** The largest side of a picture in points; larger ones are made smaller when they are opened. */
 export const MOST_SIDE = 1600;
 /** Heights by hand are kept in steps of this. */
@@ -112,7 +116,18 @@ function read({ about, files }: Raw): Opened {
     ...(hand && hand.length !== n * 2 ? ["by-hand"] : []),
     ...(kept && !depth ? ["depth"] : []),
   ];
-  return { name, design, picture, width, height, depth, labels, edit, lost };
+  return {
+    name,
+    design,
+    picture,
+    width,
+    height,
+    depth,
+    labels,
+    edit,
+    lost,
+    chose: "nextStyle" in given,
+  };
 }
 
 /** How projects are written and read; `version` is told to those who look into a file. */

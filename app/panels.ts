@@ -26,7 +26,7 @@ import { does, icon, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
 import { exactly, length, sizes, unit } from "./units.ts";
 import { filamentsDo } from "./begin.ts";
-import { bed, change, design, isOpen, set, setLayer, work } from "./state.ts";
+import { bed, change, complete, design, isOpen, set, setLayer, work } from "./state.ts";
 
 export interface Actions {
   openPicture: () => void;
@@ -571,6 +571,11 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
         icon(STYLE_ICONS[style]),
         () => {
           const s = d();
+          if (style === s.style) {
+            // Nothing changes here, but it holds for the next picture now.
+            complete({ design: { ...s, nextStyle: style } });
+            return;
+          }
           const [to, from] = [style === "lithophane", s.style === "lithophane"];
           if (to === from) {
             set({ style, nextStyle: style });

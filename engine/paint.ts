@@ -403,7 +403,7 @@ export function coloursByLayer(
   heights: Grid,
   area: number,
   bands: readonly Band[],
-  rows: readonly number[] = [],
+  rows?: readonly number[],
 ): Rgb[] {
   if (changesAlong(s)) return changingColours(s, heights, area, rows);
   if (!changedByHand(s)) return [];
@@ -421,8 +421,8 @@ export function changingColours(
   heights: Grid,
   /** The area of one point, in mm². */
   area: number,
-  /** Where it is cut into rows, in mm from its bottom: each tile that stands begins anew. */
-  rows: readonly number[] = [],
+  /** Of a print that stands: see `rowsOf`. Each row of tiles begins anew on the bed. */
+  rows?: readonly number[],
 ): Rgb[] {
   const f = s.filaments[s.bodyFilament];
   if (standing(s)) return changingUpwards(s, heights, Math.sqrt(area), rows);
@@ -444,12 +444,16 @@ export function changingColours(
 }
 
 /** The same for a print that stands: each layer goes through a line of the picture in each row of tiles. */
-function changingUpwards(s: Design, heights: Grid, scale: number, rows: readonly number[]): Rgb[] {
+function changingUpwards(
+  s: Design,
+  heights: Grid,
+  scale: number,
+  rows: readonly number[] = [0, heights.height * scale],
+): Rgb[] {
   const f = s.filaments[s.bodyFilament];
   const { width, height, at } = heights;
   let used = s.cutOff;
-  const ends = [...rows, height * scale];
-  const tiles = ends.map((end, i) => ({ from: i > 0 ? ends[i - 1] : 0, end }));
+  const tiles = rows.slice(1).map((end, i) => ({ from: rows[i], end }));
   const tallest = Math.max(...tiles.map(({ from, end }) => end - from));
   return Array.from({ length: layersIn(tallest, s) }, (_, l) => {
     const thick = l === 0 ? s.first : s.layer;
@@ -472,7 +476,7 @@ export function cutFor(
   heights: Grid,
   area: number,
   colour: string,
-  rows: readonly number[] = [],
+  rows?: readonly number[],
 ): number {
   const f = s.filaments[s.bodyFilament];
   const goal = oklab(rgbOf(colour));
@@ -509,8 +513,8 @@ export function paintOf(
   relief: Grid,
   s: Design,
   labels: Uint8Array,
-  /** Where it is cut into rows, in mm from its bottom. */
-  rows: readonly number[] = [],
+  /** Of a print that stands: see `rowsOf`. */
+  rows: readonly number[] = [0, (p.height * s.width) / p.width],
 ): { paint: Paint; heights: Grid } {
   const inMm = (): Grid =>
     grid(
@@ -546,7 +550,7 @@ export function paintOf(
           let high = heights.at[i];
           if (up) {
             const at = (p.height - Math.floor(i / p.width) - 0.5) * scale;
-            high = at - (rows.findLast((row) => row <= at) ?? 0);
+            high = at - (rows.slice(0, -1).findLast((row) => row <= at) ?? rows[0]);
           }
           const c = colours[clamp(layersIn(high, s), 1, colours.length) - 1];
           seen.data.set([c[0], c[1], c[2], 255], i * 4);

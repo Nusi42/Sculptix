@@ -4,7 +4,7 @@ import { colourAlong, oklab, rgbOf, squared } from "../kit/print/colour.ts";
 import { over } from "./colour.ts";
 import { metresOf } from "./amounts.ts";
 import { plain, SETS } from "./filaments.ts";
-import { changingColours, cutFor, layersIn, mixtures, stacks, topOf } from "./paint.ts";
+import { changingColours, cutFor, layersIn, mixtures, paintOf, stacks, topOf } from "./paint.ts";
 import { grid } from "./raster.ts";
 import { design, made } from "./testing.ts";
 
@@ -63,12 +63,31 @@ test("a changing spool goes upwards in a print that stands", () => {
   assert.ok(turns(0, 100) > 3 * turns(100, 200));
   assert.deepEqual(changingColours({ ...s, bend: 90 }, g, 1), up);
   // Cut in two, both rows begin on the bed, and a layer goes through both.
-  const cut = changingColours({ ...s, upright: true }, g, 1, [20]);
+  const cut = changingColours({ ...s, upright: true }, g, 1, [0, 20, 40]);
   assert.equal(cut.length, 100);
   const even = grid(20, 20, new Float32Array(400).fill(10));
   const same = changingColours({ ...s, upright: true }, even, 1);
   for (const [i, c] of cut.entries())
     assert.ok(Math.abs(c[0] - same[i][0]) <= 1, `layer ${i}: ${c[0]} and ${same[i][0]}`);
+  // The picture shows both rows alike, and a frame below moves all of it up.
+  const p = { width: 20, height: 40, data: new Uint8ClampedArray(3200).fill(255) };
+  const flat = grid(20, 40, new Float32Array(800).fill(0.5));
+  const red = (rows?: number[]) => {
+    const { seen } = paintOf(
+      p,
+      flat,
+      flat,
+      { ...s, upright: true },
+      new Uint8Array(800),
+      rows,
+    ).paint;
+    return Array.from({ length: 40 }, (_, y) => seen.data[(39 - y) * 80]);
+  };
+  const both = red([0, 20, 40]);
+  assert.deepEqual(both.slice(0, 20), both.slice(20));
+  assert.notDeepEqual(red().slice(0, 20), red().slice(20));
+  const framed = changingColours({ ...s, upright: true }, flat, 1, [-5, 45]);
+  assert.equal(framed.length, 250);
 });
 
 test("four filaments make many colours, melted or in thin layers", () => {

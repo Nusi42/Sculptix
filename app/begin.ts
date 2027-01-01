@@ -24,6 +24,10 @@ export const usualWay = (): Way => ({
   material: "petg",
 });
 
+/** What somebody has chosen for the next picture, too. */
+export const choiceOf = ({ nextStyle, nextChange, nextMaterial }: Design) => ({
+  ...{ nextStyle, nextChange, nextMaterial },
+});
 /** How the next picture is printed: what somebody chose stays, all else is as usual by now. */
 export function nextWay(now: Design): Way {
   const usual = usualWay();

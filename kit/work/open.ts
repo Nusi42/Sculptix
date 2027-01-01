@@ -83,8 +83,9 @@ export class OpenWork<W extends object> {
 
   private async begin(): Promise<void> {
     const { store, key, earlier, unpack, first, fit } = this.o;
-    const packed =
-      (await store.kept(key)) ?? (earlier === undefined ? undefined : keptJson(earlier));
+    // Both at once, before the work is unpacked: another page may keep other work meanwhile.
+    const [before, known] = await Promise.all([store.kept(key), store.kept(besides(key))]);
+    const packed = before ?? (earlier === undefined ? undefined : keptJson(earlier));
     let work: W | undefined;
     if (packed !== undefined)
       try {
@@ -93,7 +94,6 @@ export class OpenWork<W extends object> {
         // It cannot be read any more: begin anew.
       }
     // A first visit begins with what the program chose.
-    const known = await store.kept(besides(key));
     const now = fit(work ?? (await first()));
     this.usual = work === undefined || (typeof known === "boolean" ? known : this.looksUsual(now));
     this.current = now;

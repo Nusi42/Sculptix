@@ -115,7 +115,8 @@ Colours are compared in Oklab, where equal distances look about equally differen
 **How new work begins** (`app/begin.ts`): as coloured areas in six filaments of PETG, or in one filament
 where the user said in the menu that the printer does not change them. What somebody chose themselves, the
 way, who changes the filament and the material, is kept in the design (`nextStyle`, `nextChange`,
-`nextMaterial`) and holds for the next picture; a reset forgets it, and “One filament” is for this object
+`nextMaterial`) and holds for the next picture; a reset forgets it, a file
+that is opened does not change it, and “One filament” is for this object
 only. A file that says nothing of the material counts as PLA.
 
 **Thin layers** (`over` in `engine/colour.ts`) follow Kubelka and Munk: each layer scatters
@@ -135,7 +136,7 @@ the same, so a design always gives the same print.
 filament it takes, and so which colour comes out. “Cut off before the print” moves the
 colours; a click on a colour finds how much brings it to the upper half. It counts solid
 prints: with infill each colour reaches higher. In a print that stands, each layer goes through one
-row of the picture.
+line of the picture in each row of tiles.
 
 **What lies and what stands**: colours that come from the order of the layers (mixed colours, filament
 changes by hand) need a relief that lies flat. Upright, bent or as a ball the printer changes the

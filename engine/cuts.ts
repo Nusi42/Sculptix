@@ -112,6 +112,12 @@ export function cutsOf(from: Pictured): Cuts {
   return { x: along(size.x0, w, bw, cols, true), y: along(size.y0, h, bd, rows, false) };
 }
 
+/** Where each row of tiles begins, from below, and where the last one ends, with frame and loop. */
+export function rowsOf(from: Pictured, { y }: Cuts): number[] {
+  const { y0, y1 } = extent(from);
+  return [y0, ...y, y1];
+}
+
 /**
  * How far apart the points of a surface are, in mm: as fine as set, but no finer than the
  * picture has something to tell, and coarser for a large piece. `scale` is mm per point of
