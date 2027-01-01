@@ -38,8 +38,6 @@ export interface Holder<D, F extends Filament> {
   one: (d: D) => D;
 }
 
-const same = (use: Use): Use => use;
-
 /** Every use of a design, in the order of its holder. */
 export function usesOf<D, F extends Filament>(h: Holder<D, F>, d: D): Use[] {
   const all: Use[] = [];
@@ -49,9 +47,17 @@ export function usesOf<D, F extends Filament>(h: Holder<D, F>, d: D): Use[] {
   });
   return all;
 }
-/** The place of the object's own filament. */
-export const objectIn = <D, F extends Filament>(h: Holder<D, F>, d: D): number =>
-  usesOf(h, d).find((use) => use.object)?.at ?? 0;
+/** The place of the object's own filament: the first, where it is beyond the list. */
+export function objectIn<D, F extends Filament>(h: Holder<D, F>, d: D): number {
+  const at = usesOf(h, d).find((use) => use.object)?.at ?? 0;
+  return at < h.list(d).length ? at : 0;
+}
+/** Whether two lists say the same, in whatever order each filament says it. */
+const sameList = (a: readonly Filament[], b: readonly Filament[]): boolean => {
+  const text = (list: readonly Filament[]) =>
+    JSON.stringify(list.map((f) => Object.entries(f).sort(([x], [y]) => (x < y ? -1 : 1))));
+  return text(a) === text(b);
+};
 
 /** A use that goes with the object, which is in `body`. */
 const withObject = (use: Use, body: number): Use => ({
@@ -92,8 +98,8 @@ export function begun<D, F extends Filament>(h: Holder<D, F>, d: D, usual: reado
 
 /**
  * The filament for something new on the object: the one that differs most from that of the object
- * and from the others it lies `on`, but never that of the object. `AS_OBJECT` where the printer
- * does not change filaments by itself, or there is no other.
+ * and from the others it lies `on`, and is none of these. `AS_OBJECT` where the printer does not
+ * change filaments by itself, or there is no other.
  */
 export function newIn<D, F extends Filament>(
   h: Holder<D, F>,
@@ -102,9 +108,10 @@ export function newIn<D, F extends Filament>(
 ): number {
   const list = h.list(d);
   const body = objectIn(h, d);
-  const others = list.flatMap((f, at) => (at === body ? [] : [{ f, at }]));
+  const below = [body, ...(o.on ?? [])];
+  const others = list.flatMap((f, at) => (below.includes(at) ? [] : [{ f, at }]));
   if (!o.several || others.length === 0) return AS_OBJECT;
-  const under = [body, ...(o.on ?? [])].flatMap((i) => {
+  const under = below.flatMap((i) => {
     const f = list[i];
     return f ? [usualColour(f)] : [];
   });
@@ -117,8 +124,7 @@ export function newIn<D, F extends Filament>(
 
 /** Whether somebody has changed the list or moved the object: for `touched` of `OpenWork`. */
 export const touched = <D, F extends Filament>(h: Holder<D, F>, before: D, after: D): boolean =>
-  JSON.stringify(h.list(before)) !== JSON.stringify(h.list(after)) ||
-  objectIn(h, before) !== objectIn(h, after);
+  !sameList(h.list(before), h.list(after)) || objectIn(h, before) !== objectIn(h, after);
 
 /** A design of a work, and whether its list is still the one the program chose. */
 export interface Listed<D> {
@@ -139,11 +145,11 @@ export function followed<W, D, F extends Filament>(
   },
 ): W | undefined {
   let changed = false;
-  const usual = JSON.stringify(o.usual);
   const next = o.each(work, ({ of, untouched }) => {
-    if (!untouched || JSON.stringify(h.list(of)) === usual) return of;
+    if (!untouched || sameList(h.list(of), o.usual)) return of;
     changed = true;
-    return h.put(of, o.usual, same);
+    // One may have been in a filament that the usual list no longer has.
+    return h.put(of, o.usual, (use) => (use.at < o.usual.length ? use : withObject(use, 0)));
   });
   return changed ? next : undefined;
 }

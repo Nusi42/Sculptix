@@ -11,7 +11,10 @@ export function kept(name: string): string | null {
   }
 }
 
-/** Whether an earlier visit kept anything under a name that begins so, for `before` of `ownUnit`. */
+/**
+ * Whether anything is kept under a name that begins so, for `before` of `ownUnit`: ask before this
+ * visit keeps something. What lies in the database of `database.ts` is not seen from here.
+ */
 export function visited(program: string): boolean {
   try {
     return Object.keys(localStorage).some((name) => name.startsWith(program));

@@ -37,6 +37,13 @@ export function filamentFaults<D, F extends Filament>(
     }
     return { uses, body };
   };
+  // Nothing would be looked at then, and nothing found.
+  const several = designs.filter((d) => h.list(d).length > 1);
+  if (several.length === 0) faults.add("no design has two filaments");
+  else if (
+    !several.some((d) => usesOf(h, d).some((u) => !u.object && u.at > 0 && u.at < h.list(d).length))
+  )
+    faults.add("no design with several filaments has anything in another than the first");
   for (const [n, d] of designs.entries()) {
     const list = h.list(d);
     if (text(h.put(d, list, (use) => use)) !== text(d))

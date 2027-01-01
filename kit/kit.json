@@ -1,7 +1,7 @@
 {
   "kit": "Schichtarbeit",
-  "version": "0.51.2",
-  "commit": "c85ac2b",
+  "version": "0.52.0",
+  "commit": "c5f7bd4",
   "files": {
     "build/one-file.ts": "b63b610af88c370ca34e13d92004e60b198050a9f66e1e8b584805475302b096",
     "build/sw.js": "8acabf590f60dc0b46407a9a0a8c5cb9dc3861f2d4cad8fe8cc3406ea912cd4b",
@@ -46,7 +46,7 @@
     "readme/png.ts": "efe584edf402dc704243de9ea1a296a6ecef4b6a3c816b34a749b5f817e9bf77",
     "readme/recorder.ts": "2cf5767ce66e2cd9e1f85b5f37515b7233d49b23d093a8ae14ba9999df2c2eee",
     "sums.mjs": "9a12eec749e74a9ff0388f27a3ecc0ac1c6102e178d6a262d351e033570f5c8d",
-    "testing/filaments.ts": "8e7822eeabd45eeb460988708ac6a62c172e47e902b75a1462ee0dfb21beb602",
+    "testing/filaments.ts": "1e456f444ab79c7b123b15a3cbe3fdab60822b8011bcee39d8f3b5dfc32ea8dd",
     "testing/graphics.ts": "aebed0379170d742d67d7f357e149130381df043314a1d1221780ecaeed41e5a",
     "testing/pictures.ts": "22795cd5d0343bd654a77a343e444a91d3e168fb55f15aab2ea6a41dbb2115e0",
     "testing/pixels.ts": "bb4a95c33e6051231177dcdadefcf324e4d390aba08b2980673581ab502b56c1",
@@ -86,7 +86,7 @@
     "ui/creator.ts": "bf30d947159d708ba7710230c51d45376668e33e2438d742368409886af037c0",
     "ui/dom.ts": "d4514ce7cf4fd2b3250a58251e0f41a1b51b40dbfbe22ce175940c31bfdbeb76",
     "ui/drawings.ts": "2141181aa0c043bac1ccd8211e8b7db22f4899f466ecf38830f3f927f4cc5249",
-    "ui/export.ts": "1d0b3a3ff4b0b2f0491efae00f9cfde61c8d09cf94f8cd0d5ea0dd9dd76720b2",
+    "ui/export.ts": "70b68a04e06cb08b6d27d14e8404f519cc572a14de12b8b182853b1891d90768",
     "ui/filament.ts": "4604c3091893b429d0fe65a13a900476ec6b1086a1c1eb0c0a6bd0f50dae04aa",
     "ui/filaments.ts": "0ff65e172b8d5b4ba61118f64ffe50a603b904554e2801a9098b20d3de94f46a",
     "ui/files.ts": "455ca6acbef95fa389312f505ff22269915e051f78a140d4e3dc3cbef99a3fb1",
@@ -141,15 +141,15 @@
     "words/vi.json": "87654578f24bce5e2bfcc948e1451f702037ad63af9bd9a0dc28b261d051bb62",
     "words/zh-Hans.json": "80635eefe8a85740296310eb7b33e01cba2677fedb8f0128bc6751e267ab757b",
     "words/zh-Hant.json": "bab01c79b29fed2ec672580badb11e7f68a8bc26e8f5985f49b25f5236500ecb",
-    "work/bed.ts": "1c1804e2ad8301ecdb35f753f9f59bb6c9144ad975f6c0b3c2c31697f2180908",
-    "work/database.ts": "b1225f0ee0ba336f78d2392952a459d2946eafa12125462671c513d606e79dde",
+    "work/bed.ts": "4e009ec38668b71c7cab91767d04b46d0ca0d6fd4089518344db61b89577cdd8",
+    "work/database.ts": "55c42c5e90c3d6842860542a0ff987924cf14e6982d8765370b7dd09c32a9619",
     "work/desk.ts": "f607ced4bd7dca0b8c4f8edc8d1e4b1cb2f906762a5a4eb247777bae9273cb3a",
-    "work/filaments.ts": "e16008b86d2af73483f8007cda831e4378e139bdc10f6436315436f73cf7e235",
+    "work/filaments.ts": "cd8d5f6641270b021104eba8a1f40121cafb1f499204ec7df2c72b0c67be539f",
     "work/history.ts": "a82490162d416b2063a6b56433c424184f61f088b58a22997cebc47793161b34",
     "work/message.ts": "329ac2ed45b8684776b87f6156c9ebcfed8c05aac6c52161f4d3f295d707c3f0",
-    "work/open.ts": "427408cc4de0681a7a6b11cd98813cced326ce9bcd8b9c0d1201947a9eb92d29",
+    "work/open.ts": "a77c13e10346b547bc06794f1798cfc95a1ed8052cec01d7dffe52f801c08dfd",
     "work/saved.ts": "27c3f26ba032ef2bbff7553e52c05ff3d416870a9fa5e7eac96f83b9d4604b0d",
-    "work/store.ts": "e7ce71de311c7aee718dc11b81c49249e91b99251fdca8bad0ec8af41bc798f4",
+    "work/store.ts": "28becf7b1771063e0fef236762a4278a5c8b04062c1649e922806647dc856608",
     "work/unit.ts": "e007ef60dd58264a709d33e6d20f2eeeff0251f46402307ae3f41fef1d2d626c"
   }
 }

@@ -2,8 +2,11 @@
 // are kept as they are, typed arrays and all. Every program has a database of its own.
 
 export interface Store {
-  /** Rejects when the browser keeps nothing: switched off, or the disk is full. */
-  keep: (key: string, value: unknown) => Promise<void>;
+  /**
+   * Rejects when the browser keeps nothing: switched off, or the disk is full. What is `beside`
+   * it, by its keys, is kept with it or not at all.
+   */
+  keep: (key: string, value: unknown, beside?: Readonly<Record<string, unknown>>) => Promise<void>;
   /** Undefined when nothing was kept, or nothing can be read. */
   kept: (key: string) => Promise<unknown>;
 }
@@ -32,7 +35,7 @@ export function browserStore(program: string): Store {
       throw e;
     }));
   return {
-    keep: async (key, value) => {
+    keep: async (key, value, beside = {}) => {
       const db = await database();
       await new Promise<void>((done, failed) => {
         const t = db.transaction(TABLE, "readwrite");
@@ -43,7 +46,9 @@ export function browserStore(program: string): Store {
         t.onerror = t.onabort = () => {
           failed(new Error("not kept"));
         };
-        t.objectStore(TABLE).put(value, key);
+        const table = t.objectStore(TABLE);
+        table.put(value, key);
+        for (const [other, its] of Object.entries(beside)) table.put(its, other);
         // At once, as the page may be closed the next moment.
         t.commit();
       });

@@ -34,7 +34,7 @@ export interface Exporting<F extends string> {
 
 export function exportArea<F extends string>(footer: HTMLElement, o: Exporting<F>) {
   const { t, formats, name } = o;
-  const facts = h("div", { id: "facts", role: "status" });
+  const facts = h("div", { id: "facts", role: "status", tabindex: -1 });
   const notes = h("ul", { id: "notes" });
   const field = h("input", {
     id: "name",
@@ -101,8 +101,9 @@ export function exportArea<F extends string>(footer: HTMLElement, o: Exporting<F
       afterClick(facts, () => {
         const used = facts.contains(document.activeElement);
         facts.replaceChildren(...spans);
-        // The button may be gone: the keyboard goes on from its successor, or from the next one.
-        if (used) (facts.querySelector("button") ?? save).focus({ preventScroll: true });
+        // The button may be gone: the keyboard goes on from its successor, or from here. Not from
+        // the one to export, which a second press of the key would set off.
+        if (used) (facts.querySelector("button") ?? facts).focus({ preventScroll: true });
       });
     },
     /** What is wrong comes first. One that says the same as before stays, with its `lead`. */

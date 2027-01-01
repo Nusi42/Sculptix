@@ -22,11 +22,11 @@ export interface Opening<W> {
   fit: (work: W) => W;
   /** Runs after every change; `before` is how it was, `by` what changed it. */
   changed: (before: W, by: Way) => void;
-  /** Whether a change is one of what the program had chosen: see `untouched`. */
+  /** Whether a change is one of what the program had chosen: see `untouched`. Without this every one is. */
   touched?: (before: W, after: W) => boolean;
   /**
    * Whether work that a version without `untouched` kept is still what the program had chosen:
-   * asked once, as afterwards it is known. Without this it is not.
+   * asked until it is kept anew, as then it is known. Without this it is not.
    */
   wasUntouched?: (work: W) => boolean;
   /** How many steps undo takes back; the same change again within a second is one. */
@@ -52,7 +52,6 @@ export class OpenWork<W extends object> {
   private keeping: Promise<void> | undefined;
   private unkept = false;
   private told = false;
-  private keptUsual: boolean | undefined;
 
   private constructor(o: Opening<W>) {
     this.o = o;
@@ -95,11 +94,19 @@ export class OpenWork<W extends object> {
       }
     // A first visit begins with what the program chose.
     const known = await store.kept(besides(key));
-    if (typeof known === "boolean") this.keptUsual = known;
-    this.usual =
-      work === undefined ||
-      (typeof known === "boolean" ? known : this.o.wasUntouched?.(work) === true);
-    this.current = fit(work ?? (await first()));
+    const now = fit(work ?? (await first()));
+    this.usual = work === undefined || (typeof known === "boolean" ? known : this.looksUsual(now));
+    this.current = now;
+  }
+
+  /** Of work from before there was a mark. */
+  private looksUsual(work: W): boolean {
+    try {
+      return this.o.wasUntouched?.(work) === true;
+    } catch {
+      // Better a list that stays than a page that does not start.
+      return false;
+    }
   }
 
   get isReady(): boolean {
@@ -124,7 +131,7 @@ export class OpenWork<W extends object> {
   /** Changes a part; the same parts changed again at once are one step. */
   change(part: Partial<W>, tag = Object.keys(part).join(), untouched?: boolean): void {
     const next = { ...this.now, ...part };
-    const still = this.usual && !this.o.touched?.(this.now, next);
+    const still = this.usual && this.o.touched?.(this.now, next) === false;
     this.step(next, tag, "change", untouched ?? still);
   }
   /** Changes a part that is no step to undo, such as a result that came later. */
@@ -189,12 +196,8 @@ export class OpenWork<W extends object> {
           const { usual } = this;
           const packed = await this.o.pack(this.now);
           const { store, key } = this.o;
-          // At once: a page that is closed now would lose what waits for the other.
-          await Promise.all([
-            store.keep(key, packed),
-            ...(usual === this.keptUsual ? [] : [store.keep(besides(key), usual)]),
-          ]);
-          this.keptUsual = usual;
+          // Always together: another page may have kept another work with another mark.
+          await store.keep(key, packed, { [besides(key)]: usual });
         }
       } catch (e) {
         // Asked again, it tries again.

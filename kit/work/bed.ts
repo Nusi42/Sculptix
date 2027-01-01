@@ -83,7 +83,10 @@ export class UserBed {
   }
   private set(to: OwnBed): void {
     // What a design from elsewhere says of its beds is no answer of this user.
-    if (!this.answer) this.say(true);
+    if (!this.answer) {
+      this.say(true);
+      to = { ...to, oneFilament: false };
+    }
     this.own = to;
     keep(this.storedAs, JSON.stringify(to));
     this.changed();
