@@ -253,6 +253,8 @@ export class SolidsView {
       ([x = 0, y = 0, z = 0]) => [x, y, z] as V3,
     ) as [V3, V3];
     const few = ground.measured === "first" ? 1 : ground.measured;
+    if (few !== "all" && !(Number.isInteger(few) && few > 0))
+      throw new Error(`cannot measure ${few} solids together`);
     const measured = few === "all" ? [] : parts.slice(0, few);
     [this.lowest, this.highest] = [low, high];
     const along = (a: number, side: "min" | "max") => measured.map((p) => p[side][a] ?? 0);

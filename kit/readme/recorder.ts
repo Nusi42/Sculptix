@@ -132,7 +132,12 @@ export class Recorder {
     await this.shot(hold);
   }
 
+  /** Chooses by its words, from a list or from a few side by side. */
   async choose(target: Locator, label: string, hold = HOLD): Promise<void> {
+    if ((await target.getAttribute("role")) === "radiogroup") {
+      await this.click(target.getByRole("radio", { name: label, exact: true }), hold);
+      return;
+    }
     await this.moveTo(target);
     await this.place(this.at, true);
     await this.shot(120);

@@ -87,6 +87,8 @@ export const untranslated = (
         // One text may be within another; what is between them is looked at, too.
         let rest = s;
         for (let was = ""; was !== rest;) [was, rest] = [rest, rest.replace(/⟦[^⟦⟧]*⟧/g, "\n")];
+        // One with an element inside is several texts, the first and the last with one bracket.
+        rest = rest.replace(/⟦[^⟦⟧]*$|^[^⟦⟧]*⟧/g, "\n");
         for (const part of rest === s ? [s] : rest.split(/\n|·/)) {
           const words = rest === s ? s : part.replace(/^[\s\p{P}×]+|[\s\p{P}×]+$/gu, "");
           if (/\p{L}{2}/u.test(words)) out.add(words);

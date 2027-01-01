@@ -50,6 +50,8 @@ export class OpenWork<W extends object> {
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** The keeping that runs now; it goes on until nothing is left to keep. */
   private keeping: Promise<void> | undefined;
+  /** How many of it run: a second one begins when the page is left. */
+  private writing = 0;
   private unkept = false;
   /** Whether what is kept could not be read: it may be there, and is not written over. */
   private unread = false;
@@ -67,7 +69,7 @@ export class OpenWork<W extends object> {
     // A phone may close a page that nobody looks at without another word.
     if (typeof document !== "undefined")
       document.addEventListener("visibilitychange", () => {
-        if (document.hidden) this.leave().catch(() => undefined);
+        if (document.hidden) this.leave();
       });
   }
 
@@ -192,34 +194,45 @@ export class OpenWork<W extends object> {
     this.unkept = true;
     clearTimeout(this.timer);
     const keep = () => {
-      this.keep().catch(() => {
-        if (!this.told) this.o.lost();
-        this.told = true;
-      });
+      this.tell(this.keep());
     };
     if (this.o.quiet === 0) keep();
     else this.timer = setTimeout(keep, this.o.quiet);
     this.o.changed(before, by);
   }
 
+  /** Tells once when the browser does not keep it. */
+  private tell(keeping: Promise<void>): void {
+    keeping.catch(() => {
+      if (!this.told) this.o.lost();
+      this.told = true;
+    });
+  }
+
+  /** The page may be gone the next moment: the newest does not wait for the one before it. */
+  private leave(): void {
+    clearTimeout(this.timer);
+    if (this.unkept) this.tell(this.keep(true));
+  }
+
   /** One after the other, and only the newest: packing a large work may take a while. */
-  private keep(): Promise<void> {
-    this.keeping ??= (async () => {
+  private keep(atOnce = false): Promise<void> {
+    const before = this.keeping;
+    if (before && !(atOnce && this.unkept)) return before;
+    const both = Promise.all([before, this.writeAll(atOnce)]).then(() => undefined);
+    this.keeping = both;
+    return both;
+  }
+
+  private async writeAll(atOnce: boolean): Promise<void> {
+    this.writing++;
+    try {
       // Not before `keeping` is set, and once for all changes of the same moment.
-      await Promise.resolve();
-      try {
-        while (this.unkept) {
-          await this.write();
-        }
-      } catch (e) {
-        // Asked again, it tries again.
-        this.unkept = true;
-        throw e;
-      } finally {
-        this.keeping = undefined;
-      }
-    })();
-    return this.keeping;
+      if (!atOnce) await Promise.resolve();
+      while (this.unkept) await this.write();
+    } finally {
+      if (--this.writing === 0) this.keeping = undefined;
+    }
   }
 
   private async write(): Promise<void> {
@@ -227,29 +240,22 @@ export class OpenWork<W extends object> {
     const { usual } = this;
     const nth = ++this.made;
     const { store, key } = this.o;
-    const made = this.o.pack(this.now);
-    // Where it need not wait it does not: see `leave`.
-    const packed = made instanceof Promise ? ((await made) as unknown) : made;
-    if (this.unread) {
-      if ((await this.read(key)) !== undefined) throw new Error("other work is kept there");
-      this.unread = false;
-    }
-    if (nth < this.stored) return;
-    this.stored = nth;
-    // Always together: another page may have kept another work with another mark.
-    await store.keep(key, packed, { [besides(key)]: usual });
-  }
-
-  /** The page may be gone the next moment: the newest does not wait for the one before it. */
-  private async leave(): Promise<void> {
-    if (!this.keeping || !this.unkept) {
-      await this.settled();
-      return;
-    }
-    clearTimeout(this.timer);
     try {
-      await this.write();
+      const made = this.o.pack(this.now);
+      // Where it need not wait it does not: see `leave`.
+      const packed = made instanceof Promise ? ((await made) as unknown) : made;
+      if (this.unread) {
+        if ((await this.read(key)) !== undefined) throw new Error("other work is kept there");
+        this.unread = false;
+      }
+      if (nth < this.stored) return;
+      this.stored = nth;
+      // Always together: another page may have kept another work with another mark.
+      await store.keep(key, packed, { [besides(key)]: usual });
     } catch (e) {
+      // A newer one is on its way, and tells how that went.
+      if (nth < this.made) return;
+      // Asked again, it tries again.
       this.unkept = true;
       throw e;
     }

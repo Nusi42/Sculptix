@@ -87,6 +87,8 @@ export function segments<T extends string>(
         if (!a.why) continue;
         const reason = a.why();
         a.input.disabled = reason !== undefined;
+        // For the row, which may be without effect as a whole for a while.
+        a.input.toggleAttribute("data-not-now", reason !== undefined);
         a.element.title = reason === undefined ? a.label : `${a.label}: ${reason}`;
         a.input.ariaDescription = reason ?? null;
       }

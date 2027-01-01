@@ -149,7 +149,7 @@ export class Rows {
       e.classList.toggle("blocked", why !== undefined);
       if (why === undefined) {
         // Only what it disabled itself.
-        for (const c of off) c.disabled = false;
+        for (const c of off) c.disabled = c.hasAttribute("data-not-now");
         off.clear();
       } else
         for (const c of [control, ...control.querySelectorAll("*")])

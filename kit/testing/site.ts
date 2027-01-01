@@ -164,6 +164,23 @@ export async function devFaults(
 ): Promise<string[]> {
   const faults: string[] = [];
   page.on("pageerror", (e) => faults.push(e.message));
+  page.on("response", (r) => {
+    if (r.status() >= 400) faults.push(`${new URL(r.url()).pathname} is not there: ${r.status()}`);
+  });
+  // The page deals with a worker that ends, and may get ready all the same.
+  page.on("console", (m) => {
+    if (m.type() === "error" && m.text().startsWith("worker: ")) faults.push(m.text());
+  });
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      constructor(...given: ConstructorParameters<typeof Worker>) {
+        super(...given);
+        this.addEventListener("error", (e) => {
+          console.error(`worker: ${e.message || "does not start"}`);
+        });
+      }
+    };
+  });
   const vite = await import("vite");
   const server = await vite.createServer({
     // Its own, as somebody may be working with the other one.
