@@ -39,8 +39,7 @@ test("hero", async ({ page }) => {
   await r.click(step(page, "relief"), 700);
   await r.turn(-80, 40, 10, 500);
   await r.turn(80, -40, 10, 500);
-  await r.click(step(page, "colours"), 400);
-  await r.click(style(page, "Coloured areas"), 1300);
+  await r.click(step(page, "colours"), 1600);
   await r.click(step(page, "object"), 300);
   await r.click(page.getByRole("radio", { name: "Round", exact: true }), 900);
   await r.click(step(page, "print"), 1200);
@@ -108,8 +107,9 @@ test("sculpt", async ({ page }) => {
 test("colours", async ({ page }) => {
   const r = await open(page);
   await step(page, "colours").click();
-  await r.start(700);
-  for (const way of ["Coloured areas", "Mixed colours", "Filament painting", "Lithophane"])
+  // It begins as coloured areas.
+  await r.start(1700);
+  for (const way of ["Mixed colours", "Filament painting", "Lithophane"])
     await r.click(style(page, way), 1700);
   r.save("colours");
 });
@@ -117,6 +117,7 @@ test("colours", async ({ page }) => {
 test("spool", async ({ page }) => {
   const r = await open(page);
   await step(page, "colours").click();
+  await style(page, "One filament").click();
   await r.start(600);
   await r.click(page.getByRole("button", { name: "More about Stone" }), 700);
   await r.click(page.getByRole("button", { name: "Rainbow", exact: true }), 1500);
@@ -127,9 +128,6 @@ test("spool", async ({ page }) => {
 
 test("plates", async ({ page }) => {
   const r = await open(page);
-  // In colours it is seen better what is on which tile.
-  await step(page, "colours").click();
-  await style(page, "Coloured areas").click();
   await step(page, "object").click();
   await r.start(600);
   await r.type(field(page, "Width").and(page.locator("[type=text]")), "480", 700);

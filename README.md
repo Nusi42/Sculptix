@@ -90,8 +90,8 @@ does not change filaments by itself, say so in the “…” menu, and new ones 
 
 ### Rainbow spools, on purpose
 
-Some filaments change their colour every few metres. Say in which order and how long each
-colour is, and Sculptix shows which height gets which. Click the colour you want on top, and it
+Some filaments change their colour every few metres. Choose **One filament**, say in which order and how
+long each colour is, and Sculptix shows which height gets which. Click the colour you want on top, and it
 says how much to cut off first.
 
 <img src="docs/media/spool.gif" alt="A rainbow spool colours the relief in bands; a click on a colour moves it to the upper half." width="100%">

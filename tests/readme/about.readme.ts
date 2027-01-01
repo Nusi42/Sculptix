@@ -7,14 +7,12 @@ test("about", async ({ page }) => {
   await page.setViewportSize({ width: 1372, height: 747 });
   await visitedBefore(page);
   await page.goto(pathToFileURL("dist/site/index.html").href);
-  await page.locator("[data-step=print]").click();
-  await page.locator("#grams tr").waitFor();
-  await page.locator("[data-step=colours]").click();
-  await page.locator(".styles button").filter({ hasText: "Coloured areas" }).click();
   await page.locator("[data-step=object]").click();
+  await page.locator("#facts").getByText("150 × 112.5 × 9").waitFor();
   await page.getByRole("radio", { name: "Round", exact: true }).click();
   await page.locator("[data-step=print]").click();
-  await page.locator("#grams").getByText("Terracotta").waitFor();
+  // With the frame it is 12 mm wider.
+  await page.locator("#facts").getByText("162 × 124.5").waitFor();
   await page.waitForTimeout(4000);
   await page.getByRole("button", { name: "Object", exact: true }).click();
   await page.waitForTimeout(1500);
