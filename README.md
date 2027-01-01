@@ -96,6 +96,14 @@ says how much to cut off first.
 
 <img src="docs/media/spool.gif" alt="A rainbow spool colours the relief in bands; a click on a colour moves it to the upper half." width="100%">
 
+### A dedication on the back
+
+Put texts and pictures of your own on the back and the front: a few words for whoever gets it, a signature, a logo.
+Pull them to their place, and choose the font, the filament, and whether they are raised or engraved. The back stays
+flat, so that it prints well.
+
+<img src="docs/media/texts.gif" alt="A dedication in handwriting is put on the back of the relief, gets a filament of its own and is pulled upwards; a name is put on the front." width="100%">
+
 ### Larger than your printer
 
 Up to 3 m wide: Sculptix splits what does not fit, or into as many tiles as you like, away from the

@@ -126,6 +126,45 @@ test("spool", async ({ page }) => {
   r.save("spool");
 });
 
+test("texts", async ({ page }) => {
+  const r = await open(page);
+  await step(page, "object").click();
+  const add = page
+    .locator("[data-key=add-mark]")
+    .getByRole("button", { name: "Text", exact: true });
+  const write = async (text: string) => {
+    for (const letter of text) {
+      await page.keyboard.type(letter);
+      await r.shot(90);
+    }
+    await r.shot(700);
+  };
+  const pull = async (x: number, y: number) => {
+    const box = await page.locator("#mark-frames .chosen").boundingBox();
+    if (!box) throw new Error("no frame");
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await r.drag(from, { x: from.x + x, y: from.y + y }, 9, 900);
+  };
+  await r.start(600);
+  // A dedication on the back.
+  await r.click(add, 600);
+  await write("For Grandma");
+  await r.choose(field(page, "Font"), "Handwriting (Caveat)", 700);
+  await r.click(
+    page.getByRole("radio", { name: "Terracotta", exact: true }).locator("visible=true"),
+    900,
+  );
+  await pull(0, -90);
+  // A name on the front, in a filament of its own.
+  await r.click(add, 300);
+  await r.click(page.getByRole("radio", { name: "Front", exact: true }), 600);
+  await r.click(page.locator("#settings textarea").locator("visible=true"), 200);
+  await write("Shelly");
+  await pull(-150, 150);
+  await r.turn(-70, 40, 10, 1800);
+  r.save("texts");
+});
+
 test("plates", async ({ page }) => {
   const r = await open(page);
   await step(page, "object").click();
