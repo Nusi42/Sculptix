@@ -441,3 +441,31 @@ test("the highest place below an outline is found, also below one thinner than a
   assert.equal(highestUnder(g, 2, [box(0, 0, 20, 20), box(4, 8, 14, 18)]), 1);
   assert.ok(highestUnder(g, 2, [box(8.9, 12.9, 9.1, 13.1)]) > 4.5);
 });
+
+test("a stand holds what is tall, also where its edge is thinner than the slot", async () => {
+  for (const part of [
+    { width: 60 },
+    { width: 192, depth: 11, base: 2 },
+    { width: 192, depth: 11, base: 2, frame: "bevel", frameWidth: 6, frameHeight: 7 },
+    { width: 300, depth: 5 },
+  ] as const) {
+    const { built, s } = await made({ split: "none", stand: true, ...part });
+    const { parts, size } = stand(built);
+    const [long] = size;
+    const points: [number, number][] = [];
+    for (const { positions } of parts)
+      for (let i = 0; i < positions.length; i += 3) points.push([positions[i], positions[i + 2]]);
+    // As far back as it goes: its front edge at the front of the slot, its back against the highest
+    // place behind it.
+    const top = Math.max(...points.map(([, z]) => z));
+    // The front of the slot may be as high: what is behind it ends farthest back.
+    const level = points.filter(([, z]) => z > top - 0.01).map(([x]) => Math.round(x * 100) / 100);
+    const restX = [...new Set(level)].sort((a, b) => b - a)[1];
+    const [dx, dz] = [restX - 10, top - 5];
+    const turn = Math.atan2(dx, dz) - Math.asin(s.base / Math.hypot(dx, dz));
+    const tall = built.pieces[0].size[1];
+    const middle = 10 + s.base * Math.cos(turn) + (tall / 2) * Math.sin(turn);
+    assert.ok(middle < long - 0.03 * tall, `${JSON.stringify(part)}: ${middle} of ${long}`);
+    assert.ok(turn < 0.6, String(turn));
+  }
+});

@@ -1163,12 +1163,13 @@ class Maker {
   ): { bodies: Bodies; pose: number[]; slope?: number[] } {
     const { s, w } = this;
     const { width, height, at } = w.heights;
-    // As thick as the object is where it stands in the slot.
-    const DEEP = 9;
+    // As thick as the object is where it stands in the slot, which takes in its frame, too.
+    const DEEP = 11.5;
     const across = standWide(this.wide);
     let relief = 0;
-    for (let y = Math.max(0, Math.floor(height - DEEP / this.scale)); y < height; y++)
-      for (let x = Math.floor(width * 0.2); x < width * 0.8; x++)
+    const [x0, x1] = [-1, 1].map((side) => ((this.wide + side * across) / 2 / this.wide) * width);
+    for (let y = Math.max(0, Math.floor(height - (DEEP + low) / this.scale)); y < height; y++)
+      for (let x = Math.max(0, Math.floor(x0)); x < Math.min(width, x1); x++)
         relief = Math.max(relief, at[y * width + x]);
     let thick = Math.max(relief, s.frame === "none" ? 0 : s.frameHeight);
     // A raised text stands on the relief, not on the frame.
@@ -1180,7 +1181,12 @@ class Maker {
         thick = Math.max(thick, c.top ?? relief + c.depth);
     const slot = thick + 0.5;
     const lean = radians(14);
-    const long = slot + 40;
+    // At its edge the object can be as thin as its base. Then it leans back further than the slot
+    // does, the less the higher it is held from behind, and its middle still has to be over the foot.
+    const tall = this.high - 2 * low;
+    const held = Math.max(12, tall * STAND.held);
+    const most = lean + Math.atan((slot - Math.min(slot, s.base)) / held);
+    const long = Math.max(slot + 40, 10 + slot + (tall / 2) * Math.sin(most) + tall * STAND.spare);
     const written = marks.filter((c) => c.side === "stand");
     const before: Vec2[] =
       written.length === 0
@@ -1193,22 +1199,45 @@ class Maker {
     const profile = this.flat([[[long, 0], [long, 5], [slot + 22, 16], ...before]]);
     const [c, n] = [Math.cos(lean), Math.sin(lean)];
     const turned = ([x, y]: Vec2): Vec2 => [10 + x * c + y * n, 5 + y * c - x * n * 0.5];
-    const cut = this.flat([
-      (
-        [
-          [0, 0],
-          [slot, 0],
-          [slot, 40],
-          [0, 40],
-        ] as Vec2[]
-      ).map(turned),
+    const slotOf = (high: number) =>
+      this.flat([
+        (
+          [
+            [0, 0],
+            [slot, 0],
+            [slot, high],
+            [0, high],
+          ] as Vec2[]
+        ).map(turned),
+      ]);
+    const [backX, backY] = turned([slot, held]);
+    // Two ribs hold it from behind: a whole wall would take a lot of filament.
+    const rib = this.flat([
+      [
+        [long, 0],
+        [long, 5],
+        [backX + STAND.rib / 2, backY],
+        [backX - 2, backY],
+        [backX - 2, 0],
+      ],
     ]);
+    const ribs =
+      backY > 16
+        ? [0, across - STAND.rib].map((z) =>
+            rib
+              .subtract(slotOf(held + 5))
+              .extrude(STAND.rib)
+              .translate(0, 0, z),
+          )
+        : [];
     // The object lies on its back in the view, so the foot is turned instead of the object.
     const left = (this.wide - across) / 2;
     const [y, z] = [low - 10 * n - 5 * c, slot + 10 * c - 5 * n];
     /** Where a place of the profile is in the whole. */
     const seen = (px: number, py: number) => [y + px * n + py * c, z - px * c + py * n];
-    let bodies: Bodies = new Map([[own, profile.subtract(cut).extrude(across)]]);
+    let bodies: Bodies = new Map([
+      [own, this.k.Manifold.union([profile.subtract(slotOf(40)).extrude(across), ...ribs])],
+    ]);
     // From the slope's own plane to the foot: along it, up it, and out of it.
     const [a, b] = [0, 1].map(
       (i) =>
@@ -1245,6 +1274,12 @@ class Maker {
     return { bodies, pose, slope };
   }
 }
+
+/**
+ * How a stand holds what is `tall`: so much of it is held from behind, and so much of it the foot
+ * reaches further than the middle, as shares; and how wide a rib behind it is, in mm.
+ */
+const STAND = { held: 0.25, spare: 0.06, rib: 12 };
 
 const turnsLeft = (loop: readonly Vec2[]) => signedArea(loop) > 0;
 

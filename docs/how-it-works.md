@@ -235,6 +235,10 @@ stand of a flat object takes them in both cases but that of the ball: only then 
 is engraved there is at most 2 mm deep, clear of the slot and the bed. A
 new picture begins without them: a dedication is for one print.
 
+**The stand** of a flat object leans it back by 14°. What is thinner at its edge than the slot leans further, so
+two ribs hold it from behind up to a quarter of its height, and the foot reaches beyond its middle even when it lies
+as far back as the slot lets it.
+
 **Seams** go where they are seen least: not through your layers, and rather through busy
 parts of the picture than through a clear sky. Every tile has its row and column on its back. The view draws them
 on the relief before anything is built (`engine/cuts.ts`).
