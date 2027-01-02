@@ -8,6 +8,7 @@
       "contrast": 0,
       "saturation": 0,
       "source": "ai",
+      "given": "no",
       "invert": false,
       "depth": 7,
       "lean": 0.2,

@@ -356,21 +356,26 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   top: 10px;
   bottom: 10px;
   pointer-events: none;
-  inset-inline-end: 10px;
+  inset-inline: 10px;
   display: flex;
   align-items: flex-start;
+  justify-content: space-between;
   gap: 16px;
 }
-#looks button {
+#looks :is(button, label) {
   pointer-events: auto;
 }
-#looks > .views {
-  display: flex;
-  gap: 6px;
+#view-of > .word {
+  display: none;
 }
-#looks > .views [aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
+#view-of label {
+  flex: 1 0 auto;
+  min-width: 38px;
+  white-space: nowrap;
+  min-height: 38px;
+}
+#stage > .scale {
+  inset-inline-start: 12px;
 }
 /* Beside or below the other buttons, wherever these are. */
 #looks > .looks {
@@ -475,13 +480,16 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   display: none;
 }
 /* Words where the view has room for them, as in the sister programs; else icons. */
+#looks [data-value] {
+  display: grid;
+  place-items: center;
+}
 #looks [data-value] span {
   display: none;
 }
 @container stage (min-width: 760px) {
   #looks [data-value] {
-    width: auto;
-    padding: 0 10px;
+    padding: 0 12px;
   }
   #looks [data-value] svg {
     display: none;
@@ -497,7 +505,7 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
 }
 #options-bar > #looks {
   position: static;
-  margin-inline-start: auto;
+  flex: 1;
 }
 .pieces #hint {
   visibility: hidden;
@@ -780,11 +788,9 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   }
   #looks {
     top: 6px;
-    inset-inline-end: 6px;
+    inset-inline: 6px;
     flex-wrap: wrap;
-    justify-content: flex-end;
     gap: 4px;
-    max-width: calc(100% - 12px);
   }
   #options-bar > #looks {
     flex-wrap: nowrap;
@@ -797,6 +803,10 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
 }
 /* A phone held sideways: the picture gets the height. */
 @media (max-height: 500px) and (min-width: 600px) {
+  /* The lamp and the zoom are on the other side there. */
+  #stage > .scale {
+    inset-inline: auto 12px;
+  }
   header {
     padding: 3px 8px;
     gap: 6px;

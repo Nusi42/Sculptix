@@ -18,7 +18,7 @@ import {
 import type { Vec2 } from "../kit/print/outline.ts";
 import { FONTS } from "../kit/print/text.ts";
 import { otherObject } from "../kit/ui/controls.ts";
-import { button, h } from "../kit/ui/dom.ts";
+import { button, follow, h } from "../kit/ui/dom.ts";
 import { markLook, pictureRows, type MarkLook } from "../kit/ui/marks.ts";
 import { AS_OBJECT, newIn } from "../kit/work/filaments.ts";
 import { openFile } from "../kit/ui/files.ts";
@@ -470,9 +470,6 @@ export class MarkFrames {
   }
 
   private pulled(g: SVGGElement): void {
-    let from: { x: number; y: number; mark: Mark; sheet: readonly number[] } | undefined;
-    const there = (e: PointerEvent, sheet: readonly number[]) =>
-      this.view.underPointer(e.clientX, e.clientY, sheet);
     g.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       const i = Number(g.dataset.mark);
@@ -480,39 +477,36 @@ export class MarkFrames {
         current = i;
         this.chosen();
       }
-      const m = now();
-      const sheet = this.sheet(m, i);
-      const p = sheet && there(e, sheet);
-      if (!p) return;
+      const mark = now();
+      const sheet = this.sheet(mark, i);
+      const there = (at: PointerEvent) =>
+        sheet && this.view.underPointer(at.clientX, at.clientY, sheet);
+      const from = there(e);
+      if (!from) return;
       e.stopPropagation();
-      g.setPointerCapture(e.pointerId);
-      from = { ...p, mark: m, sheet };
-    });
-    g.addEventListener("pointermove", (e) => {
-      const p = from && there(e, from.sheet);
-      if (!from || !p) return;
-      const [wide, high] = plateOf(from.mark.side);
-      const art = arts[current];
-      if (!art) return;
-      // From where it really is: near an edge that is not where it was set.
-      const was = placeOfMark(from.mark, art, wide, high);
-      const back = from.mark.side === "back" ? -1 : 1;
-      const middle = (v: number) =>
-        Math.abs(v - 0.5) < SNAP ? 0.5 : Math.min(1, Math.max(0, Math.round(v * 1000) / 1000));
-      this.held = {
-        x: middle((was.x + (p.x - from.x) * back) / wide),
-        y: middle((was.y + p.y - from.y) / high),
+      const move = (at: PointerEvent) => {
+        const p = there(at);
+        const art = arts[current];
+        if (!p || !art) return;
+        const [wide, high] = plateOf(mark.side);
+        // From where it really is: near an edge that is not where it was set.
+        const was = placeOfMark(mark, art, wide, high);
+        const back = mark.side === "back" ? -1 : 1;
+        const middle = (v: number) =>
+          Math.abs(v - 0.5) < SNAP ? 0.5 : Math.min(1, Math.max(0, Math.round(v * 1000) / 1000));
+        this.held = {
+          x: middle((was.x + (p.x - from.x) * back) / wide),
+          y: middle((was.y + p.y - from.y) / high),
+        };
+        this.draw();
       };
-      this.draw();
+      follow(g, e, move, (keep) => {
+        const { held } = this;
+        this.held = undefined;
+        // Each pull is a step of its own, however soon the next one follows.
+        if (held && keep) put(held, "");
+        this.draw();
+      });
     });
-    const end = (keep: boolean) => () => {
-      const { held } = this;
-      from = this.held = undefined;
-      // Each pull is a step of its own, however soon the next one follows.
-      if (held && keep) put(held, "");
-      this.draw();
-    };
-    g.addEventListener("pointerup", end(true));
-    g.addEventListener("pointercancel", end(false));
   }
 }

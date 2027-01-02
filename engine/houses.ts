@@ -1,6 +1,5 @@
 // The houses of a map as what they are: outlines with straight walls and a roof, not points.
-import type { Rearrange } from "./raster.ts";
-import { clamp, grid, type Grid } from "./raster.ts";
+import { clamp, fill, grid, type Grid, type Rearrange } from "./raster.ts";
 
 export const ROOFS = ["flat", "gabled", "hipped", "pyramidal", "skillion", "dome"] as const;
 export type Roof = (typeof ROOFS)[number];
@@ -130,36 +129,6 @@ export function roofCorners(roof: Roof, f: Frame): [x: number, y: number, up: nu
         }
       }
       return out;
-    }
-  }
-}
-
-/** Everything within an outline, by the rule of odd crossings: from one point to before another. */
-export function fill(
-  lines: readonly ArrayLike<number>[],
-  width: number,
-  height: number,
-  on: (from: number, to: number) => void,
-): void {
-  let [low, high] = [Infinity, -Infinity];
-  for (const l of lines)
-    for (let i = 1; i < l.length; i += 2) {
-      low = Math.min(low, l[i]);
-      high = Math.max(high, l[i]);
-    }
-  for (let y = Math.max(0, Math.ceil(low - 0.5)); y < height && y + 0.5 < high; y++) {
-    const at: number[] = [];
-    for (const l of lines)
-      for (let i = 0, j = l.length - 2; i < l.length; j = i, i += 2) {
-        const [ya, yb] = [l[j + 1], l[i + 1]];
-        if (ya > y + 0.5 !== yb > y + 0.5)
-          at.push(l[j] + ((y + 0.5 - ya) / (yb - ya)) * (l[i] - l[j]));
-      }
-    at.sort((a, b) => a - b);
-    for (let i = 0; i + 1 < at.length; i += 2) {
-      const from = Math.max(0, Math.ceil(at[i] - 0.5));
-      const to = Math.min(width, Math.ceil(at[i + 1] - 0.5));
-      if (to > from) on(y * width + from, y * width + to);
     }
   }
 }

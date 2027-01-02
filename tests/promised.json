@@ -5,6 +5,11 @@
       "brightness",
       "flat"
     ],
+    "given": [
+      "no",
+      "file",
+      "model"
+    ],
     "shape": [
       "rectangle",
       "rounded",

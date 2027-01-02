@@ -195,6 +195,9 @@ export interface Scene {
 /** A sheet that lies level, this high above the ground. */
 export const level = (z: number): number[] => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, z, 1];
 
+/** How wide the squares are that a print lies on, in mm. */
+export const SQUARE = 10;
+
 export class View {
   readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGL2RenderingContext;
@@ -620,7 +623,7 @@ export class View {
     return {
       ...this.bodies(s),
       beds: s.together ? [] : s.beds,
-      square: 10,
+      square: SQUARE,
       table: sharesOf(getComputedStyle(canvas).getPropertyValue("--table").trim()),
       glowing: [0, 0, 0],
       lens: seen,

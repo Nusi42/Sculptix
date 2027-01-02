@@ -159,7 +159,7 @@ Português, Русский, Svenska, Türkçe, Українська, اردو, T
 made by a machine, so corrections are welcome: they are in `app/lang/`.
 
 **Reset to standard settings**, the button after undo and redo, clears layers, sculpting and settings, the list of
-filaments among them, but keeps the picture and what the “…” menu holds, such as the printer. Undo brings it all back.
+filaments among them, but keeps the picture, its name and what the “…” menu holds, such as the printer. Undo brings it all back.
 
 **Save** keeps your work in a file to go on with later; what you save from now on opens in every later version,
 too. The page also remembers your work by itself.

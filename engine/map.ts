@@ -2,10 +2,10 @@
 import { MAP_SHOW, ROUTE_POINTS, type MapOrigin, type MapShow } from "./design.ts";
 import { simplified } from "../kit/print/contours.ts";
 import type { Vec2 } from "../kit/print/outline.ts";
-import { fill, frameOf, HOUSE_NUMBERS, ridgeOf, roofAt, type House } from "./houses.ts";
+import { frameOf, HOUSE_NUMBERS, ridgeOf, roofAt, type House } from "./houses.ts";
 import type { Building } from "./osm.ts";
 import { extentOf, finder, placer, stretchAt, type Projection } from "./projection.ts";
-import { blur, grid, sampleAt, type Grid, type Pixels } from "./raster.ts";
+import { blur, fill, grid, sampleAt, type Grid, type Pixels } from "./raster.ts";
 
 /** A place on the square world of web maps, 0 to 1 from the west and from the north. */
 export interface Spot {
@@ -720,7 +720,15 @@ export function drawMap(
     depth,
     labels,
     houses,
-    map: { ...v, projection, rise: (deep * width) / mm, sunk: sunk / deep, show, route },
+    map: {
+      ...v,
+      projection,
+      rise: (deep * width) / mm,
+      sunk: sunk / deep,
+      show,
+      route,
+      about: null,
+    },
     times: real / exact,
   };
 }
@@ -778,8 +786,8 @@ export interface Route {
   /** How long it is and how much of it goes up, in m; 0 if nothing says it. */
   metres: number;
   climb: number;
-  /** The day it was made, in ms as dates are counted; undefined if nothing says it. */
-  when: number | undefined;
+  /** The day it was made, in ms as dates are counted; null if nothing says it. */
+  when: number | null;
 }
 
 /** A place on a route: degrees, and metres above the sea if they are known. */
@@ -871,7 +879,7 @@ export function routeIn(text: string): Route | undefined {
   const day = Date.parse(/<(?:time|when)>\s*([^<\s]+)/.exec(text.slice(from))?.[1] ?? "");
   return {
     ...{ name: name.slice(0, 60), lines: thinned(lines), ...measured(good) },
-    when: Number.isNaN(day) ? undefined : day,
+    when: Number.isNaN(day) ? null : day,
   };
 }
 
@@ -890,7 +898,7 @@ export function titleOf(
     ? [`${number(route.metres / 1609.344, 1)} mi`, `+${number(route.climb / 0.3048)} ft`]
     : [`${number(route.metres / 1000, 1)} km`, `+${number(route.climb)} m`];
   const day =
-    route.when === undefined
+    route.when === null
       ? []
       : [
           new Date(route.when).toLocaleDateString(language, {

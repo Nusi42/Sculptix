@@ -1,6 +1,6 @@
 // Choosing a piece of the map. Only this loads anything from elsewhere, and only once
 // somebody asks for it.
-import { MAP_SHOW, type MapOrigin, type MapShow } from "../engine/design.ts";
+import { MAP_SHOW, type MapOrigin, type MapShow, type RouteAbout } from "../engine/design.ts";
 import {
   BUILDING,
   coverOf,
@@ -21,7 +21,6 @@ import {
   latitudeOf,
   spotOf,
   tilesFor,
-  titleOf,
   viewOf,
   WATER,
   widthOf,
@@ -40,7 +39,7 @@ import { button, h } from "../kit/ui/dom.ts";
 import { openFile } from "../kit/ui/files.ts";
 import { does, icon } from "./icons.ts";
 import { language, t } from "./lang.ts";
-import { length as printed, sizes, units } from "./units.ts";
+import { length as printed, sizes } from "./units.ts";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const HEIGHTS = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
@@ -62,6 +61,8 @@ export const credits = (): HTMLElement =>
         ["OpenMapTiles", "https://www.openmaptiles.org/"],
         ["OpenFreeMap", "https://openfreemap.org"],
         ["Mapterhorn", "https://mapterhorn.com/attribution"],
+        ["Overpass API", "https://overpass-api.de"],
+        ["Photon", "https://photon.komoot.io"],
         ["Terrain Tiles", "https://github.com/tilezen/joerd/blob/master/docs/attribution.md"],
       ] as const
     ).flatMap(([name, href], i) => [
@@ -634,8 +635,7 @@ export interface ChosenMap {
   piece: MapPiece;
   /** Roofs were wanted, but could not be had. */
   flat: boolean;
-  /** What is to be written on it about its route. */
-  title: string | undefined;
+  about: RouteAbout | null;
 }
 
 /**
@@ -697,8 +697,8 @@ export function askMap(
   const show: MapShow = { ...(last?.map.show ?? MAP_SHOW) };
   let route: number[][] = last?.map.route ?? [];
   /** What the file of the route says about it; a map that is opened again has only its line. */
-  let about: Route | undefined;
-  let titled = false;
+  let about: Omit<RouteAbout, "titled"> | undefined = last?.map.about ?? undefined;
+  let titled = last?.map.about?.titled ?? false;
   let making = false;
   let closed = false;
 
@@ -1097,6 +1097,10 @@ export function askMap(
         return;
       }
       show[kind] = !show[kind];
+      // On a phone nothing else says what the picture on the button means.
+      say(
+        kind === "roofs" && show.roofs ? `${called}: ${t("They come with the relief.")}` : called,
+      );
       reshaper.changed();
       offer();
       paint();
@@ -1150,16 +1154,18 @@ export function askMap(
   });
   const title = does("text", t("Title with the facts of the route"), () => {
     if (making) return;
-    if (!about) {
+    if (title.ariaDisabled === "true") {
       say(title.title);
       return;
     }
     titled = !titled;
+    say(title.title);
     press();
   });
   const follow = (found: Route, called: string) => {
     route = found.lines;
-    about = { ...found, name: found.name || called };
+    const { metres, climb, when } = found;
+    about = { name: found.name || called, metres, climb, when };
     press();
     const { x, y, wide } = viewOf(route, format);
     goTo({ x, y }, wide, found.name || called || t("Route"));
@@ -1169,10 +1175,17 @@ export function askMap(
     way.setAttribute("aria-label", name);
     way.title = name;
     way.ariaPressed = String(route.length > 0);
-    title.ariaPressed = String(titled && about !== undefined);
-    title.ariaDisabled = String(!about);
+    const why =
+      laid === "ball"
+        ? t("A ball has no flat side for texts and pictures.")
+        : about
+          ? undefined
+          : t("Open the file of the route again for this.");
+    title.hidden = route.length === 0;
+    title.ariaPressed = String(titled && !why);
+    title.ariaDisabled = String(why !== undefined);
     const named = t("Title with the facts of the route");
-    title.title = about ? named : `${named}: ${t("Open a route first.")}`;
+    title.title = why ? `${named}: ${why}` : named;
     const whole = isWhole(v);
     for (const { tall, b } of formats) {
       b.ariaPressed = String(tall === format && !whole);
@@ -1214,11 +1227,9 @@ export function askMap(
           ? await pieceOf(all, across * Math.PI, show, route, 4)
           : await pieceOf(v, mm, show, route);
         const strayed = Math.hypot(v.x - home.x, v.y - home.y) > v.wide;
-        const says =
-          titled && about && !ball ? titleOf(about, language, units.get() === "in") : undefined;
         out = {
           ...{ name: isWhole(v) ? t("World") : strayed ? t("Map") : name, piece, ball },
-          ...{ flat, title: says },
+          ...{ flat, about: about && route.length > 0 ? { ...about, titled } : null },
         };
         if (!closed) dialog.close();
         else out = undefined;

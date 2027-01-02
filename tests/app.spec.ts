@@ -337,10 +337,13 @@ test("the format is kept, and a file held over the page is told where to go", as
     );
   });
   await expect(page.locator("body")).toHaveClass(/\bover\b/);
-  await expect(page.locator("body")).toHaveAttribute("data-drop", "Drop a design or a picture");
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-drop",
+    "Drop a picture, a 3D model, a route or a design",
+  );
   // Over the whole page, as in the kit's style.
   const shown = () => getComputedStyle(document.body, "::after").content;
-  expect(await page.evaluate(shown)).toBe('"Drop a design or a picture"');
+  expect(await page.evaluate(shown)).toBe('"Drop a picture, a 3D model, a route or a design"');
   expect(errors).toEqual([]);
 });
 
@@ -414,7 +417,9 @@ test("a file that holds no design is told apart from a picture", async ({ page }
   ]);
   const buffer = Buffer.from('{"program":"Other"}');
   await chooser.setFiles({ name: "box.json", mimeType: "application/json", buffer });
-  await expect(page.locator("#toast")).toHaveText("This file holds no design of this program.");
+  await expect(page.locator("#toast")).toHaveText(
+    "Only pictures, 3D models (STL, OBJ), routes (GPX, KML, KMZ) and designs can be opened here.",
+  );
   await expect(page.locator("#name")).toHaveValue("Snail");
 });
 
@@ -857,7 +862,7 @@ for (const [held, viewport] of [
     // It makes way for the finger, and names the views as well.
     await page.touchscreen.tap(...(await place(page, 0.5, 0.5)));
     await expect(said).toBeHidden();
-    await page.locator('[data-value="plates"]').tap();
+    await page.locator('#looks label:has([data-value="plates"])').tap();
     await expect(said).toHaveText("Print bed");
     await expect(said).toBeHidden();
     expect(errors).toEqual([]);
@@ -1336,7 +1341,7 @@ test("the object is put together, also one that stands while it prints", async (
   await page.getByRole("switch", { name: "Print it upright" }).check();
   await idle(page);
   const shows = async (view: string) => {
-    await page.locator(`#looks [data-value=${view}]`).click();
+    await page.locator(`#looks label:has([data-value=${view}])`).click();
     await idle(page);
   };
   const rulers = page.locator("#rulers .size");
@@ -1376,7 +1381,7 @@ test("a wide and low print that is bent is seen as a whole", async ({ page }) =>
   await expect(page.locator("#name")).toHaveValue("wide");
   await idle(page);
   await go(page, "object");
-  await page.locator("#looks [data-value=object]").click();
+  await page.locator("#looks label:has([data-value=object])").click();
   const bend = page.getByRole("textbox", { name: "Bend around" });
   for (const degrees of ["180", "270", "350"]) {
     await bend.fill(degrees);
@@ -2278,7 +2283,15 @@ test("every text goes through the translation", async ({ page }) => {
   await inLanguage(page, "Sculptix", "test");
   await open(page);
   const makers = new RegExp(`^(${Object.keys(PRINTERS).join("|")})`);
-  const sources = ["OpenStreetMap", "OpenMapTiles", "OpenFreeMap", "Mapterhorn", "Terrain Tiles"];
+  const sources = [
+    "OpenStreetMap",
+    "OpenMapTiles",
+    "OpenFreeMap",
+    "Mapterhorn",
+    "Overpass API",
+    "Photon",
+    "Terrain Tiles",
+  ];
   for (const step of ["picture", "relief", "colours", "object", "print"]) {
     await go(page, step);
     if (step === "object") {
@@ -2723,6 +2736,31 @@ test("a 3D model becomes a relief from the side that is chosen", async ({ page }
   await expect(sides).toHaveCount(0);
   await expect(page.locator("#name")).toHaveValue("wedge");
   await expect(page.locator("body")).not.toHaveAttribute("data-busy", /.*/, { timeout: 60_000 });
-  await expect(page.locator("#settings")).toContainText("Model");
+  const settings = page.locator("#settings");
+  await expect(settings).toContainText("Model");
+  // Its depth is its own: nothing evens it out, and no AI is asked, not after a reset either.
+  await expect(page.getByRole("radio", { name: "3D model" })).toBeChecked();
+  await expect(page.getByRole("textbox", { name: "Even out" })).toHaveValue("0");
+  await page.getByRole("radio", { name: "Brightness" }).check();
+  await page.locator("#reset").click();
+  await expect(page.getByRole("radio", { name: "3D model" })).toBeChecked();
+  await expect(page.getByRole("textbox", { name: "Even out" })).toHaveValue("0");
+  await expect(settings).toContainText("Model");
+  // The page comes back to where one was.
+  await page.locator("[data-step=object]").click();
+  await page.waitForTimeout(2500);
+  await page.reload();
+  await expect(page.locator("#name")).toHaveValue("wedge", { timeout: 30_000 });
+  await expect(page.locator("[data-step=object]")).toHaveAttribute("aria-current", "step");
+  await expect(page.locator("#stage > .scale")).toHaveText("1 square = 10 mm");
   expect(errors).toEqual([]);
+});
+
+test("a file that cannot be opened is told what can", async ({ page }) => {
+  await page.goto(LIGHT);
+  await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator("#open").click();
+  await (await chooser).setFiles({ name: "a.3mf", mimeType: "", buffer: Buffer.from("PK") });
+  await expect(page.locator("#toast")).toContainText("Only pictures, 3D models (STL, OBJ)");
 });

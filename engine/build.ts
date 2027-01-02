@@ -11,7 +11,7 @@ import { box, circle, figures, outlineOf } from "./outline.ts";
 import { changesAlong, layersIn, stackOf, topOf, type Labels, type Paint } from "./paint.ts";
 import { grid, lowest, sampleAt, type Grid } from "./raster.ts";
 import { outlinesOf } from "./trace.ts";
-import { inside } from "../kit/print/outline.ts";
+import { inside, signedArea } from "../kit/print/outline.ts";
 import { flatsOf } from "../kit/print/flats.ts";
 import type { Pixels } from "../kit/print/picture.ts";
 import { missingLetters } from "../kit/print/text.ts";
@@ -1237,14 +1237,7 @@ class Maker {
   }
 }
 
-const turnsLeft = (loop: readonly Vec2[]) => {
-  let sum = 0;
-  for (let i = 0; i < loop.length; i++) {
-    const [a, b] = [loop[i], loop[(i + 1) % loop.length]];
-    sum += a[0] * b[1] - b[0] * a[1];
-  }
-  return sum > 0;
-};
+const turnsLeft = (loop: readonly Vec2[]) => signedArea(loop) > 0;
 
 /** Rolls a flat object up around an axis behind it, `degrees` of a full turn. */
 function bent(m: Manifold, wide: number, degrees: number): Manifold {
@@ -1617,6 +1610,8 @@ export async function build(
       );
       pieces.push({ tile: n, ...own, ...(layer && { layer }) });
     }
+    if (n === count - 1 && s.tray && s.joint === "puzzle" && tiles?.joint === "none")
+      m.notes.push(note("Without the puzzle pieces there is no tray."));
     if (n === count - 1 && traysOf(s, tiles?.joint)) {
       const lies = [[base(plan), m.tray(size)]] as const;
       pieces.push({ tile: n, ...piece("Tray", lies, m.slots, slots, undefined, stops) });

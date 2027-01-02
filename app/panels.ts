@@ -329,7 +329,7 @@ export function reliefPanel(a: Actions): HTMLElement {
             if (source === "ai") a.askDepth();
           },
           {
-            when: () => !d().map,
+            when: () => !d().map && d().given === "no",
             blocked: fromColours,
             help: t(
               "The AI guesses how near everything is. Brightness makes light places high. With nothing you start from a flat plate.",
@@ -350,6 +350,26 @@ export function reliefPanel(a: Actions): HTMLElement {
             set({ source });
           },
           { when: () => d().map !== null },
+        ),
+      ),
+      ...(["file", "model"] as const).map((given) =>
+        sets(
+          "source",
+          iconRow(
+            t("Depth from"),
+            [
+              given === "file"
+                ? ["ai", "depthmap", t("Depth map")]
+                : ["ai", "house", t("3D model")],
+              ["brightness", "light", t("Brightness")],
+              ["flat", "flat", t("Nothing")],
+            ],
+            () => d().source,
+            (source) => {
+              set({ source });
+            },
+            { when: () => !d().map && d().given === given, blocked: fromColours },
+          ),
         ),
       ),
       ...depthRows(),
@@ -740,7 +760,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           return d().colours > most ? String(most) : undefined;
         },
       }),
-      setting("dots", t("Dots, from one to the next"), 0.1, {
+      setting("dots", t("Distance of the dots"), 0.1, {
         far: 8,
         length: unit,
         when: () => is("areas"),
@@ -1117,7 +1137,7 @@ export function printPanel(
     if (!isOpen()) return undefined;
     const { width, height } = work().picture;
     return inOnePiece(d(), (d().width * height) / width)
-      ? t("The print is in one piece.")
+      ? `${t("The print is in one piece.")}${d().split === "fit" ? ` ${t("Choose “{0}” above for tiles.", t("As many as I say"))}` : ""}`
       : undefined;
   };
   // A lithophane is too thin for joints, and light would show them.

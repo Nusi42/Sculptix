@@ -33,6 +33,7 @@ const CHANGES = ["printer", "hand"] as const;
 const MATERIALS = ["pla", "petg", "asa"] as const;
 export const CHOICES = {
   source: ["ai", "brightness", "flat"],
+  given: ["no", "file", "model"],
   shape: ["rectangle", "rounded", "circle", "oval", "hexagon", "heart", "arch", "subject"],
   frame: ["none", "flat", "round", "bevel", "stepped"],
   hang: ["none", "keyhole", "magnets", "loop"],
@@ -84,6 +85,18 @@ export interface MapOrigin {
   show: MapShow;
   /** The stretches of a route, x and y in turn as shares of the world. */
   route: number[][];
+  /** What the route's file says of it; null if there is none or nobody knows. */
+  about: RouteAbout | null;
+}
+/** What can be written on the map about its route. */
+export interface RouteAbout {
+  name: string;
+  metres: number;
+  climb: number;
+  /** In ms as dates are counted. */
+  when: number | null;
+  /** Whether it is written there. */
+  titled: boolean;
 }
 
 export interface Design {
@@ -96,6 +109,8 @@ export interface Design {
   saturation: number;
   // The relief
   source: Choice<"source">;
+  /** Where the depth is from that stands for the AI's guess. */
+  given: Choice<"given">;
   invert: boolean;
   depth: number;
   /** How much height the front gives away, so that the ground does not take it all. */
@@ -195,6 +210,7 @@ export const DEFAULTS: Design = {
   contrast: 0,
   saturation: 0,
   source: "ai",
+  given: "no",
   invert: false,
   depth: 7,
   lean: 0.2,
@@ -402,6 +418,20 @@ const text = (v: unknown, most: number, or: string) =>
 const number = (v: unknown, low: number, high: number, or: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(high, Math.max(low, v)) : or;
 
+function aboutIn(raw: unknown): RouteAbout | null {
+  if (!isObject(raw) || typeof raw.name !== "string") return null;
+  const number = (v: unknown, most: number) =>
+    typeof v === "number" && Number.isFinite(v) ? Math.min(most, Math.max(0, v)) : 0;
+  const { when } = raw;
+  return {
+    name: raw.name.slice(0, NAME_LIMITS.work),
+    metres: number(raw.metres, 1e9),
+    climb: number(raw.climb, 1e7),
+    when: typeof when === "number" && Math.abs(when) < 8e15 ? when : null,
+    titled: raw.titled === true,
+  };
+}
+
 /** A design from a file: what is missing or impossible gets its usual value. */
 export function readDesign(from: unknown): Design {
   const given = isObject(from) ? from : {};
@@ -443,6 +473,7 @@ export function readDesign(from: unknown): Design {
       const good = line.every((v) => typeof v === "number" && v >= 0 && v <= 1);
       return good && left >= 0 ? [line as number[]] : [];
     }),
+    about: aboutIn(m.about),
   };
   out.map ??= null;
   let room = HOUSE_NUMBERS;

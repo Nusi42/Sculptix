@@ -27,13 +27,21 @@
             0.53,
             0.34
           ]
-        ]
+        ],
+        "about": {
+          "name": "Pass",
+          "metres": 12000,
+          "climb": 800,
+          "when": 1700000000000,
+          "titled": true
+        }
       },
       "houses": [],
       "light": 1,
       "contrast": 1,
       "saturation": 1,
       "source": "ai",
+      "given": "no",
       "invert": true,
       "depth": 300,
       "lean": 1,

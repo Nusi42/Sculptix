@@ -27,13 +27,15 @@
             0.53,
             0.34
           ]
-        ]
+        ],
+        "about": null
       },
       "houses": [],
       "light": -1,
       "contrast": -1,
       "saturation": -1,
       "source": "flat",
+      "given": "model",
       "invert": false,
       "depth": 0.4,
       "lean": 0,

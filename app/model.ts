@@ -50,5 +50,6 @@ export function askSide(model: Triangles): Promise<Side | undefined> {
     });
     document.body.append(dialog);
     dialog.showModal();
+    all[0].focus();
   });
 }

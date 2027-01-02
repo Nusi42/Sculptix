@@ -1,6 +1,6 @@
 // Selections: masks of 0 and 1, one for each point of the picture.
 import { oklab, squared, type Lab } from "../kit/print/colour.ts";
-import { blur, grid, guided, resize, type Grid, type Pixels } from "./raster.ts";
+import { blur, fill, grid, guided, resize, type Grid, type Pixels } from "./raster.ts";
 import { evened, withoutSpecks } from "../kit/print/labels.ts";
 import { under } from "./sculpt.ts";
 
@@ -40,23 +40,31 @@ export function lassoMask(
   line: readonly (readonly [number, number])[],
 ): Uint8Array {
   const out = new Uint8Array(width * height);
-  for (let y = 0; y < height; y++) {
-    const at: number[] = [];
-    line.forEach(([ax, ay], i) => {
-      const [bx, by] = line[(i + 1) % line.length];
-      if (ay > y !== by > y) at.push(ax + ((y - ay) / (by - ay)) * (bx - ax));
-    });
-    at.sort((a, b) => a - b);
-    for (let i = 0; i + 1 < at.length; i += 2)
-      for (let x = Math.max(0, Math.ceil(at[i])); x <= Math.min(width - 1, at[i + 1]); x++)
-        out[y * width + x] = 1;
-  }
+  // The middle of a point is what counts.
+  const ring = line.flatMap(([x, y]) => [x + 0.5, y + 0.5]);
+  fill([ring], width, height, (from, to) => out.fill(1, from, to));
   return out;
 }
 
 /** Without small holes and small islands. */
 export const tidied = (mask: Uint8Array, width: number): Uint8Array =>
   withoutSpecks(mask, width, Math.round(mask.length / 150));
+
+/** What hangs together with a point and is like it. */
+function flooded(size: number, width: number, start: number, like: (i: number) => boolean) {
+  const out = new Uint8Array(size);
+  const open = [start];
+  out[start] = 1;
+  for (let i = open.pop(); i !== undefined; i = open.pop()) {
+    const u = i % width;
+    for (const j of [u > 0 ? i - 1 : -1, u < width - 1 ? i + 1 : -1, i - width, i + width]) {
+      if (j < 0 || j >= size || out[j] || !like(j)) continue;
+      out[j] = 1;
+      open.push(j);
+    }
+  }
+  return out;
+}
 
 /** What looks like the point clicked on; with `touching` only what hangs together with it. */
 export function wand(
@@ -71,21 +79,11 @@ export function wand(
   const start = y * width + x;
   const first = lab(start);
   const most = (0.01 + tolerance * 0.35) ** 2;
-  const out = new Uint8Array(width * height);
-  if (!touching) {
-    for (let i = 0; i < out.length; i++) out[i] = squared(lab(i), first) > most ? 0 : 1;
-    return evened(out, width, 1);
-  }
-  const open = [start];
-  out[start] = 1;
-  for (let i = open.pop(); i !== undefined; i = open.pop()) {
-    const u = i % width;
-    for (const j of [u > 0 ? i - 1 : -1, u < width - 1 ? i + 1 : -1, i - width, i + width]) {
-      if (j < 0 || j >= out.length || out[j] || squared(lab(j), first) > most) continue;
-      out[j] = 1;
-      open.push(j);
-    }
-  }
+  const like = (i: number) => squared(lab(i), first) <= most;
+  const all = width * height;
+  const out = touching
+    ? flooded(all, width, start, like)
+    : Uint8Array.from({ length: all }, (_, i) => (like(i) ? 1 : 0));
   return evened(out, width, 1);
 }
 
@@ -94,18 +92,7 @@ export function nearer(depth: Grid, x: number, y: number, tolerance: number): Ui
   const { width, at } = depth;
   const start = y * width + x;
   const least = at[start] - 0.02 - tolerance * 0.3;
-  const out = new Uint8Array(at.length);
-  const open = [start];
-  out[start] = 1;
-  for (let i = open.pop(); i !== undefined; i = open.pop()) {
-    const u = i % width;
-    for (const j of [u > 0 ? i - 1 : -1, u < width - 1 ? i + 1 : -1, i - width, i + width]) {
-      if (j < 0 || j >= at.length || out[j] || at[j] < least) continue;
-      out[j] = 1;
-      open.push(j);
-    }
-  }
-  return out;
+  return flooded(at.length, width, start, (i) => at[i] >= least);
 }
 
 export function dabMask(

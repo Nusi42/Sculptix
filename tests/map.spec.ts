@@ -641,7 +641,7 @@ test("a route can have its facts written on the map", async ({ page }) => {
   const { errors } = await open(page);
   const { map, take } = await openMap(page);
   const title = map.getByRole("button", { name: "Title with the facts of the route" });
-  await expect(title).toHaveAttribute("aria-disabled", "true");
+  await expect(title).toBeHidden();
   const kml = `<kml><Placemark><name>Old road</name><LineString><coordinates>
     10,50,100 10.03,50.02,300 10.05,50.01,200</coordinates></LineString></Placemark></kml>`;
   const chooser = page.waitForEvent("filechooser");
@@ -655,6 +655,13 @@ test("a route can have its facts written on the map", async ({ page }) => {
   await idle(page);
   const { marks } = await savedDesign(page);
   expect(marks.map((m) => m.side)).toEqual(["front"]);
+  // Opened again, the map still knows it; a ball has no place for it.
+  await openMap(page);
+  await expect(title).toHaveAttribute("aria-pressed", "true");
+  await map.getByRole("button", { name: "How the world is laid flat" }).click();
+  await map.locator(".ways button").filter({ hasText: "Ball" }).click();
+  await expect(title).toHaveAttribute("aria-disabled", "true");
+  await expect(title).toHaveAttribute("title", /no flat side/);
   expect(marks[0].text).toMatch(/^Old road\n\d\.\d (km|mi) {2}\+\d+ (m|ft)$/);
   expect(errors).toEqual([]);
 });

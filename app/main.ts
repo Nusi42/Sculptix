@@ -37,12 +37,14 @@ import { byDepth, depthSteps } from "../engine/select.ts";
 import { estimateDepth } from "./ai.ts";
 import { Crop } from "./crop.ts";
 import { rows } from "./controls.ts";
+import { segments } from "../kit/ui/controls.ts";
+import { keep, kept } from "../kit/work/store.ts";
 import { button, h } from "../kit/ui/dom.ts";
 import { Inset } from "../kit/ui/inset.ts";
 import * as page from "../kit/ui/page.ts";
 import { Effect } from "./effect.ts";
 import { askMap, credits, routeFrom } from "./map.ts";
-import { labelsOf, partOf, OUTSIDE, ROUTE, WATER, type Route } from "../engine/map.ts";
+import { labelsOf, partOf, OUTSIDE, ROUTE, titleOf, WATER, type Route } from "../engine/map.ts";
 import { movedHouses } from "../engine/houses.ts";
 import { isModel, readModel, seenFrom } from "../engine/model.ts";
 import { askSide } from "./model.ts";
@@ -102,7 +104,7 @@ import {
   usualIs,
 } from "./state.ts";
 import { isWriting, shownKey, Tools } from "./tools.ts";
-import { View, type Look } from "./view.ts";
+import { SQUARE, View, type Look } from "./view.ts";
 import type { Answers, Preview, Print, Request, Source } from "./worker.ts";
 import { exactly, length, onUnit, sizes, units } from "./units.ts";
 import { chooseNext, choiceOf, filamentsDo, nextWay, usualDesign, usualWay } from "./begin.ts";
@@ -501,20 +503,19 @@ const setLook = (to: Look): void => {
   showButtons();
   view.draw();
 };
-const viewButtons = VIEWS.map(([value, glyph, name]) => {
-  const b = does(
-    glyph,
-    name,
-    () => {
-      if (value === "object" || value === "plates") show(value);
-      else setLook(value);
-      explain(name);
-    },
-    { "data-value": value },
-  );
-  b.append(h("span", {}, name));
-  return b;
-});
+const views = segments(
+  { id: "view-of", label: t("View") },
+  VIEWS.map(([value, glyph, label]) => ({
+    value,
+    label,
+    inside: h("span", { "data-value": value }, icon(glyph), h("span", {}, label)),
+  })),
+  (value: ViewName) => {
+    if (value === "object" || value === "plates") show(value);
+    else setLook(value);
+    explain(VIEWS.find(([v]) => v === value)?.[2] ?? "");
+  },
+);
 const fitButton = button(
   "100 %",
   () => {
@@ -579,7 +580,7 @@ function showCut(): void {
   const n = Number(cutSlider.value);
   cutAll = n >= Number(cutSlider.max);
   view.cut = cutAll ? Infinity : topOf(n - 1, s) - 0.001;
-  cutText.textContent = `${n} · ${topOf(n - 1, s).toFixed(2)} mm`;
+  cutText.textContent = `${n} · ${exactly(topOf(n - 1, s))}`;
   view.draw();
 }
 cutSlider.addEventListener("input", showCut);
@@ -646,12 +647,9 @@ const aims = lookButtons(
     cut: undefined,
   },
 );
-const looks = h(
-  "div",
-  { id: "looks" },
-  h("div", { class: "views", role: "group", "aria-label": t("Show") }, ...viewButtons),
-  aims.element,
-);
+/** How large the squares are on which what is printed lies. */
+const scale = page.scaleLine(t, () => SQUARE, exactly);
+const looks = h("div", { id: "looks" }, views.element, aims.element);
 stage.append(
   rulers.element,
   frames.element,
@@ -659,6 +657,7 @@ stage.append(
   crop.layer,
   crop.grips.element,
   looks,
+  scale.element,
   h("div", { id: "corner" }, zoomBox, lamp),
 );
 type Kind = Format | "depth" | "instructions";
@@ -724,7 +723,8 @@ new MutationObserver(placeLooks).observe(tools.options, { childList: true });
 
 function showButtons(): void {
   const now = shown === "relief" ? look : shown;
-  for (const b of viewButtons) b.setAttribute("aria-pressed", String(b.dataset.value === now));
+  views.show(now);
+  scale.element.hidden = shown === "relief";
   // A relief is a picture on the wall: only from the front and the corner is there something to see.
   // The relief as it is worked on is always plain.
   find("plain").hidden = shown === "relief";
@@ -745,7 +745,9 @@ function depthIs(picture: Pixels, found: Promise<Grid>): Promise<Grid> {
 }
 /** Asks the AI for the depth of the picture, once for each. */
 async function findDepth(): Promise<void> {
-  const { picture, depth: before } = work();
+  const { picture, depth: before, design: s } = work();
+  // What was opened counts more than a guess.
+  if (before && s.given !== "no") return;
   const found = depths.get(picture) ?? depthIs(picture, estimateDepth(picture));
   const done = busy(t("The AI estimates the depth…"));
   try {
@@ -800,6 +802,7 @@ async function workOn(
       marks: [],
       shape: now.shape === "subject" ? "rectangle" : now.shape,
       // Nor what a map begins with.
+      given: DEFAULTS.given,
       ...(now.map && {
         ...{ ball: false, width: DEFAULTS.width },
         ...{ source: DEFAULTS.source },
@@ -818,7 +821,12 @@ async function workOn(
 /** The layers and settings that the open picture or map begins with. */
 function atStart(): Pick<Work, "labels" | "design"> {
   const w = work();
-  const { map, ball, houses } = w.design;
+  const { map, ball, houses, given } = w.design;
+  if (given === "model" && w.depth) {
+    const layers = [plainLayer(t("Background")), plainLayer(t("Model"))];
+    const labels = Uint8Array.from(w.depth.at, (v) => (v > 0.03 ? 1 : 0));
+    return { labels, design: { ...usualDesign(), ...modelLook(), layers } };
+  }
   // A map begins with its layers and true to scale.
   const on = map && labelsOf(w.picture);
   const look = map && on && lookOf(map, on, ball);
@@ -844,7 +852,7 @@ let begins: { of: unknown[]; design: Design } | undefined;
 usualIs(() => {
   if (!isOpen()) return usualDesign();
   const { picture, design: s } = work();
-  const of = [picture, s.map, s.ball, mine.several];
+  const of = [picture, s.map, s.ball, s.given, mine.several];
   if (!begins?.of.every((v, i) => v === of[i])) begins = { of, design: atStart().design };
   return begins.design;
 });
@@ -857,13 +865,15 @@ function resetAll(): boolean {
   const next = { ...usual, printer, bedWidth, bedDepth, oneFilament };
   // A choice for the next picture is not seen here, so it alone is nothing to take back.
   const asUsual = same(next, { ...now, ...choiceOf(next) });
+  // A depth map that was opened is a setting, too: without it the AI is asked again.
+  const guessed = now.given === "file" && { depth: undefined };
   if (asUsual && edit.every((v) => v === 0) && labels.every((v, i) => v === was[i])) {
     chooseNext(choiceOf(next));
     return false;
   }
   chooseLayer(0);
   tools.select(undefined);
-  change({ labels, edit: new Float32Array(edit.length), design: next });
+  change({ labels, edit: new Float32Array(edit.length), design: next, ...guessed });
   return true;
 }
 
@@ -901,8 +911,13 @@ async function openAny(file: File): Promise<void> {
       if (side && (await opens(() => modelled(model, side, name)))) go("relief");
       return;
     }
-    // What other programs save their designs as.
-    if (/\.json$/i.test(file.name)) throw new Error("This file holds no design of this program.");
+    // A picture may come without its kind, and is tried then.
+    if (
+      file.type !== "" ? !file.type.startsWith("image/") : /\.(3mf|json|txt|pdf)$/i.test(file.name)
+    )
+      throw new Error(
+        "Only pictures, 3D models (STL, OBJ), routes (GPX, KML, KMZ) and designs can be opened here.",
+      );
     if (await opens(async () => workOn(await readPicture(file), name))) go("picture");
   } finally {
     done();
@@ -917,9 +932,11 @@ async function modelled(
 ): Promise<Work> {
   const { picture, depth, on } = seenFrom(model, side, 1100);
   const layers = [plainLayer(t("Background")), plainLayer(t("Model"))];
-  const look = { source: "ai" as const, lean: 0, detail: 0, smooth: 0, style: "one" as const };
-  return { ...(await workOn(picture, name, depth, { ...look, layers })), labels: on };
+  return { ...(await workOn(picture, name, depth, { ...modelLook(), layers })), labels: on };
 }
+const modelLook = (): Partial<Design> => ({
+  ...{ source: "ai", given: "model", style: "one", lean: 0, squash: 0, detail: 0, smooth: 0 },
+});
 
 const mapLook = (): Partial<Design> => ({
   ...{ source: "ai" as const, style: usualWay().style, shape: "rectangle" as const },
@@ -965,20 +982,23 @@ async function openMap(gpx?: Route): Promise<void> {
     gpx,
   );
   if (!chosen) return;
-  const { name, piece, ball, flat, title } = chosen;
-  const { map, picture, times, houses } = piece;
+  const { name, piece, ball, flat, about } = chosen;
+  const { picture, times, houses } = piece;
+  const map = { ...piece.map, about };
   const { labels, layers } = mapLayers(piece.labels, map.sunk);
   const from = step;
   const look = lookOf(map, piece.labels, ball);
   const wide = look.width ?? MAP_WIDE;
   if (!(await opens(() => workOn(picture, name, piece.depth, { ...look, houses, layers })))) return;
   const depth = depthOfMap(map, wide, picture);
+  const title = about?.titled && !ball ? titleOf(about, language, units.get() === "in") : "";
   const marks = title ? [routeTitle(title, wide, (wide * picture.height) / picture.width)] : [];
   complete({ labels, design: { ...design(), depth, marks } });
   if (flat) toast(t("The roof shapes could not be loaded, so all roofs are flat."));
   // In its colours it looks like the map that was chosen, unless somebody was quicker.
   if (step === from) go("colours");
-  if (Math.abs(times - 1) > 0.05)
+  // Nobody could feel a globe to scale.
+  if (!ball && Math.abs(times - 1) > 0.05)
     toast(
       t(
         "The heights are {0} times what they would be to scale.",
@@ -1140,7 +1160,7 @@ const actions: Actions = {
   },
   openPicture: () => {
     act(async () => {
-      const file = await openFile("image/*,.sculptix,.stl,.obj");
+      const file = await openFile("image/*,.sculptix,.stl,.obj,.gpx,.kml,.kmz");
       if (file) await openAny(file);
     });
   },
@@ -1180,7 +1200,7 @@ const actions: Actions = {
       const { width, height } = picture;
       change({
         depth: resize(depth, width, height),
-        design: { ...design(), source: "ai" },
+        design: { ...design(), source: "ai", given: "file" },
       });
       if (Math.abs(depth.width / depth.height / (width / height) - 1) > 0.03)
         toast(t("The depth map has other proportions than the picture, so it was stretched."));
@@ -1423,7 +1443,10 @@ function showFacts(): void {
   if (!print || !(cardShown || printed === work())) {
     if (print && shown !== "relief") return;
     const high = (s.width * picture.height) / picture.width;
-    area.facts([s.ball ? `Ø ${length(s.width / Math.PI)}` : sizes([s.width, high])]);
+    area.facts([
+      s.ball ? `Ø ${length(s.width / Math.PI)}` : sizes([s.width, high]),
+      t("Weight and time: see “{0}”", t("Print")),
+    ]);
     area.notes([]);
     return;
   }
@@ -1473,12 +1496,14 @@ const stepButtons = STEPS.map(([value, name], i) => {
   return b;
 });
 
+const STEP = "Sculptix.step";
 function go(to: Step): void {
   for (const b of stepButtons) {
     if (b.dataset.step === to) b.setAttribute("aria-current", "step");
     else b.removeAttribute("aria-current");
   }
   step = to;
+  keep(STEP, to);
   still(() => {
     for (const [name, panel] of Object.entries(panels)) panel.hidden = name !== to;
     folding.at(to);
@@ -1511,8 +1536,8 @@ aboutBox(about, {
     [t("Map"), ": ", credits()],
   ],
   licences: [
-    { name: "Sculptix (MIT)", text: ownLicence },
-    { name: "Manifold (Apache 2.0)", text: apache },
+    { name: t("Licence (MIT)"), text: ownLicence },
+    { name: t("Manifold, the geometry library (Apache 2.0)"), text: apache },
     { name: "ONNX Runtime (MIT)", text: ortLicence },
     ...FONT_LICENSES,
     { name: "Depth Anything V2 Small (Apache 2.0)", text: apache },
@@ -1526,6 +1551,8 @@ const printing = printerRows({
 });
 onUnit(() => {
   showFacts();
+  showCut();
+  scale.sync();
   still(() => {
     rows.sync(settings);
   });
@@ -1554,7 +1581,7 @@ const head = headTools(
     work: opened,
     reset: { run: () => isOpen() && resetAll() },
     open: {
-      tip: t("Open a picture or saved work"),
+      tip: t("Open a picture, a 3D model, a route or a design"),
       run: () => {
         if (isOpen()) actions.openPicture();
       },
@@ -1661,7 +1688,7 @@ addEventListener("keyup", (e) => {
   before = undefined;
 });
 
-document.body.dataset.drop = t("Drop a design or a picture");
+document.body.dataset.drop = t("Drop a picture, a 3D model, a route or a design");
 page.acceptFiles((file) => {
   act(() => openAny(file));
 });
@@ -1714,7 +1741,8 @@ onChange((another, amended) => {
     }, 450);
 });
 rows.sync(settings);
-go("picture");
+// Also after another language was chosen, which loads the page anew.
+go(STEPS.find(([name]) => name === kept(STEP))?.[0] ?? "picture");
 
 act(begun);
 

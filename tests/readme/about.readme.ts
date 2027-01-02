@@ -14,7 +14,7 @@ test("about", async ({ page }) => {
   // With the frame it is 12 mm wider.
   await page.locator("#facts").getByText("162 × 124.5").waitFor();
   await page.waitForTimeout(4000);
-  await page.getByRole("button", { name: "Object", exact: true }).click();
+  await page.getByRole("radio", { name: "Object", exact: true }).check();
   await page.waitForTimeout(1500);
   await page.addStyleTag({
     content: "#stage > :not(#view), #stage > :not(#view) * { visibility: hidden }",
