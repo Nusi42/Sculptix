@@ -11,7 +11,8 @@ import {
   readMark,
   type Mark,
 } from "./marks.ts";
-import { design, made, volumeOf } from "./testing.ts";
+import { design, made } from "./testing.ts";
+import { closedVolume } from "../kit/testing/solids.ts";
 
 const mark = (part: Partial<Mark>): Mark => ({ ...NEW_MARK, text: "Hi\nyou", size: 10, ...part });
 const near = (a: number, b: number, by: number, say = "") => {
@@ -23,7 +24,7 @@ const volumes = (built: Built): Map<number, number> => {
   for (const p of built.pieces)
     for (const part of p.parts) {
       const { filament } = built.slots[part.slot];
-      out.set(filament, (out.get(filament) ?? 0) + volumeOf(part));
+      out.set(filament, (out.get(filament) ?? 0) + closedVolume(part));
     }
   return out;
 };

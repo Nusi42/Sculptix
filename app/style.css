@@ -380,6 +380,7 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
 /* Beside or below the other buttons, wherever these are. */
 #looks > .looks {
   position: static;
+  margin-inline-start: auto;
   max-height: 100%;
 }
 #corner {
@@ -389,10 +390,6 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   display: flex;
   align-items: flex-end;
   gap: 10px;
-}
-#fit {
-  min-width: 58px;
-  padding: 0 4px;
 }
 .flat #lamp {
   display: none;
@@ -460,7 +457,7 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   background: color-mix(in srgb, var(--accent) 45%, var(--panel));
   opacity: 1;
 }
-/* Beside the lamp and the zoom, not over them. */
+/* Beside the lamp, not over it. */
 #explained {
   position: absolute;
   z-index: 1;
@@ -480,21 +477,21 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   display: none;
 }
 /* Words where the view has room for them, as in the sister programs; else icons. */
-#looks [data-value] {
+#view-of [data-value] {
   display: grid;
   place-items: center;
 }
-#looks [data-value] span {
+#view-of [data-value] span {
   display: none;
 }
 @container stage (min-width: 760px) {
-  #looks [data-value] {
+  #view-of [data-value] {
     padding: 0 12px;
   }
-  #looks [data-value] svg {
+  #view-of [data-value] svg {
     display: none;
   }
-  #looks [data-value] span {
+  #view-of [data-value] span {
     display: inline;
   }
 }
@@ -782,7 +779,6 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
     border: 0;
     border-inline-start: 1px solid var(--line);
   }
-  #fit,
   #crop-size {
     display: none;
   }
@@ -792,10 +788,6 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
     flex-wrap: wrap;
     gap: 4px;
   }
-  #options-bar > #looks {
-    flex-wrap: nowrap;
-    max-width: none;
-  }
   #settings {
     border: 0;
     border-top: 1px solid var(--line);
@@ -803,7 +795,7 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
 }
 /* A phone held sideways: the picture gets the height. */
 @media (max-height: 500px) and (min-width: 600px) {
-  /* The lamp and the zoom are on the other side there. */
+  /* The lamp is on the other side there. */
   #stage > .scale {
     inset-inline: auto 12px;
   }
@@ -1230,20 +1222,6 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
 }
 /* Fingers need more room than a mouse, also where nothing more is drawn. */
 @media (pointer: coarse) {
-  button.info {
-    position: relative;
-  }
-  button.info::after {
-    content: "";
-    position: absolute;
-    inset: -10px;
-  }
-  .segments label {
-    min-height: 40px;
-  }
-  input[type="range"] {
-    min-height: 40px;
-  }
   .split button,
   .bar button {
     min-width: 40px;

@@ -163,7 +163,7 @@ export const { icon, does } = iconSet({
   swap: { d: "M4 9h16M16 5l4 4-4 4M20 16H4M8 12l-4 4 4 4" },
   check: { d: "M4 12.5l5 5L20 6.500" },
   cross: { d: "M5 5l14 14M19 5L5 19" },
-  more: { d: "M6 9l6 6 6-6" },
+  down: { d: "M6 9l6 6 6-6" },
   tidy: { d: "M5 21L13 11M11 9l4 4M15 3v4M13 5h4M20 8v3M18.500 9.500h3M19 16v4M17 18h4" },
   upside: { d: "M3 12h18M7 9h10L7 4ZM7 15h10L7 20Z" },
   left: { d: "M20 11H10v9h10ZM11 5H9a5 5 0 0 0-5 5v3M7 10.500l-3 3-3-3" },

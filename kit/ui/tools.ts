@@ -4,7 +4,15 @@ import type { iconSet } from "./icons.ts";
 import { button, h } from "./dom.ts";
 import { keysBox, type Key } from "./keys.ts";
 import { LANGUAGES } from "./lang.ts";
-import { covered, languageEntries, nextTheme, shortcuts, theming, type Theme } from "./page.ts";
+import {
+  covered,
+  languageEntries,
+  nextTheme,
+  shortcuts,
+  showFromTop,
+  theming,
+  type Theme,
+} from "./page.ts";
 import type { LengthUnit } from "../print/lengths.ts";
 import { welcomeHint, type Welcome } from "./welcome.ts";
 import type { Direction } from "../view/solids.ts";
@@ -21,7 +29,8 @@ export interface Tools {
   work: Pick<OpenWork<object>, "undo" | "redo" | "canUndo" | "canRedo" | "settled">;
   /**
    * Sets everything back that is among the settings, as one step to undo; false when there was
-   * nothing to set back. The list of filaments is one of them and becomes the usual one for the
+   * nothing to set back; show the settings anew then, too, as something typed and not understood
+   * may stand in them. The list of filaments is one of them and becomes the usual one for the
    * page's colours of now. What is in the menu stays, and so does how one looks at the object.
    */
   reset: { run: () => boolean };
@@ -112,16 +121,27 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
     ...o.settings,
   );
   const keys = keysBox(t, o.keys);
+  /** What opened it is gone by then: the keyboard goes on from the button of the menu. */
+  const show = (dialog: HTMLDialogElement) => {
+    dialog.addEventListener(
+      "close",
+      () => {
+        menu.focus();
+      },
+      { once: true },
+    );
+    showFromTop(dialog);
+  };
   const box = h(
     "div",
     { id: "menu-box", hidden: true },
     settings,
     ...o.more,
     button(t("Keyboard shortcuts"), () => {
-      keys.showModal();
+      show(keys);
     }),
     button(t("About"), () => {
-      o.about.showModal();
+      show(o.about);
     }),
   );
   const isMenuOpen = () => box.hidden === false;
@@ -169,7 +189,11 @@ export function headTools(into: HTMLElement, dress: Dress, o: Tools) {
     redo,
     square("reset", reset, reset, () => {
       otherObject();
-      if (o.reset.run()) o.say(t("Done. Undo brings your design back."));
+      o.say(
+        o.reset.run()
+          ? t("Done. Undo brings your design back.")
+          : t("All settings are the standard ones already."),
+      );
     }),
     file("open", t("Open"), `${o.open.tip} (Ctrl+O)`, opens),
     file("store", t("Save"), `${o.save.tip} (Ctrl+S)`, o.save.run),
@@ -288,12 +312,20 @@ export interface Looks {
    * no inside.
    */
   cut: { open: (open: boolean) => void; why: () => string | undefined } | undefined;
+  /**
+   * Buttons that come closer, go farther away, and show all of it from where one looks now, such as
+   * `closer` and `whole` of `SolidsView`. Undefined where the program has such buttons elsewhere.
+   */
+  zoom: { closer: (times: number) => void; whole: () => void } | undefined;
 }
+
+/** One press of a button comes closer by so much. */
+const CLOSER = 1.25;
 
 /** Buttons that look at the solids from where one wants, and choose how they are shown. */
 export function lookButtons(
   { icons: { icon }, t }: Dress,
-  { canvas, keys, look, plain, cut }: Looks,
+  { canvas, keys, look, plain, cut, zoom }: Looks,
 ) {
   const all: [Direction, name: string, tip: string][] = [
     ["home", t("Corner"), t("Look from: corner")],
@@ -349,6 +381,13 @@ export function lookButtons(
     wasOpen = open;
   };
   sync();
+  const nearer: [icon: "less" | "more" | "whole", name: string, run: () => void][] = zoom
+    ? [
+        ["less", t("Zoom out"), () => zoom.closer(1 / CLOSER)],
+        ["more", t("Zoom in"), () => zoom.closer(CLOSER)],
+        ["whole", t("Show all"), () => zoom.whole()],
+      ]
+    : [];
   const element = h(
     "div",
     { class: "looks", role: "group", "aria-label": t("Look from") },
@@ -357,6 +396,9 @@ export function lookButtons(
     ...(plain
       ? [plainButton(icon("plain"), t("Plain view"), t("Plain colours and lines"), plain)]
       : []),
+    ...nearer.map(([id, name, run]) =>
+      button(icon(id), run, { class: "square zoom", "aria-label": name, title: name }),
+    ),
   );
   element.prepend(opener(element, icon("look"), t("Look from")));
   return {
@@ -394,7 +436,8 @@ function opener(group: HTMLElement, inside: Node, name: string): HTMLButtonEleme
     if (inUse && b.checkVisibility()) b.focus();
   };
   group.addEventListener("click", (e) => {
-    if (!b.contains(e.target as Node)) close();
+    // One press of these is seldom enough.
+    if (!(e.target as Element).closest(".opener, .zoom")) close();
   });
   document.addEventListener("pointerdown", (e) => {
     if (!group.contains(e.target as Node)) close();

@@ -7,7 +7,8 @@ import { DEFAULTS } from "./design.ts";
 import { dotted } from "./dots.ts";
 import { dotsOf, paintOf } from "./paint.ts";
 import { brightness, grid, type Pixels } from "./raster.ts";
-import { volumeOf, wasm } from "./testing.ts";
+import { wasm } from "./testing.ts";
+import { closedVolume } from "../kit/testing/solids.ts";
 
 const plain = (w: number, h: number, colour: (x: number, y: number) => Rgb): Pixels => {
   const data = new Uint8ClampedArray(w * h * 4);
@@ -64,7 +65,7 @@ test("dots are coloured areas that can be built", async () => {
   assert.equal(paint.tones.length, 2);
   const heights = grid(200, 150, new Float32Array(200 * 150).fill(3));
   const { pieces } = await build(wasm, { design, heights, paint, light, labels });
-  const all = pieces[0].parts.reduce((sum, part) => sum + volumeOf(part), 0);
+  const all = pieces[0].parts.reduce((sum, part) => sum + closedVolume(part), 0);
   assert.ok(Math.abs(all - 50 * 37.5 * 3) < 5, String(all));
   assert.equal(dotsOf(design, 200), 2.5);
   assert.ok(dotsOf({ dots: 1, width: 400 }, 200) > 10, "a picture of few points has larger dots");

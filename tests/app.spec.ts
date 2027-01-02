@@ -10,10 +10,13 @@ import { loseGraphics, plainly, seenIn } from "../kit/testing/graphics.ts";
 import {
   asUsual,
   covered,
+  dragBy,
   drop,
   firstVisitFaults,
   inLanguage,
   keepsNothing,
+  roomFaults,
+  SCREENS,
   tooWide,
   untranslated,
   visitedBefore,
@@ -41,6 +44,11 @@ async function open(page: Page, at = LIGHT): Promise<string[]> {
   await idle(page);
   return errors;
 }
+
+/** How near one looks, in per cent: at 100 all of it fills the view. */
+const nearnessOf = async (page: Page) =>
+  Number(await page.locator("#view").getAttribute("data-nearness"));
+const near = (page: Page, percent: number) => expect.poll(() => nearnessOf(page)).toBe(percent);
 
 const go = async (page: Page, step: string) => {
   await page.locator(`[data-step=${step}]`).click();
@@ -717,13 +725,8 @@ test("every handle of the crop frame can be taken", async ({ page }) => {
     [-1, 0],
   ]) {
     const before = (await text.textContent()) ?? "";
-    const box = await page.locator(`.handles [data-sides="${x},${y}"]`).boundingBox();
-    if (!box) throw new Error("no handle");
-    const [px, py] = [box.x + box.width / 2, box.y + box.height / 2];
-    await page.mouse.move(px, py);
-    await page.mouse.down();
-    await page.mouse.move(px - x * 40, py - y * 40, { steps: 3 });
-    await page.mouse.up();
+    const handle = page.locator(`.handles [data-sides="${x},${y}"]`);
+    await dragBy(page, handle, [-x * 40, -y * 40], 3);
     await expect(text, `${x} ${y}`).not.toHaveText(before);
   }
   const [width, height] = ((await text.textContent()) ?? "").split(" × ").map(Number);
@@ -785,13 +788,7 @@ test("a crop is kept when one goes on, and undo brings the picture back", async 
   const whole = await size();
   const draw = async () => {
     await page.keyboard.press("c");
-    const box = await page.locator('.handles [data-sides="1,1"]').boundingBox();
-    if (!box) throw new Error("no handle");
-    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x - 90, y - 60, { steps: 3 });
-    await page.mouse.up();
+    await dragBy(page, page.locator('.handles [data-sides="1,1"]'), [-90, -60], 3);
   };
   // A frame around everything leaves nothing out, and the cross drops what was drawn.
   await page.keyboard.press("c");
@@ -862,7 +859,7 @@ for (const [held, viewport] of [
     // It makes way for the finger, and names the views as well.
     await page.touchscreen.tap(...(await place(page, 0.5, 0.5)));
     await expect(said).toBeHidden();
-    await page.locator('#looks label:has([data-value="plates"])').tap();
+    await page.locator('#view-of label:has([data-value="plates"])').tap();
     await expect(said).toHaveText("Print bed");
     await expect(said).toBeHidden();
     expect(errors).toEqual([]);
@@ -1011,10 +1008,10 @@ test("plus zooms once, whether the view or the page has the keyboard", async ({ 
   await open(page);
   const nearness = async () => {
     await page.keyboard.press("0");
-    await expect(page.locator("#fit")).toHaveText("100 %");
+    await near(page, 100);
     await page.keyboard.press("+");
-    await expect(page.locator("#fit")).not.toHaveText("100 %");
-    return Number.parseInt((await page.locator("#fit").textContent()) ?? "", 10);
+    await expect.poll(() => nearnessOf(page)).not.toBe(100);
+    return nearnessOf(page);
   };
   await page.locator("#view").focus();
   expect(await nearness()).toBeLessThan(130);
@@ -1041,9 +1038,18 @@ test("the wheel zooms to the pointer, and 0 shows all again", async ({ page }) =
   const errors = await open(page);
   await page.mouse.move(...(await place(page, 0.3, 0.3)));
   await page.mouse.wheel(0, -400);
-  await expect(page.locator("#fit")).not.toHaveText("100 %");
+  await expect.poll(() => nearnessOf(page)).not.toBe(100);
   await page.keyboard.press("0");
-  await expect(page.locator("#fit")).toHaveText("100 %");
+  await near(page, 100);
+  // The buttons do the same from the middle.
+  const press = (name: string) => page.locator(".looks").getByRole("button", { name }).click();
+  await press("Zoom in");
+  await near(page, 125);
+  await press("Zoom out");
+  await near(page, 100);
+  await press("Zoom in");
+  await press("Show all");
+  await near(page, 100);
   expect(errors).toEqual([]);
 });
 
@@ -1051,41 +1057,40 @@ test("each part keeps its own view and its place in the settings", async ({ page
   const errors = await open(page);
   // So low that the settings have to be scrolled.
   await page.setViewportSize({ width: 1280, height: 520 });
-  const fit = page.locator("#fit");
   const settings = page.locator("#settings");
   const scrolled = () => settings.evaluate((e) => Math.round(e.scrollTop));
   await go(page, "object");
   await page.locator("#view").focus();
   await page.keyboard.press("+");
   await page.keyboard.press("+");
-  await expect(fit).not.toHaveText("100 %");
-  const near = "132 %";
-  await expect(fit).toHaveText(near);
+  await expect.poll(() => nearnessOf(page)).not.toBe(100);
+  const closer = await nearnessOf(page);
+  expect(closer).toBeGreaterThan(125);
   await settings.evaluate((e) => (e.scrollTop = 120));
   expect(await scrolled()).toBe(120);
 
   await go(page, "print");
-  await expect(fit).toHaveText("100 %");
+  await near(page, 100);
   expect(await scrolled()).toBe(0);
   await page.locator("#view").focus();
   await page.keyboard.press("-");
-  await expect(fit).not.toHaveText("100 %");
-  const far = (await fit.textContent()) ?? "";
+  await expect.poll(() => nearnessOf(page)).not.toBe(100);
+  const far = await nearnessOf(page);
 
   await go(page, "object");
-  await expect(fit).toHaveText(near);
+  await near(page, closer);
   expect(await scrolled()).toBe(120);
   await go(page, "print");
-  await expect(fit).toHaveText(far);
+  await near(page, far);
 
   // Another picture is seen as a whole, wherever one looks.
   await page.locator("[data-step=picture]").click();
   await page.getByRole("button", { name: "Try the snail" }).click();
   await idle(page);
   await go(page, "object");
-  await expect(fit).toHaveText("100 %");
+  await near(page, 100);
   await go(page, "print");
-  await expect(fit).toHaveText("100 %");
+  await near(page, 100);
   expect(errors).toEqual([]);
 });
 
@@ -1148,7 +1153,7 @@ test("the reset is in the header on the narrowest phone, and its message can be 
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(4);
   // Nothing was changed yet, so there is nothing to say.
   await page.locator("#reset").click();
-  await expect(page.locator("#toast")).toBeHidden();
+  await expect(page.locator("#toast")).toHaveText("All settings are the standard ones already.");
   await go(page, "object");
   await page.getByRole("radio", { name: "Heart" }).check();
   await page.locator("#reset").click();
@@ -1341,7 +1346,7 @@ test("the object is put together, also one that stands while it prints", async (
   await page.getByRole("switch", { name: "Print it upright" }).check();
   await idle(page);
   const shows = async (view: string) => {
-    await page.locator(`#looks label:has([data-value=${view}])`).click();
+    await page.locator(`#view-of label:has([data-value=${view}])`).click();
     await idle(page);
   };
   const rulers = page.locator("#rulers .size");
@@ -1381,7 +1386,7 @@ test("a wide and low print that is bent is seen as a whole", async ({ page }) =>
   await expect(page.locator("#name")).toHaveValue("wide");
   await idle(page);
   await go(page, "object");
-  await page.locator("#looks label:has([data-value=object])").click();
+  await page.locator("#view-of label:has([data-value=object])").click();
   const bend = page.getByRole("textbox", { name: "Bend around" });
   for (const degrees of ["180", "270", "350"]) {
     await bend.fill(degrees);
@@ -2410,7 +2415,7 @@ for (const [held, width, height] of [
     const from = page.getByRole("button", { name: "Look from" });
     if (await from.isVisible()) await from.click();
     const ways = page.locator("#looks .looks button:not(.opener):visible");
-    await expect(ways).toHaveCount(5);
+    await expect(ways).toHaveCount(8);
     const low = (await page.locator("#stage").boundingBox()) ?? { y: 0, height: 0 };
     for (const way of await ways.all()) {
       const box = (await way.boundingBox()) ?? { y: Infinity, height: 0 };
@@ -2578,13 +2583,8 @@ test("on a phone the settings fold away and take the size they are dragged to", 
   await expect(page.locator("#settings")).toBeVisible();
   const drag = async (by: number) => {
     const box = await fold.boundingBox();
-    if (!box) throw new Error("not shown");
-    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x, y + by, { steps: 5 });
-    await page.mouse.up();
-    return y + by;
+    await dragBy(page, fold, [0, by]);
+    return (box?.y ?? NaN) + (box?.height ?? NaN) / 2 + by;
   };
   const start = await high();
   const at = await drag(120);
@@ -2620,53 +2620,23 @@ for (const part of [0, 1, 2, 3, 4, 5])
     const all = await page
       .locator("#language option")
       .evaluateAll((o) => o.map((e) => (e as HTMLOptionElement).value));
-    const wrong: string[] = [];
-    for (const language of all.filter((_, i) => i % PARTS === part)) {
-      await page.evaluate((l) => {
-        localStorage.setItem("Sculptix.language", l);
-      }, language);
-      await page.reload();
-      await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
-      for (const [width, height] of [
-        [360, 740],
-        [390, 844],
-        [740, 360],
-        [800, 360],
-        [844, 390],
-        [1024, 768],
-        [1280, 800],
-      ]) {
-        await page.setViewportSize({ width, height });
-        for (const step of ["relief", "colours", "object", "print"]) {
-          await page.locator(`[data-step=${step}]`).click();
-          const found = await page.evaluate((upright) => {
-            const out: string[] = [];
-            const seen = (e: Element) => e.getClientRects().length > 0;
-            const head = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
-            if (head > (upright ? 100 : 58)) out.push(`header ${head}`);
-            const stage = document.querySelector("#stage")?.getBoundingClientRect().height ?? 0;
-            if (stage < 210) out.push(`view ${stage}`);
-            const panel = document.querySelector("#settings");
-            if (panel && panel.scrollWidth > panel.clientWidth + 1)
-              out.push(`settings ${panel.scrollWidth} of ${panel.clientWidth}`);
-            for (const e of document.querySelectorAll(
-              "#steps button, #settings button:not(.info), .word",
-            ))
-              if (seen(e) && e.scrollWidth > e.clientWidth + 2)
-                out.push(`${e.textContent}: ${e.scrollWidth} of ${e.clientWidth}`);
-            for (const e of document.querySelectorAll(
-              "header button, footer :is(button, select)",
-            )) {
-              const { left, right } = e.getBoundingClientRect();
-              if (seen(e) && (left < -0.5 || right > innerWidth + 0.5)) out.push(`out: ${e.id}`);
-            }
-            return out;
-          }, width < 600);
-          wrong.push(...found.map((f) => `${language} ${width}x${height} ${step}: ${f}`));
-        }
-      }
-    }
-    expect(wrong).toEqual([]);
+    const faults = await roomFaults(page, {
+      languages: all.filter((_, i) => i % PARTS === part),
+      show: async (language) => {
+        await page.evaluate((l) => {
+          localStorage.setItem("Sculptix.language", l);
+        }, language);
+        await page.reload();
+        await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
+      },
+      screens: [...SCREENS, [800, 360]],
+      parts: ["relief", "colours", "object", "print"].map((name) => ({
+        name,
+        open: () => page.locator(`[data-step=${name}]`).click(),
+      })),
+      ...{ texts: "#steps button", header: [100, 58], view: 210 },
+    });
+    expect(faults).toEqual([]);
     await context.close();
   });
 

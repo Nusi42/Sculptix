@@ -91,6 +91,7 @@
     ".rows",
     ".scale",
     ".segments",
+    ".shown",
     ".size",
     ".solid",
     ".spool",

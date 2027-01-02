@@ -6,7 +6,7 @@ import { changesIn } from "../engine/amounts.ts";
 import { testCard } from "../engine/card.ts";
 import type { Rgb } from "../kit/print/colour.ts";
 import { standing, type Band, type Design } from "../engine/design.ts";
-import { changesOf, platesAs, together, writeDepthPng, type Format } from "../engine/files.ts";
+import { changesOf, platesAs, writeDepthPng, type Format } from "../engine/files.ts";
 import type { Note } from "../engine/note.ts";
 import {
   adjusted,
@@ -28,7 +28,8 @@ import type { ZipEntry } from "../kit/print/zip.ts";
 import { wasmOf } from "../kit/print/kernel.ts";
 import { serve } from "../kit/work/serve.ts";
 import { artOf, type Written } from "../engine/marks.ts";
-import { pixelsOf } from "../kit/ui/pictures.ts";
+import { oneOrZip } from "../kit/print/zip.ts";
+import { pixelStore } from "../kit/ui/pictures.ts";
 
 export interface Source {
   picture: Pixels;
@@ -132,21 +133,10 @@ function prepared(from: Source): Ready {
   return { design, notes, picture, light, shape, relief, paint, heights, cuts, rows };
 }
 
-/** The pictures that are put on, by their addresses; most changes leave them as they are. */
-const pictured = new Map<string, Pixels | undefined>();
-async function picturesOf({ marks }: Design): Promise<ReadonlyMap<string, Pixels>> {
-  const wanted = new Set(
-    marks.flatMap((m) => (m.kind === "picture" && m.picture ? [m.picture] : [])),
-  );
-  for (const address of pictured.keys()) if (!wanted.has(address)) pictured.delete(address);
-  for (const address of wanted)
-    if (!pictured.has(address)) {
-      // One of a damaged file is left out, and noted where it would be printed.
-      const pixels = await pixelsOf(address).catch(() => undefined);
-      pictured.set(address, pixels);
-    }
-  return new Map([...pictured].flatMap(([address, p]) => (p ? [[address, p] as const] : [])));
-}
+/** The pictures that are put on, by their addresses. */
+const pixelsFor = pixelStore();
+const picturesOf = ({ marks }: Design) =>
+  pixelsFor(marks.flatMap((m) => (m.kind === "picture" && m.picture ? [m.picture] : [])));
 
 async function preview(from: Source): Promise<Preview> {
   const pictures = await picturesOf(from.design);
@@ -197,7 +187,7 @@ async function run(r: Request): Promise<Answers[keyof Answers]> {
     case "save": {
       const { built, layout, bands } = r.print;
       const stops = changesOf(r.design, built, bands);
-      return together(await platesAs(r.format, r.name, built, layout, stops), r.name);
+      return oneOrZip(await platesAs(r.format, r.name, built, layout, stops), r.name);
     }
     case "depth": {
       const { width, height, at } = r.heights;

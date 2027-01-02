@@ -131,3 +131,9 @@ async function inflate(
   }
   return out.subarray(0, at);
 }
+
+/** One file as it is, several as a ZIP of this name; the name comes without an ending. */
+export const oneOrZip = async (files: readonly ZipEntry[], name: string): Promise<ZipEntry> => {
+  const [only] = files;
+  return files.length === 1 && only ? only : { name: `${name}.zip`, bytes: await zip(files) };
+};

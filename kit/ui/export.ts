@@ -19,7 +19,10 @@ export type Fact = string | { text: string; lead: HTMLButtonElement };
 
 export interface Exporting<F extends string> {
   t: Say;
-  /** The first one is the usual one; `label` and `tip` in the page's language. */
+  /**
+   * The first one is the usual one; `label` and `tip` in the page's language. 3MF, STL and OBJ
+   * have a tip of their own where none is given.
+   */
   formats: readonly { value: F; label: string; tip?: string }[];
   /** The chosen format is kept under this name. */
   storedAs: string;
@@ -52,10 +55,17 @@ export function exportArea<F extends string>(footer: HTMLElement, o: Exporting<F
   field.addEventListener("input", () => {
     name.put(field.value);
   });
+  const tips: Partial<Record<string, string>> = {
+    "3mf": t("For slicers: all parts, named, in millimetres"),
+    stl: t("For any slicer; several parts come as a ZIP"),
+    obj: t("For Blender and other 3D programs"),
+  };
   const list = h(
     "select",
     { id: "format", "aria-label": t("File format"), title: t("File format") },
-    ...formats.map((f) => h("option", { value: f.value, title: f.tip }, f.label)),
+    ...formats.map((f) =>
+      h("option", { value: f.value, title: f.tip ?? tips[f.value.toLowerCase()] }, f.label),
+    ),
   );
   const chosen = (value: string | null) => formats.find((f) => f.value === value)?.value;
   const [usual] = formats;

@@ -46,7 +46,8 @@ import { Effect } from "./effect.ts";
 import { askMap, credits, routeFrom } from "./map.ts";
 import { labelsOf, partOf, OUTSIDE, ROUTE, titleOf, WATER, type Route } from "../engine/map.ts";
 import { movedHouses } from "../engine/houses.ts";
-import { isModel, readModel, seenFrom } from "../engine/model.ts";
+import { MODEL_ENDINGS, readModel } from "../kit/print/model.ts";
+import { seenFrom } from "../engine/model.ts";
 import { askSide } from "./model.ts";
 import { named, nameOf } from "./named.ts";
 import { Rulers } from "./rulers.ts";
@@ -62,9 +63,8 @@ import { same } from "../kit/work/saved.ts";
 import EngineWorker from "./worker.ts?worker&inline";
 import { foldable, PHONE } from "../kit/ui/fold.ts";
 import { setDirection } from "../kit/ui/lang.ts";
-import { aboutBox, linkOut } from "../kit/ui/about.ts";
+import { aboutBox } from "../kit/ui/about.ts";
 import { headTools, lookButtons } from "../kit/ui/tools.ts";
-import { CREATOR } from "../kit/ui/creator.ts";
 import { changeLanguage, language, t } from "./lang.ts";
 import { FONT_LICENSES } from "../kit/print/font-licenses.ts";
 import { MarkFrames, rememberArts, routeTitle } from "./marks.ts";
@@ -84,7 +84,7 @@ import {
   rememberStep,
   type Actions,
 } from "./panels.ts";
-import { fileName, openFile, saveFile, tellLost } from "../kit/ui/files.ts";
+import { fileName, openable, openFile, saveFile, tellLost } from "../kit/ui/files.ts";
 import { pack, readPicture, unpack } from "./platform.ts";
 import {
   mine,
@@ -516,26 +516,12 @@ const views = segments(
     explain(VIEWS.find(([v]) => v === value)?.[2] ?? "");
   },
 );
-const fitButton = button(
-  "100 %",
-  () => {
-    view.fit();
-  },
-  { id: "fit", title: `${t("Show all of it")} (0)`, "aria-label": t("Show all of it") },
-);
 const nearer = () => {
   view.zoom(0.8);
 };
 const farther = () => {
   view.zoom(1.25);
 };
-const zoomBox = h(
-  "div",
-  { id: "zoom", class: "panel" },
-  does("minus", t("Zoom out"), farther, {}, "−"),
-  fitButton,
-  does("plus", t("Zoom in"), nearer, {}, "+"),
-);
 /** Where the slope of a stand with texts is. */
 const slope = () => print?.built.pieces.find((p) => p.slope)?.slope;
 const rulers = new Rulers(view, () => slope() !== undefined);
@@ -561,7 +547,7 @@ view.drawn = () => {
   rulers.draw();
   frames.draw();
   crop.draw();
-  fitButton.textContent = `${Math.round(view.nearness * 100)} %`;
+  canvas.dataset.nearness = String(Math.round(view.nearness * 100));
 };
 
 const cutSlider = h("input", { type: "range", min: 1, max: 1, value: 1, id: "cut-slider" });
@@ -645,6 +631,14 @@ const aims = lookButtons(
     },
     // A relief is solid.
     cut: undefined,
+    zoom: {
+      closer: (times) => {
+        view.zoom(1 / times);
+      },
+      whole: () => {
+        view.fit();
+      },
+    },
   },
 );
 /** How large the squares are on which what is printed lies. */
@@ -658,7 +652,7 @@ stage.append(
   crop.grips.element,
   looks,
   scale.element,
-  h("div", { id: "corner" }, zoomBox, lamp),
+  h("div", { id: "corner" }, lamp),
 );
 type Kind = Format | "depth" | "instructions";
 const folding = foldable(document.querySelector("main") ?? document.body, {
@@ -712,11 +706,11 @@ function show(what: Shown): void {
   showFacts();
 }
 
-// On a phone the bar above the view is empty most of the time: the buttons go there then.
+// On a phone the bar above the view is empty most of the time: what is shown is chosen there then.
 function placeLooks(): void {
   const free = phone.matches && shown === "relief" && tools.options.childElementCount === 0;
-  const to = free ? find("options-bar") : stage;
-  if (looks.parentElement !== to) to.append(looks);
+  const to = free ? find("options-bar") : looks;
+  if (views.element.parentElement !== to) to.prepend(views.element);
 }
 phone.addEventListener("change", placeLooks);
 new MutationObserver(placeLooks).observe(tools.options, { childList: true });
@@ -881,10 +875,24 @@ const MAP_WIDE = 180;
 /** The width of a ball, in mm. */
 const BALL_WIDE = 100;
 
+/** What can be opened, for the button and for what is dropped or pasted. */
+const files = openable(
+  {
+    design: { endings: [".sculptix"] },
+    model: { endings: MODEL_ENDINGS },
+    route: { endings: [".gpx", ".kml", ".kmz"] },
+    picture: { endings: "pictures" },
+  },
+  new Error(
+    "Only pictures, 3D models (STL, OBJ), routes (GPX, KML, KMZ) and designs can be opened here.",
+  ).message,
+);
+
 async function openAny(file: File): Promise<void> {
+  const kind = files.kindOf(file);
   const done = busy(t("Opening…"));
   try {
-    if (/\.sculptix$/i.test(file.name)) {
+    if (kind === "design") {
       // What was chosen is in the work that is open, or comes with that of the last visit.
       await opened.ready;
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -898,26 +906,19 @@ async function openAny(file: File): Promise<void> {
       return;
     }
     const name = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || t("Relief");
-    if (/\.(gpx|kml|kmz)$/i.test(file.name)) {
+    if (kind === "route") {
       const route = await routeFrom(file);
       if (route) act(() => openMap({ ...route, name: route.name || name }));
       else toast(t("There is no route in this file."));
       return;
     }
-    if (isModel(file.name)) {
+    if (kind === "model") {
       const model = readModel(file.name, new Uint8Array(await file.arrayBuffer()));
       done();
       const side = await askSide(model);
       if (side && (await opens(() => modelled(model, side, name)))) go("relief");
       return;
     }
-    // A picture may come without its kind, and is tried then.
-    if (
-      file.type !== "" ? !file.type.startsWith("image/") : /\.(3mf|json|txt|pdf)$/i.test(file.name)
-    )
-      throw new Error(
-        "Only pictures, 3D models (STL, OBJ), routes (GPX, KML, KMZ) and designs can be opened here.",
-      );
     if (await opens(async () => workOn(await readPicture(file), name))) go("picture");
   } finally {
     done();
@@ -1160,7 +1161,7 @@ const actions: Actions = {
   },
   openPicture: () => {
     act(async () => {
-      const file = await openFile("image/*,.sculptix,.stl,.obj,.gpx,.kml,.kmz");
+      const file = await openFile(files.accept());
       if (file) await openAny(file);
     });
   },
@@ -1192,7 +1193,7 @@ const actions: Actions = {
   say: toast,
   openDepth: () => {
     act(async () => {
-      const file = await openFile("image/*");
+      const file = await openFile(files.accept("picture"));
       if (!file) return;
       const { picture } = work();
       const depth = brightness(await readPicture(file));
@@ -1519,31 +1520,26 @@ function go(to: Step): void {
 
 const about = find<HTMLDialogElement>("about");
 aboutBox(about, {
+  t,
   name: "Sculptix",
+  version: VERSION,
   picture: {
     src: aboutPicture,
     alt: t("The snail as a coloured relief in a round frame, made with this program"),
   },
-  lines: [t("Version {0}", VERSION), t("Made by {0}", CREATOR)],
-  text: [
-    [
-      t(
-        "Turns pictures into reliefs to print. Everything is computed on this device; your pictures are never sent anywhere.",
-      ),
-      " ",
-      linkOut(SOURCE, t("Source code and help")),
-    ],
-    [t("Map"), ": ", credits()],
-  ],
-  licences: [
-    { name: t("Licence (MIT)"), text: ownLicence },
-    { name: t("Manifold, the geometry library (Apache 2.0)"), text: apache },
+  what: t(
+    "Turns pictures into reliefs to print. Everything is computed on this device; your pictures are never sent anywhere.",
+  ),
+  source: SOURCE,
+  more: [[t("Map"), ": ", credits()]],
+  licence: ownLicence,
+  kernel: apache,
+  fonts: FONT_LICENSES,
+  others: [
     { name: "ONNX Runtime (MIT)", text: ortLicence },
-    ...FONT_LICENSES,
     { name: "Depth Anything V2 Small (Apache 2.0)", text: apache },
     { name: "Segment Anything, SlimSAM (Apache 2.0)", text: apache },
   ],
-  close: t("Close"),
 });
 const printing = printerRows({
   ...{ t, unit: units, bed: mine, ofDesign: design },
@@ -1579,7 +1575,17 @@ const head = headTools(
   { icons: { icon, does }, t },
   {
     work: opened,
-    reset: { run: () => isOpen() && resetAll() },
+    reset: {
+      run: () => {
+        const done = isOpen() && resetAll();
+        // What was typed and not understood goes all the same.
+        if (!done)
+          still(() => {
+            rows.sync(settings);
+          });
+        return done;
+      },
+    },
     open: {
       tip: t("Open a picture, a 3D model, a route or a design"),
       run: () => {
@@ -1613,7 +1619,7 @@ const head = headTools(
         ["Ctrl+J", t("New layer")],
         ["[  ]", t("Size of the brush")],
         ["{  }", t("Selection smaller, larger")],
-        ["0", t("Show all of it")],
+        ["0", t("Show all")],
         ["\\", t("Hold to see the picture")],
       ],
     ],

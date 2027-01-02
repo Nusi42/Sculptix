@@ -151,5 +151,14 @@
   "Choose a picture…": "그림 고르기…",
   "Remove": "제거",
   "Picture": "그림",
-  "Filaments missing in the slicer? Open the file with Import, not as a project.": "슬라이서에 필라멘트가 빠져 있나요? 파일을 프로젝트로 열지 말고 “가져오기”로 여세요."
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "슬라이서에 필라멘트가 빠져 있나요? 파일을 프로젝트로 열지 말고 “가져오기”로 여세요.",
+  "For slicers: all parts, named, in millimetres": "슬라이서용: 모든 부품을 이름과 함께 밀리미터 단위로 저장",
+  "For any slicer; several parts come as a ZIP": "모든 슬라이서용. 부품이 여러 개면 ZIP으로 묶음",
+  "For Blender and other 3D programs": "Blender 등 3D 프로그램용",
+  "It decides how much the print weighs. In the sun or near something hot it gets soft: PLA from about {0} °C, PETG from {1} °C, ASA from {2} °C.": "출력물의 무게가 정해집니다. 햇볕이나 뜨거운 것 가까이에서는 물러집니다: PLA는 약 {0} °C부터, PETG는 {1} °C부터, ASA는 {2} °C부터.",
+  "Zoom in": "확대",
+  "Zoom out": "축소",
+  "The text “{0}” has letters that this font lacks: {1}": "“{0}” 글에 이 글꼴에 없는 글자가 있습니다: {1}",
+  "Show all": "전체 보기",
+  "All settings are the standard ones already.": "모든 설정이 이미 표준입니다."
 }

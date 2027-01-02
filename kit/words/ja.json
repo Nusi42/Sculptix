@@ -151,5 +151,14 @@
   "Choose a picture…": "画像を選ぶ…",
   "Remove": "削除",
   "Picture": "画像",
-  "Filaments missing in the slicer? Open the file with Import, not as a project.": "スライサーでフィラメントが足りないときは、ファイルをプロジェクトとしてではなく「インポート」で開いてください。"
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "スライサーでフィラメントが足りないときは、ファイルをプロジェクトとしてではなく「インポート」で開いてください。",
+  "For slicers: all parts, named, in millimetres": "スライサー用：全パーツを名前付き、ミリメートル単位で保存",
+  "For any slicer; several parts come as a ZIP": "どのスライサーでも使えます。パーツが複数ならZIPになります",
+  "For Blender and other 3D programs": "Blenderなどの3Dソフト用",
+  "It decides how much the print weighs. In the sun or near something hot it gets soft: PLA from about {0} °C, PETG from {1} °C, ASA from {2} °C.": "プリントの重さが決まります。日なたや熱いものの近くでは柔らかくなります：PLA は約 {0} °C から、PETG は {1} °C から、ASA は {2} °C から。",
+  "Zoom in": "拡大",
+  "Zoom out": "縮小",
+  "The text “{0}” has letters that this font lacks: {1}": "文字「{0}」には、このフォントにない文字があります：{1}",
+  "Show all": "全体を表示",
+  "All settings are the standard ones already.": "すべての設定はすでに標準です。"
 }

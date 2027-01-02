@@ -328,8 +328,19 @@ export class SolidsView {
       below: { turn: 0, tilt: -Math.PI / 2 },
     };
     ({ turn: this.turn, tilt: this.tilt } = looks[direction]);
+    this.whole();
+  }
+
+  /** Shows all of it, from where one looks now. */
+  whole(): void {
     this.zoom = 1;
     this.pan = [0, 0, 0];
+    this.draw();
+  }
+
+  /** Comes closer to the middle, or goes farther away with less than 1. */
+  closer(times: number): void {
+    this.zoom = Math.min(20, Math.max(0.2, this.zoom * times));
     this.draw();
   }
 
@@ -628,14 +639,13 @@ export class SolidsView {
         this.draw();
       },
       closer: (times, at) => {
-        const zoom = Math.min(20, Math.max(0.2, this.zoom * times));
-        if (at) {
-          const { left, top, width, height } = canvas.getBoundingClientRect();
-          const share = this.zoom / zoom - 1;
-          move((at.x - left - width / 2) * share, (at.y - top - height / 2) * share);
-        }
-        this.zoom = zoom;
-        this.draw();
+        const before = this.zoom;
+        this.closer(times);
+        if (!at) return;
+        // What is under the pointer stays there.
+        const { left, top, width, height } = canvas.getBoundingClientRect();
+        const share = before / this.zoom - 1;
+        move((at.x - left - width / 2) * share, (at.y - top - height / 2) * share);
       },
       take: () => undefined,
       drag: usualDrag,

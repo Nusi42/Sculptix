@@ -1,6 +1,6 @@
 // The list of keys, behind "?" and in the menu.
 import { button, h } from "./dom.ts";
-import { covered } from "./page.ts";
+import { covered, showFromTop } from "./page.ts";
 
 export type Key = readonly [key: string, does: string];
 
@@ -66,7 +66,7 @@ export function keysBox(t: (text: string) => string, own: readonly (readonly Key
     const { target } = e;
     if (target instanceof HTMLInputElement && /^(text|number|search)$/.test(target.type)) return;
     if (target instanceof HTMLTextAreaElement) return;
-    box.showModal();
+    showFromTop(box);
   });
   return box;
 }

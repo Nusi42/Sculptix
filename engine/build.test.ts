@@ -6,7 +6,8 @@ import { DEFAULTS, type Design } from "./design.ts";
 import { SETS } from "./filaments.ts";
 import { bedFor, platesOf } from "./plates.ts";
 import { plainLayer } from "./relief.ts";
-import { ball, design, made, volumeOf, wasm } from "./testing.ts";
+import { ball, design, made, wasm } from "./testing.ts";
+import { closedVolume } from "../kit/testing/solids.ts";
 import { loadKernel } from "../kit/print/kernel.ts";
 import { gathered, outerSize, reachOf, settled, type Built } from "./build.ts";
 
@@ -16,7 +17,7 @@ function sound(built: Built): number {
   for (const p of built.pieces) {
     let low = Infinity;
     for (const part of p.parts) {
-      const v = volumeOf(part);
+      const v = closedVolume(part);
       assert.ok(v > 0, `${p.name}, ${part.name}: ${v}`);
       assert.ok(Math.abs(part.volume - v) < v * 0.002 + 0.01, `${part.volume} and ${v}`);
       sum += v * p.count;
@@ -369,7 +370,7 @@ test("printed pins fit the holes of both halves, with the play around them", asy
     const pin = tight.pieces.find((p) => p.name === "Pin");
     assert.equal(pin?.count, 3);
     assert.ok(![...full.pieces, ...filament.pieces].some((p) => p.name === "Pin"));
-    const half = (b: Built) => volumeOf(b.pieces[0].parts[0]);
+    const half = (b: Built) => closedVolume(b.pieces[0].parts[0]);
     const [long, , high] = pin.size;
     // What is missing in a half is three holes, each as wide as the pin and half as long, and more.
     const room = (r: number) => 3 * Math.PI * r ** 2 * (long / 2 + 0.5);

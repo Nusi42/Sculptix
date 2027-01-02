@@ -1,7 +1,6 @@
 // The settings, in the order the work goes: picture, relief, colours, object, print.
 import {
   changedByHand,
-  CHOICES,
   standing,
   LAST_LAYER,
   LIMITS,
@@ -22,7 +21,7 @@ import { plainLayer } from "../engine/relief.ts";
 import { otherObject, readNumber, typed } from "../kit/ui/controls.ts";
 import { filamentChoice, filamentList } from "../kit/ui/filaments.ts";
 import { button, h } from "../kit/ui/dom.ts";
-import { choiceRow, group, iconRow, keyed, rows, sets, setting } from "./controls.ts";
+import { group, iconRow, keyed, rows, sets, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { marksGroup, type MarkActions } from "./marks.ts";
 import { t } from "./lang.ts";
@@ -732,9 +731,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       true,
       sets(
         "material",
-        choiceRow(
-          t("Material"),
-          CHOICES.material.map((m) => [m, m.toUpperCase()] as const),
+        rows.material(
           () => d().material,
           (material) => {
             set({ material, nextMaterial: material });

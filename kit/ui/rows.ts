@@ -6,6 +6,7 @@ import { afterClick, h } from "./dom.ts";
 import type { Say } from "./filament.ts";
 import { filamentChoice, type FilamentChoice } from "./filaments.ts";
 import { same } from "../work/saved.ts";
+import { MATERIALS, SOFT, type Material } from "../print/estimate.ts";
 import { formatLength, lengthStep, parseLength, type LengthUnit } from "../print/lengths.ts";
 
 export interface RowOptions {
@@ -249,6 +250,21 @@ export class Rows {
     return row;
   }
 
+  /**
+   * What the filaments are made of, by its name in small letters, as designs keep it. `more` is
+   * said after what every program says about it.
+   */
+  material(
+    get: Get<Lowercase<Material>>,
+    put: Put<Lowercase<Material>>,
+    { more, ...o }: Omit<RowOptions, "help"> & { more?: string } = {},
+  ): HTMLElement {
+    return this.choice(this.t("Material"), materials(), get, put, {
+      ...o,
+      help: [materialHelp(this.t), ...(more === undefined ? [] : [more])].join(" "),
+    });
+  }
+
   /** One of the filaments, chosen by its colour; the other options are those of `filamentChoice`. */
   filament(
     label: string,
@@ -275,6 +291,21 @@ export class Rows {
     );
   }
 }
+
+/** The materials to choose from, for a control of `segments`. */
+export const materials = (): fields.Choice<Lowercase<Material>>[] =>
+  (Object.keys(MATERIALS) as Material[]).map((name) => ({
+    value: name.toLowerCase() as Lowercase<Material>,
+    label: name,
+  }));
+/** What the choice of a material decides. */
+export const materialHelp = (t: Say): string =>
+  t(
+    "It decides how much the print weighs. In the sun or near something hot it gets soft: PLA from about {0} °C, PETG from {1} °C, ASA from {2} °C.",
+    SOFT.PLA,
+    SOFT.PETG,
+    SOFT.ASA,
+  );
 
 const hiddenBelow = (e: HTMLElement, root: HTMLElement): boolean => {
   const hidden = e.closest<HTMLElement>("[hidden]");

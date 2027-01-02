@@ -596,6 +596,27 @@ button.info[aria-expanded="true"] {
     height: 40px;
   }
   button.info {
+    position: relative;
     min-height: 0;
+  }
+  /* A finger needs more room than it is drawn with. */
+  button.info::after {
+    content: "";
+    position: absolute;
+    inset: -10px;
+  }
+  .segments label,
+  input[type="range"] {
+    min-height: 40px;
+  }
+}
+/* Where a click in the view led to, see reveal.ts. */
+.shown {
+  border-radius: 6px;
+  animation: shown 1.6s ease-out;
+}
+@keyframes shown {
+  from {
+    background: color-mix(in srgb, var(--accent) 35%, transparent);
   }
 }

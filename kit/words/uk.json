@@ -151,5 +151,14 @@
   "Choose a picture…": "Вибрати зображення…",
   "Remove": "Прибрати",
   "Picture": "Зображення",
-  "Filaments missing in the slicer? Open the file with Import, not as a project.": "У слайсері бракує філаментів? Відкрийте файл через «Імпорт», а не як проєкт."
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "У слайсері бракує філаментів? Відкрийте файл через «Імпорт», а не як проєкт.",
+  "For slicers: all parts, named, in millimetres": "Для слайсерів: усі деталі з назвами, у міліметрах",
+  "For any slicer; several parts come as a ZIP": "Для будь-якого слайсера; кілька деталей — в архіві ZIP",
+  "For Blender and other 3D programs": "Для Blender та інших 3D-програм",
+  "It decides how much the print weighs. In the sun or near something hot it gets soft: PLA from about {0} °C, PETG from {1} °C, ASA from {2} °C.": "Від нього залежить, скільки важить виріб. На сонці або біля гарячого він розм’якшується: PLA приблизно від {0} °C, PETG від {1} °C, ASA від {2} °C.",
+  "Zoom in": "Наблизити",
+  "Zoom out": "Віддалити",
+  "The text “{0}” has letters that this font lacks: {1}": "У тексті «{0}» є літери, яких немає в цьому шрифті: {1}",
+  "Show all": "Показати все",
+  "All settings are the standard ones already.": "Усі налаштування вже стандартні."
 }

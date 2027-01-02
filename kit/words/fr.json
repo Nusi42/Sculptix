@@ -151,5 +151,14 @@
   "Choose a picture…": "Choisir une image…",
   "Remove": "Retirer",
   "Picture": "Image",
-  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Il manque des filaments dans le slicer ? Ouvrez le fichier avec « Importer », pas comme projet."
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Il manque des filaments dans le slicer ? Ouvrez le fichier avec « Importer », pas comme projet.",
+  "For slicers: all parts, named, in millimetres": "Pour les slicers : toutes les pièces, nommées, en millimètres",
+  "For any slicer; several parts come as a ZIP": "Pour tout slicer ; plusieurs pièces sont livrées dans un ZIP",
+  "For Blender and other 3D programs": "Pour Blender et d'autres logiciels 3D",
+  "It decides how much the print weighs. In the sun or near something hot it gets soft: PLA from about {0} °C, PETG from {1} °C, ASA from {2} °C.": "Il décide du poids de l’impression. Au soleil ou près d’une source de chaleur, elle ramollit : le PLA dès {0} °C environ, le PETG dès {1} °C, l’ASA dès {2} °C.",
+  "Zoom in": "Agrandir",
+  "Zoom out": "Réduire",
+  "The text “{0}” has letters that this font lacks: {1}": "Le texte « {0} » a des lettres qui manquent à cette police : {1}",
+  "Show all": "Tout afficher",
+  "All settings are the standard ones already.": "Tous les réglages sont déjà ceux d’origine."
 }

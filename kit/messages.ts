@@ -2,6 +2,8 @@
 // translated in words/, beside the words that the page of every program has.
 export const MESSAGES = {
   stl: ["This is not an STL file, or it is damaged."],
+  obj: ["This file is damaged or of another kind."],
+  model: ["This file is damaged or of another kind."],
   zip: ["This file is damaged or of another kind."],
   text: [
     "Lines, for small text",
@@ -11,6 +13,7 @@ export const MESSAGES = {
     "With serifs (Roboto Slab)",
     "Handwriting (Caveat)",
     "Stencil (Saira Stencil One)",
+    "The text “{0}” has letters that this font lacks: {1}",
   ],
   program: ["This browser cannot show 3D (WebGL 2 is missing). Saving files still works."],
   pictures: ["This file is no picture the browser can read."],

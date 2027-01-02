@@ -42,22 +42,6 @@ export const setting = (
   return sets(key, keyed(key, row));
 };
 
-/** A choice of few in words. */
-export const choiceRow = <T extends string>(
-  label: string,
-  options: readonly (readonly [T, string])[],
-  get: () => T,
-  put: (v: T) => void,
-  o: kit.RowOptions = {},
-): HTMLElement =>
-  rows.choice(
-    label,
-    options.map(([value, text]) => ({ value, label: text })),
-    get,
-    put,
-    o,
-  );
-
 /** A choice of few, each as an icon, with the name of the chosen one below. */
 export function iconRow<T extends string>(
   label: string,

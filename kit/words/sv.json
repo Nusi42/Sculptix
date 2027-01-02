@@ -151,5 +151,14 @@
   "Choose a picture…": "Välj bild…",
   "Remove": "Ta bort",
   "Picture": "Bild",
-  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Saknas filament i slicern? Öppna filen med ”Importera”, inte som projekt."
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Saknas filament i slicern? Öppna filen med ”Importera”, inte som projekt.",
+  "For slicers: all parts, named, in millimetres": "För slicers: alla delar, med namn, i millimeter",
+  "For any slicer; several parts come as a ZIP": "För alla slicers; flera delar kommer som en ZIP",
+  "For Blender and other 3D programs": "För Blender och andra 3D-program",
+  "It decides how much the print weighs. In the sun or near something hot it gets soft: PLA from about {0} °C, PETG from {1} °C, ASA from {2} °C.": "Det avgör hur mycket utskriften väger. I solen eller nära något hett blir den mjuk: PLA från ungefär {0} °C, PETG från {1} °C, ASA från {2} °C.",
+  "Zoom in": "Zooma in",
+  "Zoom out": "Zooma ut",
+  "The text “{0}” has letters that this font lacks: {1}": "Texten ”{0}” har bokstäver som saknas i det här typsnittet: {1}",
+  "Show all": "Visa allt",
+  "All settings are the standard ones already.": "Alla inställningar är redan standard."
 }

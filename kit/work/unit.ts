@@ -1,6 +1,7 @@
 // Whether this user wants millimetres or inches, for `lengthChoice`; it is theirs, not the work's.
 import { formatLength, roughLength, roughSize, type LengthUnit } from "../print/lengths.ts";
-import { keep, kept } from "./store.ts";
+import { browserStore } from "./database.ts";
+import { keep, kept, visited } from "./store.ts";
 
 /**
  * Kept in the browser under `storedAs`. Until somebody chooses it is `before`, what an earlier
@@ -27,6 +28,15 @@ export function ownUnit(
     },
   };
 }
+
+/**
+ * For `before`: who has used this program before the unit followed the country has seen mm. `key`
+ * is that of its work in `browserStore`. Ask before this visit keeps something.
+ */
+export const unitBefore = async (program: string, key: string): Promise<"mm" | undefined> =>
+  visited(`${program}.`) || (await browserStore(program).kept(key)) !== undefined
+    ? "mm"
+    : undefined;
 
 /** The user's unit together with every length the page says in it. */
 export interface OwnLengths {

@@ -1,8 +1,8 @@
 // 3D models as pictures: the right side, the right way up, and their real depth.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { writeStl } from "../kit/print/stl.ts";
-import { isModel, readModel, readObj, seenFrom } from "./model.ts";
+import { readObj } from "../kit/print/obj.ts";
+import { seenFrom } from "./model.ts";
 
 /** A box from 0 to x, y and z, with a tower on its left front corner. */
 const box = ([x0, y0, z0]: number[], [x1, y1, z1]: number[], from: number) => {
@@ -49,13 +49,4 @@ test("slopes keep their heights between the corners", () => {
   const line = [...depth.at.slice(row, row + depth.width)].filter((_, x) => on[row + x]);
   assert.ok(line.length > 85);
   for (let i = 1; i < line.length; i++) assert.ok(line[i] > line[i - 1]);
-});
-
-test("STL and OBJ are read, and other files are not", () => {
-  const m = readObj(OBJ);
-  const stl = readModel("a.STL", writeStl("test", [m]));
-  assert.equal(stl.triangles.length, m.triangles.length);
-  assert.ok(isModel("a.obj") && !isModel("a.3mf"));
-  assert.throws(() => readModel("a.stl", new Uint8Array(10)), /damaged/);
-  assert.throws(() => readModel("a.obj", new TextEncoder().encode("v 1 2\nf 1 2 3")), /damaged/);
 });

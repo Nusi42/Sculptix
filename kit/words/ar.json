@@ -151,5 +151,14 @@
   "Choose a picture…": "اختر صورة…",
   "Remove": "إزالة",
   "Picture": "صورة",
-  "Filaments missing in the slicer? Open the file with Import, not as a project.": "هل تنقص خيوط في برنامج التقطيع؟ افتح الملف بالأمر “Import” وليس كمشروع."
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "هل تنقص خيوط في برنامج التقطيع؟ افتح الملف بالأمر “Import” وليس كمشروع.",
+  "For slicers: all parts, named, in millimetres": "لبرامج التقطيع: كل الأجزاء بأسمائها، بالمليمتر",
+  "For any slicer; several parts come as a ZIP": "لأي برنامج تقطيع؛ الأجزاء المتعددة تأتي في ملف ZIP",
+  "For Blender and other 3D programs": "لبرنامج Blender وبرامج ثلاثية الأبعاد أخرى",
+  "It decides how much the print weighs. In the sun or near something hot it gets soft: PLA from about {0} °C, PETG from {1} °C, ASA from {2} °C.": "تحدد وزن المطبوعة. في الشمس أو قرب شيء ساخن تلين: PLA من نحو {0} °م، وPETG من {1} °م، وASA من {2} °م.",
+  "Zoom in": "تكبير",
+  "Zoom out": "تصغير",
+  "The text “{0}” has letters that this font lacks: {1}": "النص «{0}» فيه حروف لا توجد في هذا الخط: {1}",
+  "Show all": "عرض الكل",
+  "All settings are the standard ones already.": "كل الإعدادات قياسية بالفعل."
 }

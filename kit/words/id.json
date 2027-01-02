@@ -151,5 +151,14 @@
   "Choose a picture…": "Pilih gambar…",
   "Remove": "Hapus",
   "Picture": "Gambar",
-  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Filamen hilang di slicer? Buka berkas dengan “Impor”, bukan sebagai proyek."
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Filamen hilang di slicer? Buka berkas dengan “Impor”, bukan sebagai proyek.",
+  "For slicers: all parts, named, in millimetres": "Untuk slicer: semua bagian, bernama, dalam milimeter",
+  "For any slicer; several parts come as a ZIP": "Untuk slicer apa pun; beberapa bagian dikemas sebagai ZIP",
+  "For Blender and other 3D programs": "Untuk Blender dan program 3D lainnya",
+  "It decides how much the print weighs. In the sun or near something hot it gets soft: PLA from about {0} °C, PETG from {1} °C, ASA from {2} °C.": "Ini menentukan berat hasil cetak. Di bawah matahari atau dekat benda panas, hasil cetak melunak: PLA mulai sekitar {0} °C, PETG mulai {1} °C, ASA mulai {2} °C.",
+  "Zoom in": "Perbesar",
+  "Zoom out": "Perkecil",
+  "The text “{0}” has letters that this font lacks: {1}": "Teks “{0}” punya huruf yang tidak ada di fon ini: {1}",
+  "Show all": "Tampilkan semua",
+  "All settings are the standard ones already.": "Semua pengaturan sudah standar."
 }

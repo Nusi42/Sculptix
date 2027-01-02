@@ -74,3 +74,25 @@ export async function pixelsOf(address: string): Promise<ImageData> {
   image.close();
   return to.getImageData(0, 0, width, height);
 }
+
+/**
+ * For a worker: gives the pixels of kept pictures by their addresses, and decodes each only once as
+ * long as it is asked for. One of a damaged file is left out; say so where it would be printed.
+ */
+export function pixelStore(decode: (address: string) => Promise<ImageData> = pixelsOf) {
+  const known = new Map<string, Promise<ImageData | undefined>>();
+  return async (wanted: Iterable<string>): Promise<Map<string, ImageData>> => {
+    const all = new Set(wanted);
+    for (const address of known.keys()) if (!all.has(address)) known.delete(address);
+    const found = new Map<string, ImageData>();
+    await Promise.all(
+      [...all].map(async (address) => {
+        const pixels = known.get(address) ?? decode(address).catch(() => undefined);
+        known.set(address, pixels);
+        const there = await pixels;
+        if (there) found.set(address, there);
+      }),
+    );
+    return found;
+  };
+}

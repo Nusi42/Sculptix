@@ -151,5 +151,14 @@
   "Choose a picture…": "Resim seç…",
   "Remove": "Kaldır",
   "Picture": "Resim",
-  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Dilimleyicide filament mi eksik? Dosyayı proje olarak değil, “İçe Aktar” ile açın."
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Dilimleyicide filament mi eksik? Dosyayı proje olarak değil, “İçe Aktar” ile açın.",
+  "For slicers: all parts, named, in millimetres": "Dilimleyiciler için: tüm parçalar, adlarıyla, milimetre olarak",
+  "For any slicer; several parts come as a ZIP": "Her dilimleyici için; birden çok parça ZIP olarak gelir",
+  "For Blender and other 3D programs": "Blender ve diğer 3B programlar için",
+  "It decides how much the print weighs. In the sun or near something hot it gets soft: PLA from about {0} °C, PETG from {1} °C, ASA from {2} °C.": "Baskının ağırlığını belirler. Güneşte veya sıcak bir şeyin yanında yumuşar: PLA yaklaşık {0} °C’den, PETG {1} °C’den, ASA {2} °C’den itibaren.",
+  "Zoom in": "Yakınlaştır",
+  "Zoom out": "Uzaklaştır",
+  "The text “{0}” has letters that this font lacks: {1}": "“{0}” yazısında bu yazı tipinde olmayan harfler var: {1}",
+  "Show all": "Tümünü göster",
+  "All settings are the standard ones already.": "Tüm ayarlar zaten standart."
 }

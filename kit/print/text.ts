@@ -203,6 +203,18 @@ export const missingLetters = (text: string, font: Font): string[] => {
   return [...new Set(composed(text))].filter((c) => !/[ \r\n]/.test(c) && !(c in known));
 };
 
+/** Says which letters of a text are printed as frames, and the values for it; undefined for none. */
+export const lettersNote = (
+  text: string,
+  font: Font,
+): [said: string, line: string, letters: string] | undefined => {
+  const missing = missingLetters(text, font);
+  const [line = ""] = text.trim().split("\n");
+  return missing.length === 0
+    ? undefined
+    : ["The text “{0}” has letters that this font lacks: {1}", line, missing.join(" ")];
+};
+
 /** How high a capital is, in the units of the font. */
 export const capitalOf = (font: Font): number => (OUTLINES[font] ? CAPITAL : CAP);
 

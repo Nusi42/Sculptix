@@ -2,7 +2,7 @@
 // are cut in or stand out.
 import type { CrossSection, Manifold, ManifoldToplevel } from "manifold-3d";
 import type { Art, Vec2 } from "../kit/print/outline.ts";
-import { trace, usualPicture, type Pixels } from "../kit/print/picture.ts";
+import { isKeptPicture, tracedOnce, usualPicture, type Pixels } from "../kit/print/picture.ts";
 import { sampleAt, type Grid } from "./raster.ts";
 import { capitalOf, FONTS, textArt, type Font } from "../kit/print/text.ts";
 
@@ -90,12 +90,7 @@ export function readMark(raw: Readonly<Record<string, unknown>>, filaments: numb
   if (typeof raw.invert === "boolean") out.invert = raw.invert;
   if (typeof raw.text === "string") out.text = raw.text.slice(0, MARK_LETTERS);
   // Never an address that something would be loaded from.
-  if (
-    typeof raw.picture === "string" &&
-    raw.picture.length <= MARK_PICTURE &&
-    /^data:image\/(png|webp);base64,[A-Za-z0-9+/=]*$/.test(raw.picture)
-  )
-    out.picture = raw.picture;
+  if (isKeptPicture(raw.picture, MARK_PICTURE)) out.picture = raw.picture;
   return out as unknown as Mark;
 }
 
@@ -107,9 +102,6 @@ export interface Written extends Art {
   /** What its size is the height of, in the units of the outlines: a capital letter, or the picture. */
   unit: number;
 }
-
-/** What a picture was turned into last: that takes a while, and most changes leave it as it is. */
-const traced = new WeakMap<Pixels, { of: string; art: Art | undefined }>();
 
 /** A mark as outlines. `colours` are those of the filaments that a picture is split into. */
 export function artOf(
@@ -123,13 +115,8 @@ export function artOf(
   }
   if (!pixels) return undefined;
   const { convert, invert } = m;
-  const of = JSON.stringify([convert, m.colours, invert, colours]);
-  let last = traced.get(pixels);
-  if (last?.of !== of) {
-    const options = usualPicture({ convert, invert, colours: m.colours, detail: 400 });
-    traced.set(pixels, (last = { of, art: trace(pixels, options, colours) }));
-  }
-  const { art } = last;
+  const options = usualPicture({ convert, invert, colours: m.colours, detail: 400 });
+  const art = tracedOnce(pixels, options, colours);
   return art && { ...art, unit: art.y1 - art.y0 };
 }
 

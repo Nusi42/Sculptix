@@ -1,5 +1,5 @@
 // A 3D model as a picture with its real depth: seen from one side, from infinitely far away.
-import { readStl, type Triangles } from "../kit/print/stl.ts";
+import type { Triangles } from "../kit/print/stl.ts";
 import { grid, type Grid, type Pixels } from "./raster.ts";
 
 export const SIDES = ["front", "back", "left", "right", "top", "below"] as const;
@@ -38,41 +38,6 @@ const AXES: Readonly<Record<Side, readonly (readonly [x: number, y: number, z: n
     [0, 0, -1],
   ],
 };
-
-/** An OBJ: its corners and faces, without colours. */
-export function readObj(text: string): Triangles {
-  const positions: number[] = [];
-  const triangles: number[] = [];
-  for (const line of text.split(/\r?\n/)) {
-    const [what, ...rest] = line.trim().split(/\s+/);
-    if (what === "v") positions.push(...rest.slice(0, 3).map(Number));
-    else if (what === "f") {
-      // Counted from 1, or back from the last one.
-      const at = rest.map((part) => {
-        const n = Number.parseInt(part, 10);
-        return n < 0 ? positions.length / 3 + n : n - 1;
-      });
-      for (let i = 1; i + 1 < at.length; i++) triangles.push(at[0], at[i], at[i + 1]);
-    }
-  }
-  const good =
-    triangles.length > 0 &&
-    positions.length % 3 === 0 &&
-    positions.every(Number.isFinite) &&
-    triangles.every((i) => i >= 0 && i < positions.length / 3);
-  if (!good) throw new Error("This file is damaged or of another kind.");
-  return { positions: Float32Array.from(positions), triangles: Uint32Array.from(triangles) };
-}
-
-export const isModel = (name: string): boolean => /\.(stl|obj)$/i.test(name);
-export function readModel(name: string, bytes: Uint8Array): Triangles {
-  if (/\.obj$/i.test(name)) return readObj(new TextDecoder().decode(bytes));
-  try {
-    return readStl(bytes);
-  } catch {
-    throw new Error("This file is damaged or of another kind.");
-  }
-}
 
 export interface Seen {
   picture: Pixels;

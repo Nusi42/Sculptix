@@ -151,5 +151,14 @@
   "Choose a picture…": "Vybrat obrázek…",
   "Remove": "Odebrat",
   "Picture": "Obrázek",
-  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Chybí ve sliceru filamenty? Otevřete soubor přes „Importovat“, ne jako projekt."
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Chybí ve sliceru filamenty? Otevřete soubor přes „Importovat“, ne jako projekt.",
+  "For slicers: all parts, named, in millimetres": "Pro slicery: všechny díly s názvy, v milimetrech",
+  "For any slicer; several parts come as a ZIP": "Pro každý slicer; více dílů jako ZIP",
+  "For Blender and other 3D programs": "Pro Blender a další 3D programy",
+  "It decides how much the print weighs. In the sun or near something hot it gets soft: PLA from about {0} °C, PETG from {1} °C, ASA from {2} °C.": "Určuje, kolik výtisk váží. Na slunci nebo u něčeho horkého měkne: PLA asi od {0} °C, PETG od {1} °C, ASA od {2} °C.",
+  "Zoom in": "Přiblížit",
+  "Zoom out": "Oddálit",
+  "The text “{0}” has letters that this font lacks: {1}": "Text „{0}“ má písmena, která v tomto písmu chybí: {1}",
+  "Show all": "Zobrazit vše",
+  "All settings are the standard ones already.": "Všechna nastavení už jsou standardní."
 }

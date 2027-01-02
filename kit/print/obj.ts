@@ -1,4 +1,4 @@
-// OBJ files, for Blender and other 3D programs.
+// OBJ files, for Blender and other 3D programs, written and read.
 import { encoded } from "./bytes.ts";
 import type { Triangles } from "./stl.ts";
 
@@ -27,4 +27,30 @@ function* lines(
       yield `f ${corner(i)} ${corner(i + 1)} ${corner(i + 2)}\n`;
     first += p.length / 3;
   }
+}
+
+/** Reads the corners and faces of an OBJ, all its bodies as one and without colours. */
+export function readObj(text: string): Triangles {
+  const positions: number[] = [];
+  const triangles: number[] = [];
+  let sound = true;
+  for (const line of text.split(/\r?\n/)) {
+    const [what, ...rest] = line.trim().split(/\s+/);
+    if (what === "v") {
+      const place = rest.slice(0, 3).map(Number);
+      sound &&= place.length === 3 && place.every(Number.isFinite);
+      positions.push(...place);
+    } else if (what === "f") {
+      // Counted from 1, or back from the last one.
+      const at = rest.map((part) => {
+        const n = Number.parseInt(part, 10);
+        return n < 0 ? positions.length / 3 + n : n - 1;
+      });
+      const [first = NaN] = at;
+      for (let i = 1; i + 1 < at.length; i++) triangles.push(first, at[i] ?? NaN, at[i + 1] ?? NaN);
+    }
+  }
+  sound &&= triangles.length > 0 && triangles.every((i) => i >= 0 && i < positions.length / 3);
+  if (!sound) throw new Error("This file is damaged or of another kind.");
+  return { positions: Float32Array.from(positions), triangles: Uint32Array.from(triangles) };
 }

@@ -151,5 +151,14 @@
   "Choose a picture…": "选择图片…",
   "Remove": "移除",
   "Picture": "图片",
-  "Filaments missing in the slicer? Open the file with Import, not as a project.": "切片软件里缺少耗材？请用“导入”打开文件，不要按项目打开。"
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "切片软件里缺少耗材？请用“导入”打开文件，不要按项目打开。",
+  "For slicers: all parts, named, in millimetres": "用于切片软件：包含所有部件及名称，单位为毫米",
+  "For any slicer; several parts come as a ZIP": "适用于任何切片软件；多个部件打包为 ZIP",
+  "For Blender and other 3D programs": "用于 Blender 等 3D 软件",
+  "It decides how much the print weighs. In the sun or near something hot it gets soft: PLA from about {0} °C, PETG from {1} °C, ASA from {2} °C.": "它决定打印件有多重。在阳光下或靠近热物时会变软：PLA 约从 {0} °C 起，PETG 从 {1} °C 起，ASA 从 {2} °C 起。",
+  "Zoom in": "放大",
+  "Zoom out": "缩小",
+  "The text “{0}” has letters that this font lacks: {1}": "文字“{0}”中有此字体缺少的字符：{1}",
+  "Show all": "显示全部",
+  "All settings are the standard ones already.": "所有设置已经是标准设置。"
 }

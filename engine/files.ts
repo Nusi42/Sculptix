@@ -4,7 +4,7 @@ import { changedByHand, type Design } from "./design.ts";
 import { topOf } from "./paint.ts";
 import { stand, type Layout } from "../kit/print/plates.ts";
 import { moved } from "../kit/view/ready.ts";
-import { crc32, zip, type ZipEntry } from "../kit/print/zip.ts";
+import { crc32, type ZipEntry } from "../kit/print/zip.ts";
 import { writeObj } from "../kit/print/obj.ts";
 import { writeStl } from "../kit/print/stl.ts";
 import { write3mf, type Change } from "../kit/print/threemf.ts";
@@ -99,10 +99,6 @@ export const filamentsIn = (built: Built, { items }: Layout): number =>
     const slots = on.flatMap((at) => built.pieces[at.thing].parts.map((part) => part.slot));
     return Math.max(most, new Set(slots).size);
   }, 0);
-
-/** One file as it is, several in an archive. */
-export const together = async (files: ZipEntry[], name: string): Promise<ZipEntry> =>
-  files.length === 1 ? files[0] : { name: `${name}.zip`, bytes: await zip(files) };
 
 /** A grey PNG with 16 bits a point, as CNC and laser programs take it: white is high. */
 export async function writeDepthPng(g: Grid): Promise<Uint8Array<ArrayBuffer>> {

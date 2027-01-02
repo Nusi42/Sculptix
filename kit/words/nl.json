@@ -151,5 +151,14 @@
   "Choose a picture…": "Afbeelding kiezen…",
   "Remove": "Verwijderen",
   "Picture": "Afbeelding",
-  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Ontbreken er filamenten in de slicer? Open het bestand met ‘Importeren’, niet als project."
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Ontbreken er filamenten in de slicer? Open het bestand met ‘Importeren’, niet als project.",
+  "For slicers: all parts, named, in millimetres": "Voor slicers: alle onderdelen, met naam, in millimeters",
+  "For any slicer; several parts come as a ZIP": "Voor elke slicer; meerdere onderdelen komen als ZIP",
+  "For Blender and other 3D programs": "Voor Blender en andere 3D-programma's",
+  "It decides how much the print weighs. In the sun or near something hot it gets soft: PLA from about {0} °C, PETG from {1} °C, ASA from {2} °C.": "Dit bepaalt hoeveel de print weegt. In de zon of naast iets heets wordt hij zacht: PLA vanaf ongeveer {0} °C, PETG vanaf {1} °C, ASA vanaf {2} °C.",
+  "Zoom in": "Inzoomen",
+  "Zoom out": "Uitzoomen",
+  "The text “{0}” has letters that this font lacks: {1}": "De tekst “{0}” heeft letters die in dit lettertype ontbreken: {1}",
+  "Show all": "Alles tonen",
+  "All settings are the standard ones already.": "Alle instellingen zijn al standaard."
 }

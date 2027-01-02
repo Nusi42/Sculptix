@@ -14,7 +14,7 @@ import { outlinesOf } from "./trace.ts";
 import { inside, signedArea } from "../kit/print/outline.ts";
 import { flatsOf } from "../kit/print/flats.ts";
 import type { Pixels } from "../kit/print/picture.ts";
-import { missingLetters } from "../kit/print/text.ts";
+import { lettersNote } from "../kit/print/text.ts";
 import {
   artOf,
   depthOf,
@@ -867,15 +867,8 @@ class Maker {
         this.notes.push(note("There is nothing to print in one of your pictures."));
         return [];
       }
-      const missing = m.kind === "text" ? missingLetters(m.text, m.font) : [];
-      if (missing.length > 0)
-        this.notes.push(
-          note(
-            "The text “{0}” has letters that this font lacks: {1}",
-            m.text.trim().split("\n")[0],
-            missing.join(" "),
-          ),
-        );
+      const lacks = m.kind === "text" ? lettersNote(m.text, m.font) : undefined;
+      if (lacks) this.notes.push(note(...lacks));
       const on = sideOf(m.side, this.wide, this.high);
       const move = onObject(m, art, placeOfMark(m, art, ...on), this.wide);
       const coloured = m.kind === "picture" && m.convert === "colours";

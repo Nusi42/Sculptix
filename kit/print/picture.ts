@@ -437,3 +437,39 @@ function outlined(p: Pixels, o: PictureOptions, filaments: readonly string[]): A
   if (!o.trim) return { layers, x0: 0, y0: 0, x1: ink.width, y1: ink.height };
   return { layers, ...boundsOf(layers) };
 }
+
+/** What each picture was turned into lately, by all that decides it; gone with the picture. */
+const traced = new WeakMap<Pixels, Map<string, Art | undefined>>();
+/** As many kinds of one picture are kept, for a design that has it more than once. */
+const KINDS = 4;
+
+/**
+ * As `trace`, but only once for the same pixels, options and filaments: it takes a while, and most
+ * changes of a design leave its pictures as they are. What it gives is shared: never change it.
+ */
+export function tracedOnce(
+  p: Pixels,
+  o: PictureOptions,
+  filaments: readonly string[] = [],
+): Art | undefined {
+  const known = traced.get(p) ?? new Map<string, Art | undefined>();
+  traced.set(p, known);
+  // In one order, however the options were put together.
+  const all = Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1));
+  const of = JSON.stringify([all, filaments]);
+  const art = known.has(of) ? known.get(of) : trace(p, o, filaments);
+  // The newest last: the first is the one to go.
+  known.delete(of);
+  known.set(of, art);
+  for (const oldest of known.keys()) if (known.size > KINDS) known.delete(oldest);
+  return art;
+}
+
+/**
+ * Whether a file holds a picture as `keptPicture` in `ui/pictures.ts` writes it, of at most `most`
+ * characters. All of it is checked: nothing else may get into the page, or be loaded from elsewhere.
+ */
+export const isKeptPicture = (address: unknown, most: number): address is string =>
+  typeof address === "string" &&
+  address.length <= most &&
+  /^data:image\/(png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(address);

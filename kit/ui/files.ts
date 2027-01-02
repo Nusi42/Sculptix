@@ -1,6 +1,7 @@
 // Saving and opening files.
 import { h } from "./dom.ts";
 import type { Say } from "./filament.ts";
+import { isPicture } from "./pictures.ts";
 
 /** Hands a file to the browser's downloads. */
 export function saveFile(file: { name: string; bytes: Uint8Array<ArrayBuffer> }): void {
@@ -38,6 +39,37 @@ export function openFile(accept: string): Promise<File | undefined> {
     });
     input.click();
   });
+}
+
+/** One kind of file a page can open. */
+interface Kind {
+  /** With their dots, such as ".json"; for pictures whatever the browser knows. */
+  endings: readonly string[] | "pictures";
+}
+/**
+ * The files a page can open, said once: for the choice of a file, for what is dropped, and for
+ * the message about another one. `kinds` are looked through in their order; `wrong` names them all.
+ */
+export function openable<K extends string>(kinds: Readonly<Record<K, Kind>>, wrong: string) {
+  const all = Object.entries<Kind>(kinds) as [K, Kind][];
+  const accept = (...only: K[]) =>
+    all
+      .filter(([kind]) => only.length === 0 || only.includes(kind))
+      .flatMap(([, { endings }]) => (endings === "pictures" ? ["image/*"] : endings))
+      .join(",");
+  return {
+    /** For `openFile`: all of them, or only these kinds. */
+    accept,
+    /** Which kind a file is; throws `wrong`. */
+    kindOf: (file: File): K => {
+      const name = file.name.toLowerCase();
+      const found = all.find(([, { endings }]) =>
+        endings === "pictures" ? isPicture(file) : endings.some((e) => name.endsWith(e)),
+      );
+      if (!found) throw new Error(wrong);
+      return found[0];
+    },
+  };
 }
 
 /** Saves a design, or whatever else, as a file one can read. */

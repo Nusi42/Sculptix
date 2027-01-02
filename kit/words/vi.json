@@ -151,5 +151,14 @@
   "Choose a picture…": "Chọn ảnh…",
   "Remove": "Bỏ",
   "Picture": "Ảnh",
-  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Thiếu sợi nhựa trong phần mềm cắt lớp? Hãy mở tệp bằng “Nhập”, không mở dưới dạng dự án."
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Thiếu sợi nhựa trong phần mềm cắt lớp? Hãy mở tệp bằng “Nhập”, không mở dưới dạng dự án.",
+  "For slicers: all parts, named, in millimetres": "Cho slicer: mọi chi tiết, có tên, theo milimét",
+  "For any slicer; several parts come as a ZIP": "Cho mọi slicer; nhiều chi tiết được gói trong tệp ZIP",
+  "For Blender and other 3D programs": "Cho Blender và các phần mềm 3D khác",
+  "It decides how much the print weighs. In the sun or near something hot it gets soft: PLA from about {0} °C, PETG from {1} °C, ASA from {2} °C.": "Nó quyết định bản in nặng bao nhiêu. Dưới nắng hoặc gần vật nóng, bản in mềm ra: PLA từ khoảng {0} °C, PETG từ {1} °C, ASA từ {2} °C.",
+  "Zoom in": "Phóng to",
+  "Zoom out": "Thu nhỏ",
+  "The text “{0}” has letters that this font lacks: {1}": "Văn bản “{0}” có chữ cái mà phông này không có: {1}",
+  "Show all": "Hiện tất cả",
+  "All settings are the standard ones already.": "Mọi cài đặt đều đã là mặc định."
 }

@@ -46,6 +46,17 @@ export const roughSize = (all: readonly number[], unit: LengthUnit): string =>
     .join(" × ")
     .replaceAll(` ${unit} ×`, " ×");
 
+/** US fluid ounces are 231 / 128 cubic inches. */
+const PER_OUNCE = (231 / 128) * MM_PER_INCH ** 3;
+
+/** What something holds, from mm³: "4.2 ml", "231 ml", "1.34 l", or "7.8 fl oz" beside inches. */
+export function roughVolume(mm3: number, unit: LengthUnit): string {
+  const n = mm3 / (unit === "mm" ? 1000 : PER_OUNCE);
+  const small = Number(n.toFixed(n < 20 ? 1 : 0));
+  if (unit === "in") return `${small} fl oz`;
+  return small < 1000 ? `${small} ml` : `${Number((n / 1000).toFixed(2))} l`;
+}
+
 /** A length without its unit, rounded to what a printer can tell apart. */
 export const formatLength = (mm: number, unit: LengthUnit): string =>
   unit === "mm" ? String(Number(mm.toFixed(2))) : String(Number((mm / MM_PER_INCH).toFixed(4)));

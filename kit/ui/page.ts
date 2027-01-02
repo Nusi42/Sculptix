@@ -234,6 +234,12 @@ export function acceptFiles(take: (file: File) => void): void {
   });
 }
 
+/** Opens a box at its beginning: the button that takes the keyboard is at its end. */
+export function showFromTop(box: HTMLDialogElement): void {
+  box.showModal();
+  box.scrollTop = 0;
+}
+
 /** Keeps a copy of a page from the web, to show it at once and without a network. */
 export function keepOffline(): void {
   if ("serviceWorker" in navigator && isSecureContext && location.protocol.startsWith("http"))

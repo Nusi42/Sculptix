@@ -11,7 +11,8 @@ import { readStl } from "../kit/print/stl.ts";
 import { settled } from "./build.ts";
 import { takenBy } from "./amounts.ts";
 import { plainLayer } from "./relief.ts";
-import { ball, design, made, volumeOf } from "./testing.ts";
+import { ball, design, made } from "./testing.ts";
+import { closedVolume } from "../kit/testing/solids.ts";
 import { unzip, zip } from "../kit/print/zip.ts";
 
 const text = (b: Uint8Array | undefined) => new TextDecoder().decode(b);
@@ -54,7 +55,7 @@ test("each plate is a file, and an STL has one for each filament", async () => {
   assert.equal(out.length, layout.plates);
   const stl = await files({ style: "bands", filaments: [...SETS["Black, grey, white"]] }, "stl");
   assert.equal(stl.out.length, stl.built.slots.length);
-  for (const f of stl.out) assert.ok(volumeOf(readStl(f.bytes)) > 0 || f.bytes.length > 84);
+  for (const f of stl.out) assert.ok(closedVolume(readStl(f.bytes)) > 0 || f.bytes.length > 84);
   const obj = await files({}, "obj");
   assert.match(text(obj.out[0].bytes), /^# Sculptix.*\no Relief\nv /);
 });

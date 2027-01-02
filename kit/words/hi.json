@@ -151,5 +151,14 @@
   "Choose a picture…": "चित्र चुनें…",
   "Remove": "हटाएँ",
   "Picture": "चित्र",
-  "Filaments missing in the slicer? Open the file with Import, not as a project.": "स्लाइसर में फ़िलामेंट कम हैं? फ़ाइल को प्रोजेक्ट के रूप में नहीं, “Import” से खोलें।"
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "स्लाइसर में फ़िलामेंट कम हैं? फ़ाइल को प्रोजेक्ट के रूप में नहीं, “Import” से खोलें।",
+  "For slicers: all parts, named, in millimetres": "स्लाइसर के लिए: सभी पार्ट, नाम सहित, मिलीमीटर में",
+  "For any slicer; several parts come as a ZIP": "किसी भी स्लाइसर के लिए; कई पार्ट ZIP में आते हैं",
+  "For Blender and other 3D programs": "Blender और दूसरे 3D प्रोग्राम के लिए",
+  "It decides how much the print weighs. In the sun or near something hot it gets soft: PLA from about {0} °C, PETG from {1} °C, ASA from {2} °C.": "इससे तय होता है कि प्रिंट का वज़न कितना होगा। धूप में या किसी गर्म चीज़ के पास यह नरम हो जाता है: PLA लगभग {0} °C से, PETG {1} °C से, ASA {2} °C से।",
+  "Zoom in": "ज़ूम इन",
+  "Zoom out": "ज़ूम आउट",
+  "The text “{0}” has letters that this font lacks: {1}": "पाठ “{0}” में ऐसे अक्षर हैं जो इस फ़ॉन्ट में नहीं हैं: {1}",
+  "Show all": "सब दिखाएँ",
+  "All settings are the standard ones already.": "सभी सेटिंग पहले से मानक हैं।"
 }

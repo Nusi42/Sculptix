@@ -17,7 +17,8 @@ import { buildingsIn, buildingsQuery } from "./osm.ts";
 import { adjusted, paintOf } from "./paint.ts";
 import { brightness, grid, rearranged } from "./raster.ts";
 import { plainLayer } from "./relief.ts";
-import { volumeOf, wasm } from "./testing.ts";
+import { wasm } from "./testing.ts";
+import { closedVolume } from "../kit/testing/solids.ts";
 
 const W = 200;
 const H = 150;
@@ -77,7 +78,7 @@ test("a house gets straight walls and sharp corners", async () => {
   assert.equal(parts.length, 1);
   // 80 × 40 points of half a mm.
   const plain = 100 * 75 * 2;
-  assert.ok(Math.abs(volumeOf(parts[0]) - plain - 40 * 20 * 5) < 3);
+  assert.ok(Math.abs(closedVolume(parts[0]) - plain - 40 * 20 * 5) < 3);
   assert.equal(ragged(parts[0].positions, 2.1, 6.9), 0);
   // The same from points only: its walls lean and are full of steps.
   const before = await print([], 5);
@@ -95,8 +96,8 @@ test("in colours a house is of its own filament all through", async () => {
   const red = parts.filter((p) => built.slots[p.slot].name === "Red");
   assert.equal(red.length, 1);
   // With its foot in the ground.
-  assert.ok(Math.abs(volumeOf(red[0]) - 40 * 20 * 5.4) < 3, String(volumeOf(red[0])));
-  const all = parts.reduce((sum, p) => sum + volumeOf(p), 0);
+  assert.ok(Math.abs(closedVolume(red[0]) - 40 * 20 * 5.4) < 3, String(closedVolume(red[0])));
+  const all = parts.reduce((sum, p) => sum + closedVolume(p), 0);
   assert.ok(Math.abs(all - 100 * 75 * 2 - 40 * 20 * 5) < 5);
 });
 
@@ -113,7 +114,7 @@ test("roofs are built as they are drawn", async () => {
     if (roof === "flat" || roof === "dome") continue;
     const one = house(ring(100, 75, 40, 20), { roof, rise: 0.4, turn: 110 });
     const { pieces } = await print([one], 6);
-    const volume = volumeOf(pieces[0].parts[0]) - 100 * 75 * 2;
+    const volume = closedVolume(pieces[0].parts[0]) - 100 * 75 * 2;
     const wanted = 40 * 20 * 6 * (0.6 + 0.4 * share[roof]);
     assert.ok(Math.abs(volume - wanted) < wanted * 0.02, `${roof}: ${volume} for ${wanted}`);
   }
