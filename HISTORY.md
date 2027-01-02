@@ -1,6 +1,25 @@
 # Sculptix Release History
 DISCLAIMER: These release notes are AI generated and might contain incorrect statements.
 
+## v1.8.0 — 2027-01-02
+
+- **New: 3D models become reliefs.** Open an STL or OBJ file and choose which side to use. The relief takes its real depth from the model.
+- **New: Houses on maps have straight walls,** instead of slanted or stepped ones. Switch on **Roof shapes** on the map for gabled, hipped and other roofs, on pieces up to 4 km across.
+- **New: More for your own route.** It can now come from a KML or KMZ file, too. **Title with the facts of the route** writes its name, length, climb and day on the map, as far as the file has them.
+- **Improved: Finer map heights** for pieces up to 100 km across without the sea floor, where the finer data is available.
+- **New: Dots, as in a newspaper.** In Colours, set **Distance of the dots** for coloured areas. Dots of one filament on another make the tones between your filaments.
+- **New: Print your picture as a puzzle.** Choose **Puzzle pieces** to join the tiles, with a tray if you like.
+- **New: See a lithophane with its light on,** flat, bent or as a ball. It is a rough preview. The page and the instructions also remind you to use only an LED light that stays cool.
+- **Improved: The view is easier to use.** The views are one switch, the zoom buttons sit with the other view buttons, and the page says how large the squares under your print are.
+- **Improved: The page says what it can open.** The Open button and drag and drop take pictures, 3D models, routes and saved designs. After a reload you are back at the step you were on.
+- **Improved: Settings that would change nothing now say why,** such as the filament of a layer where all is printed in one filament.
+- **Improved: Files for several print beds are numbered as plates,** with “plate-1”, “plate-2” and so on in their names.
+- **Fixed: The stand could not hold tall prints well.** It now has two ribs behind the print and a foot that reaches further.
+- **Fixed: A depth map you opened was not treated as your own.** **Depth from** now names it, and **Reset to standard settings** goes back to the AI's estimate.
+- **Fixed: A map you had turned or mirrored was not cropped at the right place in the world.**
+
+🎬 "What is this? A center for ants?" — Zoolander (2001)
+
 ## v1.7.1 — 2027-01-02
 
 - **New: A hint on how to open your 3MF in the slicer.** A slicer that opens a file with several filaments as a project can lose them. After you save such a file with **Export** or **Test card**, a short message says what to do if filaments are missing: open it with Import, not as a project.
