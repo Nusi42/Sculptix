@@ -150,5 +150,6 @@
   "Drop a design or a picture": "کوئی ڈیزائن یا تصویر چھوڑیں",
   "Choose a picture…": "تصویر چنیں…",
   "Remove": "ہٹائیں",
-  "Picture": "تصویر"
+  "Picture": "تصویر",
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "سلائسر میں فلامنٹ کم ہیں؟ فائل کو پروجیکٹ کے طور پر نہیں، “Import” سے کھولیں۔"
 }

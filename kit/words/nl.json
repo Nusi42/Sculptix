@@ -150,5 +150,6 @@
   "Drop a design or a picture": "Zet een ontwerp of afbeelding neer",
   "Choose a picture…": "Afbeelding kiezen…",
   "Remove": "Verwijderen",
-  "Picture": "Afbeelding"
+  "Picture": "Afbeelding",
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Ontbreken er filamenten in de slicer? Open het bestand met ‘Importeren’, niet als project."
 }

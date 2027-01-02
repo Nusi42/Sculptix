@@ -49,7 +49,7 @@ import { gramsSaid, instructions, pieceName } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { Desk, Superseded } from "../kit/work/desk.ts";
 import { changesIn, takenBy } from "../engine/amounts.ts";
-import { changesOf } from "../engine/files.ts";
+import { changesOf, filamentsIn } from "../engine/files.ts";
 import { brand } from "../kit/ui/brand.ts";
 import { exportArea, tooLarge } from "../kit/ui/export.ts";
 import { changesFact, changesText, ownPrice, sizeText, takenText } from "../kit/ui/filament.ts";
@@ -687,6 +687,7 @@ const area = exportArea<Kind>(find("status"), {
   },
   act,
   run: exportAs,
+  say: toast,
   first: folding.button,
 });
 find("options-bar").append(tools.options, cutBox, tools.hint);
@@ -1068,13 +1069,14 @@ async function printFor(w: Work): Promise<Print> {
   }
 }
 
-async function savePrint(format: Format): Promise<void> {
+async function savePrint(format: Format): Promise<{ filaments: number }> {
   const w = work();
   const name = nameOfFile();
   const print = await printFor(w);
   const done = busy(t("Writing the file…"));
   try {
     saveFile(await sure.ask({ do: "save", format, name, print, design: named(w.design) }));
+    return { filaments: filamentsIn(print.built, print.layout) };
   } finally {
     done();
   }
@@ -1225,7 +1227,12 @@ const actions: Actions = {
             design: { ...w.design, style: "areas" },
           }),
         );
-        toast(card.built.notes.map(said).join(" "));
+        const hints = card.built.notes.map(said);
+        if (filamentsIn(card.built, card.layout) > 1)
+          hints.push(
+            t("Filaments missing in the slicer? Open the file with Import, not as a project."),
+          );
+        toast(hints.join(" "), "lasting");
       } finally {
         done();
       }
@@ -1250,12 +1257,12 @@ function toLayer(which: "new" | "current"): void {
   tools.flash(mask);
 }
 
-async function exportAs(kind: Kind): Promise<void> {
+async function exportAs(kind: Kind): Promise<{ filaments: number }> {
   if (kind === "depth") {
     const name = nameOfFile();
     const { heights } = await previewFor(work());
     saveFile(await sure.ask({ do: "depth", heights, name }));
-    return;
+    return { filaments: 0 };
   }
   if (kind !== "instructions") return savePrint(kind);
   const w = work();
@@ -1270,6 +1277,7 @@ async function exportAs(kind: Kind): Promise<void> {
     mine.several,
   );
   saveFile({ name: `${file}.html`, bytes: new TextEncoder().encode(text) });
+  return { filaments: 0 };
 }
 
 // ---- The settings ------------------------------------------------------------------------

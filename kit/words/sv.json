@@ -150,5 +150,6 @@
   "Drop a design or a picture": "Släpp en design eller en bild",
   "Choose a picture…": "Välj bild…",
   "Remove": "Ta bort",
-  "Picture": "Bild"
+  "Picture": "Bild",
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Saknas filament i slicern? Öppna filen med ”Importera”, inte som projekt."
 }

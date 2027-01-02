@@ -150,5 +150,6 @@
   "Drop a design or a picture": "একটি নকশা বা ছবি ছাড়ুন",
   "Choose a picture…": "ছবি বাছুন…",
   "Remove": "সরান",
-  "Picture": "ছবি"
+  "Picture": "ছবি",
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "স্লাইসারে ফিলামেন্ট নেই? ফাইলটি প্রজেক্ট হিসেবে নয়, “Import” দিয়ে খুলুন।"
 }

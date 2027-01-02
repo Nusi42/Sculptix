@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULTS, readDesign, tidyBands, type Design } from "./design.ts";
-import { changesOf, platesAs, writeDepthPng } from "./files.ts";
+import { changesOf, filamentsIn, platesAs, writeDepthPng } from "./files.ts";
 import { SETS } from "./filaments.ts";
 import { platesOf } from "./plates.ts";
 import { projectFile } from "./project.ts";
@@ -57,6 +57,18 @@ test("each plate is a file, and an STL has one for each filament", async () => {
   for (const f of stl.out) assert.ok(volumeOf(readStl(f.bytes)) > 0 || f.bytes.length > 84);
   const obj = await files({}, "obj");
   assert.match(text(obj.out[0].bytes), /^# Sculptix.*\no Relief\nv /);
+});
+
+test("the filaments of a file are those of its bodies", async () => {
+  const filaments = [...SETS["Black, grey, white"]];
+  const several = await files({ style: "bands", filaments }, "3mf");
+  assert.equal(filamentsIn(several.built, several.layout), several.built.slots.length);
+  assert.ok(several.built.slots.length > 1);
+  // What somebody puts in at a stop is in no body.
+  const byHand = await files({ style: "bands", change: "hand", filaments }, "3mf");
+  assert.equal(filamentsIn(byHand.built, byHand.layout), 1);
+  const one = await files({ style: "one" }, "3mf");
+  assert.equal(filamentsIn(one.built, one.layout), 1);
 });
 
 test("changes by hand are where the bands begin", async () => {

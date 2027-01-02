@@ -150,5 +150,6 @@
   "Drop a design or a picture": "Letakkan desain atau gambar",
   "Choose a picture…": "Pilih gambar…",
   "Remove": "Hapus",
-  "Picture": "Gambar"
+  "Picture": "Gambar",
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Filamen hilang di slicer? Buka berkas dengan “Impor”, bukan sebagai proyek."
 }

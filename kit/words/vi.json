@@ -150,5 +150,6 @@
   "Drop a design or a picture": "Thả một thiết kế hoặc hình ảnh",
   "Choose a picture…": "Chọn ảnh…",
   "Remove": "Bỏ",
-  "Picture": "Ảnh"
+  "Picture": "Ảnh",
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Thiếu sợi nhựa trong phần mềm cắt lớp? Hãy mở tệp bằng “Nhập”, không mở dưới dạng dự án."
 }

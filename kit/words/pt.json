@@ -150,5 +150,6 @@
   "Drop a design or a picture": "Solte um projeto ou uma imagem",
   "Choose a picture…": "Escolher imagem…",
   "Remove": "Remover",
-  "Picture": "Imagem"
+  "Picture": "Imagem",
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Faltam filamentos no fatiador? Abra o arquivo com “Importar”, não como projeto."
 }

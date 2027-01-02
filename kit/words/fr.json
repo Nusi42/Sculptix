@@ -150,5 +150,6 @@
   "Drop a design or a picture": "Déposez un modèle ou une image",
   "Choose a picture…": "Choisir une image…",
   "Remove": "Retirer",
-  "Picture": "Image"
+  "Picture": "Image",
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Il manque des filaments dans le slicer ? Ouvrez le fichier avec « Importer », pas comme projet."
 }

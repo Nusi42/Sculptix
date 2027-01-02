@@ -210,6 +210,8 @@ top: `changesIn` counts the layers in which a printer with one nozzle has to cha
 - **3MF**: millimetres, one object for each piece, with a body for each filament and the filament's
   number, as Bambu Studio, OrcaSlicer and PrusaSlicer read it. When you change the filament by
   hand, it holds the changes for PrusaSlicer; other slicers get them from the instructions.
+  Bambu Studio keeps the filaments with "Import", not with "Load project": it takes the file for a
+  project of its own, which it is not. The page says so after it saved one with several filaments.
 - **STL and OBJ**: the shape without colours. STL has one file for each filament on a plate.
 - More than one file comes as a ZIP.
 - **Depth map**: a PNG with 16 bits of grey, white is high.

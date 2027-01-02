@@ -93,6 +93,13 @@ export async function platesAs(
   return out;
 }
 
+/** How many filaments the bodies of one plate have, at most; what comes at a stop is not in them. */
+export const filamentsIn = (built: Built, { items }: Layout): number =>
+  [...Map.groupBy(items, (p) => p.plate).values()].reduce((most, on) => {
+    const slots = on.flatMap((at) => built.pieces[at.thing].parts.map((part) => part.slot));
+    return Math.max(most, new Set(slots).size);
+  }, 0);
+
 /** One file as it is, several in an archive. */
 export const together = async (files: ZipEntry[], name: string): Promise<ZipEntry> =>
   files.length === 1 ? files[0] : { name: `${name}.zip`, bytes: await zip(files) };

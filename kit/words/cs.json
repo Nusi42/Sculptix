@@ -150,5 +150,6 @@
   "Drop a design or a picture": "Pusťte sem návrh nebo obrázek",
   "Choose a picture…": "Vybrat obrázek…",
   "Remove": "Odebrat",
-  "Picture": "Obrázek"
+  "Picture": "Obrázek",
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Chybí ve sliceru filamenty? Otevřete soubor přes „Importovat“, ne jako projekt."
 }

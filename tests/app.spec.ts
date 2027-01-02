@@ -599,6 +599,7 @@ test("the test card, the depth map and the STL are saved", async ({ page }) => {
     page.getByRole("button", { name: "Test card", exact: true }).click(),
   );
   expect(card.name).toBe("Test card.3mf");
+  await expect(page.locator("#toast")).toContainText("Open the file with Import");
   // What is exported afterwards is the relief again.
   const relief = await saved(page, () => exportAs(page, "3mf"));
   expect(relief.name).toBe("Snail.3mf");
@@ -1862,6 +1863,29 @@ test("filament changes by hand say their limits, and which lie above the print",
   await expect(facts).toContainText(`Filament changes by hand: about ${made}`);
   await facts.getByRole("button", { name: "One filament" }).click();
   await expect(page.locator("#toast")).toContainText("Your own filament changes were replaced.");
+  expect(errors).toEqual([]);
+});
+
+test("a 3MF of several filaments says how a slicer opens it", async ({ page }) => {
+  const errors = await open(page);
+  const hint = page.locator("#toast", { hasText: "Open the file with Import" });
+  const format = page.locator("#format");
+  const write = () => saved(page, () => page.locator("#export").click());
+  await go(page, "object");
+  const place = () => page.locator("#export").boundingBox();
+  const before = await place();
+  await format.selectOption("stl");
+  await write();
+  await expect(hint).toBeHidden();
+  await format.selectOption("3mf");
+  await write();
+  await expect(hint).toBeVisible();
+  expect(await place()).toEqual(before);
+  await page.locator("#facts").getByRole("button", { name: "One filament" }).click();
+  await expect(hint).toBeHidden();
+  await idle(page);
+  await write();
+  await expect(hint).toBeHidden();
   expect(errors).toEqual([]);
 });
 

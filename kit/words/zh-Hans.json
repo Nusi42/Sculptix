@@ -150,5 +150,6 @@
   "Drop a design or a picture": "拖放设计或图片",
   "Choose a picture…": "选择图片…",
   "Remove": "移除",
-  "Picture": "图片"
+  "Picture": "图片",
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "切片软件里缺少耗材？请用“导入”打开文件，不要按项目打开。"
 }

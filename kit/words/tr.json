@@ -150,5 +150,6 @@
   "Drop a design or a picture": "Bir tasarım ya da resim bırakın",
   "Choose a picture…": "Resim seç…",
   "Remove": "Kaldır",
-  "Picture": "Resim"
+  "Picture": "Resim",
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "Dilimleyicide filament mi eksik? Dosyayı proje olarak değil, “İçe Aktar” ile açın."
 }

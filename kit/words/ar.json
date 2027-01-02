@@ -150,5 +150,6 @@
   "Drop a design or a picture": "أفلت تصميمًا أو صورة",
   "Choose a picture…": "اختر صورة…",
   "Remove": "إزالة",
-  "Picture": "صورة"
+  "Picture": "صورة",
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "هل تنقص خيوط في برنامج التقطيع؟ افتح الملف بالأمر “Import” وليس كمشروع."
 }

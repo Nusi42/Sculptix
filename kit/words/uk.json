@@ -150,5 +150,6 @@
   "Drop a design or a picture": "Перетягніть сюди проєкт або зображення",
   "Choose a picture…": "Вибрати зображення…",
   "Remove": "Прибрати",
-  "Picture": "Зображення"
+  "Picture": "Зображення",
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "У слайсері бракує філаментів? Відкрийте файл через «Імпорт», а не як проєкт."
 }

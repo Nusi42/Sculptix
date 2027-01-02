@@ -150,5 +150,6 @@
   "Drop a design or a picture": "デザインか画像をドロップ",
   "Choose a picture…": "画像を選ぶ…",
   "Remove": "削除",
-  "Picture": "画像"
+  "Picture": "画像",
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "スライサーでフィラメントが足りないときは、ファイルをプロジェクトとしてではなく「インポート」で開いてください。"
 }

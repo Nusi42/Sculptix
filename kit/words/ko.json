@@ -150,5 +150,6 @@
   "Drop a design or a picture": "디자인이나 그림을 놓으세요",
   "Choose a picture…": "그림 고르기…",
   "Remove": "제거",
-  "Picture": "그림"
+  "Picture": "그림",
+  "Filaments missing in the slicer? Open the file with Import, not as a project.": "슬라이서에 필라멘트가 빠져 있나요? 파일을 프로젝트로 열지 말고 “가져오기”로 여세요."
 }
