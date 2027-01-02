@@ -18,8 +18,10 @@ import {
   ROAD,
   ROUTE,
   routeIn,
+  latitudeOf,
   spotOf,
   tilesFor,
+  titleOf,
   viewOf,
   WATER,
   widthOf,
@@ -30,16 +32,22 @@ import {
   type TileName,
   type VectorTile,
 } from "../engine/map.ts";
+import { buildingsIn, buildingsQuery, type Building } from "../engine/osm.ts";
 import { extentOf, finder, held, placer, type Projection } from "../engine/projection.ts";
 import { grid, type Grid } from "../engine/raster.ts";
+import { unzip } from "../kit/print/zip.ts";
 import { button, h } from "../kit/ui/dom.ts";
 import { openFile } from "../kit/ui/files.ts";
 import { does, icon } from "./icons.ts";
 import { language, t } from "./lang.ts";
-import { length as printed, sizes } from "./units.ts";
+import { length as printed, sizes, units } from "./units.ts";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const HEIGHTS = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
+/** Finer, but without the floor of the sea, and not everywhere. */
+const FINE = "https://tiles.mapterhorn.com";
+/** Answers questions about OpenStreetMap; only asked for roofs. Everybody shares it, so not for much. */
+const ROOFS = "https://overpass-api.de/api/interpreter";
 const PLACES = "https://photon.komoot.io/api/";
 
 /** Whose data a map is made of. */
@@ -53,6 +61,7 @@ export const credits = (): HTMLElement =>
         ["OpenStreetMap", "https://www.openstreetmap.org/copyright"],
         ["OpenMapTiles", "https://www.openmaptiles.org/"],
         ["OpenFreeMap", "https://openfreemap.org"],
+        ["Mapterhorn", "https://mapterhorn.com/attribution"],
         ["Terrain Tiles", "https://github.com/tilezen/joerd/blob/master/docs/attribution.md"],
       ] as const
     ).flatMap(([name, href], i) => [
@@ -66,11 +75,12 @@ export const credits = (): HTMLElement =>
 /** What was loaded last stays; a tile is some 100 KB. */
 const KEPT = 300;
 const loaded = new Map<string, Promise<unknown>>();
-/** Loads once; what failed may be tried again. */
-function once<T>(url: string, read: (r: Response) => Promise<T>): Promise<T> {
+/** Loads once; what failed may be tried again. What something else can stand in for waits only `within` ms. */
+function once<T>(url: string, read: (r: Response) => Promise<T>, within?: number): Promise<T> {
   let found = loaded.get(url) as Promise<T> | undefined;
   if (!found) {
-    found = fetch(url, { referrerPolicy: "no-referrer", credentials: "omit" }).then((r) => {
+    const signal = within === undefined ? null : AbortSignal.timeout(within);
+    found = fetch(url, { referrerPolicy: "no-referrer", credentials: "omit", signal }).then((r) => {
       if (!r.ok) throw new Error(String(r.status));
       return read(r);
     });
@@ -93,23 +103,33 @@ async function vectors({ z, x, y }: TileName): Promise<VectorTile> {
     .replace("{y}", String(y));
   return once(url, async (r) => readTile(new Uint8Array(await r.arrayBuffer()), MAP_LAYERS));
 }
-const heights = ({ z, x, y }: TileName): Promise<Grid> =>
-  once(`${HEIGHTS}/${z}/${around(x, z)}/${y}.png`, async (r) => {
-    // Its colours are numbers: nothing may adapt them to the screen.
-    const image = await createImageBitmap(await r.blob(), {
-      colorSpaceConversion: "none",
-      premultiplyAlpha: "none",
-    });
-    const { width, height } = image;
-    const to = h("canvas", { width, height }).getContext("2d", { willReadFrequently: true });
-    if (!to) throw new Error("no canvas");
-    to.drawImage(image, 0, 0);
-    const { data } = to.getImageData(0, 0, width, height);
-    const out = grid(width, height);
-    for (let i = 0; i < out.at.length; i++)
-      out.at[i] = data[i * 4] * 256 + data[i * 4 + 1] + data[i * 4 + 2] / 256 - 32768;
-    return out;
-  });
+const heights = (one: TileName): Promise<Grid> => measured(HEIGHTS, "png", one);
+const measured = (
+  from: string,
+  kind: string,
+  { z, x, y }: TileName,
+  within?: number,
+): Promise<Grid> =>
+  once(
+    `${from}/${z}/${around(x, z)}/${y}.${kind}`,
+    async (r) => {
+      // Its colours are numbers: nothing may adapt them to the screen.
+      const image = await createImageBitmap(await r.blob(), {
+        colorSpaceConversion: "none",
+        premultiplyAlpha: "none",
+      });
+      const { width, height } = image;
+      const to = h("canvas", { width, height }).getContext("2d", { willReadFrequently: true });
+      if (!to) throw new Error("no canvas");
+      to.drawImage(image, 0, 0);
+      const { data } = to.getImageData(0, 0, width, height);
+      const out = grid(width, height);
+      for (let i = 0; i < out.at.length; i++)
+        out.at[i] = data[i * 4] * 256 + data[i * 4 + 1] + data[i * 4 + 2] / 256 - 32768;
+      return out;
+    },
+    within,
+  );
 
 /** Tiles of the whole world hold every name in it and are large: few of them do. */
 const FAR = 0.2;
@@ -117,6 +137,46 @@ const drawn = (v: MapView, most: number) => {
   const cover = coverOf(v);
   return tilesFor(cover, cover.wide > FAR ? 2 : most, 14);
 };
+/** From so far on, in m, the finer heights tell nothing more, and roofs are too many to ask for. */
+const [FINE_TO, ROOFS_TO] = [100_000, 4000];
+type Heights = { name: TileName; at: Grid }[];
+/** The heights for the print: all from one source, as two would meet in a step. */
+async function groundOf(v: MapView, sea: boolean): Promise<Heights> {
+  const all = (finest: number, get: (one: TileName) => Promise<Grid>): Promise<Heights> =>
+    Promise.all(
+      tilesFor(coverOf(v), 4, finest).map(async (name) => ({ name, at: await get(name) })),
+    );
+  if (!sea && metresAcross(v) <= FINE_TO)
+    for (const finest of [14, 12])
+      try {
+        return await all(finest, (one) => measured(FINE, "webp", one, 15_000));
+      } catch {
+        // There are none so fine, or none at all: the others are everywhere.
+      }
+  return all(14, heights);
+}
+/** The buildings with their roofs; undefined if they cannot be had. */
+async function roofsOf(v: MapView): Promise<Building[] | undefined> {
+  const [west, east] = [v.x - v.wide / 2, v.x + v.wide / 2].map((x) => x * 360 - 180);
+  const [north, south] = [v.y - (v.wide * v.tall) / 2, v.y + (v.wide * v.tall) / 2].map(
+    (y) => (latitudeOf(y) * 180) / Math.PI,
+  );
+  const query = buildingsQuery(south, west, north, east);
+  try {
+    return await once(
+      `${ROOFS}?data=${encodeURIComponent(query)}`,
+      async (r) => {
+        const found = buildingsIn(await r.json(), spotOf);
+        if (!found) throw new Error("no answer");
+        return found;
+      },
+      20_000,
+    );
+  } catch {
+    return undefined;
+  }
+}
+
 /** The tiles for the print. */
 async function pieceOf(
   v: MapView,
@@ -124,13 +184,29 @@ async function pieceOf(
   show: MapShow,
   route: number[][],
   lowest?: number,
-): Promise<MapPiece> {
-  const names = tilesFor(coverOf(v), 4, 14);
-  const [tiles, high] = await Promise.all([
+): Promise<{ piece: MapPiece; flat: boolean }> {
+  const wanted = show.roofs && show.buildings && metresAcross(v) <= ROOFS_TO;
+  const [tiles, high, buildings] = await Promise.all([
     Promise.all(drawn(v, 4).map(async (name) => ({ name, tile: await vectors(name) }))),
-    Promise.all(names.map(async (name) => ({ name, at: await heights(name) }))),
+    groundOf(v, show.sea),
+    wanted ? roofsOf(v) : undefined,
   ]);
-  return drawMap(v, { tiles, heights: high }, 1100, mm, { show, route, ...(lowest && { lowest }) });
+  const from = { tiles, heights: high, buildings };
+  const piece = drawMap(v, from, 1100, mm, { show, route, ...(lowest && { lowest }) });
+  return { piece, flat: wanted && !buildings };
+}
+
+/** The route in a GPX, KML or KMZ file, which is a ZIP with a KML in it. */
+export async function routeFrom(file: File): Promise<Route | undefined> {
+  if (file.size > 60e6) return undefined;
+  if (!/\.kmz$/i.test(file.name)) return routeIn(await file.text());
+  try {
+    const inside = await unzip(new Uint8Array(await file.arrayBuffer()));
+    const kml = [...inside].find(([name]) => /\.kml$/i.test(name))?.[1];
+    return kml && routeIn(new TextDecoder().decode(kml));
+  } catch {
+    return undefined;
+  }
 }
 
 const [DRY, DEEP] = [
@@ -556,6 +632,10 @@ export interface ChosenMap {
   ball: boolean;
   name: string;
   piece: MapPiece;
+  /** Roofs were wanted, but could not be had. */
+  flat: boolean;
+  /** What is to be written on it about its route. */
+  title: string | undefined;
 }
 
 /**
@@ -616,6 +696,9 @@ export function askMap(
   let home = { x: v.x, y: v.y };
   const show: MapShow = { ...(last?.map.show ?? MAP_SHOW) };
   let route: number[][] = last?.map.route ?? [];
+  /** What the file of the route says about it; a map that is opened again has only its line. */
+  let about: Route | undefined;
+  let titled = false;
   let making = false;
   let closed = false;
 
@@ -1003,13 +1086,14 @@ export function askMap(
       ["water", "water", t("Water")],
       ["roads", "road", t("Roads")],
       ["buildings", "town", t("Buildings")],
+      ["roofs", "house", t("Roof shapes")],
       ["sea", "seafloor", t("Sea floor")],
     ] as const
   ).map(([kind, glyph, called]) => {
     const b = does(glyph, called, () => {
       if (making) return;
       if (b.ariaDisabled === "true") {
-        say(`${called}: ${t("There is none here.")}`);
+        say(b.title);
         return;
       }
       show[kind] = !show[kind];
@@ -1033,19 +1117,25 @@ export function askMap(
         some("landcover", (f) => f.is.class === "ice"),
       roads: finest >= 5,
       buildings: finest >= 13,
+      roofs: finest >= 13 && show.buildings && metresAcross(v) <= ROOFS_TO,
       sea: some("water", isSea),
     };
     for (const { kind, called, b } of kinds) {
       const here = have.tiles.length === 0 || there[kind];
       b.ariaPressed = String(show[kind] && here);
       b.ariaDisabled = String(!here);
-      b.title = here ? called : `${called}: ${t("There is none here.")}`;
+      const far = kind === "roofs" && show.buildings;
+      const why = far
+        ? t("Only for a piece of up to {0}.", length(ROOFS_TO))
+        : t("There is none here.");
+      b.title = here ? called : `${called}: ${why}`;
     }
   }
-  const way = does("route", t("Route from a GPX file…"), () => {
+  const way = does("route", t("Route from a GPX or KML file…"), () => {
     if (making) return;
     if (route.length > 0) {
       route = [];
+      about = undefined;
       press();
       paint();
       return;
@@ -1053,22 +1143,36 @@ export function askMap(
     // Android knows no GPX files and would grey them out.
     void openFile("").then(async (file) => {
       if (!file || closed) return;
-      const found = file.size < 60e6 ? routeIn(await file.text()) : undefined;
+      const found = await routeFrom(file);
       if (found) follow(found, file.name.replace(/\.[^.]+$/, ""));
       else say(t("There is no route in this file."), undefined, "warning");
     });
   });
+  const title = does("text", t("Title with the facts of the route"), () => {
+    if (making) return;
+    if (!about) {
+      say(title.title);
+      return;
+    }
+    titled = !titled;
+    press();
+  });
   const follow = (found: Route, called: string) => {
     route = found.lines;
+    about = { ...found, name: found.name || called };
     press();
     const { x, y, wide } = viewOf(route, format);
     goTo({ x, y }, wide, found.name || called || t("Route"));
   };
   const press = () => {
-    const name = route.length > 0 ? t("Remove the route") : t("Route from a GPX file…");
+    const name = route.length > 0 ? t("Remove the route") : t("Route from a GPX or KML file…");
     way.setAttribute("aria-label", name);
     way.title = name;
     way.ariaPressed = String(route.length > 0);
+    title.ariaPressed = String(titled && about !== undefined);
+    title.ariaDisabled = String(!about);
+    const named = t("Title with the facts of the route");
+    title.title = about ? named : `${named}: ${t("Open a route first.")}`;
     const whole = isWhole(v);
     for (const { tall, b } of formats) {
       b.ariaPressed = String(tall === format && !whole);
@@ -1106,11 +1210,16 @@ export function askMap(
       try {
         const ball = laid === "ball";
         const all: MapView = { x: v.x, y: 0.5, wide: 1, tall: 0.5, projection: "plate" };
-        const piece = ball
+        const { piece, flat } = ball
           ? await pieceOf(all, across * Math.PI, show, route, 4)
           : await pieceOf(v, mm, show, route);
         const strayed = Math.hypot(v.x - home.x, v.y - home.y) > v.wide;
-        out = { name: isWhole(v) ? t("World") : strayed ? t("Map") : name, piece, ball };
+        const says =
+          titled && about && !ball ? titleOf(about, language, units.get() === "in") : undefined;
+        out = {
+          ...{ name: isWhole(v) ? t("World") : strayed ? t("Map") : name, piece, ball },
+          ...{ flat, title: says },
+        };
         if (!closed) dialog.close();
         else out = undefined;
       } catch {
@@ -1170,6 +1279,7 @@ export function askMap(
           { class: "formats", role: "group", "aria-label": t("What is printed") },
           ...kinds.map((k) => k.b),
           way,
+          title,
         ),
         take,
       ),

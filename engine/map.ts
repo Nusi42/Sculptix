@@ -1,5 +1,9 @@
 // A piece of the world: from map tiles and measured heights to a picture, its depth and layers.
 import { MAP_SHOW, ROUTE_POINTS, type MapOrigin, type MapShow } from "./design.ts";
+import { simplified } from "../kit/print/contours.ts";
+import type { Vec2 } from "../kit/print/outline.ts";
+import { fill, frameOf, HOUSE_NUMBERS, ridgeOf, roofAt, type House } from "./houses.ts";
+import type { Building } from "./osm.ts";
 import { extentOf, finder, placer, stretchAt, type Projection } from "./projection.ts";
 import { blur, grid, sampleAt, type Grid, type Pixels } from "./raster.ts";
 
@@ -271,7 +275,11 @@ export interface MapSource {
   tiles: { name: TileName; tile: VectorTile }[];
   /** Metres above the sea; the name says where. */
   heights: { name: TileName; at: Grid }[];
+  /** With their roofs; they take the place of those in the tiles. */
+  buildings?: readonly Building[] | undefined;
 }
+/** So much higher than all of its ground a house is at least, in m, and in mm on the print. */
+const [LEAST_HOUSE, LEAST_HOUSE_MM] = [2.5, 0.8];
 /** What the heights of a map should reach at least and at most, in mm. */
 const [LOWEST, HIGHEST] = [8, 40];
 export interface MapPiece {
@@ -280,6 +288,8 @@ export interface MapPiece {
   depth: Grid;
   labels: Uint8Array;
   map: MapOrigin;
+  /** Those that are drawn, the lowest roofs first. */
+  houses: House[];
   /** How many times higher than to scale it is. */
   times: number;
 }
@@ -295,36 +305,6 @@ function housesIn(lines: readonly Float32Array[]): Float32Array[][] {
     else out[out.length - 1].push(l);
   }
   return out;
-}
-
-/** Everything within an outline, by the rule of odd crossings. */
-function fill(
-  lines: readonly Float32Array[],
-  width: number,
-  height: number,
-  on: (from: number, to: number) => void,
-): void {
-  let [low, high] = [Infinity, -Infinity];
-  for (const l of lines)
-    for (let i = 1; i < l.length; i += 2) {
-      low = Math.min(low, l[i]);
-      high = Math.max(high, l[i]);
-    }
-  for (let y = Math.max(0, Math.ceil(low - 0.5)); y < height && y + 0.5 < high; y++) {
-    const at: number[] = [];
-    for (const l of lines)
-      for (let i = 0, j = l.length - 2; i < l.length; j = i, i += 2) {
-        const [ya, yb] = [l[j + 1], l[i + 1]];
-        if (ya > y + 0.5 !== yb > y + 0.5)
-          at.push(l[j] + ((y + 0.5 - ya) / (yb - ya)) * (l[i] - l[j]));
-      }
-    at.sort((a, b) => a - b);
-    for (let i = 0; i + 1 < at.length; i += 2) {
-      const from = Math.max(0, Math.ceil(at[i] - 0.5));
-      const to = Math.min(width, Math.ceil(at[i + 1] - 0.5));
-      if (to > from) on(y * width + from, y * width + to);
-    }
-  }
 }
 
 function stroke(
@@ -425,6 +405,9 @@ interface Plot {
   labels: Uint8Array;
   /** Metres above the sea, houses included. */
   high: Grid;
+  houses: House[];
+  /** The same with every house so many metres above its ground at least. */
+  raised: (least: number) => Plot;
 }
 /** Draws a piece of the web's map `width` points wide; `perMm` is how many metres a mm shows. */
 function plotted(v: MapView, from: MapSource, width: number, perMm: number, show: MapShow): Plot {
@@ -492,25 +475,115 @@ function plotted(v: MapView, from: MapSource, width: number, perMm: number, show
         });
     });
   levelled(ground, wet, 40 / metres, show.sea);
-  const high = grid(width, height, ground.at.slice());
-  all("building", (f, lines) => {
-    if (!show.buildings || f.kind !== 3 || f.is.hide_3d === true) return;
-    const tall = Number(f.is.render_height ?? 6);
-    // One of them may be a whole quarter: every house in it has a level roof of its own.
-    for (const house of housesIn(lines)) {
-      let [sum, n] = [0, 0];
-      fill(house, width, height, (a, b) => {
-        for (let i = a; i < b; i++) sum += ground.at[i];
-        n += b - a;
-      });
-      const roof = sum / Math.max(1, n) + tall;
-      fill(house, width, height, (a, b) => {
-        labels.fill(BUILDING, a, b);
-        for (let i = a; i < b; i++) high.at[i] = Math.max(high.at[i], roof);
+  const found: Standing[] = [];
+  if (show.buildings && from.buildings)
+    for (const { rings, tall, roof, rise, turn } of from.buildings) {
+      const lines = rings.map((ring) =>
+        ring.map((c, i) => (i % 2 === 0 ? (c - left) / each : (c - top) / each)),
+      );
+      found.push({ rings: lines, tall, roof, rise, turn: turn ?? ridgeOf(lines[0]) });
+    }
+  else if (show.buildings)
+    all("building", (f, lines) => {
+      if (f.kind !== 3 || f.is.hide_3d === true) return;
+      const tall = Number(f.is.render_height ?? 6);
+      // One of them may be a whole quarter: every house in it has a level roof of its own.
+      for (const house of housesIn(lines))
+        found.push({ rings: house.map((l) => [...l]), tall, roof: "flat", rise: 0, turn: 0 });
+    });
+  return housed(found, ground, labels, 0.05 * (perMm / metres));
+}
+
+interface Standing extends House {
+  /** In m. */
+  tall: number;
+}
+
+/**
+ * Puts the houses on their ground. Those that touch and are as high as each other are one: else a row
+ * of them on a slope would have a step at every wall. `exact` is how far an outline may be off.
+ */
+function housed(found: Standing[], ground: Grid, labels: Uint8Array, exact: number): Plot {
+  const { width, height } = ground;
+  const sums = found.map(() => ({ sum: 0, n: 0, high: -Infinity }));
+  const parent = found.map((_, k) => k);
+  const head = (k: number): number => (parent[k] === k ? k : (parent[k] = head(parent[k])));
+  const owner = new Int32Array(width * height).fill(-1);
+  const meet = (a: number, b: number) => {
+    if (a < 0 || b < 0 || a === b || found[a].rise > 0 || found[b].rise > 0) return;
+    if (Math.abs(found[a].tall - found[b].tall) < 0.1) parent[head(a)] = head(b);
+  };
+  found.forEach(({ rings }, k) => {
+    fill(rings, width, height, (a, b) => {
+      for (let i = a; i < b; i++) {
+        sums[k].sum += ground.at[i];
+        sums[k].n++;
+        sums[k].high = Math.max(sums[k].high, ground.at[i]);
+        meet(k, owner[i]);
+        owner[i] = k;
+      }
+    });
+  });
+  for (let i = 0; i < owner.length; i++) {
+    if (owner[i] < 0) continue;
+    if (i % width > 0) meet(owner[i], owner[i - 1]);
+    if (i >= width) meet(owner[i], owner[i - width]);
+  }
+  sums.forEach(({ sum, n, high }, k) => {
+    const all = sums[head(k)];
+    if (all === sums[k]) return;
+    all.sum += sum;
+    all.n += n;
+    all.high = Math.max(all.high, high);
+  });
+  const placed = found.flatMap((house, k) => {
+    const { sum, n, high } = sums[head(k)];
+    // One between the points is too small to be printed.
+    return sums[k].n === 0 ? [] : [{ house, ground: sum / n, high }];
+  });
+  const raised = (least: number): Plot => {
+    const at = grid(width, height, ground.at.slice());
+    const own = labels.slice();
+    const roofs = placed
+      .map(({ house, ground: on, high }) => ({
+        ...{ house, on },
+        top: Math.max(on + house.tall, high + Math.max(LEAST_HOUSE, least)),
+      }))
+      .sort((a, b) => a.top - b.top);
+    for (const { house, on, top } of roofs) {
+      const frame = frameOf(house.rings[0], house.turn);
+      fill(house.rings, width, height, (a, b) => {
+        for (let i = a; i < b; i++) {
+          const up =
+            house.rise > 0
+              ? roofAt(house.roof, frame, (i % width) + 0.5, Math.floor(i / width) + 0.5)
+              : 1;
+          const roof = on + (top - on) * (1 - house.rise + house.rise * up);
+          at.at[i] = Math.max(at.at[i], roof);
+          own[i] = BUILDING;
+        }
       });
     }
-  });
-  return { labels, high };
+    return { labels: own, high: at, houses: kept(roofs.map((r) => r.house)), raised };
+  };
+  const kept = (houses: readonly Standing[]): House[] => {
+    let left = HOUSE_NUMBERS;
+    return houses.flatMap(({ rings, roof, rise, turn }): House[] => {
+      const lines = rings.flatMap((ring, i) => {
+        const loop: Vec2[] = [];
+        for (let j = 0; j < ring.length; j += 2) loop.push([ring[j], ring[j + 1]]);
+        const [first, last] = [loop[0], loop[loop.length - 1]];
+        if (loop.length > 1 && first[0] === last[0] && first[1] === last[1]) loop.pop();
+        const simple = simplified(loop, exact);
+        if (simple.length < 3) return i === 0 ? [[]] : [];
+        return [simple.flat().map((v) => Math.round(v * 100) / 100)];
+      });
+      left -= lines.reduce((n, l) => n + l.length, 0);
+      if (lines[0].length === 0 || left < 0) return [];
+      return [{ rings: lines, roof, rise, turn: Math.round(turn * 10) / 10 }];
+    });
+  };
+  return raised(0);
 }
 
 /** Lays what was drawn as on the web out in another way. */
@@ -542,7 +615,9 @@ function reshaped(v: MapView, cover: MapView, plot: Plot, width: number, height:
       const measured = sampleAt(plot.high, x, y);
       high.at[k] = measured + (ends[found[1] < 0.5 ? 0 : 1] - measured) * beyond;
     }
-  return { labels, high };
+  // From so far away no house is seen.
+  const all: Plot = { labels, high, houses: [], raised: () => all };
+  return all;
 }
 
 export interface MapWishes {
@@ -550,6 +625,25 @@ export interface MapWishes {
   route?: number[][];
   /** What the heights should reach at least, in mm. */
   lowest?: number;
+}
+/** What the heights of a map are in m, and what becomes of them in mm. */
+function printedRange({ labels, high }: Plot, each: number, scale: number, lowest: number) {
+  let [low, most] = [Infinity, -Infinity];
+  for (let i = 0; i < high.at.length; i++) {
+    if (labels[i] === OUTSIDE) continue;
+    low = Math.min(low, high.at[i]);
+    most = Math.max(most, high.at[i]);
+  }
+  const range = Math.max(1, most - low);
+  // To scale if that can be felt and printed; flat land is made higher, high mountains lower.
+  // The more land there is, the flatter it is to scale: a country needs more than a town.
+  const exact = range * scale;
+  const more = 5 * Math.max(1, (each * high.width) / scale / 50_000) ** 0.7;
+  const real = Math.max(
+    1.5,
+    exact < lowest ? Math.min(lowest, exact * more) : Math.min(HIGHEST, exact),
+  );
+  return { low, range, exact, real };
 }
 /** Draws a view `points` wide for a print that is `mm` wide. */
 export function drawMap(
@@ -573,7 +667,15 @@ export function drawMap(
     const fits = Math.round(Math.min(size, 2400 / Math.max(1, cover.tall)));
     plot = reshaped(v, cover, plotted(cover, from, fits, perMm, show), width, height);
   }
-  const { labels, high } = plot;
+  const scale = mm / (metres * width);
+  let size = printedRange(plot, mm / width, scale, lowest);
+  if (plot.houses.length > 0) {
+    // A low house could hardly be felt where the land is flat to scale.
+    plot = plot.raised((LEAST_HOUSE_MM * size.range) / size.real);
+    size = printedRange(plot, mm / width, scale, lowest);
+  }
+  const { labels, high, houses } = plot;
+  const { low, range, exact, real } = size;
   const each = v.wide / width;
   const place = placer(projection, v);
   for (const line of route) {
@@ -601,22 +703,6 @@ export function drawMap(
       done();
     }
   }
-  let [low, most] = [Infinity, -Infinity];
-  for (let i = 0; i < high.at.length; i++) {
-    if (labels[i] === OUTSIDE) continue;
-    low = Math.min(low, high.at[i]);
-    most = Math.max(most, high.at[i]);
-  }
-  const scale = mm / (metres * width);
-  const range = Math.max(1, most - low);
-  // To scale if that can be felt and printed; flat land is made higher, high mountains lower.
-  // The more land there is, the flatter it is to scale: a country needs more than a town.
-  const exact = range * scale;
-  const more = 5 * Math.max(1, (metres * width) / 50_000) ** 0.7;
-  const real = Math.max(
-    1.5,
-    exact < lowest ? Math.min(lowest, exact * more) : Math.min(HIGHEST, exact),
-  );
   // Water lies a little lower, so that it can be felt, even where it is the lowest.
   const sunk = 0.6;
   const deep = real + sunk;
@@ -633,6 +719,7 @@ export function drawMap(
     picture: { width, height, data },
     depth,
     labels,
+    houses,
     map: { ...v, projection, rise: (deep * width) / mm, sunk: sunk / deep, show, route },
     times: real / exact,
   };
@@ -688,33 +775,130 @@ export interface Route {
   name: string;
   /** Its stretches, x and y in turn as shares of the world. */
   lines: number[][];
+  /** How long it is and how much of it goes up, in m; 0 if nothing says it. */
+  metres: number;
+  climb: number;
+  /** The day it was made, in ms as dates are counted; undefined if nothing says it. */
+  when: number | undefined;
 }
 
-/** The way that was recorded or planned in a GPX file; undefined if there is none. */
-export function routeIn(text: string): Route | undefined {
-  const lines: number[][] = [];
+/** A place on a route: degrees, and metres above the sea if they are known. */
+type Step = readonly [lon: number, lat: number, high: number];
+const isPlace = ([lon, lat]: Step) => Math.abs(lat) <= 85 && Math.abs(lon) <= 180;
+
+/** The stretches of a GPX file. */
+function gpxIn(text: string): Step[][] {
+  const lines: Step[][] = [];
   const number = (tag: string, key: string) => {
     const found = new RegExp(`\\s${key}\\s*=\\s*["']\\s*([-+.\\deE]+)`).exec(tag);
     return found ? Number(found[1]) : NaN;
   };
   // Every beginning of a stretch, and every point. Points without a stretch are only places.
-  for (const [tag, what] of text.matchAll(/<(?:[\w-]+:)?(trkseg|rte|trkpt|rtept)\b[^<>]*>/g)) {
-    if (what === "trkseg" || what === "rte") {
-      lines.push([]);
-      continue;
-    }
-    const [lat, lon] = [number(tag, "lat"), number(tag, "lon")];
-    if (!(Math.abs(lat) <= 85 && Math.abs(lon) <= 180)) continue;
-    const { x, y } = spotOf(lon, lat);
-    lines.at(-1)?.push(x, y);
+  const all =
+    /<(?:[\w-]+:)?(trkseg|rte|trkpt|rtept)\b[^<>]*>(?:\s*<(?:[\w-]+:)?ele>\s*([-+.\d]+))?/g;
+  for (const [tag, what, high] of text.matchAll(all)) {
+    if (what === "trkseg" || what === "rte") lines.push([]);
+    else lines.at(-1)?.push([number(tag, "lon"), number(tag, "lat"), Number(high ?? NaN)]);
   }
-  const good = lines.filter((l) => l.length >= 4);
+  return lines;
+}
+/** Those of a KML file: lines that were drawn, and tracks that were recorded. */
+function kmlIn(text: string): Step[][] {
+  const lines: Step[][] = [];
+  const read = (place: string, by: RegExp): Step[] => {
+    const [lon, lat, high = NaN] = place.trim().split(by).map(Number);
+    return Number.isFinite(lon) && Number.isFinite(lat) ? [[lon, lat, high]] : [];
+  };
+  for (const [, inner] of text.matchAll(
+    /<LineString\b[^>]*>[^]*?<coordinates>([^<]*)<\/coordinates>/g,
+  ))
+    lines.push(
+      inner
+        .trim()
+        .split(/\s+/)
+        .flatMap((p) => read(p, /,/)),
+    );
+  for (const [, inner] of text.matchAll(/<gx:Track\b[^>]*>([^]*?)<\/gx:Track>/g))
+    lines.push([...inner.matchAll(/<gx:coord>([^<]*)</g)].flatMap(([, p]) => read(p, /\s+/)));
+  return lines;
+}
+
+/** How long stretches are and how far up they go. Small ups and downs are only noise. */
+function measured(lines: readonly Step[][]): Pick<Route, "metres" | "climb"> {
+  const NOISE = 4;
+  const RADIAN = Math.PI / 180;
+  let [metres, climb] = [0, 0];
+  for (const line of lines) {
+    let last = NaN;
+    line.forEach(([lon, lat, high], i) => {
+      if (i > 0) {
+        const [a, b] = line[i - 1];
+        const s =
+          Math.sin(((lat - b) * RADIAN) / 2) ** 2 +
+          Math.cos(lat * RADIAN) * Math.cos(b * RADIAN) * Math.sin(((lon - a) * RADIAN) / 2) ** 2;
+        metres += (AROUND / Math.PI) * Math.asin(Math.min(1, Math.sqrt(s)));
+      }
+      if (!Number.isFinite(high)) return;
+      if (Number.isNaN(last)) last = high;
+      if (Math.abs(high - last) < NOISE) return;
+      climb += Math.max(0, high - last);
+      last = high;
+    });
+  }
+  return { metres, climb };
+}
+
+/** The way that was recorded or planned in a GPX or KML file; undefined if there is none. */
+export function routeIn(text: string): Route | undefined {
+  const isKml = /<kml\b/.test(text);
+  const places = (isKml ? kmlIn(text) : gpxIn(text)).map((l) => l.filter(isPlace));
+  const good = places.filter((l) => l.length >= 2);
   if (good.length === 0) return undefined;
-  const called =
-    /<(?:trk|rte|metadata)>\s*<name>\s*(?:<!\[CDATA\[)?([^<\]]+)/.exec(text)?.[1] ?? "";
+  const lines = good.map((l) =>
+    l.flatMap(([lon, lat]) => {
+      const { x, y } = spotOf(lon, lat);
+      return [x, y];
+    }),
+  );
+  const title = isKml
+    ? /<Placemark\b[^>]*>\s*<name>\s*(?:<!\[CDATA\[)?([^<\]]+)/
+    : /<(?:trk|rte|metadata)>\s*<name>\s*(?:<!\[CDATA\[)?([^<\]]+)/;
+  const called = title.exec(text)?.[1] ?? "";
   const signs: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
   const name = called.replace(/&(amp|lt|gt|quot|apos);/g, (_, k: string) => signs[k]).trim();
-  return { name: name.slice(0, 60), lines: thinned(good) };
+  // That of the first point: a file says when it was written, too.
+  const from = isKml ? 0 : Math.max(0, text.search(/<(?:[\w-]+:)?trkpt\b/));
+  const day = Date.parse(/<(?:time|when)>\s*([^<\s]+)/.exec(text.slice(from))?.[1] ?? "");
+  return {
+    ...{ name: name.slice(0, 60), lines: thinned(lines), ...measured(good) },
+    when: Number.isNaN(day) ? undefined : day,
+  };
+}
+
+/**
+ * What is written on the print of a route: its name, and below it how long it is, how far it goes up
+ * and when it was. Without words, so that it reads alike in every language.
+ */
+export function titleOf(
+  route: Pick<Route, "name" | "metres" | "climb" | "when">,
+  language: string,
+  inches: boolean,
+): string {
+  const number = (v: number, digits = 0) =>
+    v.toLocaleString(language, { maximumFractionDigits: digits, numberingSystem: "latn" });
+  const [far, up] = inches
+    ? [`${number(route.metres / 1609.344, 1)} mi`, `+${number(route.climb / 0.3048)} ft`]
+    : [`${number(route.metres / 1000, 1)} km`, `+${number(route.climb)} m`];
+  const day =
+    route.when === undefined
+      ? []
+      : [
+          new Date(route.when).toLocaleDateString(language, {
+            ...{ year: "numeric", month: "numeric", day: "numeric", numberingSystem: "latn" },
+          }),
+        ];
+  const facts = [far, ...(route.climb >= 10 ? [up] : []), ...day];
+  return [route.name, facts.join("  ")].filter((l) => l !== "").join("\n");
 }
 
 /** Leaves out points that hardly change the way, until few enough are left. */

@@ -3,6 +3,7 @@ import { FINISHES, SPOOL_LIMITS } from "../kit/print/colour.ts";
 import { AS_OBJECT, type Holder } from "../kit/work/filaments.ts";
 import { plain, SETS, type Filament } from "./filaments.ts";
 import { MOST_MARKS, readMark, type Mark } from "./marks.ts";
+import { HOUSE_NUMBERS, ROOFS, type House } from "./houses.ts";
 import { PROJECTIONS, type Projection } from "./projection.ts";
 import { plainLayer } from "./relief.ts";
 
@@ -39,7 +40,7 @@ export const CHOICES = {
   follow: ["picture", "relief"],
   change: CHANGES,
   split: ["fit", "own", "none"],
-  joint: ["keys", "click", "pins", "none"],
+  joint: ["keys", "click", "pins", "puzzle", "none"],
   halves: ["pins", "filament", "none"],
   material: MATERIALS,
   nextStyle: ["", ...STYLES],
@@ -56,12 +57,14 @@ export interface MapShow {
   water: boolean;
   roads: boolean;
   buildings: boolean;
+  /** Those of the buildings, which are asked for from another service. */
+  roofs: boolean;
   /** The bottom of the sea instead of its level. */
   sea: boolean;
 }
 export const MAP_SHOW: MapShow = {
   ...{ green: true, water: true, roads: true, buildings: true },
-  sea: false,
+  ...{ roofs: false, sea: false },
 };
 /** The most points of a route that are kept. */
 export const ROUTE_POINTS = 4000;
@@ -85,6 +88,8 @@ export interface MapOrigin {
 
 export interface Design {
   map: MapOrigin | null;
+  /** The houses of a map, which get straight walls; the highest roofs last. */
+  houses: House[];
   // The picture
   light: number;
   contrast: number;
@@ -142,6 +147,8 @@ export interface Design {
   colours: number;
   /** Patches of a colour smaller than a square of so many mm are left out. */
   smallest: number;
+  /** Coloured areas as dots of the filaments, so far apart in mm; 0 is none. */
+  dots: number;
   /** How thick coloured areas are, in mm. */
   skin: number;
   /** How many thin layers make a colour. */
@@ -167,6 +174,8 @@ export interface Design {
   across: number;
   down: number;
   joint: Choice<"joint">;
+  /** A tray that the pieces of a puzzle lie in. */
+  tray: boolean;
   /** What keeps the halves of a ball in their places. */
   halves: Choice<"halves">;
   play: number;
@@ -181,6 +190,7 @@ export interface Design {
 
 export const DEFAULTS: Design = {
   map: null,
+  houses: [],
   light: 0,
   contrast: 0,
   saturation: 0,
@@ -222,6 +232,7 @@ export const DEFAULTS: Design = {
   bodyFilament: 0,
   colours: 6,
   smallest: 0.8,
+  dots: 0,
   skin: 0.8,
   stack: 5,
   follow: "picture",
@@ -240,6 +251,7 @@ export const DEFAULTS: Design = {
   across: 2,
   down: 2,
   joint: "keys",
+  tray: false,
   halves: "pins",
   play: 0.12,
   hideSeams: true,
@@ -291,6 +303,7 @@ export const LIMITS = {
   bodyFilament: [0, 15],
   colours: [2, 48],
   smallest: [0, 20],
+  dots: [0, 20],
   skin: [0.2, 5],
   stack: [2, 8],
   cutOff: [0, 100],
@@ -313,6 +326,8 @@ export const PART_LIMITS = {
   "map.tall": [0.01, 100],
   "map.rise": [0, 1000],
   "map.sunk": [0, 1],
+  "house.rise": [0, 1],
+  "house.turn": [0, 360],
   "filament.distance": [0.1, 30],
   "filament.metres": SPOOL_LIMITS.metres,
   "layer.lift": [-1, 1.5],
@@ -430,6 +445,28 @@ export function readDesign(from: unknown): Design {
     }),
   };
   out.map ??= null;
+  let room = HOUSE_NUMBERS;
+  out.houses = list(given.houses).flatMap((one): House[] => {
+    const rings = (Array.isArray(one.rings) ? one.rings : []) as unknown[];
+    const good = rings.every(
+      (r): r is number[] =>
+        Array.isArray(r) &&
+        r.length >= 6 &&
+        r.length % 2 === 0 &&
+        r.every((v) => typeof v === "number" && Math.abs(v) < 1e5),
+    );
+    if (!good || rings.length === 0) return [];
+    room -= rings.reduce((n, r) => n + r.length, 0);
+    if (room < 0) return [];
+    return [
+      {
+        rings,
+        roof: ROOFS.find((r) => r === one.roof) ?? "flat",
+        rise: number(one.rise, ...PART_LIMITS["house.rise"], 0),
+        turn: number(one.turn, ...PART_LIMITS["house.turn"], 0),
+      },
+    ];
+  });
   const whole = [
     "frameFilament",
     "standFilament",

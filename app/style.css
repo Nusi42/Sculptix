@@ -1140,6 +1140,9 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   width: 16px;
   height: 16px;
 }
+#map .foot .formats {
+  flex-wrap: wrap;
+}
 #map output {
   flex: 1;
 }
@@ -1235,4 +1238,30 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   .bar button {
     min-width: 40px;
   }
+}
+#sides {
+  width: min(560px, 96vw);
+  padding: 12px;
+}
+#sides .head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#sides .sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+#sides .sides button {
+  display: grid;
+  justify-items: center;
+  align-content: space-between;
+  gap: 6px;
+  padding: 8px;
+}
+#sides canvas {
+  max-width: 100%;
+  max-height: 120px;
 }

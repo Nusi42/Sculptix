@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { square, tile } from "../engine/testing.ts";
+import { unzip } from "../kit/print/zip.ts";
 import { asUsual } from "../kit/testing/page.ts";
 
 const LIGHT = pathToFileURL("dist/site/index.html").href;
@@ -36,6 +37,25 @@ const COUNTRY = {
     extent: [5, 55, 15, 47],
   },
 };
+
+/** One house with a gabled roof in the middle of what is asked for; `fail` makes the service too busy. */
+let fail = false;
+function roofs(url: string): { status: number; json?: unknown } {
+  if (fail) return { status: 429 };
+  const box = /\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)\)/.exec(decodeURIComponent(url));
+  const [south, west, north, east] = (box ?? []).slice(1).map(Number);
+  const [lat, lon] = [(south + north) / 2, (west + east) / 2];
+  const [a, b] = [(north - south) / 8, (east - west) / 8];
+  const geometry = [
+    [-a, -b],
+    [-a, b],
+    [a, b],
+    [a, -b],
+    [-a, -b],
+  ].map(([u, v]) => ({ lat: lat + u, lon: lon + v }));
+  const tags = { building: "yes", height: "60", "roof:shape": "gabled", "roof:height": "30" };
+  return { status: 200, json: { elements: [{ type: "way", id: 1, tags, geometry }] } };
+}
 
 /** Opens the page and the services' stand-in; gives what was asked of it. */
 async function open(page: Page): Promise<{
@@ -72,6 +92,9 @@ async function open(page: Page): Promise<{
       });
     if (url.endsWith(".pbf")) await page.waitForTimeout(late);
     if (url.endsWith(".pbf")) return route.fulfill({ headers, body: Buffer.from(TILE) });
+    // The finer heights are not everywhere, and here they are nowhere.
+    if (url.endsWith(".webp")) return route.fulfill({ headers, status: 404 });
+    if (url.includes("overpass")) return route.fulfill({ headers, ...roofs(url) });
     if (url.endsWith(".png"))
       return route.fulfill({
         headers,
@@ -317,7 +340,7 @@ test("a route, the sea floor and what is left out are kept with the map", async 
   const { map, take } = await openMap(page);
   const pick = async (name: string, text: string) => {
     const chooser = page.waitForEvent("filechooser");
-    await map.getByRole("button", { name: "Route from a GPX file…" }).click();
+    await map.getByRole("button", { name: "Route from a GPX or KML file…" }).click();
     await (await chooser).setFiles({ name, mimeType: "", buffer: Buffer.from(text) });
   };
   await pick("empty.gpx", "<gpx/>");
@@ -347,7 +370,7 @@ test("a route, the sea floor and what is left out are kept with the map", async 
     "true",
   );
   await map.getByRole("button", { name: "Remove the route" }).click();
-  await expect(map.getByRole("button", { name: "Route from a GPX file…" })).toBeVisible();
+  await expect(map.getByRole("button", { name: "Route from a GPX or KML file…" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -549,4 +572,89 @@ test("a country is shown as large as it is", async ({ page }) => {
   await map.locator(".places button").first().click();
   // 8° from north to south are 890 km.
   await expect(map.locator("output")).toContainText(/^9[78]\d\skm/);
+});
+
+/** The heights of a saved project say nothing of its houses, so this reads them. */
+async function savedDesign(page: Page): Promise<{
+  houses: { roof: string }[];
+  marks: { side: string; text: string }[];
+  map: { show: { roofs: boolean } } | null;
+}> {
+  const download = page.waitForEvent("download");
+  await page.locator("#store").click();
+  const files = await unzip(new Uint8Array(readFileSync(await (await download).path())));
+  for (const [name, bytes] of files) {
+    if (!name.endsWith(".json")) continue;
+    const said = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
+    if (said.design) return said.design as never;
+  }
+  throw new Error(`no design in ${[...files.keys()].join()}`);
+}
+
+test("roofs come from a service of their own, and only if they are wanted", async ({ page }) => {
+  const { asked, errors } = await open(page);
+  const { map, take } = await openMap(page);
+  const button = map.getByRole("button", { name: "Roof shapes" });
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  await take.click();
+  await expect(map).toHaveCount(0);
+  await idle(page);
+  const plain = await savedDesign(page);
+  expect(plain.houses.length).toBeGreaterThan(0);
+  expect(plain.houses.every((one) => one.roof === "flat")).toBe(true);
+  expect(asked.some((u) => u.includes("overpass"))).toBe(false);
+  // The finer heights were asked for first, and the others stood in.
+  expect(asked.some((u) => u.endsWith(".webp"))).toBe(true);
+  await openMap(page);
+  await button.click();
+  await take.click();
+  await expect(map).toHaveCount(0);
+  await idle(page);
+  const { houses, map: kept } = await savedDesign(page);
+  expect(houses.map((one) => one.roof)).toEqual(["gabled"]);
+  expect(kept?.show.roofs).toBe(true);
+  // Farther away they would be too many.
+  await openMap(page);
+  for (let i = 0; i < 2; i++) await map.getByRole("button", { name: "Zoom out" }).click();
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await expect(button).toHaveAttribute("title", /^Roof shapes: Only for a piece of up to 4\skm\.$/);
+  expect(errors).toEqual([]);
+});
+
+test("without the roofs the houses are as before, and the page says so", async ({ page }) => {
+  await open(page);
+  const { map, take } = await openMap(page);
+  await map.getByRole("button", { name: "Roof shapes" }).click();
+  fail = true;
+  try {
+    await take.click();
+    await expect(map).toHaveCount(0);
+    await expect(page.getByText("The roof shapes could not be loaded")).toBeVisible();
+  } finally {
+    fail = false;
+  }
+  await idle(page);
+  expect((await savedDesign(page)).houses.length).toBeGreaterThan(0);
+});
+
+test("a route can have its facts written on the map", async ({ page }) => {
+  const { errors } = await open(page);
+  const { map, take } = await openMap(page);
+  const title = map.getByRole("button", { name: "Title with the facts of the route" });
+  await expect(title).toHaveAttribute("aria-disabled", "true");
+  const kml = `<kml><Placemark><name>Old road</name><LineString><coordinates>
+    10,50,100 10.03,50.02,300 10.05,50.01,200</coordinates></LineString></Placemark></kml>`;
+  const chooser = page.waitForEvent("filechooser");
+  await map.getByRole("button", { name: "Route from a GPX or KML file…" }).click();
+  await (await chooser).setFiles({ name: "way.kml", mimeType: "", buffer: Buffer.from(kml) });
+  await expect(title).toHaveAttribute("aria-disabled", "false");
+  await title.click();
+  await expect(title).toHaveAttribute("aria-pressed", "true");
+  await take.click();
+  await expect(map).toHaveCount(0);
+  await idle(page);
+  const { marks } = await savedDesign(page);
+  expect(marks.map((m) => m.side)).toEqual(["front"]);
+  expect(marks[0].text).toMatch(/^Old road\n\d\.\d (km|mi) {2}\+\d+ (m|ft)$/);
+  expect(errors).toEqual([]);
 });

@@ -208,7 +208,15 @@ if (process.argv.includes("--write")) {
     ],
     map: {
       ...{ projection: "globe", x: 0.52, y: 0.34, wide: 0.02, tall: 0.6, rise: 0.4, sunk: 0.2 },
-      show: { green: false, water: false, roads: false, buildings: false, sea: true },
+      show: {
+        ...MAP_SHOW,
+        green: false,
+        water: false,
+        roads: false,
+        buildings: false,
+        sea: true,
+        roofs: i % 2 === 1,
+      },
       route: [[0.51, 0.33, 0.52, 0.34, 0.53, 0.34]],
     },
   });
@@ -229,6 +237,10 @@ if (process.argv.includes("--write")) {
       ...{ invert: true, x: 0.8, y: 0.8, size: 12 },
     },
   ];
+  const houses = [
+    { rings: [[2, 2, 8, 2, 8, 7, 2, 7]], roof: "flat" as const, rise: 0, turn: 0 },
+    { rings: [[30, 2, 37, 2, 37, 7, 30, 7]], roof: "gabled" as const, rise: 0.4, turn: 90 },
+  ];
   await writeSamples(
     samples,
     await Promise.all(
@@ -243,6 +255,8 @@ if (process.argv.includes("--write")) {
         project("World", { ...usual, width: 160, ball: true, source: "brightness" }),
         project("Texts", { ...usual, marks }),
         project("Tiles", { ...usual, width: 120, split: "own", joint: "click", copies: 2 }),
+        project("Puzzle", { ...usual, split: "own", joint: "puzzle", tray: true, houses }),
+        project("Dots", { ...usual, style: "areas", dots: 3 }),
       ].map((p) => file.write(p)),
     ),
   );

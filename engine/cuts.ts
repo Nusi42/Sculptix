@@ -10,6 +10,14 @@ import { clamp, type Grid } from "./raster.ts";
 export const KEY = { neck: 7, head: 11, long: 6, every: 45, cover: 0.8 };
 /** Two springy prongs, `thick` wide, whose `barb`s catch in the next tile. */
 export const TAB = { neck: 8, head: 9.2, long: 14, every: 60, thick: 1.6, barb: 0.6, play: 0.25 };
+/** The knobs of a puzzle, as shares of the smallest side of a piece, and how wide they are at most. */
+export const KNOB = { neck: 0.11, head: 0.2, long: 0.2, most: 24, least: 4 };
+/** How far a knob of pieces of this size reaches into the next one, in mm. */
+export const knobOf = (smallest: number) => {
+  const head = Math.min(KNOB.most, smallest * KNOB.head);
+  const by = head / KNOB.head;
+  return { head, neck: KNOB.neck * by, long: KNOB.long * by };
+};
 /** A loop to hang it reaches this far over the top. */
 export const LOOP = { up: 1.6, wide: 5.2 };
 /** The most points a surface is built from. */
@@ -62,7 +70,15 @@ export function cutsOf(from: Pictured): Cuts {
   const size = extent(from);
   const bed = bedFor(s);
   const joint = jointOf(s);
-  const long = joint === "keys" ? KEY.long : joint === "click" ? TAB.long : -1;
+  const long =
+    joint === "keys"
+      ? KEY.long
+      : joint === "click"
+        ? TAB.long
+        : // At most as far as it can be: how large the pieces get follows from this.
+          joint === "puzzle"
+          ? KNOB.most
+          : -1;
   const most = (bed: number) => bed - 2 * MARGIN - (long + 1);
   const [w, h] = [size.x1 - size.x0, size.y1 - size.y0];
   if (s.split === "fit" && fits(s, w, h)) return { x: [], y: [] };

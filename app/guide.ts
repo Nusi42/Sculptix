@@ -25,7 +25,7 @@ export const gramsSaid = ({ weight }: Estimate): string => `≈ ${Math.max(1, Ma
 
 /** The words on a part's name are the engine's; the page's language comes in here. */
 export function pieceName(name: string): string {
-  const found = /^(Relief|Stand|Test card|Upper half|Lower half|Pin)(?: (.+))?$/.exec(name);
+  const found = /^(Relief|Stand|Test card|Upper half|Lower half|Pin|Tray)(?: (.+))?$/.exec(name);
   return found ? `${t(found[1])}${found[2] ? ` ${found[2]}` : ""}` : name;
 }
 
@@ -101,7 +101,9 @@ export function instructions(
 
   // As its pieces stand on the bed, without what is only for them.
   const tallest = Math.max(
-    ...built.pieces.filter((p) => p.layer || !/^(Stand|Pin)$/.test(p.name)).map((p) => p.size[2]),
+    ...built.pieces
+      .filter((p) => p.layer || !/^(Stand|Pin|Tray)$/.test(p.name))
+      .map((p) => p.size[2]),
   );
 
   const main = h(
@@ -225,20 +227,22 @@ export function instructions(
             ]),
           ),
           list(
-            joint === "keys"
-              ? t(
-                  "Lay the tiles face down on something flat and press the keys of each into the gaps of the next, from above.",
-                )
-              : joint === "click"
+            joint === "puzzle"
+              ? t("Put the pieces together on something flat, or in their tray.")
+              : joint === "keys"
                 ? t(
-                    "Lay the tiles face down on something flat. Push the tiles of each row together until the tabs click, then the rows.",
+                    "Lay the tiles face down on something flat and press the keys of each into the gaps of the next, from above.",
                   )
-                : joint === "pins"
+                : joint === "click"
                   ? t(
-                      "Cut 1.75 mm filament into bits of 15 mm and put them into the holes in the edges.",
+                      "Lay the tiles face down on something flat. Push the tiles of each row together until the tabs click, then the rows.",
                     )
-                  : t("Lay the tiles face down on something flat."),
-            t("A little glue in the seams holds it for good."),
+                  : joint === "pins"
+                    ? t(
+                        "Cut 1.75 mm filament into bits of 15 mm and put them into the holes in the edges.",
+                      )
+                    : t("Lay the tiles face down on something flat."),
+            ...(joint === "puzzle" ? [] : [t("A little glue in the seams holds it for good.")]),
           ),
         )
       : []),

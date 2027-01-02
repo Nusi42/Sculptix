@@ -2278,7 +2278,7 @@ test("every text goes through the translation", async ({ page }) => {
   await inLanguage(page, "Sculptix", "test");
   await open(page);
   const makers = new RegExp(`^(${Object.keys(PRINTERS).join("|")})`);
-  const sources = ["OpenStreetMap", "OpenMapTiles", "OpenFreeMap", "Terrain Tiles"];
+  const sources = ["OpenStreetMap", "OpenMapTiles", "OpenFreeMap", "Mapterhorn", "Terrain Tiles"];
   for (const step of ["picture", "relief", "colours", "object", "print"]) {
     await go(page, step);
     if (step === "object") {
@@ -2706,4 +2706,23 @@ test("the website opens at once from its copy, however bad the connection is", a
   });
   expect(faults).toEqual([]);
   await context.close();
+});
+
+test("a 3D model becomes a relief from the side that is chosen", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(LIGHT);
+  await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
+  const obj = "v 0 0 0\nv 40 0 0\nv 0 20 0\nv 0 0 30\nf 1 3 2\nf 1 2 4\nf 2 3 4\nf 1 4 3\n";
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator("#open").click();
+  await (await chooser).setFiles({ name: "wedge.obj", mimeType: "", buffer: Buffer.from(obj) });
+  const sides = page.locator("#sides");
+  await expect(sides.locator(".sides button")).toHaveCount(6);
+  await sides.getByRole("button", { name: "Front" }).click();
+  await expect(sides).toHaveCount(0);
+  await expect(page.locator("#name")).toHaveValue("wedge");
+  await expect(page.locator("body")).not.toHaveAttribute("data-busy", /.*/, { timeout: 60_000 });
+  await expect(page.locator("#settings")).toContainText("Model");
+  expect(errors).toEqual([]);
 });

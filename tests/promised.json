@@ -53,6 +53,7 @@
       "keys",
       "click",
       "pins",
+      "puzzle",
       "none"
     ],
     "halves": [
@@ -102,6 +103,7 @@
       "water",
       "roads",
       "buildings",
+      "roofs",
       "sea"
     ],
     "mark.side": [
@@ -236,6 +238,10 @@
       0,
       20
     ],
+    "dots": [
+      0,
+      20
+    ],
     "skin": [
       0.2,
       5
@@ -307,6 +313,14 @@
     "map.sunk": [
       0,
       1
+    ],
+    "house.rise": [
+      0,
+      1
+    ],
+    "house.turn": [
+      0,
+      360
     ],
     "filament.distance": [
       0.1,

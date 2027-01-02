@@ -63,6 +63,16 @@ const standingOut = (side: Mark["side"]): number => {
   return newIn(holder, s, { several: mine.several, on });
 };
 
+/** The facts of a route, along the lower edge of its map. */
+export const routeTitle = (text: string, wide: number, high: number): Mark => {
+  const size = Math.max(3, Math.min(wide, high) * 0.032);
+  const filament = standingOut("front");
+  return {
+    ...{ ...NEW_MARK, side: "front", look: "level", text, size, filament },
+    ...{ x: 0.5, y: (2.6 * size) / high },
+  };
+};
+
 /** Why nothing can be put on this side now. */
 function closed(side = now().side): string | undefined {
   const s = design();

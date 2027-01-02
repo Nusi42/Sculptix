@@ -258,7 +258,10 @@ test("what is not wanted leaves land behind", () => {
     water: [{ kind: 3, is: { class: "lake" }, lines: [square(2000, 0, 900)] }],
     building: [{ kind: 3, is: { render_height: 40 }, lines: [square(3000, 0, 900)] }],
   };
-  const none = { green: false, water: false, roads: false, buildings: false, sea: false };
+  const none = {
+    ...{ green: false, water: false, roads: false, buildings: false },
+    ...{ roofs: false, sea: false },
+  };
   const bare = drawMap(VIEW, from(layers), 256, 180, { show: none });
   assert.deepEqual([...new Set(bare.labels)], [LAND]);
   assert.ok(Math.max(...bare.depth.at) - Math.min(...bare.depth.at) < 1e-3);

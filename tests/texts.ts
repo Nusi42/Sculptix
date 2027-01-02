@@ -9,7 +9,7 @@ export function allTexts(): string[] {
     ...set.map((f) => f.name),
   ]);
   // The parts, as app/guide.ts takes their names apart.
-  const parts = ["Relief", "Stand", "Upper half", "Lower half", "Pin", "Test card"];
+  const parts = ["Relief", "Stand", "Upper half", "Lower half", "Pin", "Tray", "Test card"];
   return [
     ...new Set([...textsIn(["app", "engine"], { calls: ["note"] }), ...filaments, ...parts]),
   ].sort();

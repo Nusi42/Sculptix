@@ -53,7 +53,7 @@ programs; `?` lists them.
 ### Or take a piece of the world
 
 Choose a town or a mountain on the map. Land, water, roads, houses and ice become layers in their own
-colours, with measured heights, and the houses as high as the map knows them. Leave out what you do not
+colours, with measured heights, and the houses as high as the map knows them, with straight walls and, if you like, their roofs. Leave out what you do not
 want, or lay your own hike over it. Everything else works as with a picture.
 
 <img src="docs/media/map.gif" alt="The map is searched for the Matterhorn; the mountain with its glaciers becomes a relief in colours and is turned around." width="100%">
@@ -121,13 +121,15 @@ possible, or every part on its own; every print bed is a file.
   - fine detail from the picture: fur, hair, bark, wrinkles
 - **Maps** of any place, by its name, its coordinates or the address of a web map, from [OpenStreetMap](https://www.openstreetmap.org/copyright)
   - buildings, roads, green and water as you like, the sea level or with its floor
-  - your own route from a GPX file, which is read on your device
+  - your own route from a GPX, KML or KMZ file, which is read on your device, with its name, length, climb and day written on the map if you like
   - continents and the world in their true sizes (Equal Earth), as a rectangle, or as a globe
+- **3D models** (STL, OBJ) as a picture with their real depth, from the side you choose
 - **Height steps** for any relief, as if glued from sheets
 - **Selections**: rectangle, oval, lasso, by a click with the AI, by colour, by depth, or painted; up to 24 layers, chosen in the list or by a click on the relief, also split by depth in one step
 - **Brushes** for raising, lowering, smoothing, flattening, sharpening and restoring, that can keep to the
   selection or work on both sides alike, and 40 steps of undo
 - **Colours** in the five ways above, with up to 16 filaments, matt, slightly glossy, silk or translucent, as hex, RGB or CMYK, and a preview of what comes out
+  - coloured areas as **dots**, as in a newspaper, which make the tones between your filaments
   - a printable **test card** to measure how well your filaments cover
 - **Shapes**: rectangle, rounded, circle, oval, hexagon, heart, arch, or around the thing itself
 - **Balls**: the earth from the map, or any picture of a whole planet or moon, in two halves that printed pins hold in place
@@ -136,7 +138,7 @@ possible, or every part on its own; every print bed is a file.
 - **Frames**, keyholes, magnets, a loop, a stand, or bent up to almost a whole cylinder
 - **Weight, time and cost** of a print, roughly, before you slice it, and how often one nozzle changes the filament,
   with a button that puts all of it into one
-- **Print beds** with keys, tabs that click in or pins between tiles, copies, and room for the prime tower
+- **Print beds** with keys, tabs that click in or pins between tiles, or as a **puzzle** with a tray, copies, and room for the prime tower
   - for a printer that does not change the filament: a bed for each, for pieces of their own colour
 - **Rulers** along the object, and the cuts of a large print drawn on it right away
 - **A look as printed**, with layers, sheen and soft shadows, on the table or on its print beds; a button
@@ -231,8 +233,9 @@ The animations on this page are recorded from the program itself with
 [SlimSAM](https://github.com/czg1225/SlimSAM) (Apache-2.0) finds outlines, and
 [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) runs both.
 Maps are made of data from [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), served by
-[OpenFreeMap](https://openfreemap.org) in the schema of [OpenMapTiles](https://www.openmaptiles.org/); heights come from the
-[Terrain Tiles](https://registry.opendata.aws/terrain-tiles) ([sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)), places from
+[OpenFreeMap](https://openfreemap.org) in the schema of [OpenMapTiles](https://www.openmaptiles.org/); heights come from
+[Mapterhorn](https://mapterhorn.com/attribution) and the
+[Terrain Tiles](https://registry.opendata.aws/terrain-tiles) ([sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)), roofs from the [Overpass API](https://overpass-api.de/), places from
 [Photon](https://photon.komoot.io/). Whoever publishes such a print has to name OpenStreetMap.
 [Manifold](https://github.com/elalish/manifold) (Apache-2.0) computes the solids.
 The fonts are open ones, too. **About** shows the licences.

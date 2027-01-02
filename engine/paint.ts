@@ -16,6 +16,7 @@ import { blended, over } from "./colour.ts";
 import { changedByHand, standing, type Band, type Design } from "./design.ts";
 import { metresOf } from "./amounts.ts";
 import { isChanging } from "../kit/print/spool.ts";
+import { dotted } from "./dots.ts";
 import { evened, withoutSpecks } from "../kit/print/labels.ts";
 import { clamp, grid, mix, type Grid, type Pixels } from "./raster.ts";
 
@@ -183,6 +184,12 @@ export function stacks(s: Pick<Design, "filaments" | "stack" | "layer" | "bodyFi
 const leastPoints = (width: number, s: Design): number =>
   s.smallest > 0 ? Math.max(9, ((s.smallest * width) / s.width) ** 2) : 0;
 
+/** No nozzle prints a dot that is smaller, in mm. */
+const LEAST_DOT = 0.5;
+/** How far apart the dots really are, in mm: the picture needs a few points for each. */
+export const dotsOf = (s: Pick<Design, "dots" | "width">, points: number): number =>
+  Math.max(s.dots, 1, (7 * s.width) / points);
+
 /** Prints in areas: with the filaments there are, melted ones, or stacks of thin layers. */
 function areas(p: Pixels, labs: Float32Array, s: Design, labels: Uint8Array): Paint {
   const points = sampled(p);
@@ -206,8 +213,18 @@ function areas(p: Pixels, labs: Float32Array, s: Design, labels: Uint8Array): Pa
     labs,
     tones.map((t) => oklab(rgbOf(t.colour))),
   );
-  map = evened(map, p.width, s.smallest > 0 ? 1 : 0);
-  map = withoutSpecks(map, p.width, leastPoints(p.width, s));
+  if (s.style === "areas" && s.dots > 0) {
+    const colours = tones.map((t) => rgbOf(t.colour));
+    map = dotted(
+      p,
+      colours,
+      dotsOf(s, p.width) / (s.width / p.width),
+      LEAST_DOT / (s.width / p.width),
+    );
+  } else {
+    map = evened(map, p.width, s.smallest > 0 ? 1 : 0);
+    map = withoutSpecks(map, p.width, leastPoints(p.width, s));
+  }
   // A layer with a filament of its own.
   s.layers.forEach((layer, k) => {
     if (layer.filament < 0 || layer.filament >= s.filaments.length) return;

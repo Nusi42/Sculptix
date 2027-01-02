@@ -15,7 +15,7 @@ import {
 } from "../engine/design.ts";
 import { isChanging } from "../kit/print/spool.ts";
 import { SETS } from "../engine/filaments.ts";
-import { layersIn, stackOf } from "../engine/paint.ts";
+import { dotsOf, layersIn, stackOf } from "../engine/paint.ts";
 import { clamp } from "../engine/raster.ts";
 import { inOnePiece } from "../engine/plates.ts";
 import { plainLayer } from "../engine/relief.ts";
@@ -740,10 +740,25 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
           return d().colours > most ? String(most) : undefined;
         },
       }),
+      setting("dots", t("Dots, from one to the next"), 0.1, {
+        far: 8,
+        length: unit,
+        when: () => is("areas"),
+        used: () => {
+          if (d().dots === 0 || !isOpen()) return undefined;
+          const real = dotsOf(d(), work().picture.width);
+          return real > d().dots + 0.005 ? exactly(real) : undefined;
+        },
+        help: t(
+          "As in a newspaper: dots of one filament on another make the tones between them. 0 is plain areas; 2.5 mm suits most pictures.",
+        ),
+      }),
       setting("smallest", t("Leave out specks"), 0.1, {
         far: 5,
         length: unit,
         when: () => is("areas", "bands", "layers", "nozzle"),
+        blocked: () =>
+          is("areas") && d().dots > 0 ? t("In dots there are no specks to leave out.") : undefined,
       }),
       setting("skin", t("Thickness of the colours"), 0.1, {
         when: () => is("areas", "nozzle"),
@@ -1187,6 +1202,7 @@ export function printPanel(
             ["keys", "joint-keys", t("Keys, hidden in the back")],
             ["click", "joint-click", t("Tabs that click in")],
             ["pins", "joint-pins", t("Holes for bits of filament")],
+            ["puzzle", "joint-puzzle", t("Puzzle pieces")],
             ["none", "joint-none", t("None, just glue")],
           ],
           () => d().joint,
@@ -1194,6 +1210,20 @@ export function printPanel(
             set({ joint });
           },
           { when: () => thick() && d().split !== "none", blocked: whole },
+        ),
+      ),
+      sets(
+        "tray",
+        rows.onOff(
+          t("Tray for the puzzle"),
+          () => d().tray,
+          (tray) => {
+            set({ tray });
+          },
+          {
+            when: () => thick() && d().split !== "none" && d().joint === "puzzle",
+            blocked: whole,
+          },
         ),
       ),
       sets(

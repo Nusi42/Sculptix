@@ -28,7 +28,9 @@ the height in mm. A picture has at most 1600 points on its longer side.
 ## A piece of the map
 
 `app/map.ts` lets somebody choose a square, wide or tall piece of the world and loads the vector tiles
-(Mapbox Vector Tile 2, OpenMapTiles schema, zoom 14 at most) and heights (Terrarium PNG) that cover it.
+(Mapbox Vector Tile 2, OpenMapTiles schema, zoom 14 at most) and heights that cover it. These come from Mapterhorn, which is
+finer (512 points a tile), up to 100 km across and without the sea floor; if it lacks a tile, all of them come from
+the Terrain Tiles, as two sources would meet in a step.
 `engine/map.ts` draws them, 1100 points on the longer side:
 
 - Every point belongs to land, green, water, roads, buildings or ice. These become the layers, and the
@@ -38,10 +40,16 @@ the height in mm. A picture has at most 1600 points on its longer side.
 - Water is levelled, as the measurements have steps, and lies 0.6 mm lower. The sea is at 0 or, with "Sea
   floor", as deep as measured; how deep lakes are is not in the data. Land beside the sea never lies under it.
 - What is left out leaves land behind. Ice goes with the water.
-- A route from a GPX file is thinned to 4000 points at most (Douglas-Peucker), is 1.4 mm wide and lies 0.9 mm
+- A route from a GPX, KML or KMZ file is thinned to 4000 points at most (Douglas-Peucker), is 1.4 mm wide and lies 0.9 mm
   higher. It is kept in the project and sent nowhere, but the map around it is asked for.
-- Each building stands on the mean height of its own ground and has a level roof. Tiles hold many
-  buildings as one feature, so each outer outline with its holes counts by itself.
+- Each building stands on its own ground, and its roof is at least 2.5 m above the highest of it. Houses that
+  touch and are as high become one. Tiles hold many buildings as one feature, so each outer outline with its
+  holes counts by itself. None is lower than 0.8 mm on a print of the first size.
+- With "Roof shapes" the buildings come from the Overpass API instead, with their parts and roofs: gabled, hipped,
+  pyramidal, skillion and dome; others are flat. Everybody shares that service, so it is asked only up to 4 km
+  across. Without an answer the roofs are flat, and the page says so.
+- The title of a route is a text on the front like any other: its name, and below it the length, the climb (ups
+  and downs of less than 4 m are noise) and the day, as far as the file says them.
 - Heights are to scale if that makes 8 to 40 mm. Flatter land is made up to 5 times higher, and
   more from 50 km across, as a continent is flat to scale: `5 · (km / 50)^0.7` times at most. Higher
   mountains are made lower, and the page says how much.
@@ -63,6 +71,27 @@ depth along.
 The search asks Photon. It lists one place several times, as a town and as its border for example; of
 those with the same name nearby the first is kept. Coordinates and the addresses of web maps are read here
 and sent nowhere.
+
+### Houses with straight walls
+
+A grid of heights has no upright walls: they lean by a point and get steps where they run askew. So the design
+keeps the outline of every house (`houses`), and `engine/houses.ts` makes solids of them:
+
+- A house is built as a solid only where the heights still show it as it was made: level, or with its roof, to
+  0.25 mm or 4 %, and all of it in one layer that is shown. What was sculpted, crossed by a route or hidden stays
+  in the grid.
+- The ground below is filled in from around it, never higher than what was there, and each house reaches 0.4 mm into it.
+- Gaps of less than 0.4 mm between houses of one height are closed.
+- In colours a house is of its own filament all through, walls included.
+- Crop, turn and mirror take the houses along. In a ball, a bent print, a lithophane, mixed colours, dots and
+  filament painting by the picture the grid is printed as before.
+
+## A 3D model
+
+`engine/model.ts` looks at an STL or OBJ from one of six sides, from infinitely far away, 1100 points on the longer
+side. For each point the nearest place counts: its distance is the depth, its slope the brightness of the picture.
+What is beside the model is a layer of its own. "Lean back", "Fine detail" and "Smooth" begin at 0, as the
+depth is known.
 
 ## A ball
 
@@ -126,6 +155,10 @@ the light gets through. So yellow over cyan is green, as in print. The test card
 the distance of a filament: it has fields of 1, 2, 3, 4, 6, 8, 11 and 15 layers over stripes,
 and the first field that hides them is the answer.
 
+**Dots** (`engine/dots.ts`) are coloured areas in cells whose rows run at 45°. For each cell the two filaments are
+chosen whose mixed light comes closest to the picture there, one as the ground and the other as a dot of at most half of the
+area, so that dots never touch. Dots of less than 0.5 mm are left out. A picture of few points has larger ones, and the page says how far apart they really are.
+
 **Mixtures** (`blended`) use the same model for pigments in one mass.
 
 **Bands** (`bestBands`) are found by simulated annealing: 2600 small changes to where the
@@ -153,17 +186,19 @@ does the rest with [Manifold](https://github.com/elalish/manifold), whose result
 always closed. A surface is built from at most 420,000 points; larger ones get coarser. Flat
 places are thinned out by at most 0.015 mm.
 
-| What           | Dimensions                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------ |
-| Keyhole        | 9 mm for the screw's head, 4.4 mm slot, 8 mm long; needs a base of 3.6 mm                  |
-| Magnets        | 0.2 mm wider than the magnet, 0.8 mm of base over it                                       |
-| Loop           | Hole of 4.8 mm                                                                             |
-| Keys           | Dovetails 7 to 11 mm wide, 6 mm long, about every 45 mm, 0.8 mm under the surface          |
-| Tabs           | Two springy prongs, 14 mm long, with barbs of 0.6 mm, about every 60 mm                    |
-| Pins           | Holes of 2.1 mm, 8 mm deep in each tile, about every 50 mm; base of 3.4 mm                 |
-| Clearance      | 0.12 mm around keys, tabs (at most 0.25 mm) and around layers that are pieces of their own |
-| Between pieces | 5 mm, and 4 mm to the edge of the bed                                                      |
-| Prime tower    | 45 mm at the back of the bed stay free when the printer changes colours                    |
+| What           | Dimensions                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------ |
+| Keyhole        | 9 mm for the screw's head, 4.4 mm slot, 8 mm long; needs a base of 3.6 mm                                    |
+| Magnets        | 0.2 mm wider than the magnet, 0.8 mm of base over it                                                         |
+| Loop           | Hole of 4.8 mm                                                                                               |
+| Keys           | Dovetails 7 to 11 mm wide, 6 mm long, about every 45 mm, 0.8 mm under the surface                            |
+| Puzzle         | Knobs through the full height, a fifth of the smallest side of a piece wide, 24 mm at most, one on each edge |
+| Tray           | Floor 1.2 mm, rim 3 mm wide and 1 mm higher than the base, 0.5 mm of room around the pieces                  |
+| Tabs           | Two springy prongs, 14 mm long, with barbs of 0.6 mm, about every 60 mm                                      |
+| Pins           | Holes of 2.1 mm, 8 mm deep in each tile, about every 50 mm; base of 3.4 mm                                   |
+| Clearance      | 0.12 mm around keys, tabs (at most 0.25 mm) and around layers that are pieces of their own                   |
+| Between pieces | 5 mm, and 4 mm to the edge of the bed                                                                        |
+| Prime tower    | 45 mm at the back of the bed stay free when the printer changes colours                                      |
 
 **Finest detail** is how far apart the points of the printed surface are. It is no finer than half a
 point of the picture, and a tile gets at most 420 000 points; the row says what is used.

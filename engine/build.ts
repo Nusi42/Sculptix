@@ -1,6 +1,7 @@
 // From heights and colours to solids that can be printed.
 import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
-import { cutsOf, jointOf, KEY, LOOP, stepOf, TAB, topAt, type Cuts } from "./cuts.ts";
+import { cutsOf, jointOf, KEY, KNOB, knobOf, LOOP, stepOf, TAB, topAt, type Cuts } from "./cuts.ts";
+import { blocksOf, spread, type Block } from "./houses.ts";
 import { fits, inOnePiece } from "./plates.ts";
 import { usualColour } from "../kit/print/colour.ts";
 import { changedByHand, standing, type Design } from "./design.ts";
@@ -168,6 +169,24 @@ const CONVEX = new Set(["rectangle", "rounded", "circle", "oval", "hexagon", "ar
 /** So thick at least are the keys and tabs between tiles. */
 const LEDGE = 0.8;
 const PIN = { width: 2, deep: 8, base: 3.4, every: 50 };
+/** Gaps between houses narrower than this are closed, in mm. */
+const GAP = 0.4;
+/** The tray of a puzzle: its floor, its rim, how far that comes up beside the base, and the room around the pieces. */
+const TRAY = { floor: 1.2, rim: 3, up: 1, room: 0.5 };
+/** A knob of a puzzle that reaches along x into the next piece. */
+export function knobShape({ neck, head, long }: ReturnType<typeof knobOf>): Vec2[] {
+  const r = head / 2;
+  const middle = long - r;
+  const from = Math.PI - Math.asin(Math.min(1, neck / head));
+  return [
+    [-0.5, -neck / 2],
+    ...Array.from({ length: 33 }, (_, i): Vec2 => {
+      const a = -from + (2 * from * i) / 32;
+      return [middle + r * Math.cos(a), r * Math.sin(a)];
+    }),
+    [-0.5, neck / 2],
+  ];
+}
 
 /** What a design needs so that it works: a base thick enough for what goes into its back. */
 export function settled(from: Design): { design: Design; notes: Note[] } {
@@ -287,6 +306,10 @@ class Maker {
   readonly outline: CrossSection;
   readonly loops: Vec2[][];
   highest = 0;
+  /** The heights without the houses that are built as blocks, and what has which colour there. */
+  readonly ground: Grid;
+  readonly map: Labels;
+  readonly blocks: readonly Block[];
   /** Whether the outline is the picture's own rectangle, which needs no cutting. */
   readonly exact: boolean;
   private trim: Manifold | undefined;
@@ -300,6 +323,11 @@ class Maker {
     this.wide = this.s.width;
     this.high = w.heights.height * this.scale;
     for (const v of w.heights.at) this.highest = Math.max(this.highest, v);
+    const { blocks, ground, hole } = this.housed();
+    this.blocks = blocks;
+    this.ground = ground;
+    this.map = blocks.length > 0 ? spread(w.paint.map, hole, w.heights.width) : w.paint.map;
+    for (const b of blocks) this.highest = Math.max(this.highest, b.top);
     let loops = outlineOf(this.s, w.labels, w.heights);
     if (loops.length === 0) {
       notes.push(
@@ -311,6 +339,80 @@ class Maker {
     this.exact =
       this.s.shape === "rectangle" || (this.s.shape === "subject" && loops[0].length === 4);
     this.outline = k.CrossSection.nonZero(loops.map((l) => (turnsLeft(l) ? l : [...l].reverse())));
+  }
+
+  /** The houses of a map that get straight walls. */
+  private housed(): ReturnType<typeof blocksOf> {
+    const { s, w } = this;
+    const none = { blocks: [], ground: w.heights, hole: new Uint8Array(0) };
+    // Where every layer is drawn by itself, and in what is bent, there are only points.
+    const byHeight = s.style === "bands" && s.follow === "picture";
+    if (s.houses.length === 0 || s.ball || s.bend > 0 || byHeight) return none;
+    if (s.style === "layers" || s.style === "lithophane") return none;
+    if (s.style === "areas" && s.dots > 0) return none;
+    const takes = (layer: number) => {
+      const own = s.layers[layer] as Design["layers"][number] | undefined;
+      return own !== undefined && own.shown && !(layer > 0 && own.piece && hasPockets(s));
+    };
+    const step = stepOf(s, this.scale, this.wide, this.high);
+    return blocksOf(s.houses, w.heights, this.scale, w.labels, takes, 1 + step / this.scale);
+  }
+
+  /** The houses within a window as solids, by what `of` says of each. */
+  private houses({ x0, y0, x1, y1 }: Window, of: (b: Block) => number): Map<number, Manifold> {
+    const { k } = this;
+    const solids = new Map<number, Manifold[]>();
+    const level = new Map<string, { key: number; top: number; bottom: number; all: Block[] }>();
+    const add = (key: number, m: Manifold) => solids.set(key, [...(solids.get(key) ?? []), m]);
+    const flatOf = (all: readonly Block[]) =>
+      k.CrossSection.nonZero(
+        all.flatMap(({ rings }) =>
+          rings.map((ring, i) => (turnsLeft(ring) === (i === 0) ? ring : [...ring].reverse())),
+        ),
+      )
+        // No nozzle prints a gap as narrow as this; houses side by side become one.
+        .offset(GAP / 2, "Miter")
+        .offset(-GAP / 2, "Miter")
+        .intersect(this.outline);
+    for (const b of this.blocks) {
+      const [ring] = b.rings;
+      if (!ring.some(([x]) => x > x0) || !ring.some(([x]) => x < x1)) continue;
+      if (!ring.some(([, y]) => y > y0) || !ring.some(([, y]) => y < y1)) continue;
+      const key = of(b);
+      if (b.roof !== "flat") {
+        const walls = flatOf([b]);
+        if (walls.isEmpty()) continue;
+        const deep = b.top - b.eaves;
+        const tent = k.Manifold.hull([
+          ...b.corners.map(([x, y, up]): [number, number, number] => [x, y, b.eaves + up * deep]),
+          ...b.corners
+            .filter(([, , up]) => up === 0)
+            .map(([x, y]): [number, number, number] => [x, y, b.bottom]),
+        ]);
+        add(key, this.block(walls, b.bottom, b.top + 1).intersect(tent));
+        continue;
+      }
+      const top = Math.round(b.top * 20) / 20;
+      const at = `${key} ${top}`;
+      const same = level.get(at);
+      if (!same) level.set(at, { key, top, bottom: b.bottom, all: [b] });
+      else {
+        same.bottom = Math.min(same.bottom, b.bottom);
+        same.all.push(b);
+      }
+    }
+    for (const { key, top, bottom, all } of level.values()) {
+      const flat = flatOf(all);
+      if (!flat.isEmpty() && top > bottom) add(key, this.block(flat, bottom, top));
+    }
+    return new Map([...solids].map(([key, all]) => [key, k.Manifold.union(all)]));
+  }
+
+  /** The relief within a window, houses included. */
+  private whole3d(window: Window): Manifold | undefined {
+    const ground = this.trimmed(this.between(window, this.ground));
+    const houses = this.houses(window, () => 0).get(0);
+    return ground && houses ? ground.add(houses) : (ground ?? houses);
   }
 
   slot(filament: number): number {
@@ -414,7 +516,7 @@ class Maker {
 
   /** The cells of a net around the places that have a tone. */
   private around(tone: number): Cells {
-    const { map } = this.w.paint;
+    const { map } = this;
     const { width, height } = this.w.heights;
     const BLOCK = 8;
     return ({ x, y, step }) => {
@@ -513,7 +615,7 @@ class Maker {
       const { bands } = w.paint;
       const slots = bands.map((b) => this.slot(b.filament));
       return (window) => {
-        let above = this.trimmed(this.between(window, w.heights));
+        let above = this.whole3d(window);
         return collect(
           bands.map((_, i) => {
             const next = bands.at(i + 1);
@@ -539,26 +641,32 @@ class Maker {
         return this.slots.push({ name, colour, filament: -1, shares }) - 1;
       });
       // The colours lie on the body like a skin, thick enough on slopes, too.
-      const least = lowest(w.heights, Math.max(1, Math.round(0.9 / this.scale)));
+      const least = lowest(this.ground, Math.max(1, Math.round(0.9 / this.scale)));
       const floor = grid(
         width,
         height,
         least.at.map((v) => Math.max(s.first, v - s.skin)),
       );
-      const regions = [...this.regions(w.paint.map, width, height, this.scale)].map(
+      const regions = [...this.regions(this.map, width, height, this.scale)].map(
         ([tone, region]) => ({
           tone,
           prism: this.block(region.intersect(this.outline), -1, this.highest + 1),
         }),
       );
-      return (window) =>
-        collect([
+      return (window) => {
+        const all = collect([
           [body, this.trimmed(this.between(window, floor))],
           ...regions.map(({ tone, prism }) => {
-            const skin = this.between(window, w.heights, floor, this.around(tone));
+            const skin = this.between(window, this.ground, floor, this.around(tone));
             return [slots[tone], skin?.intersect(prism)] as const;
           }),
         ]);
+        // A house is of its colour all through, walls included.
+        let out: Bodies = all;
+        for (const [slot, house] of this.houses(window, (b) => slots[w.paint.map[b.point]]))
+          out = joined(out, slot, house);
+        return out;
+      };
     }
     if (s.style === "layers") {
       const sheets = this.sheets();
@@ -577,7 +685,7 @@ class Maker {
         );
       };
     }
-    return (window) => collect([[body, this.trimmed(this.between(window, w.heights))]]);
+    return (window) => collect([[body, this.whole3d(window)]]);
   }
 
   /** Colours made of thin layers: every layer of the print is drawn by itself. */
@@ -863,16 +971,21 @@ class Maker {
         }),
       );
     }
-    const form = joint === "click" ? TAB : KEY;
-    // Joints from two sides would meet in the corner of a small tile.
-    const least =
-      cuts.x.length > 0 && cuts.y.length > 0 ? form.long * 2 + form.head + 5 : form.long + 5;
     const smallest = Math.min(
       ...[
         [size.x0, ...cuts.x, size.x1],
         [size.y0, ...cuts.y, size.y1],
       ].flatMap((at) => at.slice(1).map((v, i) => (at.length > 2 ? v - at[i] : Infinity))),
     );
+    const knob = knobOf(smallest);
+    const form = joint === "click" ? TAB : joint === "puzzle" ? { ...knob, every: Infinity } : KEY;
+    // Joints from two sides would meet in the corner of a small tile.
+    const least =
+      joint === "puzzle"
+        ? KNOB.least / KNOB.head
+        : cuts.x.length > 0 && cuts.y.length > 0
+          ? form.long * 2 + form.head + 5
+          : form.long + 5;
     if (joint !== "none" && smallest < least) {
       joint = "none";
       this.notes.push(
@@ -907,7 +1020,8 @@ class Maker {
       [KEY.long, KEY.head / 2],
       [-0.5, KEY.neck / 2],
     ];
-    const { tab, pocket } = joint === "click" ? tabShape() : { tab: dovetail, pocket: dovetail };
+    const shape = joint === "puzzle" ? knobShape(knob) : dovetail;
+    const { tab, pocket } = joint === "click" ? tabShape() : { tab: shape, pocket: shape };
     const there = (shape: Vec2[], at: number, v: number, upright: boolean): Vec2[] => {
       return upright
         ? shape.map(([x, y]) => [at + x, v + y])
@@ -921,7 +1035,7 @@ class Maker {
     let space: Manifold;
     const right = col < cols - 1;
     const up = row < rows - 1;
-    if (joint === "keys" || joint === "click") {
+    if (joint === "keys" || joint === "click" || joint === "puzzle") {
       const { every } = form;
       const out = [
         ...(right ? places(x1, y0, y1, true, every).map((v) => there(tab, x1, v, true)) : []),
@@ -939,11 +1053,14 @@ class Maker {
         into.length > 0 ? k.CrossSection.nonZero(into).offset(play, "Miter") : undefined;
       const upper = pockets ? own.subtract(pockets) : own;
       const lower = out.length > 0 ? upper.add(k.CrossSection.nonZero(out)) : upper;
-      space = k.Manifold.union([
-        this.block(lower, -1, deep),
-        this.block(upper, deep, deep + 0.2),
-        this.block(own, deep + 0.2, top + 1),
-      ]);
+      // Those of a puzzle are seen: they go all the way up, and the pieces lie loosely.
+      if (joint === "puzzle") space = this.block(lower.offset(-s.play / 2, "Round"), -1, top + 1);
+      else
+        space = k.Manifold.union([
+          this.block(lower, -1, deep),
+          this.block(upper, deep, deep + 0.2),
+          this.block(own, deep + 0.2, top + 1),
+        ]);
     } else {
       space = this.block(own, -1, top + 1);
       if (joint === "pins") {
@@ -987,9 +1104,21 @@ class Maker {
       const flat = k.CrossSection.nonZero(marks.map((l) => (turnsLeft(l) ? l : l.reverse())));
       space = space.subtract(this.block(flat, -2, 0.4));
     }
-    const R = TAB.long + 2;
+    const R = Math.max(TAB.long, joint === "puzzle" ? knob.long : 0) + 2;
     const window = { x0: x0 - R, y0: y0 - R, x1: x1 + R, y1: y1 + R };
     return { name, space, window, joint, numbered };
+  }
+
+  /** What the pieces of a puzzle lie in: a floor with a rim around the outline. */
+  tray(size: Window): Manifold {
+    const round = this.framed;
+    const free = round.offset(TRAY.room, "Round");
+    const out = free.offset(TRAY.rim, "Round");
+    // A loop has no place in it.
+    const high = TRAY.floor + Math.max(this.s.base, TRAY.up) + TRAY.up;
+    return this.block(out, 0, high)
+      .subtract(this.block(free, TRAY.floor, high + 1))
+      .translate(-size.x0, -size.y0, 0);
   }
 
   /** Where the number of a tile goes; away from what is on the back, if there is anything. */
@@ -1434,6 +1563,11 @@ function bowl({ k, radius }: Maker): { foot: Manifold; pose: number[] } {
   return { foot, pose };
 }
 
+const base = (plan: Plan): number => plan.base;
+/** Whether a tray is printed: only a puzzle has one. */
+const traysOf = (s: Design, joint: Design["joint"] | undefined): boolean =>
+  s.tray && joint === "puzzle";
+
 /** Which tiles to build: every `of`-th, beginning with number `nth`. */
 export interface Share {
   nth: number;
@@ -1482,6 +1616,10 @@ export async function build(
         stops,
       );
       pieces.push({ tile: n, ...own, ...(layer && { layer }) });
+    }
+    if (n === count - 1 && traysOf(s, tiles?.joint)) {
+      const lies = [[base(plan), m.tray(size)]] as const;
+      pieces.push({ tile: n, ...piece("Tray", lies, m.slots, slots, undefined, stops) });
     }
     if (n === count - 1 && s.stand && s.bend === 0) {
       const { bodies, pose, slope } = m.stand(size.y0, plan.marks, standSlot(plan));

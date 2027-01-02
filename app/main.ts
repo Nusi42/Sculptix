@@ -41,8 +41,11 @@ import { button, h } from "../kit/ui/dom.ts";
 import { Inset } from "../kit/ui/inset.ts";
 import * as page from "../kit/ui/page.ts";
 import { Effect } from "./effect.ts";
-import { askMap, credits } from "./map.ts";
-import { labelsOf, partOf, OUTSIDE, ROUTE, routeIn, WATER, type Route } from "../engine/map.ts";
+import { askMap, credits, routeFrom } from "./map.ts";
+import { labelsOf, partOf, OUTSIDE, ROUTE, WATER, type Route } from "../engine/map.ts";
+import { movedHouses } from "../engine/houses.ts";
+import { isModel, readModel, seenFrom } from "../engine/model.ts";
+import { askSide } from "./model.ts";
 import { named, nameOf } from "./named.ts";
 import { Rulers } from "./rulers.ts";
 import { gramsSaid, instructions, pieceName } from "./guide.ts";
@@ -62,7 +65,7 @@ import { headTools, lookButtons } from "../kit/ui/tools.ts";
 import { CREATOR } from "../kit/ui/creator.ts";
 import { changeLanguage, language, t } from "./lang.ts";
 import { FONT_LICENSES } from "../kit/print/font-licenses.ts";
-import { MarkFrames, rememberArts } from "./marks.ts";
+import { MarkFrames, rememberArts, routeTitle } from "./marks.ts";
 import ortLicence from "./licences/onnxruntime.txt?raw";
 import { messageOf } from "../kit/work/message.ts";
 import {
@@ -792,6 +795,7 @@ async function workOn(
       steps: DEFAULTS.steps,
       curve: DEFAULTS.curve,
       map: null,
+      houses: [],
       // A dedication is for one print; on the back of the next nobody would see it.
       marks: [],
       shape: now.shape === "subject" ? "rectangle" : now.shape,
@@ -814,7 +818,7 @@ async function workOn(
 /** The layers and settings that the open picture or map begins with. */
 function atStart(): Pick<Work, "labels" | "design"> {
   const w = work();
-  const { map, ball } = w.design;
+  const { map, ball, houses } = w.design;
   // A map begins with its layers and true to scale.
   const on = map && labelsOf(w.picture);
   const look = map && on && lookOf(map, on, ball);
@@ -823,7 +827,7 @@ function atStart(): Pick<Work, "labels" | "design"> {
       ? mapLayers(on, map.sunk)
       : { labels: new Uint8Array(w.labels.length), layers: [plainLayer(t("Background"))] };
   const steep = map &&
-    look && { ...look, depth: depthOfMap(map, look.width ?? MAP_WIDE, w.picture) };
+    look && { ...look, houses, depth: depthOfMap(map, look.width ?? MAP_WIDE, w.picture) };
   return { labels, design: { ...usualDesign(), ...steep, layers } };
 }
 /** Opens what `make` gives, unless something else was asked for since. */
@@ -884,10 +888,17 @@ async function openAny(file: File): Promise<void> {
       return;
     }
     const name = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || t("Relief");
-    if (/\.gpx$/i.test(file.name)) {
-      const route = file.size < 60e6 ? routeIn(await file.text()) : undefined;
+    if (/\.(gpx|kml|kmz)$/i.test(file.name)) {
+      const route = await routeFrom(file);
       if (route) act(() => openMap({ ...route, name: route.name || name }));
       else toast(t("There is no route in this file."));
+      return;
+    }
+    if (isModel(file.name)) {
+      const model = readModel(file.name, new Uint8Array(await file.arrayBuffer()));
+      done();
+      const side = await askSide(model);
+      if (side && (await opens(() => modelled(model, side, name)))) go("relief");
       return;
     }
     // What other programs save their designs as.
@@ -896,6 +907,18 @@ async function openAny(file: File): Promise<void> {
   } finally {
     done();
   }
+}
+
+/** A 3D model from one side: its depth is known, and its shadows are no detail. */
+async function modelled(
+  model: Parameters<typeof seenFrom>[0],
+  side: Parameters<typeof seenFrom>[1],
+  name: string,
+): Promise<Work> {
+  const { picture, depth, on } = seenFrom(model, side, 1100);
+  const layers = [plainLayer(t("Background")), plainLayer(t("Model"))];
+  const look = { source: "ai" as const, lean: 0, detail: 0, smooth: 0, style: "one" as const };
+  return { ...(await workOn(picture, name, depth, { ...look, layers })), labels: on };
 }
 
 const mapLook = (): Partial<Design> => ({
@@ -942,14 +965,17 @@ async function openMap(gpx?: Route): Promise<void> {
     gpx,
   );
   if (!chosen) return;
-  const { name, piece, ball } = chosen;
-  const { map, picture, times } = piece;
+  const { name, piece, ball, flat, title } = chosen;
+  const { map, picture, times, houses } = piece;
   const { labels, layers } = mapLayers(piece.labels, map.sunk);
   const from = step;
   const look = lookOf(map, piece.labels, ball);
-  if (!(await opens(() => workOn(picture, name, piece.depth, { ...look, layers })))) return;
-  const depth = depthOfMap(map, look.width ?? MAP_WIDE, picture);
-  complete({ labels, design: { ...design(), depth } });
+  const wide = look.width ?? MAP_WIDE;
+  if (!(await opens(() => workOn(picture, name, piece.depth, { ...look, houses, layers })))) return;
+  const depth = depthOfMap(map, wide, picture);
+  const marks = title ? [routeTitle(title, wide, (wide * picture.height) / picture.width)] : [];
+  complete({ labels, design: { ...design(), depth, marks } });
+  if (flat) toast(t("The roof shapes could not be loaded, so all roofs are flat."));
   // In its colours it looks like the map that was chosen, unless somebody was quicker.
   if (step === from) go("colours");
   if (Math.abs(times - 1) > 0.05)
@@ -1042,14 +1068,19 @@ function moved(w: Work, how: Rearrange): Work | undefined {
     edit: rearranged(w.edit, width, height, how),
     design:
       how.do === "turn"
-        ? { ...s, width: clamp((s.width * height) / width, ...LIMITS.width) }
+        ? {
+            ...s,
+            houses: movedHouses(s.houses, width, height, how),
+            width: clamp((s.width * height) / width, ...LIMITS.width),
+          }
         : how.do === "crop" && s.map
           ? {
               ...s,
               depth: clamp((s.depth * width) / size.width, ...LIMITS.depth),
+              houses: movedHouses(s.houses, width, height, how),
               map: { ...s.map, ...partOf(s.map, how, width, height) },
             }
-          : s,
+          : { ...s, houses: movedHouses(s.houses, width, height, how) },
   };
 }
 
@@ -1109,7 +1140,7 @@ const actions: Actions = {
   },
   openPicture: () => {
     act(async () => {
-      const file = await openFile("image/*,.sculptix");
+      const file = await openFile("image/*,.sculptix,.stl,.obj");
       if (file) await openAny(file);
     });
   },
