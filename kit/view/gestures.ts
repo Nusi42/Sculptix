@@ -88,7 +88,9 @@ export function gestures(canvas: HTMLCanvasElement, on: Gestures): void {
     const other = [...held].find(([id]) => id !== e.pointerId)?.[1];
     if (other) {
       const gap = (p: Place) => Math.max(1, Math.hypot(p.x - other.x, p.y - other.y));
-      on.closer(gap(now) / gap(before), { x: (now.x + other.x) / 2, y: (now.y + other.y) / 2 });
+      // Around where their middle was, which then goes where it is now.
+      const middle = { x: (before.x + other.x) / 2, y: (before.y + other.y) / 2 };
+      on.closer(gap(now) / gap(before), middle);
       on.move(dx / 2, dy / 2);
       return;
     }

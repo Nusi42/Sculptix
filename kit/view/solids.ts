@@ -671,9 +671,9 @@ export class SolidsView {
         const before = this.zoom;
         this.closer(times);
         if (!at) return;
-        // What is under the pointer stays there.
+        // What is under the pointer stays there. `move` counts in the pixels of the new distance.
         const { left, top, width, height } = canvas.getBoundingClientRect();
-        const share = before / this.zoom - 1;
+        const share = 1 - this.zoom / before;
         move((at.x - left - width / 2) * share, (at.y - top - height / 2) * share);
       },
       take: () => undefined,
