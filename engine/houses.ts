@@ -1,5 +1,15 @@
 // The houses of a map as what they are: outlines with straight walls and a roof, not points.
-import { clamp, fill, grid, mix, sampleAt, type Grid, type Rearrange } from "./raster.ts";
+import {
+  clamp,
+  degrees,
+  fill,
+  grid,
+  mix,
+  radians,
+  sampleAt,
+  type Grid,
+  type Rearrange,
+} from "./raster.ts";
 
 export const ROOFS = ["flat", "gabled", "hipped", "pyramidal", "skillion", "dome"] as const;
 export type Roof = (typeof ROOFS)[number];
@@ -17,10 +27,7 @@ export interface House {
 export const HOUSE_NUMBERS = 240_000;
 
 type Point = readonly [x: number, y: number];
-const way = (turn: number): Point => [
-  Math.sin((turn * Math.PI) / 180),
-  -Math.cos((turn * Math.PI) / 180),
-];
+const way = (turn: number): Point => [Math.sin(radians(turn)), -Math.cos(radians(turn))];
 
 /** The box around an outline whose long side points to `turn`. */
 export interface Frame {
@@ -60,7 +67,7 @@ export function ridgeOf(ring: readonly number[]): number {
     const j = (i + 2) % ring.length;
     const [dx, dy] = [ring[j] - ring[i], ring[j + 1] - ring[i + 1]];
     if (Math.hypot(dx, dy) < 1e-6) continue;
-    const turn = (Math.atan2(dx, -dy) * 180) / Math.PI;
+    const turn = degrees(Math.atan2(dx, -dy));
     const { long, wide } = frameOf(ring, turn);
     if (long * wide >= least - 1e-9) continue;
     least = long * wide;

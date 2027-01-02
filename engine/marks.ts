@@ -3,7 +3,7 @@
 import type { CrossSection, Manifold, ManifoldToplevel } from "manifold-3d";
 import type { Art, Vec2 } from "../kit/print/outline.ts";
 import { isKeptPicture, tracedOnce, usualPicture, type Pixels } from "../kit/print/picture.ts";
-import { clamp, sampleAt, type Grid } from "./raster.ts";
+import { clamp, radians, sampleAt, type Grid } from "./raster.ts";
 import { capitalOf, FONTS, textArt, type Font } from "../kit/print/text.ts";
 
 export const MARK_CHOICES = {
@@ -138,7 +138,7 @@ const ROOM = 0.96;
 export function placeOfMark(m: Mark, art: Written, wide: number, high: number): MarkPlace {
   const [w, h] = [Math.max(1e-6, art.x1 - art.x0), Math.max(1e-6, art.y1 - art.y0)];
   const wanted = m.size / Math.max(1e-6, art.unit);
-  const angle = (m.turn * Math.PI) / 180;
+  const angle = radians(m.turn);
   const [c, s] = [Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle))];
   const [across, up] = [w * c + h * s, w * s + h * c];
   const scale = Math.min(wanted, (ROOM * wide) / across, (ROOM * high) / up);
@@ -155,7 +155,7 @@ export function placeOfMark(m: Mark, art: Written, wide: number, high: number): 
 
 /** From a point of a mark's outlines to its place on the object as it is seen from the front, in mm. */
 export function onObject(m: Mark, art: Art, place: MarkPlace, wide: number): (p: Vec2) => Vec2 {
-  const angle = (m.turn * Math.PI) / 180;
+  const angle = radians(m.turn);
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   const [mx, my] = [(art.x0 + art.x1) / 2, (art.y0 + art.y1) / 2];
   return ([x, y]) => {
@@ -311,6 +311,13 @@ export interface CutInto {
   first: number;
 }
 
+/** Puts more into the body of a slot, or begins one. */
+export function putInto(bodies: Bodies, slot: number, more: Manifold): Bodies {
+  if (more.isEmpty()) return bodies;
+  const there = bodies.get(slot);
+  return bodies.set(slot, there ? there.add(more) : more);
+}
+
 /** `bodies` with a cut in them; `slot` is that of its own filament. */
 export function withCut(
   k: ManifoldToplevel,
@@ -323,9 +330,7 @@ export function withCut(
   const column = region.extrude(tall + 1).translate(0, 0, -1);
   const out: Bodies = new Map();
   const add = (at: number, more: Manifold) => {
-    if (more.isEmpty()) return;
-    const there = out.get(at);
-    out.set(at, there ? there.add(more) : more);
+    putInto(out, at, more);
   };
   if (side === "back") {
     const cutter = region.extrude(depth + 1).translate(0, 0, -1);

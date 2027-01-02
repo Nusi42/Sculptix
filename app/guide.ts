@@ -109,6 +109,9 @@ export function instructions(
       h("span", {}, swatch(s.filaments[b.filament].colour), s.filaments[b.filament].name),
     ]);
   const mixing = built.slots.some((x) => x.shares);
+  /** How much of a mixture, or of a plain one, is this filament. */
+  const shareOf = ({ shares, filament }: (typeof built.slots)[number], k: number) =>
+    shares ? (shares[k] ?? 0) : k === filament ? 1 : 0;
   const joint = built.tiles?.joint;
   const tile = new RegExp(`^${PARTS.relief} (\\d+)-(\\d+)$`);
   const tiles = built.pieces.filter((p) => !p.layer && tile.test(p.name));
@@ -179,13 +182,7 @@ export function instructions(
             built.slots.map((x, i) => [
               `T${i}`,
               h("span", {}, swatch(x.colour), x.name),
-              ...s.filaments.map((_, k) =>
-                x.shares
-                  ? `${Math.round((x.shares[k] ?? 0) * 100)} %`
-                  : k === x.filament
-                    ? "100 %"
-                    : "0 %",
-              ),
+              ...s.filaments.map((_, k) => `${Math.round(shareOf(x, k) * 100)} %`),
             ]),
           ),
           h("p", {}, t("For Marlin with a mixing extruder, put this into the start G-code:")),
@@ -195,10 +192,7 @@ export function instructions(
             built.slots
               .map((x, i) =>
                 [
-                  ...s.filaments.map(
-                    (_, k) =>
-                      `M163 S${k} P${(x.shares ? (x.shares[k] ?? 0) : k === x.filament ? 1 : 0).toFixed(3)}`,
-                  ),
+                  ...s.filaments.map((_, k) => `M163 S${k} P${shareOf(x, k).toFixed(3)}`),
                   `M164 S${i}`,
                 ].join("\n"),
               )

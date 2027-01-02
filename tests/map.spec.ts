@@ -717,6 +717,16 @@ test("a route can have its facts written on the map", async ({ page }) => {
   await idle(page);
   const { marks } = await savedDesign(page);
   expect(marks.map((m) => m.side)).toEqual(["front"]);
+  // It belongs to the map as it was made: a reset leaves it, and brings it back.
+  const reset = page.locator("#reset");
+  await reset.click();
+  expect((await savedDesign(page)).marks).toEqual(marks);
+  await page.locator("[data-step=object]").click();
+  await page.locator(".marks button").first().click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  expect((await savedDesign(page)).marks).toEqual([]);
+  await reset.click();
+  expect((await savedDesign(page)).marks).toEqual(marks);
   // Opened again, the map still knows it; a ball has no place for it.
   await openMap(page);
   await expect(title).toHaveAttribute("aria-pressed", "true");

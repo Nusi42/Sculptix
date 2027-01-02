@@ -2,7 +2,7 @@
 import { fitsBed, layOut, sortOf, type Layout } from "../kit/print/plates.ts";
 import type { Bed } from "../kit/print/printers.ts";
 import type { Piece } from "./build.ts";
-import { changedByHand, type Design } from "./design.ts";
+import { changedByHand, frameWide, type Design } from "./design.ts";
 
 /** The depth of the strip at the back that a prime tower gets, in mm. */
 const TOWER = 45;
@@ -31,8 +31,8 @@ export function fits(s: Design, w: number, h: number): boolean {
 /** Whether a print of this height needs no tiles, as far as its picture tells; frames come on top. */
 export function inOnePiece(s: Design, high: number): boolean {
   if (s.split !== "fit") return s.split === "none" || s.across * s.down === 1;
-  const frame = s.frame === "none" ? 0 : s.frameWidth * 2;
-  return fits(s, s.width + frame, high + frame);
+  const frames = 2 * frameWide(s);
+  return fits(s, s.width + frames, high + frames);
 }
 
 /** The pieces on their plates, as often as the design says. */

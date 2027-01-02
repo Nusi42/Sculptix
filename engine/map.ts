@@ -11,6 +11,7 @@ import {
   clamp,
   fill,
   grid,
+  radians,
   sampleAt,
   type Grid,
   type Pixels,
@@ -35,18 +36,18 @@ export interface MapView extends Spot {
 export const AROUND = 40_075_016.7;
 export const spotOf = (lon: number, lat: number): Spot => ({
   x: (lon + 180) / 360,
-  y: northOf((lat * Math.PI) / 180),
+  y: northOf(radians(lat)),
 });
+/** How a view is laid flat, which older files and plain views leave out. */
+export const laidIn = (v: Pick<MapView, "projection">): Projection => v.projection ?? "web";
 /** As measured in its middle. */
-export const metresAcross = (v: MapView): number =>
-  (v.wide * AROUND) / stretchAt(v.projection ?? "web", v.y);
+export const metresAcross = (v: MapView): number => (v.wide * AROUND) / stretchAt(laidIn(v), v.y);
 export const isWhole = (v: MapView): boolean =>
-  v.wide >= extentOf(v.projection ?? "web").wide * 0.999 &&
-  v.wide * v.tall >= extentOf(v.projection ?? "web").high * 0.999;
+  v.wide >= extentOf(laidIn(v)).wide * 0.999 && v.wide * v.tall >= extentOf(laidIn(v)).high * 0.999;
 
 /** The part of the web's map that has all that a view shows. */
 export function coverOf(v: MapView): MapView {
-  const { projection = "web" } = v;
+  const projection = laidIn(v);
   if (projection === "web") return v;
   const find = finder(projection, v);
   let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
@@ -65,13 +66,13 @@ export function coverOf(v: MapView): MapView {
   const y0 = clamp((top + bottom) / 2 - ((bottom - top) / 2) * more - 0.004);
   const y1 = clamp((top + bottom) / 2 + ((bottom - top) / 2) * more + 0.004);
   const wide = (right - left) * more + 0.004;
-  const all = wide > 0.85;
-  return {
-    x: all ? v.x : (left + right) / 2,
-    y: (y0 + y1) / 2,
-    wide: all ? 1 : wide,
-    tall: (y1 - y0) / (all ? 1 : wide),
-  };
+  const cover = bandOf((left + right) / 2, wide, y0, y1);
+  return cover.wide === 1 ? { ...cover, x: v.x } : cover;
+}
+/** A part of the web's map, or all around the world where not much is missing. */
+export function bandOf(x: number, wide: number, top: number, bottom: number): MapView {
+  const around = wide > 0.85 ? 1 : wide;
+  return { x, y: (top + bottom) / 2, wide: around, tall: (bottom - top) / around };
 }
 
 export interface TileName {
@@ -82,7 +83,7 @@ export interface TileName {
 /** The tiles that cover a view, of the finest zoom with no more than `most` side by side. */
 export function tilesFor(v: MapView, most: number, finest: number): TileName[] {
   const long = v.wide * Math.max(1, v.tall);
-  const z = Math.max(0, Math.min(finest, Math.floor(Math.log2(most / long))));
+  const z = clamp(Math.floor(Math.log2(most / long)), 0, finest);
   const n = 2 ** z;
   const [x0, x1] = [v.x - v.wide / 2, v.x + v.wide / 2].map((x) => Math.floor(x * n));
   const [y0, y1] = [v.y - (v.wide * v.tall) / 2, v.y + (v.wide * v.tall) / 2].map((y) =>
@@ -389,7 +390,7 @@ export const partOf = (
 ): MapView => {
   const dx = ((part.x + part.width / 2) / width - 0.5) * v.wide;
   const dy = ((part.y + part.height / 2) / height - 0.5) * v.wide * v.tall;
-  const [x, y] = finder(v.projection ?? "web", v)(dx, dy) ?? [v.x, v.y];
+  const [x, y] = finder(laidIn(v), v)(dx, dy) ?? [v.x, v.y];
   return {
     ...{ x: x - (v.projection ? Math.floor(x) : 0), y: clamp(y) },
     wide: (v.wide * part.width) / width,
@@ -421,6 +422,10 @@ export function mapAfter(map: MapOrigin, how: Rearrange, width: number, height: 
     }
   }
 }
+
+/** Whether a map has all the world as a ball needs it: twice as wide as high, and not on its side. */
+export const wrapsBall = (m: MapOrigin): boolean =>
+  m.projection === "plate" && m.wide > 0.99 && m.tall < 0.51 && m.turned % 2 === 0;
 
 /** What each point of a drawn map is, from its colour. */
 export function labelsOf({ width, height, data }: Pixels): Uint8Array {
@@ -623,7 +628,7 @@ function housed(found: Standing[], ground: Grid, labels: Uint8Array, exact: numb
 
 /** Lays what was drawn as on the web out in another way. */
 function reshaped(v: MapView, cover: MapView, plot: Plot, width: number, height: number): Plot {
-  const find = finder(v.projection ?? "web", v);
+  const find = finder(laidIn(v), v);
   const each = v.wide / width;
   const { width: w, height: h, at } = plot.high;
   const by = w / cover.wide;
@@ -646,7 +651,7 @@ function reshaped(v: MapView, cover: MapView, plot: Plot, width: number, height:
       const k = j * width + i;
       labels[k] = plot.labels[row * w + u];
       // Nothing is measured beyond 85°: from there it goes gently to one height at the pole.
-      const beyond = Math.min(1, Math.max(0, -found[1], found[1] - 1) / 0.3);
+      const beyond = clamp(Math.max(-found[1], found[1] - 1) / 0.3);
       const measured = sampleAt(plot.high, x, y);
       high.at[k] = measured + (ends[found[1] < 0.5 ? 0 : 1] - measured) * beyond;
     }
@@ -688,7 +693,7 @@ export function drawMap(
   mm: number,
   { show = MAP_SHOW, route = [], lowest = LOWEST }: MapWishes = {},
 ): MapPiece {
-  const { projection = "web" } = v;
+  const projection = laidIn(v);
   const long = Math.max(1, v.tall);
   const width = Math.round(points / long);
   const height = Math.round((points / long) * v.tall);
@@ -870,7 +875,6 @@ function kmlIn(text: string): Step[][] {
 /** How long stretches are and how far up they go. Small ups and downs are only noise. */
 function measured(lines: readonly Step[][]): Pick<Route, "metres" | "climb"> {
   const NOISE = 4;
-  const RADIAN = Math.PI / 180;
   let [metres, climb] = [0, 0];
   for (const line of lines) {
     let last = NaN;
@@ -878,8 +882,8 @@ function measured(lines: readonly Step[][]): Pick<Route, "metres" | "climb"> {
       if (i > 0) {
         const [a, b] = line[i - 1];
         const s =
-          Math.sin(((lat - b) * RADIAN) / 2) ** 2 +
-          Math.cos(lat * RADIAN) * Math.cos(b * RADIAN) * Math.sin(((lon - a) * RADIAN) / 2) ** 2;
+          Math.sin(radians(lat - b) / 2) ** 2 +
+          Math.cos(radians(lat)) * Math.cos(radians(b)) * Math.sin(radians(lon - a) / 2) ** 2;
         metres += (AROUND / Math.PI) * Math.asin(Math.min(1, Math.sqrt(s)));
       }
       if (!Number.isFinite(high)) return;
@@ -891,6 +895,18 @@ function measured(lines: readonly Step[][]): Pick<Route, "metres" | "climb"> {
   }
   return { metres, climb };
 }
+
+const SIGNS: Readonly<Record<string, number>> = { amp: 38, lt: 60, gt: 62, quot: 34, apos: 39 };
+/** What is written in an element of an XML file, where a sign can be given by its number, too. */
+const readXml = (inner: string): string =>
+  inner.replace(
+    /<!\[CDATA\[([^]*?)\]\]>|&(?:#(\d+)|#x([\da-f]+)|(amp|lt|gt|quot|apos));/gi,
+    (as, plain?: string, ten?: string, hex?: string, sign?: string) => {
+      if (plain !== undefined) return plain;
+      const code = sign ? SIGNS[sign.toLowerCase()] : Number(ten ?? `0x${hex ?? ""}`);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : as;
+    },
+  );
 
 /** The way that was recorded or planned in a GPX or KML file; undefined if there is none. */
 export function routeIn(text: string): Route | undefined {
@@ -904,21 +920,23 @@ export function routeIn(text: string): Route | undefined {
       return [x, y];
     }),
   );
-  const title = isKml
-    ? /<Placemark\b[^>]*>\s*<name>\s*(?:<!\[CDATA\[)?([^<\]]+)/
-    : /<(?:trk|rte|metadata)>\s*<name>\s*(?:<!\[CDATA\[)?([^<\]]+)/;
-  // In a KML file the pins at its ends have names, too.
-  const named = isKml
-    ? text
+  // In a KML file the pins at its ends have names and days, too.
+  const own =
+    (isKml &&
+      text
         .match(/<Placemark\b[^>]*>[^]*?<\/Placemark>/g)
-        ?.find((one) => /<(?:LineString|gx:Track)\b/.test(one))
-    : text;
-  const called = title.exec(named ?? text)?.[1] ?? "";
-  const signs: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-  const name = called.replace(/&(amp|lt|gt|quot|apos);/g, (_, k: string) => signs[k]).trim();
+        ?.find((one) => /<(?:LineString|gx:Track)\b/.test(one))) ||
+    text;
+  const nameIn = (tags: string) =>
+    new RegExp(`<(?:${tags})\\b[^>]*>\\s*<name>((?:<!\\[CDATA\\[[^]*?\\]\\]>|[^<])+)</name>`).exec(
+      own,
+    )?.[1];
+  // That of the whole file only where the way has none of its own.
+  const called = (isKml ? nameIn("Placemark") : (nameIn("trk|rte") ?? nameIn("metadata"))) ?? "";
+  const name = readXml(called).trim();
   // That of the first point: a file says when it was written, too.
-  const from = isKml ? 0 : Math.max(0, text.search(/<(?:[\w-]+:)?(?:trkpt|rtept)\b/));
-  const said = /<(?:[\w-]+:)?(?:time|when)>\s*([^<\s]+)/.exec(text.slice(from))?.[1] ?? "";
+  const from = isKml ? 0 : Math.max(0, own.search(/<(?:[\w-]+:)?(?:trkpt|rtept)\b/));
+  const said = /<(?:[\w-]+:)?(?:time|when)>\s*([^<\s]+)/.exec(own.slice(from))?.[1] ?? "";
   // A day without a time would be one in Greenwich, which in the west is still the day before.
   const day = Date.parse(/^\d{4}-\d\d-\d\d$/.test(said) ? `${said}T00:00` : said);
   return {
@@ -950,7 +968,9 @@ export function titleOf(
           }),
         ];
   const facts = [far, ...(route.climb >= 10 ? [up] : []), ...day];
-  return [route.name, facts.join("  ")].filter((l) => l !== "").join("\n");
+  const all = [route.name, facts.join("  ")].filter((l) => l !== "").join("\n");
+  // Languages group digits with spaces of their own, or mark the direction; no font here has these.
+  return all.replace(/\p{Zs}/gu, " ").replace(/\p{Cf}/gu, "");
 }
 
 /** Leaves out points that hardly change the way, until few enough are left. */

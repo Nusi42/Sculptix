@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import { test } from "node:test";
 import {
   asSteep,
@@ -27,6 +28,7 @@ import {
   tilesFor,
   titleOf,
   viewOf,
+  wrapsBall,
   WATER,
   type MapSource,
   type MapView,
@@ -35,6 +37,7 @@ import { latitudeOf } from "./projection.ts";
 import { grid } from "./raster.ts";
 import { shapeOf } from "./relief.ts";
 import { square, tile, type Drawn } from "./testing.ts";
+import { FONTS, missingLetters } from "../kit/print/text.ts";
 
 /** One tile in the middle of the world, all of it in view, on ground at a height of 100 m. */
 const NAME = { z: 14, x: 8192, y: 8192 };
@@ -347,12 +350,22 @@ test("a route knows its length, its climb and its day, but not when its file was
   assert.equal(recorded.climb, 200);
   const planned = `<rte>${point("rtept", 47, 100)}${point("rtept", 47.1, 200)}</rte>`;
   assert.equal(routeIn(`<gpx>${written}${planned}</gpx>`)?.when, null);
+  // The file may have a name as well, which counts only where the way has none.
+  const file = "<metadata><name>All my ways</name></metadata>";
+  const nameOf = (way: string) => routeIn(`<gpx>${file}${way}</gpx>`)?.name;
+  assert.equal(nameOf(planned.replace("<rte>", "<rte><name>Pass</name>")), "Pass");
+  assert.equal(nameOf(planned), "All my ways");
   // A day alone is the same day everywhere.
   const kml = `<kml><Placemark><name>Road</name><TimeStamp><when>2024-05-01</when></TimeStamp>
     <LineString><coordinates>11,47,100 11,47.1,200</coordinates></LineString></Placemark></kml>`;
   const pin =
     "<Placemark><name>Start</name><Point><coordinates>11,47</coordinates></Point></Placemark>";
   assert.equal(routeIn(kml.replace("<kml>", `<kml>${pin}`))?.name, "Road");
+  // Nor does the day of a pin count, whether the line has one or not.
+  const dated = pin.replace("<Point>", "<TimeStamp><when>1999-01-01</when></TimeStamp><Point>");
+  const both = kml.replace("<kml>", `<kml>${dated}`);
+  assert.equal(routeIn(both)?.when, new Date(2024, 4, 1).getTime());
+  assert.equal(routeIn(both.replace(/<TimeStamp><when>2024.*?<\/TimeStamp>/, ""))?.when, null);
   const day = routeIn(kml);
   assert.equal(day?.when, new Date(2024, 4, 1).getTime());
   assert.equal(
@@ -363,6 +376,29 @@ test("a route knows its length, its climb and its day, but not when its file was
     titleOf({ ...day, metres: 11_132, climb: 5 }, "en-GB", false),
     "Road\n11.1 km  01/05/2024",
   );
+});
+
+test("the name of a route is read as it is written in the file", () => {
+  const nameOf = (name: string) =>
+    routeIn(
+      `<gpx><trk><name>${name}</name><trkseg><trkpt lat="47" lon="11"/><trkpt lat="47.1" lon="11"/></trkseg></trk></gpx>`,
+    )?.name;
+  assert.equal(nameOf("K&#246;nigssee &#x26; Caf&#xE9;"), "Königssee & Café");
+  assert.equal(nameOf("Tour [2024] Alps"), "Tour [2024] Alps");
+  assert.equal(nameOf("\n<![CDATA[A & B <1> [x] &amp;]]>\n"), "A & B <1> [x] &amp;");
+  // Only once, and a number that is no sign stays.
+  assert.equal(nameOf("A &amp;lt; B &#9999999;"), "A &lt; B &#9999999;");
+  assert.equal(nameOf(""), "");
+});
+
+test("the title of a route has only letters that can be printed, in every language", () => {
+  const route = { name: "", metres: 1_234_567, climb: 12_345, when: Date.UTC(2024, 4, 1, 12) };
+  const languages = readdirSync("app/lang").map((f) => f.replace(".json", ""));
+  assert.ok(languages.length > 20);
+  for (const language of ["en", ...languages])
+    for (const { value } of FONTS)
+      assert.deepEqual(missingLetters(titleOf(route, language, false), value), [], language);
+  assert.match(titleOf(route, "fr", false), /^1 234,6 km {2}\+12 345 m {2}01\/05\/2024$/);
 });
 
 test("a route is a layer of its own that is found again in the picture and in a file", () => {
@@ -388,6 +424,18 @@ test("a map stays as steep when its size changes, and a lithophane of it as thic
   assert.deepEqual(asSteep(s, 100, 150), { depth: 18 });
   assert.deepEqual(asSteep({ ...s, style: "lithophane" }, 100, 150), { solidDepth: 45 });
   assert.deepEqual(asSteep(s, 1, 1000), { depth: LIMITS.depth[1] });
+});
+
+test("only a map of the whole world that lies as a ball needs it goes around one", () => {
+  const map: MapOrigin = {
+    ...{ x: 0.5, y: 0.5, wide: 1, tall: 0.5, projection: "plate", rise: 0.1, sunk: 0.1 },
+    ...{ show: MAP_SHOW, route: [], about: null, mirrored: false, turned: 0 },
+  };
+  assert.ok(wrapsBall(map));
+  assert.ok(wrapsBall({ ...map, mirrored: true, turned: 2 }));
+  assert.ok(!wrapsBall({ ...map, turned: 1 }));
+  assert.ok(!wrapsBall({ ...map, wide: 0.5 }));
+  assert.ok(!wrapsBall({ ...map, projection: "web" }));
 });
 
 test("a part of a map that was turned and mirrored is found where it is on the world", () => {

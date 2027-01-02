@@ -1,6 +1,7 @@
 // The settings, in the order the work goes: picture, relief, colours, object, print.
 import {
   changedByHand,
+  highOf,
   standing,
   LAST_LAYER,
   LIMITS,
@@ -14,6 +15,8 @@ import {
   type Layer,
   thicknessIn,
 } from "../engine/design.ts";
+import { hasPockets, isApart } from "../engine/build.ts";
+import { wrapsBall } from "../engine/map.ts";
 import { isChanging } from "../kit/print/spool.ts";
 import { SETS } from "../engine/filaments.ts";
 import { dotsOf, layersIn, MOST_MIXTURES, stackOf } from "../engine/paint.ts";
@@ -315,9 +318,11 @@ export function reliefPanel(a: Actions): HTMLElement {
               ? t("A ball has no pieces of its own.")
               : d().style === "lithophane"
                 ? fromColours()
-                : changedByHand(d())
-                  ? t("The filament is changed for the whole print at once.")
-                  : undefined,
+                : d().bend > 0
+                  ? t("Bent objects are not split and have no pieces of their own.")
+                  : changedByHand(d())
+                    ? t("The filament is changed for the whole print at once.")
+                    : undefined,
           help: t(
             "It is printed separately, in another colour if you like, and sits in a pocket. That gives two colours without a printer that changes them.",
           ),
@@ -332,10 +337,11 @@ export function reliefPanel(a: Actions): HTMLElement {
           put({ filament });
         },
         blocked: () => {
-          const { style, ball, bend } = d();
+          const { style, layers } = d();
           if (style === "bands") return t("The filament is changed for the whole print at once.");
           if (style !== "one" && style !== "lithophane") return undefined;
-          return style === "one" && own("piece") && currentLayer() > 0 && !ball && bend === 0
+          const i = currentLayer();
+          return hasPockets(d()) && isApart(layers[i], i)
             ? undefined
             : t(
                 "Here all is in one filament: only a layer that is a piece of its own can have another.",
@@ -879,7 +885,7 @@ function ownFilament(part: "frame" | "stand", label: string, when: () => boolean
       colours: () => {
         const f = d().filaments[d().bodyFilament];
         // Painted, it has the colours of the bands.
-        return d().style === "bands" ? [] : f.cycle.length > 1 ? f.cycle : [f.colour];
+        return d().style === "bands" ? [] : isChanging(f) ? f.cycle : [f.colour];
       },
     },
     get: () => d()[key],
@@ -898,9 +904,7 @@ export function objectPanel(a: MarkActions): HTMLElement {
   /** A map has to be the whole world for a ball. */
   const partial = () => {
     const { map, ball } = d();
-    return map && !ball && !(map.projection === "plate" && map.wide > 0.99 && map.tall < 0.51)
-      ? t("Choose the ball in the map for this.")
-      : undefined;
+    return map && !ball && !wrapsBall(map) ? t("Choose the ball in the map for this.") : undefined;
   };
   return h(
     "div",
@@ -953,7 +957,7 @@ export function objectPanel(a: MarkActions): HTMLElement {
       setting("width", t("Width"), 1, { far: 600, digits: 1, length: unit, when: plain }),
       rows.number(
         t("Height"),
-        () => (isOpen() ? (d().width * work().picture.height) / work().picture.width : 100),
+        () => (isOpen() ? highOf(d(), work().picture) : 100),
         (v) => {
           const w = (v * work().picture.width) / work().picture.height;
           set({ width: clamp(w, ...LIMITS.width) }, "height");
@@ -1130,8 +1134,7 @@ export function printPanel(
   const flat = () => d().bend === 0 && !d().ball;
   const whole = () => {
     if (!isOpen()) return undefined;
-    const { width, height } = work().picture;
-    return inOnePiece(d(), (d().width * height) / width)
+    return inOnePiece(d(), highOf(d(), work().picture))
       ? `${t("The print is in one piece.")}${d().split === "fit" ? ` ${t("Choose “{0}” above for tiles.", t("As many as I say"))}` : ""}`
       : undefined;
   };
@@ -1260,10 +1263,7 @@ export function printPanel(
       setting("play", t("Clearance"), 0.01, {
         when: () => thick() || (d().ball && d().style !== "lithophane" && d().halves === "pins"),
         // Pieces of their own need it, too.
-        blocked: () =>
-          d().ball || (d().layers.some((l) => l.piece) && !changedByHand(d()))
-            ? undefined
-            : whole(),
+        blocked: () => (d().ball || hasPockets(d()) ? undefined : whole()),
         length: unit,
         help: t("Also around layers that are pieces of their own."),
       }),

@@ -6,6 +6,8 @@ import ownLicence from "../LICENSE?raw";
 import { rgbOf, sharesOf } from "../kit/print/colour.ts";
 import {
   gathered,
+  hasPockets,
+  isApart,
   isHalf,
   outerSize,
   settled,
@@ -18,6 +20,7 @@ import {
   asSteep,
   changedByHand,
   DEFAULTS,
+  highOf,
   LIMITS,
   type Design,
   type Layer,
@@ -31,6 +34,7 @@ import { LEAST } from "../engine/crop.ts";
 import {
   brightness,
   clamp,
+  degrees,
   rearranged,
   resize,
   sizeAfter,
@@ -76,6 +80,7 @@ import { aboutBox } from "../kit/ui/about.ts";
 import { headTools, lookButtons } from "../kit/ui/tools.ts";
 import { changeLanguage, language, t } from "./lang.ts";
 import { FONT_LICENSES } from "../kit/print/font-licenses.ts";
+import type { Mark } from "../engine/marks.ts";
 import { MarkFrames, rememberArts, routeTitle } from "./marks.ts";
 import ortLicence from "./licences/onnxruntime.txt?raw";
 import { messageOf } from "../kit/work/message.ts";
@@ -281,7 +286,7 @@ const slow = deskThat("at once");
 const sure = new Desk<Request, Answers>(() => new EngineWorker(), { answers: "every" });
 /** More for tiles, which are built side by side. Each takes memory of its own, so there are few. */
 const helpers = Array.from(
-  { length: Math.max(0, Math.min(3, Math.floor(navigator.hardwareConcurrency / 2) - 1)) },
+  { length: clamp(Math.floor(navigator.hardwareConcurrency / 2) - 1, 0, 3) },
   () => deskThat("at once"),
 );
 const stopHelpers = (): void => {
@@ -296,7 +301,7 @@ async function printOf(from: Source): Promise<Print> {
   const { picture } = from;
   // As the engine makes it.
   const { design: s } = settled(from.design);
-  const tiled = !inOnePiece(s, (s.width * picture.height) / picture.width);
+  const tiled = !inOnePiece(s, highOf(s, picture));
   stopHelpers();
   const all = [slow, ...helpers];
   // A ball has two halves.
@@ -591,7 +596,7 @@ function aimLamp(turn: number, tilt: number): void {
   const out = Math.cos(tilt) * 42;
   lamp.style.setProperty("--x", `${50 + Math.cos(turn) * out}%`);
   lamp.style.setProperty("--y", `${50 - Math.sin(turn) * out}%`);
-  lamp.setAttribute("aria-valuenow", String(Math.round(((turn * 180) / Math.PI + 360) % 360)));
+  lamp.setAttribute("aria-valuenow", String(Math.round((degrees(turn) + 360) % 360)));
   view.draw();
 }
 lamp.addEventListener("pointerdown", (e) => {
@@ -762,6 +767,16 @@ async function findDepth(): Promise<void> {
   }
 }
 
+/** What suited the last picture need not suit the next one, nor what a map begins with. */
+const OF_PICTURE = [
+  ...(["light", "contrast", "saturation", "invert", "lean", "squash", "detail"] as const),
+  // A dedication is for one print, too; on the back of the next nobody would see it.
+  ...(["smooth", "steps", "curve", "map", "houses", "given", "marks"] as const),
+];
+const ofPicture = Object.fromEntries(OF_PICTURE.map((key) => [key, DEFAULTS[key]])) as Pick<
+  Design,
+  (typeof OF_PICTURE)[number]
+>;
 /** Something to work on, with the settings that belong to the printer and the user kept. */
 async function workOn(
   picture: Pixels,
@@ -785,24 +800,8 @@ async function workOn(
     design: {
       ...now,
       layers: [plainLayer(t("Background"))],
-      // What suited the last picture need not suit this one.
-      light: 0,
-      contrast: 0,
-      saturation: 0,
-      invert: false,
-      lean: DEFAULTS.lean,
-      squash: DEFAULTS.squash,
-      detail: DEFAULTS.detail,
-      smooth: DEFAULTS.smooth,
-      steps: DEFAULTS.steps,
-      curve: DEFAULTS.curve,
-      map: null,
-      houses: [],
-      // A dedication is for one print; on the back of the next nobody would see it.
-      marks: [],
+      ...ofPicture,
       shape: now.shape === "subject" ? "rectangle" : now.shape,
-      // Nor what a map begins with.
-      given: DEFAULTS.given,
       ...(now.map && {
         ...{ ball: false, width: DEFAULTS.width },
         ...{ source: DEFAULTS.source },
@@ -834,7 +833,8 @@ function atStart(): Pick<Work, "labels" | "design"> {
       : { labels: new Uint8Array(w.labels.length), layers: [plainLayer(t("Background"))] };
   const steep = map &&
     look && { ...look, houses, depth: depthOfMap(map, look.width ?? MAP_WIDE, w.picture) };
-  return { labels, design: { ...usualDesign(), ...steep, layers } };
+  const design = { ...usualDesign(), ...steep, layers };
+  return { labels, design: { ...design, marks: titleMarks(design, w.picture) } };
 }
 /** Opens what `make` gives, unless something else was asked for since. */
 async function opens(make: () => Promise<Work>): Promise<boolean> {
@@ -950,6 +950,13 @@ const lookOf = (map: MapOrigin, on: Uint8Array, ball: boolean): Partial<Design> 
 });
 const depthOfMap = (m: MapOrigin, width: number, picture: Pixels): number =>
   Math.round(clamp((m.rise * width) / picture.width, ...LIMITS.depth) * 10) / 10;
+/** What is written on a map as it begins: the facts of its route, if they were asked for. */
+function titleMarks(s: Design, picture: Pixels): Mark[] {
+  const about = s.map?.about;
+  if (!about?.titled || s.ball) return [];
+  const text = titleOf(about, language, units.get() === "in");
+  return text ? [routeTitle(text, s, picture)] : [];
+}
 /** A layer for each kind of thing that is on a map. */
 function mapLayers(on: Uint8Array, sunk: number): { labels: Uint8Array; layers: Layer[] } {
   const names = [
@@ -992,9 +999,8 @@ async function openMap(gpx?: Route): Promise<void> {
   const wide = look.width ?? MAP_WIDE;
   if (!(await opens(() => workOn(picture, name, piece.depth, { ...look, houses, layers })))) return;
   const depth = depthOfMap(map, wide, picture);
-  const title = about?.titled && !ball ? titleOf(about, language, units.get() === "in") : "";
-  const marks = title ? [routeTitle(title, wide, (wide * picture.height) / picture.width)] : [];
-  complete({ labels, design: { ...design(), depth, marks } });
+  const made = { ...design(), depth };
+  complete({ labels, design: { ...made, marks: titleMarks(made, picture) } });
   // In its colours it looks like the map that was chosen, unless somebody was quicker.
   if (step === from) go("colours");
   // Said at once: of two messages only the last would be seen.
@@ -1416,7 +1422,7 @@ function sizeOf(built: Print["built"]): string {
 const changesFilament = (s: Design): boolean =>
   s.style === "one" || s.style === "lithophane"
     ? s.frameFilament >= 0 ||
-      s.layers.some((l) => l.piece && l.filament >= 0) ||
+      (hasPockets(s) && s.layers.some((l, i) => isApart(l, i) && l.filament >= 0)) ||
       (s.stand && (s.ball || s.bend === 0) && s.standFilament >= 0) ||
       s.marks.some(
         (m) =>
@@ -1442,7 +1448,7 @@ function showFacts(): void {
   const { picture, design: s } = work();
   if (!print || !(cardShown || printed === work())) {
     if (print && shown !== "relief") return;
-    const high = (s.width * picture.height) / picture.width;
+    const high = highOf(s, picture);
     area.facts([
       s.ball ? `Ø ${length(s.width / Math.PI)}` : sizes([s.width, high]),
       t("Weight and time: see “{0}”", t("Print")),

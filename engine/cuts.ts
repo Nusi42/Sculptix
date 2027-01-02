@@ -1,8 +1,8 @@
 // Where a print is cut into tiles that fit the bed, and how fine its surface is. The view
 // shows both before anything is built.
-import type { Design } from "./design.ts";
+import { frameWide, highOf, type Design } from "./design.ts";
 import { outlineOf } from "./outline.ts";
-import { inside } from "../kit/print/outline.ts";
+import { inside, type Vec2 } from "../kit/print/outline.ts";
 import { bedFor, fits, MARGIN } from "./plates.ts";
 import { clamp, type Grid } from "./raster.ts";
 
@@ -27,8 +27,8 @@ const REACH: Readonly<Record<Design["joint"], number>> = {
   pins: -1,
   none: -1,
 };
-/** A loop to hang it reaches this far over the top. */
-export const LOOP = { up: 1.6, wide: 5.2 };
+/** A loop to hang it: how far its middle is over the top, and the radius of the ring and its hole. */
+export const LOOP = { up: 1.6, wide: 5.2, hole: 2.4 };
 /** The most points a surface is built from. */
 const MOST_POINTS = 420_000;
 
@@ -51,7 +51,7 @@ export interface Pictured {
 
 /** The object with its frame and loop, in mm from the lower left corner of the picture. */
 function extent({ design: s, labels, light }: Pictured) {
-  const high = (light.height * s.width) / light.width;
+  const high = highOf(s, light);
   const points = outlineOf(s, labels, light).flat();
   const size = { x0: 0, y0: 0, x1: s.width, y1: high };
   if (points.length > 0) {
@@ -63,7 +63,7 @@ function extent({ design: s, labels, light }: Pictured) {
       size.y1 = Math.max(size.y1, y);
     }
   }
-  const frame = s.frame === "none" ? 0 : s.frameWidth;
+  const frame = frameWide(s);
   return {
     x0: size.x0 - frame,
     y0: size.y0 - frame,
@@ -133,10 +133,14 @@ export function rowsOf(from: Pictured, { y }: Cuts): number[] {
   const { design: s, labels, light } = from;
   const { y0, y1 } = extent({ ...from, design: { ...s, hang: "none" } });
   if (s.hang !== "loop" || s.bend > 0) return [y0, ...y, y1];
-  const high = (light.height * s.width) / light.width;
-  const frame = s.frame === "none" ? 0 : s.frameWidth;
-  const top = topAt(outlineOf(s, labels, light), s.width / 2, high) + frame;
-  return [y0, ...y, Math.max(y1, top + LOOP.up + LOOP.wide)];
+  const [, middle] = loopOf(s, outlineOf(s, labels, light), highOf(s, light));
+  return [y0, ...y, Math.max(y1, middle + LOOP.wide)];
+}
+
+/** The middle of the loop that an object with this outline hangs from, over the top of its frame. */
+export function loopOf(s: Design, outline: [number, number][][], high: number): Vec2 {
+  const across = s.width / 2;
+  return [across, topAt(outline, across, high) + frameWide(s) + LOOP.up];
 }
 
 /** How high an outline reaches there, in mm. */
@@ -158,7 +162,7 @@ export function stepOf(s: Design, scale: number, wide: number, high: number): nu
 
 /** The same for the largest tile. */
 export function finestOf({ design: s, light }: Pictured, cuts: Cuts): number {
-  const high = (light.height * s.width) / light.width;
+  const high = highOf(s, light);
   const widest = (at: number[], end: number) =>
     Math.max(...[...at, end].map((v, i) => v - (i > 0 ? at[i - 1] : 0)));
   return stepOf(s, s.width / light.width, widest(cuts.x, s.width), widest(cuts.y, high));

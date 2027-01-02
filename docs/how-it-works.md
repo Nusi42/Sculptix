@@ -50,7 +50,9 @@ the Terrain Tiles, as two sources would meet in a step.
   across. Without an answer the roofs are flat, and the page says so. A building of which its parts cover more than 70 %
   is drawn by them alone; parts above each other count once.
 - The title of a route is a text on the front like any other: its name, and below it the length, the climb (ups
-  and downs of less than 4 m are noise) and the day, as far as the file says them.
+  and downs of less than 4 m are noise) and the day, as far as the file says them of the way itself. The name of a
+  GPX file counts where the way has none. Spaces and marks that only a language's numbers have are
+  written as plain ones. A reset writes the title again, as the map began with it.
 - Heights are to scale if that makes 8 to 40 mm. Flatter land is made up to 5 times higher, and
   more from 50 km across, as a continent is flat to scale: `5 · (km / 50)^0.7` times at most. Higher
   mountains are made lower, and the page says how much.

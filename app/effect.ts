@@ -2,7 +2,7 @@
 // picture itself, a cut through the relief, or a drawing of what is too small to see.
 import type { Design } from "../engine/design.ts";
 import { clamp, sampleAt, type Grid } from "../engine/raster.ts";
-import { h } from "../kit/ui/dom.ts";
+import { h, svg } from "../kit/ui/dom.ts";
 import type { Preview } from "./worker.ts";
 import { formatLength } from "../kit/print/lengths.ts";
 import { exactly } from "./units.ts";
@@ -95,7 +95,11 @@ function said(row: HTMLElement): string {
   return field ? `${field.value} ${row.querySelector(".unit")?.textContent ?? ""}`.trim() : "";
 }
 
-/** A point of the print as it looks with light from the upper left, 0 to 255. */
+/** How much light from the upper left falls on a surface that rises so much to the right and down. */
+const lit = (right: number, down: number): number =>
+  Math.max(0, (right * 0.5 + down * 0.6 + 0.75) / Math.hypot(right, down, 1));
+
+/** A point of the print as it looks in that light, 0 to 255. */
 function painter({ heights, seen, design }: State): (x: number, y: number) => number[] {
   const { width, height, at } = heights;
   const mm = design.width / width;
@@ -104,8 +108,7 @@ function painter({ heights, seen, design }: State): (x: number, y: number) => nu
     const i = py * width + px;
     const right = (at[px < width - 1 ? i + 1 : i] - at[i]) / mm;
     const down = (at[py < height - 1 ? i + width : i] - at[i]) / mm;
-    const lit = (right * 0.5 + down * 0.6 + 0.75) / Math.hypot(right, down, 1);
-    const shade = design.style === "lithophane" ? 1 : 0.35 + 0.8 * Math.max(0, lit);
+    const shade = design.style === "lithophane" ? 1 : 0.35 + 0.8 * lit(right, down);
     return [0, 1, 2].map((k) => seen.data[i * 4 + k] * shade);
   };
 }
@@ -116,7 +119,7 @@ function drawn(state: State, wide: number, high: number, x0: number, y0: number,
   const data = new ImageData(wide, high);
   const colour = painter(state);
   // Several points in one are their mean, as noise would look calmer otherwise than it is.
-  const n = Math.max(1, Math.min(4, Math.round(scale)));
+  const n = clamp(Math.round(scale), 1, 4);
   for (let y = 0; y < high; y++)
     for (let x = 0; x < wide; x++) {
       const sum = [0, 0, 0];
@@ -241,8 +244,7 @@ function surface(
         const [e, f] = [height(lower ? a : a + step, d), height(c, lower ? b : b + step)];
         const right = (lower ? at - e : e - at) / step;
         const down = (lower ? at - f : f - at) / step;
-        const lit = (right * 0.5 + down * 0.6 + 0.75) / Math.hypot(right, down, 1);
-        const shade = 60 + 190 * Math.max(0, lit);
+        const shade = 60 + 190 * lit(right, down);
         data.data.set([shade, shade * 0.97, shade * 0.92, 255], (v * size + u) * 4);
       }
     canvas.getContext("2d")?.putImageData(data, 0, 0);
@@ -277,10 +279,10 @@ function cutThrough(a: State, b: State): Element {
     }).join("L");
   return figure(
     [
-      svg(
-        shape("path", { class: "body", d: `M0 ${HIGH}L${path(now)}L${WIDE} ${HIGH}Z` }),
-        shape("path", { class: "old", d: `M${path(old)}` }),
-        shape("path", { class: "lit-line", d: `M${path(now)}` }),
+      sheet(
+        svg("path", { class: "body", d: `M0 ${HIGH}L${path(now)}L${WIDE} ${HIGH}Z` }),
+        svg("path", { class: "old", d: `M${path(old)}` }),
+        svg("path", { class: "lit-line", d: `M${path(now)}` }),
       ),
     ],
     [a.said, b.said],
@@ -289,33 +291,23 @@ function cutThrough(a: State, b: State): Element {
 
 // ---- Drawings with a measure ---------------------------------------------------------------
 
-type Attributes = Record<string, string | number>;
-function shape(name: string, attributes: Attributes, text = ""): SVGElement {
-  const e = document.createElementNS("http://www.w3.org/2000/svg", name);
-  for (const [key, value] of Object.entries(attributes)) e.setAttribute(key, String(value));
-  e.textContent = text;
-  return e;
-}
-function svg(...inside: SVGElement[]): SVGSVGElement {
-  const e = shape("svg", { viewBox: `0 0 ${WIDE} ${HIGH}`, "aria-hidden": "true" });
-  e.append(...inside);
-  return e as SVGSVGElement;
-}
+const sheet = (...inside: SVGElement[]): SVGSVGElement =>
+  svg("svg", { viewBox: `0 0 ${WIDE} ${HIGH}`, "aria-hidden": "true" }, ...inside);
 const text = (x: number, y: number, words: string) =>
-  shape("text", { x, y, "text-anchor": "middle" }, words);
+  svg("text", { x, y, "text-anchor": "middle" }, words);
 /** A measure between two heights, with a stroke at each end. */
 const upright = (x: number, y0: number, y1: number) =>
-  shape("path", { class: "dim", d: `M${x - 5} ${y0}h10M${x - 5} ${y1}h10M${x} ${y0}V${y1}` });
+  svg("path", { class: "dim", d: `M${x - 5} ${y0}h10M${x - 5} ${y1}h10M${x} ${y0}V${y1}` });
 
 /** The key of a tile in the gap of the next, seen from behind; the play is drawn larger. */
 function playDrawing(play: number): SVGSVGElement {
   const gap = 1 + play * 30;
   const key = (by: number) => `M100 ${45 - by}L${160 + by} ${28 - by}V${102 + by}L100 ${85 + by}`;
-  return svg(
-    shape("path", { class: "other", d: "M100 0H260V130H100Z" }),
-    shape("path", { class: "gap", d: `${key(gap)}Z` }),
-    shape("path", { class: "body", d: `M0 0H99V45L160 28V102L99 85V130H0Z` }),
-    shape("path", { class: "dim", d: `M${160 + gap} 65h22M138 65h22` }),
+  return sheet(
+    svg("path", { class: "other", d: "M100 0H260V130H100Z" }),
+    svg("path", { class: "gap", d: `${key(gap)}Z` }),
+    svg("path", { class: "body", d: `M0 0H99V45L160 28V102L99 85V130H0Z` }),
+    svg("path", { class: "dim", d: `M${160 + gap} 65h22M138 65h22` }),
     text(215, 70, exactly(play)),
   );
 }
@@ -336,9 +328,9 @@ function stepsDrawing(layer: number, measured: number, first = false): SVGSVGEle
   }
   const low = first ? HIGH : HIGH - bottom * scale;
   const high = low - measured * scale;
-  return svg(
-    shape("path", { class: "body", d: `${steps.join("")}H${WIDE}V${HIGH}Z` }),
-    ...(first ? [shape("path", { class: "lit", d: `M60 ${HIGH}V${high}H${WIDE}V${HIGH}Z` })] : []),
+  return sheet(
+    svg("path", { class: "body", d: `${steps.join("")}H${WIDE}V${HIGH}Z` }),
+    ...(first ? [svg("path", { class: "lit", d: `M60 ${HIGH}V${high}H${WIDE}V${HIGH}Z` })] : []),
     upright(44, low, high),
     text(60, 24, `${formatLength(measured, "mm")} mm`),
   );
@@ -349,9 +341,9 @@ function skinDrawing(skin: number): SVGSVGElement {
   // 6 mm of the print over the height of the drawing.
   const deep = (skin * HIGH) / 6;
   const hill = (y: number) => `C70 ${y} 80 ${y - 30} 130 ${y - 30}S190 ${y} 260 ${y}`;
-  return svg(
-    shape("path", { class: "body", d: `M0 50${hill(50)}V130H0Z` }),
-    shape("path", {
+  return sheet(
+    svg("path", { class: "body", d: `M0 50${hill(50)}V130H0Z` }),
+    svg("path", {
       class: "lit",
       d: `M0 50${hill(50)}V${50 + deep}C190 ${50 + deep} 180 ${20 + deep} 130 ${20 + deep}S70 ${50 + deep} 0 ${50 + deep}Z`,
     }),

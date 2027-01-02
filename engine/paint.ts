@@ -13,7 +13,7 @@ import {
   type Rgb,
 } from "../kit/print/colour.ts";
 import { blended, over } from "./colour.ts";
-import { changedByHand, standing, tidyBands, type Band, type Design } from "./design.ts";
+import { changedByHand, highOf, standing, tidyBands, type Band, type Design } from "./design.ts";
 import { metresOf } from "./amounts.ts";
 import { isChanging } from "../kit/print/spool.ts";
 import { dotted } from "./dots.ts";
@@ -161,7 +161,7 @@ export function mixtures(s: Pick<Design, "filaments">): Tone[] {
  * to compare and are hardly told apart, so many filaments get fewer layers.
  */
 export const stackOf = (s: Pick<Design, "filaments" | "stack">): number =>
-  Math.max(1, Math.min(s.stack, Math.floor(Math.log(9000) / Math.log(s.filaments.length))));
+  clamp(Math.floor(Math.log(9000) / Math.log(s.filaments.length)), 1, s.stack);
 
 /** Every way to lay `stackOf` thin layers of the filaments on the body, with what is seen of it. */
 export function stacks(s: Pick<Design, "filaments" | "stack" | "layer" | "bodyFilament">): Tone[] {
@@ -288,7 +288,7 @@ export function bestBands(
 ): Band[] {
   const n = s.filaments.length;
   const roll = dice(7);
-  const most = Math.min(12, Math.max(2, s.colours));
+  const most = clamp(s.colours, 2, 12);
   const cost = (bands: readonly Band[]) => {
     const labs = bandColours(bands, count, s).map(oklab);
     let sum = 0;
@@ -349,11 +349,11 @@ export function bestBands(
 /** A filament painting: colour changes by height only, so any printer can do it. */
 function bandsPainting(p: Pixels, labs: Float32Array, s: Design, relief: Grid): Paint {
   const count = layersIn(s.base + s.depth, s);
-  const lowest = Math.min(count - 1, Math.max(1, layersIn(s.base, s) - 1));
+  const lowest = clamp(layersIn(s.base, s) - 1, 1, count - 1);
   const { width, height } = p;
   const onRelief = s.follow === "relief";
   const layerAt = (i: number) =>
-    Math.min(count - 1, Math.max(0, layersIn(s.base + relief.at[i] * s.depth, s) - 1));
+    clamp(layersIn(s.base + relief.at[i] * s.depth, s) - 1, 0, count - 1);
   let bands = s.bands.filter((b) => b.from < count);
   if (s.autoBands || bands.length === 0) {
     let wanted: { lab: Lab; count: number; layer?: number }[];
@@ -526,7 +526,7 @@ export function paintOf(
   s: Design,
   labels: Uint8Array,
   /** Of a print that stands: see `rowsOf`. */
-  rows: readonly number[] = [0, (p.height * s.width) / p.width],
+  rows: readonly number[] = [0, highOf(s, p)],
 ): { paint: Paint; heights: Grid } {
   const inMm = (): Grid =>
     grid(

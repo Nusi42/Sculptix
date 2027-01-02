@@ -1,5 +1,5 @@
 // Finds the surface that has the slopes it is given, as nearly as a surface can.
-import { grid, type Grid } from "./raster.ts";
+import { clamp, grid, type Grid } from "./raster.ts";
 
 /** Red points, then black ones: each becomes what its neighbours and the slope ask for. */
 function relax(h: Float32Array, f: Float32Array, w: number, ht: number, rounds: number): void {
@@ -55,8 +55,8 @@ function cycle(h: Float32Array, f: Float32Array, w: number, ht: number): void {
   for (let y = 0; y < ht; y++)
     for (let x = 0; x < w; x++) {
       const [cx, cy] = [x >> 1, y >> 1];
-      const nx = Math.min(cw - 1, Math.max(0, cx + (x & 1 ? 1 : -1)));
-      const ny = Math.min(ch - 1, Math.max(0, cy + (y & 1 ? 1 : -1)));
+      const nx = clamp(cx + (x & 1 ? 1 : -1), 0, cw - 1);
+      const ny = clamp(cy + (y & 1 ? 1 : -1), 0, ch - 1);
       h[y * w + x] +=
         0.5625 * fix[cy * cw + cx] +
         0.1875 * (fix[cy * cw + nx] + fix[ny * cw + cx]) +

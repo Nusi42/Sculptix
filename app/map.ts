@@ -9,6 +9,7 @@ import {
 } from "../engine/design.ts";
 import {
   AROUND,
+  bandOf,
   BUILDING,
   coverIn,
   coverOf,
@@ -17,6 +18,7 @@ import {
   isIce,
   isSea,
   isWhole,
+  laidIn,
   MAP_COLOURS,
   MAP_LAYERS,
   metresAcross,
@@ -48,7 +50,7 @@ import {
   type Projection,
 } from "../engine/projection.ts";
 import { USUAL_SIDE } from "../engine/project.ts";
-import { clamp, grid, type Grid } from "../engine/raster.ts";
+import { clamp, degrees, grid, radians, type Grid } from "../engine/raster.ts";
 import { rgbOf } from "../kit/print/colour.ts";
 import { unzip } from "../kit/print/zip.ts";
 import { button, h } from "../kit/ui/dom.ts";
@@ -176,8 +178,8 @@ async function groundOf(v: MapView, sea: boolean): Promise<Heights> {
 /** The buildings with their roofs; undefined if they cannot be had. */
 async function roofsOf(v: MapView): Promise<Building[] | undefined> {
   const [west, east] = [v.x - v.wide / 2, v.x + v.wide / 2].map((x) => x * 360 - 180);
-  const [north, south] = [v.y - (v.wide * v.tall) / 2, v.y + (v.wide * v.tall) / 2].map(
-    (y) => (latitudeOf(y) * 180) / Math.PI,
+  const [north, south] = [v.y - (v.wide * v.tall) / 2, v.y + (v.wide * v.tall) / 2].map((y) =>
+    degrees(latitudeOf(y)),
   );
   const query = buildingsQuery(south, west, north, east);
   try {
@@ -321,7 +323,7 @@ export function placesOf(all: readonly Found[], asked: string): PlaceFound[] {
     const where = [...new Set([p.name && street, p.city ?? p.county, p.state, p.country])]
       .filter((s) => s && s !== name)
       .join(", ");
-    const across = Math.cos((lat * Math.PI) / 180);
+    const across = Math.cos(radians(lat));
     const near = (o: PlaceFound) =>
       o.name === name &&
       (o.where === where || Math.hypot((o.lon - lon) * across, o.lat - lat) < 0.03);
@@ -357,7 +359,7 @@ type Tiles = Omit<MapSource, "buildings">;
 type Place = (x: number, y: number) => [number, number] | undefined;
 const placeOn = (v: MapView, { width, height }: { width: number; height: number }): Place => {
   const each = v.wide / width;
-  const put = placer(v.projection ?? "web", v);
+  const put = placer(laidIn(v), v);
   return (x, y) => {
     const at = put(x, y);
     return at && [at[0] / each + width / 2, at[1] / each + height / 2];
@@ -463,7 +465,7 @@ class Reshaper {
     this.copy = copy;
     const image = to.createImageData(w, high);
     const out = new Uint32Array(image.data.buffer);
-    const find = finder(v.projection ?? "web", v);
+    const find = finder(laidIn(v), v);
     const each = v.wide / w;
     const by = copy.width / copy.v.wide;
     const [left, top] = [copy.v.x - copy.v.wide / 2, copy.v.y - (copy.v.wide * copy.v.tall) / 2];
@@ -484,19 +486,10 @@ class Reshaper {
   }
   /** A little more than is needed, so that not every move draws it again. */
   private drawn(cover: MapView, fine: number, have: Tiles, dense: number, show: MapShow) {
-    const wide = Math.min(1, cover.wide * 1.3);
-    const [low, high] = [
-      Math.max(0, cover.y - (cover.wide * cover.tall * 1.3) / 2),
-      Math.min(1, cover.y + (cover.wide * cover.tall * 1.3) / 2),
-    ];
-    const v: MapView = {
-      x: cover.x,
-      y: (low + high) / 2,
-      wide: wide > 0.85 ? 1 : wide,
-      tall: (high - low) / (wide > 0.85 ? 1 : wide),
-    };
+    const more = (cover.wide * cover.tall * 1.3) / 2;
+    const v = bandOf(cover.x, cover.wide * 1.3, clamp(cover.y - more), clamp(cover.y + more));
     const width = Math.round(
-      Math.min(2048, 2048 / v.tall, Math.max(64, (fine / cover.wide) * v.wide)),
+      clamp((fine / cover.wide) * v.wide, 64, Math.min(2048, 2048 / v.tall)),
     );
     const height = Math.max(1, Math.round(width * v.tall));
     Object.assign(this.canvas, { width, height });
@@ -515,7 +508,7 @@ function paintRoute(
   dense: number,
 ): void {
   const place = placeOn(v, to.canvas);
-  const round = v.projection !== undefined && v.projection !== "web";
+  const round = laidIn(v) !== "web";
   to.beginPath();
   for (const l of route)
     for (const turn of round ? [0] : [-1, 0, 1]) {
@@ -545,7 +538,7 @@ function paintNames(to: CanvasRenderingContext2D, v: MapView, have: Tiles, dense
   const { width: w, height: high } = to.canvas;
   const on = placeOn(v, to.canvas);
   // As on the web a tile may be seen twice, to the left and to the right of the world.
-  const round = v.projection !== undefined && v.projection !== "web";
+  const round = laidIn(v) !== "web";
   const place = (one: TileName, x: number, y: number): [number, number] => {
     const n = 2 ** one.z;
     if (round && (one.y + y) / n > 1) return [-1, -1];
@@ -681,7 +674,7 @@ export function askMap(
       }
     : { ...spotOf(8.7095, 49.4125), wide: 2.2 * KM, tall: 1, projection: "web" };
   /** How the world is laid flat where that can be seen. */
-  let laid: Way = last?.ball ? "ball" : isWhole(v) || last ? (v.projection ?? "web") : "equal";
+  let laid: Way = last?.ball ? "ball" : isWhole(v) || last ? laidIn(v) : "equal";
   // From near by all look like the web's: that says nothing about what is wanted from afar.
   if (last && laid === "web" && metresAcross(v) < BROAD) laid = "equal";
   /** The frame that was chosen; the world's own is taken where all of it is seen. */
@@ -694,7 +687,7 @@ export function askMap(
     const long = metresAcross(v);
     const want: Projection =
       laid === "ball" ? "globe" : laid !== "web" && long >= BROAD ? laid : "web";
-    if (want !== (v.projection ?? "web")) {
+    if (want !== laidIn(v)) {
       v = { ...v, projection: want };
       v.wide = long / metresAcross({ ...v, wide: 1 });
     }
@@ -858,7 +851,7 @@ export function askMap(
     if (making) return;
     // Whoever goes on has read what was said.
     if (!missing && !notice.hidden) say("");
-    const to = next.by && finder(v.projection ?? "web", v)(...next.by);
+    const to = next.by && finder(laidIn(v), v)(...next.by);
     v = {
       ...v,
       x: next.x ?? to?.[0] ?? v.x,
@@ -879,7 +872,7 @@ export function askMap(
     const [cx, cy] = e
       ? [e.clientX - box.x - box.width / 2, e.clientY - box.y - box.height / 2]
       : [0, 0];
-    const most = extentOf(v.projection ?? "web").wide;
+    const most = extentOf(laidIn(v)).wide;
     const wide = clamp(v.wide * by, NEAREST, most);
     const less = (v.wide - wide) / framed().w;
     look({ wide, by: [cx * less, cy * less] }, 120);
@@ -1204,7 +1197,7 @@ export function askMap(
       b.ariaPressed = String(tall === format && !whole);
       b.ariaDisabled = String(whole);
     }
-    const now = laid === "ball" ? "ball" : (v.projection ?? "web");
+    const now = laid === "ball" ? "ball" : laidIn(v);
     for (const { way, glyph, b } of layings) {
       b.ariaPressed = String(way === now);
       if (way === now) wayButton.replaceChildren(icon(glyph));

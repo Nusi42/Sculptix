@@ -551,6 +551,18 @@ test("a printer for one filament gets a bed for each, whatever is opened", async
   await expect(spools.getByRole("radio").first()).toBeDisabled();
   await expect(page.locator("#settings")).toContainText("Here all is in one filament");
   await own.check();
+  // Bent, no layer is a piece of its own, and the switch says so.
+  const bend = async (degrees: string) => {
+    await go(page, "object");
+    await page.getByRole("textbox", { name: "Bend around" }).fill(degrees);
+    await page.getByRole("textbox", { name: "Bend around" }).press("Enter");
+    await go(page, "relief");
+  };
+  await bend("90");
+  await expect(own).toBeDisabled();
+  await expect(page.locator("#settings")).toContainText("have no pieces of their own");
+  await bend("0");
+  await expect(own).toBeEnabled();
   await spools.getByRole("radio", { name: "Terracotta" }).check();
   await go(page, "print");
   await expect(page.locator("#facts span").first()).toHaveText(/ · Parts: 2$/);

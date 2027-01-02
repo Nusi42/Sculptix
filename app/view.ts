@@ -8,7 +8,8 @@ import { lens, multiply, onCanvas } from "../kit/view/space.ts";
 import { Pictures } from "../kit/view/pictures.ts";
 import { bandsOf, type Bands, type Body, type Scene as Drawing } from "../kit/view/studio.ts";
 import { sharesOf, type Finish } from "../kit/print/colour.ts";
-import { clamp, sampleAt, type Grid, type Pixels } from "../engine/raster.ts";
+import { highOf } from "../engine/design.ts";
+import { clamp, radians, sampleAt, type Grid, type Pixels } from "../engine/raster.ts";
 import { stand, type bedsOf, type Placed } from "../kit/print/plates.ts";
 import { isHalf, reachOf, standOf, type Piece } from "../engine/build.ts";
 
@@ -156,7 +157,7 @@ void main() {
   pixel = vec4(seamed(pow(c * 1.12, vec3(1.0 / 2.2)), place.xy), 1.0);
 }`;
 
-const FIELD_OF_VIEW = (30 * Math.PI) / 180;
+const FIELD_OF_VIEW = radians(30);
 /** How one looks at the pieces at first, */
 const START = CORNER;
 /** Where a piece stays that is not moved. */
@@ -423,7 +424,7 @@ export class View {
     const s = this.scene;
     if (this.mode === "relief" || !s) {
       const h = this.heights;
-      const high = h ? (this.width * h.height) / h.width : this.width;
+      const high = h ? highOf(this, h) : this.width;
       return { middle: [0, 0, 0], wide: this.width, high };
     }
     if (s.together) {
@@ -713,8 +714,7 @@ export class View {
       gl.activeTexture(gl.TEXTURE0);
       gl.uniform2i(u("net"), this.net.cols, this.net.rows);
       gl.uniform1i(u("flat_"), this.flat ? 1 : 0);
-      const { width, height } = this.heights;
-      gl.uniform2f(u("size"), this.width, (this.width * height) / width);
+      gl.uniform2f(u("size"), this.width, highOf(this, this.heights));
       gl.uniform1i(u("look"), this.look === "clay" ? 0 : this.look === "picture" ? 1 : 2);
       gl.uniform3fv(u("clay"), this.clay);
       gl.uniform3fv(u("brush"), this.brush);

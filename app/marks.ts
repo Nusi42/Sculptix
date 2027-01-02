@@ -1,7 +1,7 @@
 // Texts and pictures of one's own on the object: their settings, and their outlines over the
 // view, which can be pulled to another place.
 import { groundOf, settled, standTakesMarks, takesMarks } from "../engine/build.ts";
-import { changedByHand, holder, type Design } from "../engine/design.ts";
+import { changedByHand, highOf, holder, type Design } from "../engine/design.ts";
 import { steadyIn } from "../engine/filaments.ts";
 import {
   depthOf,
@@ -16,11 +16,11 @@ import {
   type Mark,
   type Written,
 } from "../engine/marks.ts";
-import { clamp } from "../engine/raster.ts";
+import { clamp, type Pixels } from "../engine/raster.ts";
 import { pathOf, type Vec2 } from "../kit/print/outline.ts";
 import { FONTS } from "../kit/print/text.ts";
 import { otherObject } from "../kit/ui/controls.ts";
-import { button, follow, h } from "../kit/ui/dom.ts";
+import { button, follow, h, svg } from "../kit/ui/dom.ts";
 import { markLook, pictureRows, type MarkLook } from "../kit/ui/marks.ts";
 import { AS_OBJECT, newIn } from "../kit/work/filaments.ts";
 import { openFile } from "../kit/ui/files.ts";
@@ -29,7 +29,7 @@ import type { NumberRow } from "../kit/ui/rows.ts";
 import { group, iconRow, keyed, rows } from "./controls.ts";
 import { does, icon } from "./icons.ts";
 import { t } from "./lang.ts";
-import { design, isOpen, mine, set, work } from "./state.ts";
+import { design, isOpen, mine, set, usual, work } from "./state.ts";
 import { length, unit } from "./units.ts";
 import { level, type View } from "./view.ts";
 
@@ -50,25 +50,22 @@ const put = (part: Partial<Mark>, tag = Object.keys(part).join()): void => {
   set({ marks: all }, `mark ${current} ${tag}`);
 };
 /** How wide and high the picture is printed, in mm. */
-const sizeOf = (s: Design): [number, number] => {
-  const { width, height } = work().picture;
-  return [s.width, (s.width * height) / width];
-};
+const sizeOf = (s: Design): [number, number] => [s.width, highOf(s, work().picture)];
 /** The same of the side that a mark lies on. */
 const plateOf = (side: Mark["side"]): [number, number] => sideOf(side, ...sizeOf(design()));
 
 /** The filament for something new: on the back that of the object, elsewhere one that is seen. */
-const standingOut = (side: Mark["side"]): number => {
-  const s = design();
+const standingOut = (side: Mark["side"], s = design()): number => {
   if (side === "back" || changedByHand(s)) return AS_OBJECT;
   const on = side === "stand" && s.standFilament >= 0 ? [s.standFilament] : [];
   return newIn(holder, s, { several: mine.several, on });
 };
 
-/** The facts of a route, along the lower edge of its map. */
-export const routeTitle = (text: string, wide: number, high: number): Mark => {
-  const size = Math.max(3, Math.min(wide, high) * 0.032);
-  const filament = standingOut("front");
+/** The facts of a route, along the lower edge of its map, on what is printed with this design. */
+export const routeTitle = (text: string, s: Design, picture: Pixels): Mark => {
+  const high = highOf(s, picture);
+  const size = Math.max(3, Math.min(s.width, high) * 0.032);
+  const filament = standingOut("front", s);
   return {
     ...{ ...NEW_MARK, side: "front", look: "level", text, size, filament },
     ...{ x: 0.5, y: (2.6 * size) / high },
@@ -356,17 +353,17 @@ export function marksGroup(a: MarkActions): HTMLElement {
   return rows.counted(
     box,
     () => marks().length,
-    () => 0,
+    // A map may begin with the title of its route.
+    () => usual().marks.length,
   );
 }
 
-const NS = "http://www.w3.org/2000/svg";
 /** Within so much of the middle, as a share, it snaps to it. */
 const SNAP = 0.015;
 
 /** The outlines of the marks on the side that is seen; the chosen one is framed. */
 export class MarkFrames {
-  readonly element = document.createElementNS(NS, "svg");
+  readonly element = svg("svg", { id: "mark-frames", "aria-hidden": "true" });
   private readonly view: View;
   private readonly heights: (x: number, y: number) => number;
   private readonly top: (mark: number) => number | undefined;
@@ -394,8 +391,6 @@ export class MarkFrames {
     this.top = o.top;
     this.shown = o.shown;
     this.chosen = o.chosen;
-    this.element.id = "mark-frames";
-    this.element.setAttribute("aria-hidden", "true");
   }
 
   /** Where the sheet is that a mark lies on, seen from the front; undefined if there is none. */
@@ -446,8 +441,7 @@ export class MarkFrames {
       ];
       let g = have[n] as SVGGElement | undefined;
       if (!g) {
-        g = document.createElementNS(NS, "g");
-        g.append(document.createElementNS(NS, "path"), document.createElementNS(NS, "path"));
+        g = svg("g", {}, svg("path"), svg("path"));
         this.element.append(g);
         this.pulled(g);
       }

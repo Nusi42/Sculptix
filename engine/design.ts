@@ -381,6 +381,15 @@ export const MOST_CHANGES = 40;
 /** The last layer, counted from 1, before which the filament can change. */
 export const LAST_LAYER = 2000;
 
+/** How high it is printed, in mm, with the proportions of its picture. */
+export const highOf = (
+  s: Pick<Design, "width">,
+  picture: { width: number; height: number },
+): number => (s.width * picture.height) / picture.width;
+/** How far its frame reaches over the picture on each side, in mm. */
+export const frameWide = (s: Pick<Design, "frame" | "frameWidth">): number =>
+  s.frame === "none" ? 0 : s.frameWidth;
+
 /** Whether it stands on an edge while it prints, so that the layers cross the relief. */
 export const standing = (s: Pick<Design, "ball" | "upright" | "bend">): boolean =>
   !s.ball && (s.upright || s.bend > 0);

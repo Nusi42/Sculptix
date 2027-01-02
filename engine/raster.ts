@@ -15,6 +15,8 @@ export interface Pixels {
 }
 
 export const clamp = (v: number, low = 0, high = 1): number => Math.min(high, Math.max(low, v));
+export const radians = (degrees: number): number => (degrees * Math.PI) / 180;
+export const degrees = (radians: number): number => (radians * 180) / Math.PI;
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const smoothstep = (a: number, b: number, v: number): number => {
   const t = clamp((v - a) / (b - a || 1e-9));

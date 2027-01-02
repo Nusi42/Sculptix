@@ -1,16 +1,28 @@
 // From heights and colours to solids that can be printed.
 import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
-import { cutsOf, jointOf, KEY, KNOB, knobOf, LOOP, stepOf, TAB, topAt, type Cuts } from "./cuts.ts";
+import {
+  cutsOf,
+  jointOf,
+  KEY,
+  KNOB,
+  knobOf,
+  LOOP,
+  loopOf,
+  stepOf,
+  TAB,
+  topAt,
+  type Cuts,
+} from "./cuts.ts";
 import { blocksOf, spread, type Block } from "./houses.ts";
 import { fits, inOnePiece } from "./plates.ts";
 import { usualColour } from "../kit/print/colour.ts";
-import { changedByHand, standing, type Design } from "./design.ts";
+import { changedByHand, standing, type Design, type Layer } from "./design.ts";
 import { steadyIn } from "./filaments.ts";
 import { loadKernel, solidOf, trianglesOf } from "../kit/print/kernel.ts";
 import { note, type Note } from "./note.ts";
 import { box, circle, figures, outlineOf } from "./outline.ts";
 import { changesAlong, layersIn, stackOf, topOf, type Labels, type Paint } from "./paint.ts";
-import { clamp, grid, highestOf, lowest, sampleAt, type Grid } from "./raster.ts";
+import { clamp, grid, highestOf, lowest, radians, sampleAt, type Grid } from "./raster.ts";
 import { outlinesOf } from "./trace.ts";
 import { inside, signedArea } from "../kit/print/outline.ts";
 import { flatsOf } from "../kit/print/flats.ts";
@@ -25,6 +37,7 @@ import {
   leastBase,
   onObject,
   placeOfMark,
+  putInto,
   sideOf,
   SLOPE,
   standWide,
@@ -189,6 +202,9 @@ export function knobShape({ neck, head, long }: ReturnType<typeof knobOf>): Vec2
   ];
 }
 
+/** Whether a layer is to be a piece of its own; the first one is what the others lie in. */
+export const isApart = (layer: Layer, i: number): boolean => i > 0 && layer.piece && layer.shown;
+
 /** What a design needs so that it works: a base thick enough for what goes into its back. */
 export function settled(from: Design): { design: Design; notes: Note[] } {
   const notes: Note[] = [];
@@ -204,7 +220,7 @@ export function settled(from: Design): { design: Design; notes: Note[] } {
     notes.push(
       note("Colours that come from the order of the layers do not work in an upright print."),
     );
-  if (changedByHand(s) && s.layers.some((layer, i) => i > 0 && layer.piece && layer.shown))
+  if (changedByHand(s) && s.layers.some(isApart))
     notes.push(
       note(
         "Layers are no pieces of their own here: the filament is changed for the whole print at once.",
@@ -229,13 +245,14 @@ export function settled(from: Design): { design: Design; notes: Note[] } {
 
 /** Where the pockets for layers that are printed by themselves end. */
 const pocketFloor = (s: Design) => Math.max(s.first * 2, s.base - 1.2);
-const hasPockets = (s: Design) =>
+/** Whether layers are printed by themselves, which depends on all the rest, too. */
+export const hasPockets = (s: Design): boolean =>
   s.bend === 0 &&
   !s.ball &&
   s.style !== "lithophane" &&
   // One that lies on the bed by itself would get the changes at the heights of the whole.
   !changedByHand(s) &&
-  s.layers.some((layer, i) => i > 0 && layer.piece && layer.shown);
+  s.layers.some(isApart);
 /** What a settled design of this height leaves for what is engraved. */
 export function groundOf(s: Design, high: number): Ground {
   const joint = s.bend > 0 || inOnePiece(s, high) ? "none" : jointOf(s);
@@ -355,7 +372,7 @@ class Maker {
     if (s.style === "areas" && s.dots > 0) return none;
     const takes = (layer: number) => {
       const own = s.layers[layer] as Design["layers"][number] | undefined;
-      return own !== undefined && own.shown && !(layer > 0 && own.piece && hasPockets(s));
+      return own !== undefined && own.shown && !(isApart(own, layer) && hasPockets(s));
     };
     const step = stepOf(s, this.scale, this.wide, this.high);
     return blocksOf(s.houses, w.heights, this.scale, w.labels, takes, 1 + step / this.scale);
@@ -791,11 +808,8 @@ class Maker {
   }
 
   /** The middle of the loop that it hangs from, over the top. */
-  private get loopAt(): [x: number, y: number] {
-    const { s } = this;
-    const across = this.wide / 2;
-    const frame = s.frame === "none" ? 0 : s.frameWidth;
-    return [across, topAt(this.loops, across, this.high) + frame + LOOP.up];
+  private get loopAt(): Vec2 {
+    return loopOf(this.s, this.loops, this.high);
   }
 
   /** What is cut out of the back, and what is put on, so that the object can hang. */
@@ -804,7 +818,7 @@ class Maker {
     const across = this.wide / 2;
     const top = topAt(this.loops, across, this.high);
     if (s.hang === "loop") {
-      const hole = this.flat([circle(...this.loopAt, 2.4)]);
+      const hole = this.flat([circle(...this.loopAt, LOOP.hole)]);
       const ring = this.flat([circle(...this.loopAt, LOOP.wide)]).subtract(hole);
       return {
         add: this.block(ring, 0, Math.max(2, s.base)),
@@ -854,7 +868,7 @@ class Maker {
   /** The texts and pictures of one's own; `hole` is cut out of the back to hang it. */
   marks(hole: Manifold | undefined): Cut[] {
     const { s, k, w } = this;
-    const front = s.frame === "none" ? this.outline : this.outline.offset(-LAP, "Round");
+    const front = this.unframed;
     const whole = this.framed;
     const [across, up] = sideOf("stand", this.wide, this.high);
     const back = hole ? whole.subtract(hole.project().offset(0.8, "Round")) : whole;
@@ -926,6 +940,10 @@ class Maker {
     return cuts;
   }
 
+  /** The outline without what lies under the frame. */
+  get unframed(): CrossSection {
+    return this.s.frame === "none" ? this.outline : this.outline.offset(-LAP, "Round");
+  }
   /** The outline with its frame. */
   get framed(): CrossSection {
     const { s } = this;
@@ -952,21 +970,14 @@ class Maker {
     const ys = [size.y0 - 5, ...cuts.y, size.y1 + 5];
     const deep = s.base - KEY.cover;
     let joint = jointOf(s);
-    if (joint === "keys" && deep < LEDGE - 1e-6) {
-      joint = "none";
+    if ((joint === "keys" || joint === "click") && deep < LEDGE - 1e-6) {
+      const mm = LEDGE + KEY.cover;
       this.notes.push(
-        note("The base is too thin for keys between the tiles: make it {0} or more.", {
-          mm: LEDGE + KEY.cover,
-        }),
+        joint === "keys"
+          ? note("The base is too thin for keys between the tiles: make it {0} or more.", { mm })
+          : note("The base is too thin for tabs between the tiles: make it {0} or more.", { mm }),
       );
-    }
-    if (joint === "click" && deep < LEDGE - 1e-6) {
       joint = "none";
-      this.notes.push(
-        note("The base is too thin for tabs between the tiles: make it {0} or more.", {
-          mm: LEDGE + KEY.cover,
-        }),
-      );
     }
     const smallest = Math.min(
       ...[
@@ -1168,7 +1179,7 @@ class Maker {
       if (c.side === "front" && c.raised && !c.region.intersect(foot).isEmpty())
         thick = Math.max(thick, c.top ?? relief + c.depth);
     const slot = thick + 0.5;
-    const lean = (14 * Math.PI) / 180;
+    const lean = radians(14);
     const long = slot + 40;
     const written = marks.filter((c) => c.side === "stand");
     const before: Vec2[] =
@@ -1209,8 +1220,7 @@ class Maker {
       const block = this.block(region, from, to).transform([...onSlope]);
       const next: Bodies = new Map();
       const add = (at: number, more: Manifold) => {
-        if (more.isEmpty()) return;
-        next.set(at, next.get(at)?.add(more) ?? more);
+        putInto(next, at, more);
       };
       for (const [at, body] of bodies) {
         // What is raised takes nothing away from the others but where it holds on to them.
@@ -1240,7 +1250,7 @@ const turnsLeft = (loop: readonly Vec2[]) => signedArea(loop) > 0;
 
 /** Rolls a flat object up around an axis behind it, `degrees` of a full turn. */
 function bent(m: Manifold, wide: number, degrees: number): Manifold {
-  const angle = (degrees * Math.PI) / 180;
+  const angle = radians(degrees);
   const r = wide / angle;
   return m.refineToLength(Math.max(1.2, r / 24)).warpBatch((v, count) => {
     for (let i = 0; i < count; i++) {
@@ -1319,9 +1329,11 @@ const each = (from: Bodies, f: (body: Manifold) => Manifold): Bodies => {
 };
 const joined = (from: Bodies, slot: number, more: Manifold): Bodies => {
   if (more.isEmpty()) return from;
-  const out = each(from, (body) => body.subtract(more));
-  const same = out.get(slot);
-  return out.set(slot, same ? same.add(more) : more);
+  return putInto(
+    each(from, (body) => body.subtract(more)),
+    slot,
+    more,
+  );
 };
 
 /** The layers that are printed by themselves, and the pockets they leave. */
@@ -1329,9 +1341,9 @@ function inlaysOf({ m, top }: Plan) {
   const { s, w } = m;
   if (!hasPockets(s)) return [];
   // The frame stays whole, also where it lies over the edge of the picture.
-  const within = s.frame === "none" ? m.outline : m.outline.offset(-LAP, "Round");
+  const within = m.unframed;
   return s.layers.flatMap((layer, i) => {
-    if (i === 0 || !layer.piece || !layer.shown) return [];
+    if (!isApart(layer, i)) return [];
     const mask = w.labels.map((l) => (l === i ? 1 : 0));
     if (!mask.includes(1)) return [];
     const drawn = m.flat(outlinesOf(mask, w.heights.width, w.heights.height, m.scale, 1.2));
@@ -1526,7 +1538,7 @@ function half({ m, draw, base, top }: Plan, up: 1 | -1): Half {
         rim.rotate(180, 0, 0),
       ]);
       const holes = PEG.at.map((degrees) => {
-        const a = (degrees * Math.PI) / 180;
+        const a = radians(degrees);
         return hole.translate(0.6 * core * Math.sin(a), 0.6 * core * Math.cos(a), 0);
       });
       bodies = each(bodies, (b) => b.subtract(k.Manifold.union(holes)));
