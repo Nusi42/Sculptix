@@ -174,5 +174,10 @@
   "Height": "اونچائی",
   "Text": "متن",
   "Contrast": "کنٹراسٹ",
-  "Shape": "شکل"
+  "Shape": "شکل",
+  "Light on": "روشنی جلی ہوئی",
+  "Shows it with the light on": "روشنی جلا کر دکھاتا ہے",
+  "Rough preview. Infill, filament and your light change it.": "اندازاً پیش منظر۔ اِنفل، فلامنٹ اور آپ کی روشنی اسے بدل دیتے ہیں۔",
+  "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} \u00b0C.": "صرف ایسی LED روشنی کے لیے جو ٹھنڈی رہے۔ موم بتی یا گرم ہونے والا بلب کبھی استعمال نہ کریں: {0} تقریباً {1} °C سے نرم ہونے لگتا ہے۔",
+  "This browser cannot show the light.": "یہ براؤزر روشنی نہیں دکھا سکتا۔"
 }

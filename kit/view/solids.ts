@@ -10,6 +10,7 @@ import { firstHit, regionAt, type Region, type Solid } from "./pick.ts";
 import { program, survivesLoss, webgl } from "./program.ts";
 import type { Ready } from "./ready.ts";
 import { inSight, lens, multiply, onCanvas, type Matrix } from "./space.ts";
+import type { Light } from "./passing.ts";
 import { Pictures } from "./pictures.ts";
 import { runsOf, RUNS, type Bands, type Bed, type Plane, type Scene } from "./studio.ts";
 
@@ -78,6 +79,8 @@ export interface Shown extends Ready {
   colour: string | Runs;
   /** What its surface is like; matt unless it says so. */
   finish?: Finish;
+  /** Through how many mm a tenth of the light gets; guessed from its colour unless it is said. */
+  distance?: number;
   /** The way its layers grew; upwards, unless it was printed lying. */
   grew?: Readonly<V3>;
   /** What a place on it can belong to. */
@@ -102,6 +105,7 @@ interface Drawn {
   lines: Mesh;
   colour: string | Bands;
   finish: Finish | undefined;
+  distance: number | undefined;
   grew: Readonly<V3>;
   /** Where its own layers begin that way. */
   from: number;
@@ -128,6 +132,7 @@ export class SolidsView {
   /** Shows plain colours and lines, instead of what comes off the printer. */
   private isPlain = false;
   private cutAt: Plane | undefined;
+  private lightAt: Light | undefined;
   /** Parts that are chosen already. */
   private chosen: readonly number[] = [];
   private aim: Aim | undefined;
@@ -210,6 +215,23 @@ export class SolidsView {
   }
 
   /**
+   * A light in or behind the solids, which shine then as much as they let through; the plain view
+   * does not show it. Ask `lightFault` first: where there is one, this is an error.
+   */
+  get light(): Light | undefined {
+    return this.lightAt;
+  }
+  set light(to: Light | undefined) {
+    if (to && this.lightFault !== undefined) throw new Error(this.lightFault);
+    this.lightAt = to;
+    this.draw();
+  }
+  /** Why a light cannot be shown here, in words for the user; undefined where it can. */
+  get lightFault(): string | undefined {
+    return this.pictures.lightFault;
+  }
+
+  /**
    * Shows these instead. `of` names what they belong to, such as a part of the program with
    * a button of its own: each is looked at as it was the last time, from the corner at first.
    */
@@ -236,11 +258,12 @@ export class SolidsView {
       if (typeof d.colour !== "string") gl.deleteTexture(d.colour.picture);
     }
     this.drawn = solids.map(
-      ({ positions, triangles, ups, edges, colour, finish, grew = [0, 0, 1] }) => ({
+      ({ positions, triangles, ups, edges, colour, finish, distance, grew = [0, 0, 1] }) => ({
         faces: upload(gl, positions, triangles, ups),
         lines: upload(gl, edges),
         colour: typeof colour === "string" ? colour : runsOf(gl, colour, positions, grew),
         finish,
+        distance,
         grew,
         from: typeof colour === "string" ? 0 : lowestAlong(positions, grew),
       }),
@@ -497,6 +520,7 @@ export class SolidsView {
         stand: undefined,
         colour: typeof d.colour === "string" ? colour(d.colour) : d.colour,
         finish: d.finish,
+        distance: d.distance,
         layers: {
           grew: d.grew,
           from: typeof d.colour !== "string" ? d.from : d.grew[2] > 0.5 ? this.lowest[2] : 0,
@@ -519,6 +543,7 @@ export class SolidsView {
       turn: this.turn,
       tilt: this.tilt,
       lamp: undefined,
+      light: this.lightAt,
       lines: (view) => {
         // A print bed is dark in every theme.
         const onBed = (ground?.beds.length ?? 0) > 0;

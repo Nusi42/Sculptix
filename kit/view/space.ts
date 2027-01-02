@@ -57,3 +57,41 @@ export function inSight(
     ({ y, w }: { x: number; y: number; w: number }) => y < -w,
   ].some((beyond) => corners.every(beyond));
 }
+
+export type V3 = readonly [number, number, number];
+/** Leaves everything where it is. */
+// prettier-ignore
+export const STAYS: Matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
+export const unit = ([x, y, z]: V3): V3 => {
+  const long = Math.hypot(x, y, z) || 1;
+  return [x / long, y / long, z / long];
+};
+export const cross = (a: V3, b: V3): V3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+export const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/** What lies to the right of an eye that looks `to` somewhere. */
+export const aside = (to: V3, up: V3): V3 => unit(cross(to, up));
+/** Brings the world before an eye at `from` that looks `to` somewhere, both of length 1. */
+export function look(from: V3, to: V3, up: V3): Matrix {
+  const x = aside(to, up);
+  const y = cross(x, to);
+  // prettier-ignore
+  return [x[0], y[0], -to[0], 0, x[1], y[1], -to[1], 0, x[2], y[2], -to[2], 0, -dot(x, from), -dot(y, from), dot(to, from), 1];
+}
+
+/** What a light sees that shines from `from` on a ball. */
+export function shining(from: V3, middle: V3, r: number): number[] {
+  const z = unit(from);
+  const x = unit(cross(Math.abs(z[2]) > 0.999 ? [0, 1, 0] : [0, 0, 1], z));
+  const y = cross(z, x);
+  const eye: V3 = [middle[0] + z[0] * r, middle[1] + z[1] * r, middle[2] + z[2] * r];
+  // prettier-ignore
+  const camera = [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1];
+  // prettier-ignore
+  return multiply([1 / r, 0, 0, 0, 0, 1 / r, 0, 0, 0, 0, -1 / r, 0, 0, 0, -1, 1], camera);
+}

@@ -174,5 +174,10 @@
   "Height": "Altura",
   "Text": "Texto",
   "Contrast": "Contraste",
-  "Shape": "Forma"
+  "Shape": "Forma",
+  "Light on": "Luz acesa",
+  "Shows it with the light on": "Mostra com a luz acesa",
+  "Rough preview. Infill, filament and your light change it.": "Prévia aproximada. O preenchimento, o filamento e a sua luz mudam-na.",
+  "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} \u00b0C.": "Só para uma luz LED que fique fria. Nunca use uma vela nem uma lâmpada que aqueça: {0} amolece a partir de cerca de {1} °C.",
+  "This browser cannot show the light.": "Este navegador não consegue mostrar a luz."
 }

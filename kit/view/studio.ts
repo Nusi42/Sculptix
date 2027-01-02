@@ -3,13 +3,13 @@
 // guessed from few pictures of them. At rest many are averaged, each from a place a little
 // beside and with other light: that smooths the edges and gives the true shadows. The first
 // is as near to those as it can be, or the shadows would flicker with every move.
-import { FINISHES, type Finish } from "../print/colour.ts";
+import { FINISHES, hex, linear, unlinear, type Finish, type Rgb } from "../print/colour.ts";
+import { guessedDistance, hides, type Hides } from "../print/film.ts";
 import { LINE, type Runs } from "../print/spool.ts";
 import type { Mesh } from "./meshes.ts";
 import { program } from "./program.ts";
-import { multiply, type Matrix } from "./space.ts";
-
-type V3 = readonly [number, number, number];
+import { Passing, PASSING, type Light } from "./passing.ts";
+import { multiply, shining, STAYS, type Matrix, type V3 } from "./space.ts";
 
 /** How many pictures the finished one is made of, and after how many it may do on a slow device. */
 const PICTURES = 48;
@@ -114,6 +114,13 @@ uniform float glow; uniform vec3 glowing; uniform bool boxed; uniform vec3 middl
 #ifdef CUT
 ${CUT}
 #endif
+#ifdef LIGHT
+${PASSING}
+uniform vec4 within; // what the wall does that the slicer makes, where it is given
+uniform bool walled; uniform float moved; // another number for each picture
+/** A warm LED, and what is left of the light in the room. */
+const vec3 WARM = vec3(1.0, 0.52, 0.19), ROOM = vec3(0.016, 0.018, 0.022);
+#endif
 out vec4 pixel;
 
 float lit(sampler2DShadow map, mat4 to, vec3 p, vec3 n, float far) {
@@ -154,6 +161,45 @@ vec3 studio(vec3 d, float rough) {
   float window = (1.0 - smoothstep(0.35, 0.35 + soft, abs(d.z - 0.25))) * smoothstep(0.55 - soft, 0.75, dot(d, across));
   return all + vec3(2.6, 2.5, 2.35) * lamp / (1.0 + rough * 3.0) + vec3(0.8, 0.9, 1.0) * window;
 }
+#ifdef LIGHT
+/** How bright it is at a place. The light goes back and forth in there, so half of it is even. */
+float bright(vec3 p) {
+  if (flatly) return 1.0;
+  float far = usual / max(distance(p, lightFrom), 1.0);
+  return 0.35 + 0.65 * min(far * far, 4.0);
+}
+/** What comes from a solid: through it on the side away from the light, back from it on the other. */
+vec3 shone(vec3 p, vec3 face, vec3 own, bool banded) {
+  float away = dot(face, flatly ? lightWay : normalize(p - lightFrom));
+  vec3 straight = own * (0.1 + 0.3 * away * away);
+  // On a slant the way is longer than the wall is thick.
+  vec3 left = through(walled ? within : passed(p) * clamp(abs(away), 0.35, 1.0));
+  // One that changes its colour hides as much as it does on average, and shines in its own.
+  if (banded) left = own / max(max(own.r, max(own.g, own.b)), 0.02) * dot(left, vec3(0.2126, 0.7152, 0.0722));
+  // Beside what shines, an eye sees the little that gets through black as black.
+  float much = dot(left, vec3(0.2126, 0.7152, 0.0722));
+  left *= much / (much + 0.07);
+  // Hardly turned to the light, a face may as well be one of the outside that leans over: light
+  // goes all ways within a wall, so one becomes the other bit by bit.
+  return mix(straight, left, walled ? 1.0 : smoothstep(-0.55, -0.05, away)) * WARM * bright(p);
+}
+/** What falls on the ground: straight through openings, and soft from the walls that shine. */
+vec3 spilt(vec3 p) {
+  if (flatly || walled) return vec3(0.0);
+  vec3 d = p - lightFrom;
+  float far = length(d), down = max(-d.z / far, 0.0);
+  vec4 on = passed(p);
+  vec3 all = exp(-3.0 * (on.rgb + on.a)) * down;
+  vec3 a = a_across(d / far), b = cross(d / far, a), soft = vec3(0.0);
+  float by = fract(dither() + moved);
+  for (int i = 0; i < 8; i++) {
+    vec2 aside = turned(by + float(i) * 0.618) * vec2(0.75 * sqrt((float(i) + 0.5) / 8.0), 0);
+    soft += through(passed(lightFrom + d + far * (a * aside.x + b * aside.y))) / 8.0;
+  }
+  float less = usual / max(far, 1.0);
+  return WARM * (all + 0.45 * soft) * min(less * less, 3.0);
+}
+#endif
 void main() {
   vec3 at = place;
   vec3 p = (stand * vec4(at, 1)).xyz, own;
@@ -176,6 +222,9 @@ void main() {
   }
 #endif
   vec3 v = normalize(eye - p), face = n;
+#ifdef LIGHT
+  float marked = 0.0, seam = 1.0;
+#endif
   float rough, sheen = 1.0, silk = 0.0, clear = 0.0, bump = 1.0, alpha = 1.0;
   if (ground) {
     n = face = vec3(0, 0, 1);
@@ -208,6 +257,9 @@ void main() {
     vec3 paint = colour;
     if (banded) paint = painted(at, grew, int(floor(f)), side);
     own = pow(mix(paint, glowing, on ? glow : 0.0), vec3(2.2));
+#ifdef LIGHT
+    marked = on ? glow : 0.0;
+#endif
     float t = fract(f) * 2.0 - 1.0;
     float strand = floor(f);
     // Strands beside each other on what lies flat, crosswise from layer to layer.
@@ -228,12 +280,18 @@ void main() {
     silk = finish == SILK ? 1.0 : 0.0;
     clear = finish == TRANSLUCENT ? 1.0 : 0.0;
     vec3 thin = max(fwidth(at), 1e-5);
+#ifdef LIGHT
+    seam = own.g;
+#endif
     for (int i = 0; i < max(seamCount.x, max(seamCount.y, seamCount.z)); i++) {
       vec3 off = abs(at - seams[i]) / max(thin, 0.2);
       if (i < seamCount.x) own *= mix(0.25, 1.0, smoothstep(0.5, 1.5, off.x));
       if (i < seamCount.y) own *= mix(0.25, 1.0, smoothstep(0.5, 1.5, off.y));
       if (i < seamCount.z) own *= mix(0.25, 1.0, smoothstep(0.5, 1.5, off.z));
     }
+#ifdef LIGHT
+    seam = own.g / max(seam, 1e-5);
+#endif
   }
   float s = max(dot(n, sun), 0.0) * (first ? lamp(p, n) : lit(sunMap, sunView, p, n, off));
   // What lets light through is not as dark in its own shadow.
@@ -276,9 +334,16 @@ void main() {
   float shine = a * a / (3.1416 * d * d) * 0.25;
   shade = mix(1.0, shade, 0.6);
   vec3 all = own * light * bump + mirror * studio(reflect(-v, n), rough) * shade * bump + 0.36 * (0.4 + 0.6 * sheen + 2.0 * silk) * tint * shine * s;
+#ifdef LIGHT
+  vec3 shines = ground ? own * spilt(p) : shone(p, face, own, banded) * seam * mix(1.0, bump, 0.7);
+  shines = mix(shines, pow(glowing, vec3(2.2)), 0.6 * marked);
+  // The same exposure for all: what lets little through stays dark.
+  all = 1.0 - exp(-4.6 * (all * ROOM + shines));
+#else
   // So that what lies flat in the light has the colour of its filament.
   all *= 0.62;
   all = all * (1.0 + all / 6.0) / (1.0 + all * 0.42);
+#endif
   pixel = vec4(pow(clamp(all, 0.0, 1.0), vec3(1.0 / 2.2)) * alpha, alpha);
 }`;
 const FULL_VERTEX = `out vec2 uv; uniform float part;
@@ -301,6 +366,8 @@ export interface Body {
   colour: V3 | Bands;
   /** What its surface is like; matt unless it says so. */
   finish?: Finish | undefined;
+  /** Through how many mm a tenth of the light gets; guessed from its colour unless it is said. */
+  distance?: number | undefined;
   /** The way its layers grew, where they begin that way, and how high they are. */
   layers: { grew: V3; from: number; first: number; height: number };
   /** What lies beyond this plane is cut away. */
@@ -312,9 +379,18 @@ export interface Body {
   box: { middle: V3; sides: readonly number[] } | undefined;
 }
 
+/** What 1 mm of it does to light. */
+function hidesOf({ colour, finish = "matt", distance }: Body): Hides {
+  const mean = "picture" in colour ? colour.mean : colour;
+  const rgb = mean.map((v) => Math.round(255 * v)) as unknown as Rgb;
+  return hides(rgb, distance ?? guessedDistance(hex(rgb), finish));
+}
+
 /** The colours of a print whose filament changes, from the first layer up. */
 export interface Bands {
   picture: WebGLTexture;
+  /** What they are on average. */
+  mean: V3;
   /** Where the solid's middle is across its layers, and half its size there. */
   around: readonly [number, number, number, number];
 }
@@ -325,8 +401,15 @@ export const bandsOf = (gl: WebGL2RenderingContext, colours: readonly V3[]): Ban
     steps: 1,
     data: new Uint8Array(colours.flatMap((c) => [...c.map((v) => Math.round(v * 255)), 255])),
   }),
+  mean: meanOf(colours.map(([r, g, b]) => [255 * r, 255 * g, 255 * b])),
   around: [0, 0, 0, 0],
 });
+/** The mean of some colours from 0 to 255, as one from 0 to 1. */
+function meanOf(all: readonly Rgb[]): V3 {
+  const mean = (i: 0 | 1 | 2) =>
+    unlinear(all.reduce((sum, c) => sum + linear(c[i]), 0) / Math.max(1, all.length)) / 255;
+  return [mean(0), mean(1), mean(2)];
+}
 /** The colours along the filament in each layer of a solid that grew this way. */
 export function runsOf(
   gl: WebGL2RenderingContext,
@@ -346,7 +429,13 @@ export function runsOf(
     }
     return low > high ? [0, 0] : [(low + high) / 2, (high - low) / 2];
   }) as [[number, number], [number, number]];
-  return { picture: layersOf(gl, runs), around: [a[0], b[0], a[1], b[1]] };
+  const { data } = runs;
+  const mean = meanOf(
+    Array.from({ length: data.length / 4 }, (_, i) => [
+      ...[data[4 * i] ?? 0, data[4 * i + 1] ?? 0, data[4 * i + 2] ?? 0],
+    ]) as unknown as Rgb[],
+  );
+  return { picture: layersOf(gl, runs), mean, around: [a[0], b[0], a[1], b[1]] };
 }
 function layersOf(gl: WebGL2RenderingContext, { layers, steps, data }: Runs): WebGLTexture {
   const most = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
@@ -388,6 +477,11 @@ export interface Scene {
    * Undefined lets it go with the eye.
    */
   lamp: { around: number; up: number } | undefined;
+  /**
+   * A light in or behind the solids: it is dark around them then, and they shine as much as they
+   * let through. Look at `lightFault` first. What is cut away still counts.
+   */
+  light?: Light | undefined;
   /** Draws lines into the picture, with the view they are seen in. */
   lines: (view: Matrix) => void;
 }
@@ -415,20 +509,6 @@ interface Made {
   at: (name: string) => WebGLUniformLocation | null;
 }
 
-// prettier-ignore
-const STAYS: Matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-
-const unit = ([x, y, z]: V3): V3 => {
-  const long = Math.hypot(x, y, z) || 1;
-  return [x / long, y / long, z / long];
-};
-const cross = (a: V3, b: V3): V3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
 /** Numbers that fill 0 to 1 evenly however many are taken. */
 export function even(i: number, base: number): number {
   let [share, sum] = [1, 0];
@@ -437,18 +517,6 @@ export function even(i: number, base: number): number {
     sum += share * (n % base);
   }
   return sum;
-}
-
-/** What a light sees that shines from `from` on a ball. */
-function shining(from: V3, middle: V3, r: number): number[] {
-  const z = unit(from);
-  const x = unit(cross(Math.abs(z[2]) > 0.999 ? [0, 1, 0] : [0, 0, 1], z));
-  const y = cross(z, x);
-  const eye: V3 = [middle[0] + z[0] * r, middle[1] + z[1] * r, middle[2] + z[2] * r];
-  // prettier-ignore
-  const camera = [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1];
-  // prettier-ignore
-  return multiply([1 / r, 0, 0, 0, 0, 1 / r, 0, 0, 0, 0, -1 / r, 0, 0, 0, -1, 1], camera);
 }
 
 export class Studio {
@@ -475,10 +543,12 @@ export class Studio {
   private share = 1;
   /** How much of its width the picture drawn at once fills. */
   private filled = 1;
+  private readonly passing: Passing;
 
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl;
     this.averages = gl.getExtension("EXT_color_buffer_float") !== null;
+    this.passing = new Passing(gl);
     this.maps = [0, 1].map(() => {
       const picture = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, picture);
@@ -528,6 +598,16 @@ export class Studio {
     gl.bindVertexArray(null);
     this.floor = { array, buffer };
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  /** Why a light cannot be shown here, in words for the user; undefined where it can. */
+  get lightFault(): string | undefined {
+    return this.passing.fault;
+  }
+
+  /** What lies on the way from the light to a place in the scene drawn last. Slow, for tests. */
+  passedAt(place: V3): Hides {
+    return this.passing.at(place);
   }
 
   /** Begins anew. `quiet` is for a small change of what is shown, such as another colour. */
@@ -592,9 +672,9 @@ export class Studio {
     gl.viewport(0, 0, width, height);
   }
 
-  private with(kind: "main" | "depth" | "full" | "change", cut: boolean): Made {
+  private with(kind: "main" | "depth" | "full" | "change", cut: boolean, light = false): Made {
     const { gl } = this;
-    const name = `${kind}${cut}`;
+    const name = `${kind}${cut}${light}`;
     let made = this.made.get(name);
     if (!made) {
       const [vertex, fragment, places] = {
@@ -603,7 +683,7 @@ export class Studio {
         full: [FULL_VERTEX, FULL_FRAGMENT, []] as const,
         change: [FULL_VERTEX, CHANGE_FRAGMENT, []] as const,
       }[kind];
-      const head = `#version 300 es\n${cut ? "#define CUT\n" : ""}`;
+      const head = `#version 300 es\n${cut ? "#define CUT\n" : ""}${light ? "#define LIGHT\n" : ""}`;
       const one = program(gl, head + vertex, head + fragment, places);
       const known = new Map<string, WebGLUniformLocation | null>();
       made = {
@@ -761,6 +841,11 @@ export class Studio {
       Math.sin(a) * flat,
       Math.max(0.05, z) * (over < 0 ? -1 : 1),
     ];
+    const { light } = scene;
+    if (light) {
+      const solids = scene.bodies.map((body) => ({ ...body, hides: hidesOf(body) }));
+      this.passing.measure(light, solids, middle, r);
+    }
     const [sunView, skyView] = [shining(sun, middle, r), shining(sky, middle, r)];
     const [sunMap, skyMap] = this.maps;
     this.shadow(sunMap?.frame ?? null, SHADOW, scene, sunView);
@@ -790,7 +875,7 @@ export class Studio {
     // The same for all, for each program that is needed.
     const ready = new Map<boolean, Made>();
     const main = (cut: boolean): Made => {
-      const made = this.with("main", cut);
+      const made = this.with("main", cut, light !== undefined);
       if (ready.has(cut)) return made;
       ready.set(cut, made);
       const { at } = made;
@@ -830,16 +915,21 @@ export class Studio {
       gl.uniform1i(at("skyMap"), 1);
       gl.uniform1i(at("bands"), 2);
       gl.uniform1i(at("ground"), 0);
+      if (light) {
+        this.passing.give(at);
+        gl.uniform1i(at("walled"), light.wall === undefined ? 0 : 1);
+        gl.uniform1f(at("moved"), even(n, 2));
+      }
       return made;
     };
-    for (const body of scene.bodies) this.paintBody(body, main(body.cut !== undefined));
+    for (const body of scene.bodies) this.paintBody(body, main(body.cut !== undefined), light);
     // From below, the ground would hide the feet.
     if (tilt >= 0) this.paintGround(scene, middle, r, main(false));
     scene.lines(view);
     gl.activeTexture(gl.TEXTURE0);
   }
 
-  private paintBody(body: Body, { at }: Made): void {
+  private paintBody(body: Body, { at }: Made, light: Light | undefined): void {
     const { gl } = this;
     const { faces, stand, colour, layers, cut, seams, glow, box } = body;
     gl.uniformMatrix4fv(at("stand"), false, stand ?? STAYS);
@@ -853,6 +943,11 @@ export class Studio {
     gl.uniform3fv(at("grew"), layers.grew);
     gl.uniform3f(at("layers"), layers.from, layers.first, layers.height);
     if (cut) gl.uniform4fv(at("cut"), cut);
+    if (light?.wall !== undefined) {
+      const { swallows, scatters } = hidesOf(body);
+      const all = [...swallows, scatters].map((v) => v * (light.wall ?? 0));
+      gl.uniform4fv(at("within"), all);
+    }
     const [across, along, up] = [seams?.x ?? [], seams?.y ?? [], seams?.z ?? []];
     const most = Math.max(across.length, along.length, up.length);
     if (most > MOST_SEAMS) throw new Error(`cannot show ${most} seams`);

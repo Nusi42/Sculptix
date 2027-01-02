@@ -174,5 +174,10 @@
   "Height": "Chiều cao",
   "Text": "Chữ",
   "Contrast": "Độ tương phản",
-  "Shape": "Hình dạng"
+  "Shape": "Hình dạng",
+  "Light on": "Bật đèn",
+  "Shows it with the light on": "Hiển thị khi đèn đang bật",
+  "Rough preview. Infill, filament and your light change it.": "Xem trước gần đúng. Độ đặc, sợi nhựa và đèn của bạn làm nó thay đổi.",
+  "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} \u00b0C.": "Chỉ dùng cho đèn LED luôn mát. Không bao giờ dùng nến hay bóng đèn nóng lên: {0} mềm ra từ khoảng {1} °C.",
+  "This browser cannot show the light.": "Trình duyệt này không hiển thị được ánh sáng."
 }

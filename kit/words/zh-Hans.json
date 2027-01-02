@@ -174,5 +174,10 @@
   "Height": "高度",
   "Text": "文字",
   "Contrast": "对比度",
-  "Shape": "形状"
+  "Shape": "形状",
+  "Light on": "开灯",
+  "Shows it with the light on": "显示开灯时的样子",
+  "Rough preview. Infill, filament and your light change it.": "粗略预览。填充、耗材和您的灯都会影响效果。",
+  "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} \u00b0C.": "只适用于不发热的 LED 灯。切勿使用蜡烛或会发烫的灯泡：{0} 约从 {1} °C 起变软。",
+  "This browser cannot show the light.": "此浏览器无法显示灯光。"
 }

@@ -35,6 +35,26 @@
   bottom: 8px;
   inset-inline-start: 10px;
 }
+/* A light is on in what is shown: it is dark around it, on a light page, too. */
+.model[data-lit] {
+  --back: #101114;
+  --table: #4a4641;
+  --soft: #a0a7b1;
+  background: var(--back);
+}
+/* What is seen then is no promise. It takes the place of the scale. */
+.rough {
+  position: absolute;
+  bottom: 8px;
+  inset-inline: 10px;
+  margin: 0;
+  color: var(--soft);
+  font-size: 12px;
+  pointer-events: none;
+}
+.model[data-lit] .scale {
+  display: none;
+}
 .looks {
   position: absolute;
   top: 10px;
@@ -96,7 +116,14 @@
     display: grid;
     place-items: center;
   }
-  .looks:not(.open) > :not(.opener) {
+  /* The light is what one looks at there: its button stays, right below the eye. */
+  .looks > .opener {
+    order: -2;
+  }
+  .looks > .bulb {
+    order: -1;
+  }
+  .looks:not(.open) > :not(.opener, .bulb) {
     display: none;
   }
 }

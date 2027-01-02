@@ -174,5 +174,10 @@
   "Height": "Высота",
   "Text": "Текст",
   "Contrast": "Контраст",
-  "Shape": "Форма"
+  "Shape": "Форма",
+  "Light on": "Свет включён",
+  "Shows it with the light on": "Показывает с включённым светом",
+  "Rough preview. Infill, filament and your light change it.": "Примерный вид. Его меняют заполнение, филамент и ваш свет.",
+  "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} \u00b0C.": "Только для светодиодной лампы, которая остаётся холодной. Никогда не используйте свечу или лампу, которая нагревается: {0} размягчается примерно от {1} °C.",
+  "This browser cannot show the light.": "Этот браузер не может показать свет."
 }

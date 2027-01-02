@@ -174,5 +174,10 @@
   "Height": "ऊँचाई",
   "Text": "टेक्स्ट",
   "Contrast": "कंट्रास्ट",
-  "Shape": "आकार"
+  "Shape": "आकार",
+  "Light on": "लाइट चालू",
+  "Shows it with the light on": "लाइट जलाकर दिखाता है",
+  "Rough preview. Infill, filament and your light change it.": "मोटा-मोटा पूर्वावलोकन। इनफ़िल, फ़िलामेंट और आपकी लाइट इसे बदल देते हैं।",
+  "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} \u00b0C.": "केवल ऐसी LED लाइट के लिए जो ठंडी रहती है। मोमबत्ती या गर्म होने वाला बल्ब कभी न लगाएँ: {0} लगभग {1} °C से नरम होने लगता है।",
+  "This browser cannot show the light.": "यह ब्राउज़र लाइट नहीं दिखा सकता।"
 }

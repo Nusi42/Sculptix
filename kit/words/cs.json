@@ -174,5 +174,10 @@
   "Height": "Výška",
   "Text": "Text",
   "Contrast": "Kontrast",
-  "Shape": "Tvar"
+  "Shape": "Tvar",
+  "Light on": "Světlo zapnuto",
+  "Shows it with the light on": "Ukáže to s rozsvíceným světlem",
+  "Rough preview. Infill, filament and your light change it.": "Hrubý náhled. Mění ho výplň, filament i vaše světlo.",
+  "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} \u00b0C.": "Jen pro LED světlo, které zůstává chladné. Nikdy nepoužívejte svíčku ani žárovku, která se zahřívá: {0} měkne asi od {1} °C.",
+  "This browser cannot show the light.": "Tento prohlížeč neumí světlo zobrazit."
 }

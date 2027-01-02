@@ -174,5 +174,10 @@
   "Height": "Höjd",
   "Text": "Text",
   "Contrast": "Kontrast",
-  "Shape": "Form"
+  "Shape": "Form",
+  "Light on": "Ljuset på",
+  "Shows it with the light on": "Visar det med ljuset på",
+  "Rough preview. Infill, filament and your light change it.": "Grov förhandsvisning. Fyllning, filament och din lampa ändrar den.",
+  "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} \u00b0C.": "Bara för en LED-lampa som förblir sval. Använd aldrig ett stearinljus eller en lampa som blir het: {0} mjuknar från ungefär {1} °C.",
+  "This browser cannot show the light.": "Den här webbläsaren kan inte visa ljuset."
 }

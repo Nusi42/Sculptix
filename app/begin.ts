@@ -1,6 +1,7 @@
 // What new work begins with; what a file lacks is in engine/design.ts and stays as it was.
 import { DEFAULTS, holder, type Design } from "../engine/design.ts";
-import { guessedDistance, plain, type Filament } from "../engine/filaments.ts";
+import { guessedDistance } from "../kit/print/film.ts";
+import { plain, type Filament } from "../engine/filaments.ts";
 import { filamentActions } from "../kit/ui/filaments.ts";
 import { same } from "../kit/work/saved.ts";
 import { t } from "./lang.ts";
@@ -62,5 +63,7 @@ export const filamentsDo = filamentActions({
   usual: usualFilaments,
   made: (colour) => plain("", colour),
   changed: (f, to) =>
-    to.colour !== undefined && !("cycle" in to) ? { ...f, distance: guessedDistance(f.colour) } : f,
+    to.colour !== undefined && !("cycle" in to)
+      ? { ...f, distance: guessedDistance(f.colour, f.finish) }
+      : f,
 });

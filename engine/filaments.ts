@@ -1,5 +1,6 @@
 // Filaments: plain ones, and those that change their colour along the spool.
-import { linear, rgbOf, type Finish, type Spool } from "../kit/print/colour.ts";
+import type { Finish, Spool } from "../kit/print/colour.ts";
+import { guessedDistance } from "../kit/print/film.ts";
 
 export interface Filament extends Spool {
   name: string;
@@ -10,18 +11,10 @@ export interface Filament extends Spool {
   cycle: string[];
 }
 
-/** A guess from the colour, for when nothing better is known: dark ones hide more. */
-export function guessedDistance(colour: string): number {
-  const [r, g, b] = rgbOf(colour);
-  const light = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-  const strong = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
-  return Math.round((0.6 + 4.6 * light ** 0.8 + 1.2 * strong * (0.3 + light)) * 10) / 10;
-}
-
 export const plain = (name: string, colour: string, distance?: number): Filament => ({
   name,
   colour,
-  distance: distance ?? guessedDistance(colour),
+  distance: distance ?? guessedDistance(colour, "matt"),
   finish: "matt",
   cycle: [],
   metres: 1,

@@ -43,6 +43,8 @@ export const COMMON = {
   },
   /** A cube whose front half is taken away. */
   cut: { d: "M4 8l8-4.5 8 4.5v8l-8 4.5L4 16ZM4 8l8 4.5L20 8", fill: "M4 8l16 0v8L4 16Z" },
+  /** A light inside. */
+  bulb: { d: "M9 17c0-3-3-4-3-8a6 6 0 0 1 12 0c0 4-3 5-3 8ZM9.5 20h5M12 17v-5" },
   farther: { d: "M5 12h14" },
   closer: { d: "M5 12h14M12 5v14" },
   /** All of it in the frame. */

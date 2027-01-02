@@ -174,5 +174,10 @@
   "Height": "Висота",
   "Text": "Текст",
   "Contrast": "Контраст",
-  "Shape": "Форма"
+  "Shape": "Форма",
+  "Light on": "Світло ввімкнено",
+  "Shows it with the light on": "Показує з увімкненим світлом",
+  "Rough preview. Infill, filament and your light change it.": "Приблизний вигляд. Його змінюють заповнення, філамент і ваше світло.",
+  "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} \u00b0C.": "Лише для світлодіодної лампи, що лишається холодною. Ніколи не використовуйте свічку чи лампу, яка нагрівається: {0} м’якне приблизно від {1} °C.",
+  "This browser cannot show the light.": "Цей браузер не може показати світло."
 }

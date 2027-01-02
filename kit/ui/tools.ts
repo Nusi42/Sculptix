@@ -305,7 +305,14 @@ export interface Looks {
    * The choice is kept under `storedAs`, and `show` hears of it at once and whenever it
    * changes. Undefined is for a view that has one look only.
    */
-  plain: { storedAs: string; show: (plain: boolean) => void } | undefined;
+  plain:
+    | {
+        storedAs: string;
+        show: (plain: boolean) => void;
+        /** Why it has no effect now, asked again by `sync`; the other look is shown then. */
+        why?: () => string | undefined;
+      }
+    | undefined;
   /**
    * A button that takes the front half away, to look inside. `open` does it; `why` says
    * why it has no effect now, asked again by `sync`. Undefined is for a view of what has
@@ -317,6 +324,18 @@ export interface Looks {
    * `closer` and `whole` of `SolidsView`. Undefined where the program has such buttons elsewhere.
    */
   zoom: { closer: (times: number) => void; whole: () => void } | undefined;
+  /**
+   * A button that turns a light on in the solids: `light` of `SolidsView`. The choice is kept under
+   * `storedAs`, and is `first` before there was one. `show` hears of it at once and whenever it
+   * changes; `why` says why it has no effect now, asked again by `sync`. While it is on, the
+   * `.model` around the canvas is dark and says that this is a rough preview.
+   */
+  light?: {
+    storedAs: string;
+    first: boolean;
+    show: (on: boolean) => void;
+    why: () => string | undefined;
+  };
 }
 
 /** One press of a button comes closer by so much. */
@@ -325,7 +344,7 @@ const CLOSER = 1.25;
 /** Buttons that look at the solids from where one wants, and choose how they are shown. */
 export function lookButtons(
   { icons: { icon }, t }: Dress,
-  { canvas, keys, look, plain, cut, zoom }: Looks,
+  { canvas, keys, look, plain, cut, zoom, light }: Looks,
 ) {
   const all: [Direction, name: string, tip: string][] = [
     ["home", t("Corner"), t("Look from: corner")],
@@ -371,6 +390,16 @@ export function lookButtons(
     { class: "square", id: "cut", "aria-label": t("Cut open") },
   );
   let wasOpen = false;
+  const lamp =
+    light &&
+    lightButton(icon("bulb"), t, canvas, light, () => {
+      sync();
+    });
+  const plainer =
+    plain &&
+    plainButton(icon("plain"), t("Plain view"), t("Plain colours and lines"), plain, () => {
+      sync();
+    });
   const sync = () => {
     const why = cut?.why();
     cutter.disabled = why !== undefined;
@@ -379,6 +408,9 @@ export function lookButtons(
     cutter.setAttribute("aria-pressed", String(open));
     if (open !== wasOpen) cut?.open(open);
     wasOpen = open;
+    // Each may depend on those before.
+    lamp?.sync();
+    plainer?.sync();
   };
   sync();
   const nearer: [icon: "farther" | "closer" | "whole", name: string, run: () => void][] = zoom
@@ -393,18 +425,23 @@ export function lookButtons(
     { class: "looks", role: "group", "aria-label": t("Look from") },
     ...buttons,
     ...(cut ? [cutter] : []),
-    ...(plain
-      ? [plainButton(icon("plain"), t("Plain view"), t("Plain colours and lines"), plain)]
-      : []),
+    ...(lamp ? [lamp.element] : []),
+    ...(plainer ? [plainer.element] : []),
     ...nearer.map(([id, name, run]) =>
       button(icon(id), run, { class: "square zoom", "aria-label": name, title: name }),
     ),
   );
   element.prepend(opener(element, icon("look"), t("Look from")));
   return {
-    /** Asks anew whether something can be cut open. */
+    /** Asks anew whether something can be cut open, lit, or shown plainly. */
     sync,
     element,
+    /** Leaves the button of the light out where there is nothing to light; it is off then. */
+    offerLight: (there: boolean): void => {
+      if (!lamp) throw new Error("these buttons have no light");
+      lamp.offer(there);
+      sync();
+    },
     /** Leaves out where nothing is to be seen from, with its key. */
     offer: (directions: readonly Direction[]): void => {
       all.forEach(([from], i) => {
@@ -452,25 +489,103 @@ function opener(group: HTMLElement, inside: Node, name: string): HTMLButtonEleme
   return b;
 }
 
-function plainButton(
+interface Toggled {
+  element: HTMLButtonElement;
+  /** Asks anew whether it has an effect. */
+  sync: () => void;
+}
+/** A button that stays pressed, also for the next visit; it is out while `why` has a reason. */
+function toggled(
+  inside: Node,
+  more: Record<"id" | "class" | "aria-label", string>,
+  tip: string,
+  {
+    storedAs,
+    first,
+    show,
+    why,
+    changed,
+  }: {
+    storedAs: string;
+    first: boolean;
+    show: (on: boolean) => void;
+    why: (() => string | undefined) | undefined;
+    changed: () => void;
+  },
+): Toggled {
+  const before = kept(storedAs);
+  let wanted = before === null ? first : before === "true";
+  let was: boolean | undefined;
+  const element = button(
+    inside,
+    () => {
+      wanted = !wanted;
+      keep(storedAs, String(wanted));
+      // What is shown now may be a reason for the other buttons.
+      changed();
+    },
+    more,
+  );
+  const sync = () => {
+    const reason = why?.();
+    element.disabled = reason !== undefined;
+    element.title = reason ?? tip;
+    const on = wanted && reason === undefined;
+    element.setAttribute("aria-pressed", String(on));
+    if (on !== was) show(on);
+    was = on;
+  };
+  return { element, sync };
+}
+
+const plainButton = (
   inside: Node,
   name: string,
   tip: string,
-  { storedAs, show }: NonNullable<Looks["plain"]>,
-): HTMLButtonElement {
-  const put = (plain: boolean) => {
-    toggle.setAttribute("aria-pressed", String(plain));
-    show(plain);
-  };
-  const toggle = button(
-    inside,
-    () => {
-      const plain = toggle.getAttribute("aria-pressed") !== "true";
-      keep(storedAs, String(plain));
-      put(plain);
-    },
-    { class: "square", id: "plain", "aria-label": name, title: tip },
+  { storedAs, show, why }: NonNullable<Looks["plain"]>,
+  changed: () => void,
+): Toggled =>
+  toggled(inside, { id: "plain", class: "square", "aria-label": name }, tip, {
+    ...{ storedAs, show, why, changed, first: false },
+  });
+
+function lightButton(
+  inside: Node,
+  t: Dress["t"],
+  canvas: HTMLElement,
+  { storedAs, first, show, why }: NonNullable<Looks["light"]>,
+  changed: () => void,
+): Toggled & { offer: (there: boolean) => void } {
+  const around = canvas.closest<HTMLElement>(".model");
+  if (!around) throw new Error("the view lies in no .model, which gets dark for the light");
+  const said = h(
+    "p",
+    { class: "rough", id: "rough", hidden: true },
+    t("Rough preview. Infill, filament and your light change it."),
   );
-  put(kept(storedAs) === "true");
-  return toggle;
+  canvas.after(said);
+  let isThere = true;
+  const { element, sync } = toggled(
+    inside,
+    { id: "light-on", class: "square bulb", "aria-label": t("Light on") },
+    t("Shows it with the light on"),
+    {
+      ...{ storedAs, first, changed },
+      show: (on) => {
+        around.toggleAttribute("data-lit", on);
+        said.hidden = !on;
+        show(on);
+      },
+      why: () => (isThere ? why() : ""),
+    },
+  );
+  element.setAttribute("aria-describedby", said.id);
+  return {
+    element,
+    sync,
+    offer: (there) => {
+      isThere = there;
+      element.hidden = !there;
+    },
+  };
 }

@@ -174,5 +174,10 @@
   "Height": "高さ",
   "Text": "文字",
   "Contrast": "コントラスト",
-  "Shape": "形"
+  "Shape": "形",
+  "Light on": "ライト点灯",
+  "Shows it with the light on": "ライトをつけた状態で表示します",
+  "Rough preview. Infill, filament and your light change it.": "おおまかなプレビューです。インフィル、フィラメント、使うライトで変わります。",
+  "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} \u00b0C.": "熱くならないLEDライト専用です。ろうそくや熱くなる電球は絶対に使わないでください。{0}は約{1} °Cから軟らかくなります。",
+  "This browser cannot show the light.": "このブラウザーではライトを表示できません。"
 }

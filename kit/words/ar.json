@@ -174,5 +174,10 @@
   "Height": "الارتفاع",
   "Text": "نص",
   "Contrast": "التباين",
-  "Shape": "الشكل"
+  "Shape": "الشكل",
+  "Light on": "الضوء مضاء",
+  "Shows it with the light on": "يعرضه والضوء مضاء",
+  "Rough preview. Infill, filament and your light change it.": "معاينة تقريبية. الحشو والخيط ومصدر الضوء لديك تغيّرها.",
+  "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} \u00b0C.": "فقط لمصباح LED يبقى باردًا. لا تستخدم أبدًا شمعة أو مصباحًا يسخن: يلين {0} ابتداءً من نحو {1} °م.",
+  "This browser cannot show the light.": "لا يستطيع هذا المتصفح عرض الضوء."
 }

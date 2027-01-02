@@ -174,5 +174,10 @@
   "Height": "Wysokość",
   "Text": "Tekst",
   "Contrast": "Kontrast",
-  "Shape": "Kształt"
+  "Shape": "Kształt",
+  "Light on": "Światło włączone",
+  "Shows it with the light on": "Pokazuje z włączonym światłem",
+  "Rough preview. Infill, filament and your light change it.": "Przybliżony podgląd. Zmieniają go wypełnienie, filament i twoje światło.",
+  "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} \u00b0C.": "Tylko do światła LED, które pozostaje chłodne. Nigdy nie używaj świecy ani żarówki, która się nagrzewa: {0} mięknie od około {1} °C.",
+  "This browser cannot show the light.": "Ta przeglądarka nie potrafi pokazać światła."
 }

@@ -26,6 +26,11 @@ export class Pictures {
     this.studio = new Studio(gl);
   }
 
+  /** See `Studio`. */
+  get lightFault(): string | undefined {
+    return this.studio.lightFault;
+  }
+
   /** Makes all anew after the graphics card was away, see `survivesLoss`. */
   renew(): void {
     this.stop();

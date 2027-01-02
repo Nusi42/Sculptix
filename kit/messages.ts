@@ -16,6 +16,10 @@ export const MESSAGES = {
     "The text “{0}” has letters that this font lacks: {1}",
   ],
   program: ["This browser cannot show 3D (WebGL 2 is missing). Saving files still works."],
+  passing: ["This browser cannot show the light."],
+  film: [
+    "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} °C.",
+  ],
   pictures: ["This file is no picture the browser can read."],
   files: ["This file holds no design of this program."],
   saved: [

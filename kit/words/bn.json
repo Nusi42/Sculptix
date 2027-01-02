@@ -174,5 +174,10 @@
   "Height": "উচ্চতা",
   "Text": "লেখা",
   "Contrast": "কনট্রাস্ট",
-  "Shape": "আকৃতি"
+  "Shape": "আকৃতি",
+  "Light on": "আলো জ্বালানো",
+  "Shows it with the light on": "আলো জ্বালিয়ে দেখায়",
+  "Rough preview. Infill, filament and your light change it.": "মোটামুটি প্রিভিউ। ইনফিল, ফিলামেন্ট আর আপনার আলো এটি বদলে দেয়।",
+  "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} \u00b0C.": "শুধু এমন LED আলোর জন্য যা ঠান্ডা থাকে। কখনো মোমবাতি বা গরম হয় এমন বাল্ব ব্যবহার করবেন না: {0} প্রায় {1} °C থেকে নরম হয়ে যায়।",
+  "This browser cannot show the light.": "এই ব্রাউজার আলো দেখাতে পারে না।"
 }

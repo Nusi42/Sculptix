@@ -174,5 +174,10 @@
   "Height": "Hoogte",
   "Text": "Tekst",
   "Contrast": "Contrast",
-  "Shape": "Vorm"
+  "Shape": "Vorm",
+  "Light on": "Licht aan",
+  "Shows it with the light on": "Toont het met het licht aan",
+  "Rough preview. Infill, filament and your light change it.": "Ruwe voorvertoning. Vulling, filament en je lamp veranderen die.",
+  "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} \u00b0C.": "Alleen voor een ledlamp die koel blijft. Gebruik nooit een kaars of een lamp die heet wordt: {0} wordt zacht vanaf ongeveer {1} °C.",
+  "This browser cannot show the light.": "Deze browser kan het licht niet tonen."
 }
