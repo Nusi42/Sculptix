@@ -135,6 +135,7 @@ const promised: Promised = {
     "marks.length": [0, MOST_MARKS],
     "bands.length": [0, MOST_CHANGES],
     "filament.cycle.length": [0, SPOOL_LIMITS.colours],
+    "filament.metres": SPOOL_LIMITS.metres,
     "filament.name.length": [0, SPOOL_LIMITS.name],
     "filaments.length": [1, MOST_FILAMENTS],
     "layers.length": [1, MOST_LAYERS],

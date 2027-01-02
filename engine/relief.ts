@@ -1,5 +1,6 @@
 // From a depth map to a bas-relief: a few millimetres that look like much more.
 import type { Design, Layer } from "./design.ts";
+import { AS_OBJECT } from "../kit/work/filaments.ts";
 import { fromSlopes } from "./poisson.ts";
 import {
   blur,
@@ -216,5 +217,5 @@ export const plainLayer = (name: string): Layer => ({
   round: 0,
   shown: true,
   piece: false,
-  filament: -1,
+  filament: AS_OBJECT,
 });

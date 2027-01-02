@@ -3,7 +3,8 @@ import type { Built, Slot } from "./build.ts";
 import { changedByHand, type Design } from "./design.ts";
 import { topOf } from "./paint.ts";
 import { PROGRAM } from "./project.ts";
-import { mostFilaments, onPlates, stand, type Layout } from "../kit/print/plates.ts";
+import { mostFilaments, stand, type Layout } from "../kit/print/plates.ts";
+import { itemsOn } from "./plates.ts";
 import { moved } from "../kit/view/ready.ts";
 import { crc32, type ZipEntry } from "../kit/print/zip.ts";
 import { writeObj } from "../kit/print/obj.ts";
@@ -54,7 +55,7 @@ export async function platesAs(
     bodies: parts.map((part) => ({ ...part, filament: part.slot + 1 })),
   }));
   const filaments = used.map(({ name, colour }, i) => ({ number: i + 1, name, colour }));
-  const plates = onPlates(layout.items, (p) => p.plate);
+  const plates = itemsOn(layout);
   if (format === "3mf")
     return plateFiles(PROGRAM, name, plates.length, (plate) => ({
       ...{ filaments, things, items: plates[plate], changes },
@@ -90,9 +91,9 @@ export async function platesAs(
 }
 
 /** How many filaments the bodies of one plate have, at most; what comes at a stop is not in them. */
-export const filamentsOn = (built: Built, { items }: Layout): number =>
+export const filamentsOn = (built: Built, layout: Layout): number =>
   mostFilaments(
-    onPlates(items, (p) => p.plate).map((on) =>
+    itemsOn(layout).map((on) =>
       on.flatMap((at) => built.pieces[at.thing].parts.map((part) => part.slot)),
     ),
   );

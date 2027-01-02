@@ -2,6 +2,7 @@
 // are cut in or stand out.
 import type { CrossSection, Manifold, ManifoldToplevel } from "manifold-3d";
 import { SPOOL_LIMITS } from "../kit/print/colour.ts";
+import { AS_OBJECT } from "../kit/work/filaments.ts";
 import { choicesIn, numbersIn, switchesIn, textIn } from "../kit/work/read.ts";
 import type { Art, Vec2 } from "../kit/print/outline.ts";
 import { isKeptPicture, tracedOnce, usualPicture, type Pixels } from "../kit/print/picture.ts";
@@ -57,7 +58,7 @@ export const NEW_MARK: Mark = {
   invert: false,
   colours: 4,
   look: "engraved",
-  filament: -1,
+  filament: AS_OBJECT,
   size: 8,
   depth: 0.6,
   x: 0.5,
@@ -66,8 +67,8 @@ export const NEW_MARK: Mark = {
 };
 /** The places that a filament can have in the list. */
 export const FILAMENT_PLACES = [0, SPOOL_LIMITS.most - 1] as const;
-/** The same where there is no need of one: then it is -1. */
-export const OWN_FILAMENT = [-1, FILAMENT_PLACES[1]] as const;
+/** The same where there is no need of one of its own. */
+export const OWN_FILAMENT = [AS_OBJECT, FILAMENT_PLACES[1]] as const;
 export const MARK_LIMITS = {
   colours: [2, 8],
   filament: OWN_FILAMENT,
@@ -99,6 +100,10 @@ export function readMark(raw: Readonly<Record<string, unknown>>, filaments: numb
 
 export const isEmpty = (m: Mark): boolean =>
   m.kind === "text" ? m.text.trim() === "" : m.picture === "";
+
+/** Whether each of its colours gets the filament that is most like it. */
+export const inColours = (m: Pick<Mark, "kind" | "convert">): boolean =>
+  m.kind === "picture" && m.convert === "colours";
 
 /** A mark as outlines. */
 export interface Written extends Art {

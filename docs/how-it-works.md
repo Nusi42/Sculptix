@@ -220,7 +220,7 @@ whole.
 
 **The light of a lithophane** (`kit/view/passing.ts`) is shown in the object: what lies flat has a bright surface
 behind it, what is bent a lamp on the axis that it is bent around, and a ball one in its middle. How much gets through
-follows from the thickness on the way and the filament's transmission distance.
+follows from the thickness on the way and the filament's transmission distance. Shown only up to a layer, it has no light.
 
 **Object** shows the whole put together, **Print bed** the pieces as they are printed. Each piece has its
 place in the whole (`at` and `pose` in `engine/build.ts`): one that is printed upright lies down again,

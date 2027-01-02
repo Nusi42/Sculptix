@@ -1,10 +1,11 @@
 // Texts and pictures of one's own on the object: their settings, and their outlines over the
 // view, which can be pulled to another place.
-import { groundOf, settled, standTakesMarks, takesMarks } from "../engine/build.ts";
+import { groundOf, settled, takesMarks } from "../engine/build.ts";
 import { changedByHand, highOf, holder, type Design } from "../engine/design.ts";
 import { steadyIn } from "../engine/filaments.ts";
 import {
   depthOf,
+  inColours,
   isEmpty,
   MARK_LETTERS,
   MARK_LIMITS,
@@ -29,6 +30,7 @@ import type { NumberRow } from "../kit/ui/rows.ts";
 import { group, iconRow, keyed, rows } from "./controls.ts";
 import { does, icon } from "./icons.ts";
 import { t } from "./lang.ts";
+import { allAtOnceSays } from "./phrases.ts";
 import { design, isOpen, mine, set, usual, work } from "./state.ts";
 import { length, unit } from "./units.ts";
 import { level, type View } from "./view.ts";
@@ -76,9 +78,8 @@ export const routeTitle = (text: string, s: Design, picture: Pixels): Mark => {
 function closed(side = now().side): string | undefined {
   const s = design();
   if (s.ball) return t("A ball has no flat side for texts and pictures.");
-  if (side !== "stand")
-    return takesMarks(s) ? undefined : t("Light would show texts and pictures in a lithophane.");
-  if (standTakesMarks(s)) return undefined;
+  if (takesMarks(s, side)) return undefined;
+  if (side !== "stand") return t("Light would show texts and pictures in a lithophane.");
   return s.bend > 0
     ? t("A bent object stands by itself and has no stand.")
     : t("Switch on “{0}” first.", t("Print a stand"));
@@ -304,8 +305,8 @@ export function marksGroup(a: MarkActions): HTMLElement {
       blocked: () =>
         closed() ??
         (changedByHand(design())
-          ? t("The filament is changed for the whole print at once.")
-          : isPicture() && now().convert === "colours"
+          ? allAtOnceSays()
+          : inColours(now())
             ? t("Each colour has its own filament.")
             : undefined),
       raised: {

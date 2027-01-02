@@ -12,6 +12,9 @@ export const STEPS = [1, 2, 3, 4, 6, 8, 11, 15] as const;
 const FIELD = 11;
 const FLOOR = 0.8;
 
+/** How the card of a design is printed: once, each filament where it belongs. */
+export const ofCard = (s: Design): Design => ({ ...s, copies: 1, style: "areas" });
+
 /**
  * Stripes of the darkest and the lightest filament, and on them for every
  * filament fields of 1 to 15 layers. The first field through which the stripes

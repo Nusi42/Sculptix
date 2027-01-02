@@ -9,7 +9,8 @@ import {
 import type { Built } from "./build.ts";
 import { changedByHand, type Design } from "./design.ts";
 import type { changesOf } from "./files.ts";
-import { onPlates, type Layout } from "../kit/print/plates.ts";
+import type { Layout } from "../kit/print/plates.ts";
+import { itemsOn } from "./plates.ts";
 import { isChanging } from "../kit/print/spool.ts";
 
 /** Whether it is printed without infill: light or the colours would tell. */
@@ -68,9 +69,7 @@ export function takenBy(
 export function changesIn(built: Built, layout: Pick<Layout, "items">, s: Design): number {
   const byHand = changedByHand(s);
   if (!byHand && built.slots.length < 2) return 0;
-  const plates = onPlates(layout.items, (p) => p.plate).map(
-    (on) => new Set(on.map(({ thing }) => thing)),
-  );
+  const plates = itemsOn(layout).map((on) => new Set(on.map(({ thing }) => thing)));
   // The same things beside each other change in the same layers, and many plates are alike.
   const known = new Map<string, number>();
   let sum = 0;

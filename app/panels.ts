@@ -1,6 +1,7 @@
 // The settings, in the order the work goes: picture, relief, colours, object, print.
 import {
   changedByHand,
+  heightsFromColours,
   highOf,
   standing,
   LAST_LAYER,
@@ -9,12 +10,14 @@ import {
   MOST_FILAMENTS,
   MOST_LAYERS,
   NAME_LIMITS,
+  ofOneFilament,
   PART_LIMITS,
   tidyBands,
   type Design,
   type Layer,
   thicknessIn,
 } from "../engine/design.ts";
+import { halvesOf } from "../engine/cuts.ts";
 import { canHaveStand, hasPockets, hasStand, isApart } from "../engine/build.ts";
 import { wrapsBall } from "../engine/map.ts";
 import { isChanging } from "../kit/print/spool.ts";
@@ -31,6 +34,8 @@ import { group, iconRow, keyed, rows, sets, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { marksGroup, type MarkActions } from "./marks.ts";
 import { t } from "./lang.ts";
+import { allAtOnceSays, fromColoursSays } from "./phrases.ts";
+import { AS_OBJECT } from "../kit/work/filaments.ts";
 import { exactly, length, sizes, unit } from "./units.ts";
 import { chooseNext, filamentsDo, replacedSaid } from "./begin.ts";
 import { bed, change, design, isOpen, set, setLayer, work } from "./state.ts";
@@ -130,18 +135,13 @@ function worded(glyph: IconName, name: string, act: () => void): HTMLButtonEleme
 }
 
 /** Why the settings of the relief do nothing, if so. */
-const fromColours = (): string | undefined =>
-  hasRelief()
-    ? undefined
-    : t(
-        "In this way of printing the heights come from the picture's colours, not from the relief.",
-      );
+const fromColours = (): string | undefined => (hasRelief() ? undefined : fromColoursSays());
 const single = (): string | undefined =>
   d().layers.length > 1 ? undefined : t("There is only one layer.");
 
 /** Whether the heights come from the relief, so that sculpting changes something. */
 export const hasRelief = (s: Design = d()): boolean =>
-  s.style !== "lithophane" && !(s.style === "bands" && s.follow === "picture");
+  s.style !== "lithophane" && !heightsFromColours(s);
 
 /** What the heights come from: `known` is what stands first, for which `asked` runs when it is chosen. */
 const depthFrom = (
@@ -280,16 +280,7 @@ export function reliefPanel(a: Actions): HTMLElement {
   return h(
     "div",
     {},
-    rows.shownWhen(
-      h(
-        "p",
-        { class: "note" },
-        t(
-          "In this way of printing the heights come from the picture's colours, not from the relief.",
-        ),
-      ),
-      () => !hasRelief(),
-    ),
+    rows.shownWhen(h("p", { class: "note" }, fromColoursSays()), () => !hasRelief()),
     group(
       "layers",
       t("Layers"),
@@ -331,7 +322,7 @@ export function reliefPanel(a: Actions): HTMLElement {
                 : d().bend > 0
                   ? bentSays()
                   : changedByHand(d())
-                    ? t("The filament is changed for the whole print at once.")
+                    ? allAtOnceSays()
                     : undefined,
           help: t(
             "It is printed separately, in another colour if you like, and sits in a pocket. That gives two colours without a printer that changes them.",
@@ -348,8 +339,8 @@ export function reliefPanel(a: Actions): HTMLElement {
         },
         blocked: () => {
           const { style, layers } = d();
-          if (style === "bands") return t("The filament is changed for the whole print at once.");
-          if (style !== "one" && style !== "lithophane") return undefined;
+          if (style === "bands") return allAtOnceSays();
+          if (!ofOneFilament(d())) return undefined;
           const i = currentLayer();
           return hasPockets(d()) && isApart(layers[i], i)
             ? undefined
@@ -625,14 +616,21 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
     (k) => {
       const filaments = SETS[k]?.map((f) => ({ ...f, name: t(f.name) }));
       if (!filaments) return;
-      const layers = d().layers.map((l) => ({ ...l, filament: -1 }));
+      const layers = d().layers.map((l) => ({ ...l, filament: AS_OBJECT }));
       const marks = d().marks.map((m) =>
-        m.filament < filaments.length ? m : { ...m, filament: -1 },
+        m.filament < filaments.length ? m : { ...m, filament: AS_OBJECT },
       );
       const says = replacedSaid(d());
       set(
         {
-          ...{ filaments, bodyFilament: 0, frameFilament: -1, standFilament: -1, layers, marks },
+          ...{
+            filaments,
+            bodyFilament: 0,
+            frameFilament: AS_OBJECT,
+            standFilament: AS_OBJECT,
+            layers,
+            marks,
+          },
           ...{ bands: [], autoBands: true },
         },
         "",
@@ -899,8 +897,7 @@ function ownFilament(part: "frame" | "stand", label: string, when: () => boolean
       set({ [key]: filament });
     },
     when,
-    blocked: () =>
-      changedByHand(d()) ? t("The filament is changed for the whole print at once.") : undefined,
+    blocked: () => (changedByHand(d()) ? allAtOnceSays() : undefined),
   });
 }
 
@@ -1259,7 +1256,7 @@ export function printPanel(
         ),
       ),
       setting("play", t("Clearance"), 0.01, {
-        when: () => thick() || (d().ball && d().style !== "lithophane" && d().halves === "pins"),
+        when: () => thick() || (d().ball && halvesOf(d()) === "pins"),
         // Pieces of their own need it, too.
         blocked: () => (d().ball || hasPockets(d()) ? undefined : whole()),
         length: unit,

@@ -4,8 +4,6 @@ import aboutPicture from "../docs/media/about.png?inline";
 import appIcon from "./public/icon.svg?inline";
 import ownLicence from "../LICENSE?raw";
 import { rgbOf, sharesOf } from "../kit/print/colour.ts";
-import { ledNote } from "../kit/print/film.ts";
-import { materialOf } from "../kit/print/estimate.ts";
 import {
   gathered,
   hasPockets,
@@ -14,7 +12,6 @@ import {
   isHalf,
   outerSize,
   settled,
-  standTakesMarks,
   takesMarks,
 } from "../engine/build.ts";
 import { inOnePiece, platesOf } from "../engine/plates.ts";
@@ -25,6 +22,7 @@ import {
   DEFAULTS,
   highOf,
   LIMITS,
+  ofOneFilament,
   type Design,
   type Layer,
   type MapOrigin,
@@ -34,6 +32,9 @@ import type { Format } from "../engine/files.ts";
 import { outlineOf } from "../engine/outline.ts";
 import { layersIn, topOf } from "../engine/paint.ts";
 import { LEAST } from "../engine/crop.ts";
+import { ofCard } from "../engine/card.ts";
+import { inColours } from "../engine/marks.ts";
+import { ledSays } from "./phrases.ts";
 import {
   brightness,
   clamp,
@@ -590,7 +591,12 @@ const cutBox = h(
 function showCut(): void {
   const s = design();
   const n = Number(cutSlider.value);
-  cutAll = n >= Number(cutSlider.max);
+  const all = n >= Number(cutSlider.max);
+  if (all !== cutAll) {
+    cutAll = all;
+    // What is cut open is shown without its light.
+    aims.sync();
+  }
   view.cut = cutAll ? Infinity : topOf(n - 1, s) - 0.001;
   cutText.textContent = `${n} · ${exactly(topOf(n - 1, s))}`;
   view.draw();
@@ -665,7 +671,12 @@ const aims = lookButtons(
       show: (lit) => {
         view.lit = lit;
       },
-      why: () => (view.lightFault === undefined ? undefined : t(view.lightFault)),
+      why: () =>
+        view.lightFault !== undefined
+          ? t(view.lightFault)
+          : shown === "object" && !cutAll
+            ? t("Cut open it is shown without light.")
+            : undefined,
     },
     // A relief is solid.
     cut: undefined,
@@ -1309,7 +1320,7 @@ const actions: Actions = {
             format: "3mf",
             name: t("Test card"),
             print: card,
-            design: { ...w.design, style: "areas" },
+            design: ofCard(w.design),
           }),
         );
         const hints = card.built.notes.map(said);
@@ -1448,15 +1459,11 @@ function sizeOf(built: Print["built"]): string {
 }
 /** Whether the printer may have to change the filament, as far as the settings tell. */
 const changesFilament = (s: Design): boolean =>
-  s.style === "one" || s.style === "lithophane"
+  ofOneFilament(s)
     ? s.frameFilament >= 0 ||
       (hasPockets(s) && s.layers.some((l, i) => isApart(l, i) && l.filament >= 0)) ||
       (hasStand(s) && s.standFilament >= 0) ||
-      s.marks.some(
-        (m) =>
-          (m.side === "stand" ? standTakesMarks : takesMarks)(s) &&
-          (m.filament >= 0 || (m.kind === "picture" && m.convert === "colours")),
-      )
+      s.marks.some((m) => takesMarks(s, m.side) && (m.filament >= 0 || inColours(m)))
     : true;
 
 /** Everything in one filament, as one step. */
@@ -1492,9 +1499,7 @@ function showFacts(): void {
       : changesFact(print.changes, { several: mine.several && !changedByHand(s), t, toOne }),
   ]);
   area.notes([
-    ...(s.style === "lithophane" && !cardShown
-      ? [{ text: t(...ledNote(materialOf(s.material))), wrong: false }]
-      : []),
+    ...(s.style === "lithophane" && !cardShown ? [{ text: ledSays(s), wrong: false }] : []),
     ...(layout.tooLarge.length > 0 ? [tooLarge(t, head.toPrinter)] : []),
     ...built.notes.map((n) => ({
       text: said(n),

@@ -3,14 +3,17 @@ import { sizes } from "./units.ts";
 import { credits } from "./map.ts";
 import { changedByHand, standing, type Design } from "../engine/design.ts";
 import { EXTRAS, outerSize, PARTS } from "../engine/build.ts";
+import { halvesOf } from "../engine/cuts.ts";
 import { changesOf } from "../engine/files.ts";
+import { itemsOn } from "../engine/plates.ts";
+import type { Layout } from "../kit/print/plates.ts";
 import { changesAlong, layersIn, topOf } from "../engine/paint.ts";
 import { h } from "../kit/ui/dom.ts";
 import { language, t } from "./lang.ts";
 import type { Print } from "./worker.ts";
 import { takenBy } from "../engine/amounts.ts";
-import { materialOf, type Estimate } from "../kit/print/estimate.ts";
-import { ledNote } from "../kit/print/film.ts";
+import type { Estimate } from "../kit/print/estimate.ts";
+import { ledSays } from "./phrases.ts";
 import { changesText, takenText } from "../kit/ui/filament.ts";
 
 const STYLE = `body{font:15px/1.5 system-ui,sans-serif;max-width:820px;margin:32px auto;padding:0 20px;color:#22252a}
@@ -95,9 +98,8 @@ export function instructions(
   const own = (i: number) => built.slots[i];
   // Whoever changes the spool from bed to bed has to know which one each needs.
   const sorted = s.oneFilament && s.style !== "nozzle" && built.slots.length > 1;
-  const filamentsOn = (plate: number) => {
-    const things = layout.items.filter((p) => p.plate === plate).map((p) => p.thing);
-    const slots = new Set(things.flatMap((i) => built.pieces[i].parts.map((x) => x.slot)));
+  const spoolsFor = (items: Layout["items"]) => {
+    const slots = new Set(items.flatMap((p) => built.pieces[p.thing].parts.map((x) => x.slot)));
     return h("span", {}, ...[...slots].flatMap((i) => [swatch(own(i).colour), `${own(i).name} `]));
   };
   // Where the layers cross the relief, a band is at no height of the print.
@@ -131,7 +133,7 @@ export function instructions(
     h("h1", {}, name),
     h("p", {}, sizes(outerSize(built, s))),
     h("img", { src: picture, alt: "" }),
-    ...(s.style === "lithophane" ? [h("p", {}, t(...ledNote(materialOf(s.material))))] : []),
+    ...(s.style === "lithophane" ? [h("p", {}, ledSays(s))] : []),
     ...part(t("Settings of the slicer"), list(...tips)),
     ...part(
       t("Filaments"),
@@ -206,13 +208,10 @@ export function instructions(
       t("Print bed"),
       table(
         [t("No."), t("Parts"), ...(sorted ? [t("Filament")] : [])],
-        Array.from({ length: layout.plates }, (_, n) => [
+        itemsOn(layout).map((items, n) => [
           String(n + 1),
-          layout.items
-            .filter((p) => p.plate === n)
-            .map((p) => pieceName(built.pieces[p.thing].name))
-            .join(", "),
-          ...(sorted ? [filamentsOn(n)] : []),
+          items.map((p) => pieceName(built.pieces[p.thing].name)).join(", "),
+          ...(sorted ? [spoolsFor(items)] : []),
         ]),
       ),
     ),
@@ -247,7 +246,7 @@ export function instructions(
       ? part(
           t("Putting it together"),
           list(
-            ...(s.style === "lithophane" || s.halves === "none"
+            ...(halvesOf(s) === "none"
               ? []
               : [
                   t(

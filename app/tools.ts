@@ -19,6 +19,7 @@ import { lookAt, selectAt } from "./ai.ts";
 import { h, svg } from "../kit/ui/dom.ts";
 import { does, type IconName } from "./icons.ts";
 import { t } from "./lang.ts";
+import { fromColoursSays } from "./phrases.ts";
 import { change, design, isOpen, work, type Work } from "./state.ts";
 import type { View } from "./view.ts";
 import { covered } from "../kit/ui/page.ts";
@@ -553,8 +554,7 @@ export class Tools {
     const { view } = this.host;
     const { left, top, width, height } = view.canvas.getBoundingClientRect();
     const at = view.place(left + width / 2, top + height / 2);
-    view.brush = at ? [at.x, at.y, this.radius()] : [0, 0, 0];
-    view.draw();
+    this.ring(at);
   }
 
   select(mask: Uint8Array | undefined): void {
@@ -564,6 +564,13 @@ export class Tools {
     this.flashed = undefined;
     this.host.selected();
     this.showOptions();
+  }
+
+  /** Shows how large the brush is at a place of the picture, or nowhere. */
+  private ring(at: { x: number; y: number } | undefined): void {
+    const { view } = this.host;
+    view.brush = at ? [at.x, at.y, this.radius()] : [0, 0, 0];
+    view.draw();
   }
 
   private radius(): number {
@@ -797,8 +804,7 @@ export class Tools {
     }
     if (!this.canUse() || !(isBrush(this.tool) || this.tool === "select")) return;
     const at = view.pick(e.clientX, e.clientY);
-    view.brush = at ? [at.x, at.y, this.radius()] : [0, 0, 0];
-    view.draw();
+    this.ring(at);
   }
 
   /** A click counts when it is let go: a second finger means the view, and undo does not know it. */
@@ -875,11 +881,7 @@ export class Tools {
       return;
     }
     if (!host.sculpts()) {
-      host.toast(
-        t(
-          "In this way of printing the heights come from the picture's colours, not from the relief.",
-        ),
-      );
+      host.toast(fromColoursSays());
       return;
     }
     this.working = true;

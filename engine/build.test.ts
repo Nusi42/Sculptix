@@ -16,6 +16,7 @@ import {
   PARTS,
   reachOf,
   settled,
+  takesMarks,
   type Built,
 } from "./build.ts";
 
@@ -302,6 +303,16 @@ test("colour changes leave room for a prime tower", () => {
   assert.equal(bedFor(design(byHand)).bedDepth, DEFAULTS.bedDepth);
   // Nobody can change it by hand in what stands, so the printer does.
   assert.equal(bedFor(design({ ...byHand, upright: true })).bedDepth, DEFAULTS.bedDepth - 45);
+});
+
+test("texts and pictures go on every flat side that light does not show", () => {
+  const takes = (part: Partial<Design>) =>
+    (["front", "back", "stand"] as const).filter((side) => takesMarks(design(part), side));
+  assert.deepEqual(takes({}), ["front", "back"]);
+  assert.deepEqual(takes({ stand: true }), ["front", "back", "stand"]);
+  assert.deepEqual(takes({ stand: true, bend: 90 }), ["front", "back"]);
+  assert.deepEqual(takes({ stand: true, style: "lithophane" }), ["stand"]);
+  assert.deepEqual(takes({ stand: true, ball: true }), []);
 });
 
 test("the test card has a field for every filament and thickness", async () => {

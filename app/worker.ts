@@ -3,7 +3,7 @@ import { cutsOf, finestOf, rowsOf, type Cuts } from "../engine/cuts.ts";
 import wasmUrl from "manifold-3d/manifold.wasm?url";
 import { build, settled, type Built, type Share } from "../engine/build.ts";
 import { changesIn } from "../engine/amounts.ts";
-import { testCard } from "../engine/card.ts";
+import { ofCard, testCard } from "../engine/card.ts";
 import type { Rgb } from "../kit/print/colour.ts";
 import { standing, type Band, type Design } from "../engine/design.ts";
 import { steadyIn } from "../engine/filaments.ts";
@@ -180,7 +180,7 @@ async function run(r: Request): Promise<Answers[keyof Answers]> {
     }
     case "card": {
       const built = await testCard(await wasm, r.design);
-      const s: Design = { ...r.design, copies: 1, style: "areas" };
+      const s = ofCard(r.design);
       const layout = platesOf(built.pieces, s);
       return { built, layout, bands: [], along: [], changes: changesIn(built, layout, s) };
     }

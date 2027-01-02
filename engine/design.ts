@@ -242,12 +242,12 @@ export const DEFAULTS: Design = {
   frame: "none",
   frameWidth: 6,
   frameHeight: 7,
-  frameFilament: -1,
+  frameFilament: AS_OBJECT,
   hang: "none",
   magnetWidth: 6,
   magnetDepth: 2,
   stand: false,
-  standFilament: -1,
+  standFilament: AS_OBJECT,
   bend: 0,
   ball: false,
   solidBase: 2,
@@ -320,12 +320,15 @@ export function asSteep(
   return { [key]: clamp((s[key] * to) / from, ...LIMITS[key]) };
 }
 
+/** How thick a base and how deep a relief may be, in mm: each has two places, see `thicknessIn`. */
+const BASE = [0.4, 20] as const;
+const DEPTH = [0.4, 300] as const;
 /** What a number may be. */
 export const LIMITS = {
   light: [-1, 1],
   contrast: [-1, 1],
   saturation: [-1, 1],
-  depth: [0.4, 300],
+  depth: DEPTH,
   lean: [0, 1],
   squash: [0, 1],
   detail: [0, 1.5],
@@ -333,7 +336,7 @@ export const LIMITS = {
   curve: [-2, 2],
   steps: [0, 60],
   width: [20, 3000],
-  base: [0.4, 20],
+  base: BASE,
   corner: [0, 200],
   frameWidth: [1, 60],
   frameHeight: [0.6, 80],
@@ -342,8 +345,8 @@ export const LIMITS = {
   magnetWidth: [2, 30],
   magnetDepth: [0.6, 10],
   bend: [0, 350],
-  solidBase: [0.4, 20],
-  solidDepth: [0.4, 300],
+  solidBase: BASE,
+  solidDepth: DEPTH,
   bodyFilament: FILAMENT_PLACES,
   colours: [2, 48],
   smallest: [0, 20],
@@ -374,7 +377,6 @@ export const PART_LIMITS = {
   "house.rise": [0, 1],
   "house.turn": [0, 360],
   "filament.distance": [0.1, 30],
-  "filament.metres": SPOOL_LIMITS.metres,
   "layer.lift": [-1, 1.5],
   "layer.strength": [0, 3],
   "layer.detail": [0, 3],
@@ -404,6 +406,14 @@ export const frameWide = (s: Pick<Design, "frame" | "frameWidth">): number =>
 /** Whether it stands on an edge while it prints, so that the layers cross the relief. */
 export const standing = (s: Pick<Design, "ball" | "upright" | "bend">): boolean =>
   !s.ball && (s.upright || s.bend > 0);
+
+/** Whether it is of one filament, but for what has one of its own. */
+export const ofOneFilament = (s: Pick<Design, "style">): boolean =>
+  s.style === "one" || s.style === "lithophane";
+
+/** Whether its heights are those of the picture's colours, so that its relief changes nothing. */
+export const heightsFromColours = (s: Pick<Design, "style" | "follow">): boolean =>
+  s.style === "bands" && s.follow === "picture";
 
 /** Whether somebody changes the filament while it prints; that works only for what lies flat. */
 export const changedByHand = (

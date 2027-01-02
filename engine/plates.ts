@@ -1,8 +1,8 @@
 // What the pieces of a design have to do with the print beds; the kit lays them out.
-import { fitsBed, layOut, sortOf, type Layout } from "../kit/print/plates.ts";
+import { fitsBed, layOut, onPlates, sortOf, type Layout } from "../kit/print/plates.ts";
 import type { Bed } from "../kit/print/printers.ts";
 import type { Piece } from "./build.ts";
-import { changedByHand, frameWide, type Design } from "./design.ts";
+import { changedByHand, frameWide, ofOneFilament, type Design } from "./design.ts";
 
 /** The depth of the strip at the back that a prime tower gets, in mm. */
 const TOWER = 45;
@@ -11,11 +11,7 @@ export const MARGIN = 4;
 
 /** Whether the printer changes colours by itself, for which a slicer adds a prime tower. */
 export const needsTower = (s: Design): boolean =>
-  s.filaments.length > 1 &&
-  (s.style === "areas" ||
-    s.style === "layers" ||
-    s.style === "nozzle" ||
-    (s.style === "bands" && !changedByHand(s)));
+  s.filaments.length > 1 && !ofOneFilament(s) && !changedByHand(s);
 
 /** The part of the bed that pieces may use. */
 export function bedFor(s: Design): Bed {
@@ -34,6 +30,10 @@ export function inOnePiece(s: Design, high: number): boolean {
   const frames = 2 * frameWide(s);
   return fits(s, s.width + frames, high + frames);
 }
+
+/** What lies on each plate, the first plate first. */
+export const itemsOn = ({ items }: Pick<Layout, "items">): Layout["items"][] =>
+  onPlates(items, (p) => p.plate);
 
 /** The pieces on their plates, as often as the design says. */
 export const platesOf = (

@@ -15,6 +15,7 @@ import {
   coverOf,
   COVERS,
   drawMap,
+  edgesOf,
   isIce,
   isSea,
   isWhole,
@@ -177,10 +178,9 @@ async function groundOf(v: MapView, sea: boolean): Promise<Heights> {
 }
 /** The buildings with their roofs; undefined if they cannot be had. */
 async function roofsOf(v: MapView): Promise<Building[] | undefined> {
-  const [west, east] = [v.x - v.wide / 2, v.x + v.wide / 2].map((x) => x * 360 - 180);
-  const [north, south] = [v.y - (v.wide * v.tall) / 2, v.y + (v.wide * v.tall) / 2].map((y) =>
-    degrees(latitudeOf(y)),
-  );
+  const { left, right, top, bottom } = edgesOf(v);
+  const [west, east] = [left, right].map((x) => x * 360 - 180);
+  const [north, south] = [top, bottom].map((y) => degrees(latitudeOf(y)));
   const query = buildingsQuery(south, west, north, east);
   try {
     return await once(
@@ -359,6 +359,12 @@ function eachIn({ tiles }: Tiles, layer: string, on: (f: Feature, one: TileName)
   for (const { name, tile } of tiles) for (const f of tile[layer] ?? []) on(f, name);
 }
 
+/** From a place in a tile, 0 to 1, to shares of the world. */
+const inWorld = ({ z, x, y }: TileName, across: number, down: number): [number, number] => [
+  (x + across) / 2 ** z,
+  (y + down) / 2 ** z,
+];
+
 /** Where a place is on a canvas, if it can be seen. */
 type Place = (x: number, y: number) => [number, number] | undefined;
 const placeOn = (v: MapView, { width, height }: { width: number; height: number }): Place => {
@@ -387,8 +393,8 @@ function paintGround(
   const [x0, y0] = [v.x - v.wide / 2, v.y - (high * each) / 2];
   const metre = w / metresAcross(v);
   const place = (one: TileName, x: number, y: number): [number, number] => {
-    const n = 2 ** one.z;
-    return [((one.x + x) / n - x0) / each, ((one.y + y) / n - y0) / each];
+    const at = inWorld(one, x, y);
+    return [(at[0] - x0) / each, (at[1] - y0) / each];
   };
   to.fillStyle = NOTHING;
   to.fillRect(0, 0, w, high);
@@ -469,7 +475,7 @@ class Reshaper {
     const find = finder(laidIn(v), v);
     const each = v.wide / w;
     const by = copy.width / copy.v.wide;
-    const [left, top] = [copy.v.x - copy.v.wide / 2, copy.v.y - (copy.v.wide * copy.v.tall) / 2];
+    const { left, top } = edgesOf(copy.v);
     for (let j = 0; j < high; j++)
       for (let i = 0; i < w; i++) {
         const at = find((i + 0.5 - w / 2) * each, (j + 0.5 - high / 2) * each);
@@ -541,9 +547,9 @@ function paintNames(to: CanvasRenderingContext2D, v: MapView, have: Tiles, dense
   // As on the web a tile may be seen twice, to the left and to the right of the world.
   const round = laidIn(v) !== "web";
   const place = (one: TileName, x: number, y: number): [number, number] => {
-    const n = 2 ** one.z;
-    if (round && (one.y + y) / n > 1) return [-1, -1];
-    const at = on((one.x + x) / n, (one.y + y) / n) ?? [-1, -1];
+    const spot = inWorld(one, x, y);
+    if (round && spot[1] > 1) return [-1, -1];
+    const at = on(...spot) ?? [-1, -1];
     // Near the rim of the globe names would hang over it.
     const rim = extentOf("globe").wide / 2 / (v.wide / w);
     if (v.projection === "globe" && Math.hypot(at[0] - w / 2, at[1] - high / 2) > rim * 0.82)

@@ -18,7 +18,7 @@ import { metresOf } from "./amounts.ts";
 import { isChanging } from "../kit/print/spool.ts";
 import { dotted } from "./dots.ts";
 import { evened, withoutSpecks } from "../kit/print/labels.ts";
-import { clamp, grid, highestOf, mix, type Grid, type Pixels } from "./raster.ts";
+import { clamp, grid, highestOf, lightOf, mix, type Grid, type Pixels } from "./raster.ts";
 
 /** The picture with its brightness, contrast and saturation set. See-through becomes white. */
 export function adjusted(p: Pixels, s: Pick<Design, "light" | "contrast" | "saturation">): Pixels {
@@ -28,7 +28,7 @@ export function adjusted(p: Pixels, s: Pick<Design, "light" | "contrast" | "satu
   for (let i = 0; i < data.length; i += 4) {
     const a = p.data[i + 3] / 255;
     const c = [0, 1, 2].map((k) => mix(255, p.data[i + k], a));
-    const grey = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    const grey = lightOf(c[0], c[1], c[2]);
     for (let k = 0; k < 3; k++)
       data[i + k] = (grey + (c[k] - grey) * strong - 127.5) * steep + 127.5 + s.light * 110;
     data[i + 3] = 255;
@@ -42,6 +42,9 @@ export const layersIn = (height: number, s: Pick<Design, "layer" | "first">): nu
 /** The top of a layer, counted from 0, in mm. */
 export const topOf = (layer: number, s: Pick<Design, "layer" | "first">): number =>
   s.first + layer * s.layer;
+/** How thick it is, in mm. */
+const thickOf = (layer: number, s: Pick<Design, "layer" | "first">): number =>
+  layer === 0 ? s.first : s.layer;
 
 /** A colour a print can show: of one filament, melted from several, or of thin layers. */
 export interface Tone {
@@ -261,7 +264,7 @@ export function bandColours(
   for (let l = 0; l < count; l++) {
     while (band + 1 < bands.length && bands[band + 1].from <= l) band++;
     const f = s.filaments[bands[band]?.filament ?? 0] ?? s.filaments[0];
-    below = over(rgbOf(usualColour(f)), below, l === 0 ? s.first : s.layer, f.distance);
+    below = over(rgbOf(usualColour(f)), below, thickOf(l, s), f.distance);
     out.push(below);
   }
   return out;
@@ -448,7 +451,7 @@ export function changingColours(
   const out: Rgb[] = [];
   for (let l = 0; l < count; l++) {
     points -= above[l];
-    const metres = metresOf(points * area * (l === 0 ? s.first : s.layer));
+    const metres = metresOf(points * area * thickOf(l, s));
     out.push(colourAlong(f, used + metres / 2));
     used += metres;
   }
@@ -468,7 +471,7 @@ function changingUpwards(
   const tiles = rows.slice(1).map((end, i) => ({ from: rows[i], end }));
   const tallest = Math.max(...tiles.map(({ from, end }) => end - from));
   return Array.from({ length: layersIn(tallest, s) }, (_, l) => {
-    const thick = l === 0 ? s.first : s.layer;
+    const thick = thickOf(l, s);
     const middle = topOf(l, s) - thick / 2;
     let sum = 0;
     for (const { from, end } of tiles) {

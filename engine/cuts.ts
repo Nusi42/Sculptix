@@ -41,6 +41,9 @@ export interface Cuts {
 /** What holds the tiles together. A lithophane is too thin, and light would show it. */
 export const jointOf = (s: Design): Design["joint"] =>
   s.style === "lithophane" ? "none" : s.joint;
+/** The same for the halves of a ball. */
+export const halvesOf = (s: Design): Design["halves"] =>
+  s.style === "lithophane" ? "none" : s.halves;
 
 export interface Pictured {
   design: Design;

@@ -45,6 +45,12 @@ export const metresAcross = (v: MapView): number => (v.wide * AROUND) / stretchA
 export const isWhole = (v: MapView): boolean =>
   v.wide >= extentOf(laidIn(v)).wide * 0.999 && v.wide * v.tall >= extentOf(laidIn(v)).high * 0.999;
 
+/** Where a part of the web's map begins and ends. */
+export function edgesOf(v: MapView): { left: number; right: number; top: number; bottom: number } {
+  const [across, up] = [v.wide / 2, (v.wide * v.tall) / 2];
+  return { left: v.x - across, right: v.x + across, top: v.y - up, bottom: v.y + up };
+}
+
 /** The part of the web's map that has all that a view shows. */
 export function coverOf(v: MapView): MapView {
   const projection = laidIn(v);
@@ -85,10 +91,9 @@ export function tilesFor(v: MapView, most: number, finest: number): TileName[] {
   const long = v.wide * Math.max(1, v.tall);
   const z = clamp(Math.floor(Math.log2(most / long)), 0, finest);
   const n = 2 ** z;
-  const [x0, x1] = [v.x - v.wide / 2, v.x + v.wide / 2].map((x) => Math.floor(x * n));
-  const [y0, y1] = [v.y - (v.wide * v.tall) / 2, v.y + (v.wide * v.tall) / 2].map((y) =>
-    clamp(Math.floor(y * n), 0, n - 1),
-  );
+  const { left, right, top, bottom } = edgesOf(v);
+  const [x0, x1] = [left, right].map((x) => Math.floor(x * n));
+  const [y0, y1] = [top, bottom].map((y) => clamp(Math.floor(y * n), 0, n - 1));
   const out: TileName[] = [];
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.push({ z, x, y });
   return out;
@@ -458,7 +463,7 @@ interface Plot {
 function plotted(v: MapView, from: MapSource, width: number, perMm: number, show: MapShow): Plot {
   const height = Math.round(width * v.tall);
   const metres = metresAcross(v) / width;
-  const [left, top] = [v.x - v.wide / 2, v.y - (v.wide * v.tall) / 2];
+  const { left, top } = edgesOf(v);
   const each = v.wide / width;
   const labels = new Uint8Array(width * height);
   const wet = new Uint8Array(width * height);
@@ -632,7 +637,7 @@ function reshaped(v: MapView, cover: MapView, plot: Plot, width: number, height:
   const each = v.wide / width;
   const { width: w, height: h, at } = plot.high;
   const by = w / cover.wide;
-  const [left, top] = [cover.x - cover.wide / 2, cover.y - (cover.wide * cover.tall) / 2];
+  const { left, top } = edgesOf(cover);
   const labels = new Uint8Array(width * height).fill(OUTSIDE);
   const high = grid(width, height);
   const mean = (row: number) => {

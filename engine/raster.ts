@@ -134,13 +134,16 @@ export function normalized(g: Grid, cut = 0.004): Grid {
   );
 }
 
+/** How light eyes see a colour, in the units of its red, green and blue. */
+export const lightOf = (r: number, g: number, b: number): number =>
+  0.2126 * r + 0.7152 * g + 0.0722 * b;
+
 /** Brightness as eyes see it, 0 to 1. What is see-through counts as white. */
 export function brightness(p: Pixels): Grid {
   const out = grid(p.width, p.height);
   for (let i = 0; i < out.at.length; i++) {
     const [r, g, b, a] = [p.data[i * 4], p.data[i * 4 + 1], p.data[i * 4 + 2], p.data[i * 4 + 3]];
-    const v = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-    out.at[i] = mix(1, v, a / 255);
+    out.at[i] = mix(1, lightOf(r, g, b) / 255, a / 255);
   }
   return out;
 }

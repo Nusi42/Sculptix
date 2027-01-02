@@ -2,6 +2,7 @@
 import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
 import {
   cutsOf,
+  halvesOf,
   jointOf,
   KEY,
   KNOB,
@@ -16,10 +17,11 @@ import {
 import { blocksOf, spread, type Block } from "./houses.ts";
 import { fits, inOnePiece } from "./plates.ts";
 import { usualColour } from "../kit/print/colour.ts";
-import { changedByHand, standing, type Design, type Layer } from "./design.ts";
+import { changedByHand, heightsFromColours, standing, type Design, type Layer } from "./design.ts";
 import { steadyIn } from "./filaments.ts";
 import { loadKernel, solidOf, trianglesOf } from "../kit/print/kernel.ts";
 import { shift, type Matrix } from "../kit/view/space.ts";
+import { AS_OBJECT } from "../kit/work/filaments.ts";
 import { note, type Note } from "./note.ts";
 import { box, circle, figures, outlineOf } from "./outline.ts";
 import { changesAlong, layersIn, stackOf, topOf, type Labels, type Paint } from "./paint.ts";
@@ -33,6 +35,7 @@ import {
   artOf,
   depthOf,
   highestUnder,
+  inColours,
   isEmpty,
   layered,
   leastBase,
@@ -47,6 +50,7 @@ import {
   type Bodies,
   type Cut,
   type Ground,
+  type Mark,
 } from "./marks.ts";
 
 /** One body of one filament. */
@@ -86,24 +90,30 @@ export interface Piece {
 export const standOf = ({ at, pose }: Pick<Piece, "at" | "pose">): Matrix | undefined =>
   pose ?? (at && shift(...at));
 
-/** From where to where the object reaches with all its tiles, without extras. */
-export function reachOf(pieces: readonly Pick<Piece, "at" | "pose" | "size">[]): {
+interface Reach {
   low: [number, number, number];
   high: [number, number, number];
-} {
-  const low: [number, number, number] = [Infinity, Infinity, Infinity];
-  const high: [number, number, number] = [-Infinity, -Infinity, -Infinity];
-  for (const p of pieces) {
-    const m = p.at && standOf(p);
-    if (!m) continue;
+}
+/** From where to where boxes of these sizes reach, each where its matrix by columns puts it. */
+export function reachAt(boxes: readonly { size: Piece["size"]; stand: Matrix }[]): Reach {
+  const low: Reach["low"] = [Infinity, Infinity, Infinity];
+  const high: Reach["high"] = [-Infinity, -Infinity, -Infinity];
+  for (const { size, stand: m } of boxes)
     for (const a of [0, 1, 2]) {
-      const ends = p.size.map((v, i) => m[i * 4 + a] * v);
+      const ends = size.map((v, i) => m[i * 4 + a] * v);
       low[a] = Math.min(low[a], m[12 + a] + ends.reduce((n, v) => n + Math.min(0, v), 0));
       high[a] = Math.max(high[a], m[12 + a] + ends.reduce((n, v) => n + Math.max(0, v), 0));
     }
-  }
   return { low, high };
 }
+/** From where to where the object reaches with all its tiles, without extras. */
+export const reachOf = (pieces: readonly Pick<Piece, "at" | "pose" | "size">[]): Reach =>
+  reachAt(
+    pieces.flatMap((p) => {
+      const stand = p.at && standOf(p);
+      return stand ? [{ size: p.size, stand }] : [];
+    }),
+  );
 
 /** How wide, high and deep the object is when it is done: bent, that is not what was printed flat. */
 export function outerSize({ pieces, size }: Built, s: Design): [number, number, number] {
@@ -255,6 +265,8 @@ export const hasPockets = (s: Design): boolean =>
   // One that lies on the bed by itself would get the changes at the heights of the whole.
   !changedByHand(s) &&
   s.layers.some(isApart);
+/** How deep the holes for magnets are, in mm: a little more than these, so that they do not stand out. */
+const magnetHole = (s: Design): number => s.magnetDepth + 0.1;
 /** What a settled design of this height leaves for what is engraved. */
 export function groundOf(s: Design, high: number): Ground {
   const joint = s.bend > 0 || inOnePiece(s, high) ? "none" : jointOf(s);
@@ -264,7 +276,7 @@ export function groundOf(s: Design, high: number): Ground {
       : s.hang === "keyhole"
         ? KEYHOLE.lip + KEYHOLE.room
         : s.hang === "magnets"
-          ? s.magnetDepth + 0.1
+          ? magnetHole(s)
           : 0;
   const keys = joint === "keys" || joint === "click" ? s.base - KEY.cover : 0;
   const pocket = hasPockets(s) ? pocketFloor(s) : undefined;
@@ -280,15 +292,17 @@ export function groundOf(s: Design, high: number): Ground {
     back: Math.min(pocket ?? Infinity, pin, s.frame === "none" ? Infinity : s.frameHeight) - LEFT,
   };
 }
-/** Whether texts and pictures of one's own can be on it: light would show them, a ball is round. */
-export const takesMarks = (s: Design): boolean => !s.ball && s.style !== "lithophane";
 /** Whether it can have a stand: what is bent stands by itself. */
 export const canHaveStand = (s: Pick<Design, "ball" | "bend">): boolean => s.ball || s.bend === 0;
 /** Whether one is printed with it. */
 export const hasStand = (s: Pick<Design, "stand" | "ball" | "bend">): boolean =>
   s.stand && canHaveStand(s);
-/** Whether there is a stand with room for them: that of a ball is round. */
-export const standTakesMarks = (s: Design): boolean => hasStand(s) && !s.ball;
+/**
+ * Whether texts and pictures of one's own can be on this side: a ball is round, and so is its stand;
+ * in a lithophane light would show them.
+ */
+export const takesMarks = (s: Design, side: Mark["side"]): boolean =>
+  !s.ball && (side === "stand" ? hasStand(s) : s.style !== "lithophane");
 
 /** A ball has no outline, no back and no edge to stand on. */
 const round = (s: Design): Design => ({
@@ -373,8 +387,7 @@ class Maker {
     const { s, w } = this;
     const none = { blocks: [], ground: w.heights, hole: new Uint8Array(0) };
     // Where every layer is drawn by itself, and in what is bent, there are only points.
-    const byHeight = s.style === "bands" && s.follow === "picture";
-    if (s.houses.length === 0 || s.ball || s.bend > 0 || byHeight) return none;
+    if (s.houses.length === 0 || s.ball || s.bend > 0 || heightsFromColours(s)) return none;
     if (s.style === "layers" || s.style === "lithophane") return none;
     if (s.style === "areas" && s.dots > 0) return none;
     const takes = (layer: number) => {
@@ -621,6 +634,13 @@ class Maker {
     return m.intersect(this.trim);
   }
 
+  /** The slot of the body, which carries what is put on: of a painting, its first colour from below. */
+  body(): number {
+    const { s, w } = this;
+    const first = s.style === "bands" ? w.paint.bands.at(0) : undefined;
+    return this.slot(first?.filament ?? s.bodyFilament);
+  }
+
   /** Makes what draws the bodies of the picture, by slot, within a window. */
   picture(): (window: Window) => Map<number, Manifold> {
     const { s, w } = this;
@@ -647,9 +667,7 @@ class Maker {
         );
       };
     }
-    const body = this.slot(
-      s.style === "bands" ? (w.paint.bands[0]?.filament ?? s.bodyFilament) : s.bodyFilament,
-    );
+    const body = this.body();
     if (s.style === "areas" || s.style === "nozzle") {
       const slots = w.paint.tones.map((t) => {
         if (!t.shares) return this.slot(t.filament);
@@ -863,7 +881,7 @@ class Maker {
         this.notes.push(note("There is no room for magnets."));
         return {};
       }
-      return { cut: this.block(this.k.CrossSection.nonZero(holes), -1, s.magnetDepth + 0.1) };
+      return { cut: this.block(this.k.CrossSection.nonZero(holes), -1, magnetHole(s)) };
     }
     return {};
   }
@@ -880,7 +898,7 @@ class Maker {
     const byHand = changedByHand(s);
     const room = { front, back, stand: this.flat([box(0, 0, across, up)]) };
     const found = s.marks.map((m, n): Cut[] => {
-      if (isEmpty(m) || !(m.side === "stand" ? standTakesMarks : takesMarks)(s)) return [];
+      if (isEmpty(m) || !takesMarks(s, m.side)) return [];
       const pixels = w.pictures?.get(m.picture);
       const colours = steady.map((f) => f.colour);
       const art = artOf(m, pixels, colours);
@@ -892,7 +910,7 @@ class Maker {
       if (lacks) this.notes.push(note(...lacks));
       const on = sideOf(m.side, this.wide, this.high);
       const move = onObject(m, art, placeOfMark(m, art, ...on), this.wide);
-      const coloured = m.kind === "picture" && m.convert === "colours";
+      const coloured = inColours(m);
       const own = flatsOf(k, art, { move, steps: "apart", within: 0.01 }).flatMap(
         ({ flat, colour, depth: share }): Cut[] => {
           const region = flat.intersect(room[m.side]);
@@ -904,7 +922,7 @@ class Maker {
               raised: m.side !== "back" && m.look !== "engraved",
               region,
               depth: depthOf(m, s.marks, ground, coloured ? 1 : share),
-              filament: byHand ? -1 : (filament ?? -1),
+              filament: byHand ? AS_OBJECT : (filament ?? AS_OBJECT),
             },
           ];
         },
@@ -1320,8 +1338,7 @@ function planned(k: ManifoldToplevel, work: Work, notes: Note[]) {
   const m = new Maker(k, work, notes);
   const { s } = m;
   const draw = m.picture();
-  // The first colour from below carries what is put on.
-  const base = m.slot(s.style === "bands" ? (work.paint.bands[0]?.filament ?? 0) : s.bodyFilament);
+  const base = m.body();
   const frame = m.frame();
   const framed = ownFrame(s) ? m.slot(s.frameFilament) : base;
   const { cut, add }: { cut?: Manifold; add?: Manifold } = s.bend > 0 ? {} : m.hanging();
@@ -1446,9 +1463,10 @@ const PEG = { width: 2.1, deep: 8, at: [0, 100, 220] };
 
 /** The holes in each half of a ball, and the printed pins for them, which grow with the ball. */
 function pegsOf({ s, core }: Maker): { width: number; deep: number; pin?: number } | undefined {
-  if (s.style === "lithophane" || s.halves === "none") return undefined;
+  const halves = halvesOf(s);
+  if (halves === "none") return undefined;
   const most = core * 0.4;
-  if (s.halves === "filament") return { width: PEG.width, deep: Math.min(PEG.deep, most) };
+  if (halves === "filament") return { width: PEG.width, deep: Math.min(PEG.deep, most) };
   const pin = clamp(core * 0.1, 3, 12);
   return { width: pin + 2 * s.play, deep: Math.min(2 * pin, most), pin };
 }

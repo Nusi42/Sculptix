@@ -1232,6 +1232,13 @@ test("a lithophane is shown with its light, which only an LED may be", async ({ 
   await expect(stage).toHaveAttribute("data-lit");
   await expect(page.locator("#corner")).toBeHidden();
   expect((await seenIn(view)).equals(dark)).toBe(false);
+  // Cut open it has none, or the whole picture would shine in every layer.
+  const slider = page.locator("#cut-slider");
+  await slider.fill("3");
+  await expect(stage).not.toHaveAttribute("data-lit");
+  await expect(bulb).toBeDisabled();
+  await slider.fill((await slider.getAttribute("max")) ?? "");
+  await expect(stage).toHaveAttribute("data-lit");
   // Bent around it has the lamp inside.
   await go(page, "object");
   await page.getByRole("textbox", { name: "Bend around" }).fill("180");

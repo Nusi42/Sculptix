@@ -12,7 +12,7 @@ import { sharesOf, type Finish } from "../kit/print/colour.ts";
 import { highOf } from "../engine/design.ts";
 import { clamp, radians, sampleAt, type Grid, type Pixels } from "../engine/raster.ts";
 import { stand, type bedsOf, type Placed } from "../kit/print/plates.ts";
-import { isHalf, reachOf, standOf, type Piece } from "../engine/build.ts";
+import { isHalf, reachAt, reachOf, standOf, type Piece } from "../engine/build.ts";
 
 type Colour = readonly [number, number, number];
 /** A number for each direction. */
@@ -207,6 +207,11 @@ export const level = (z: number): Matrix => shift(0, 0, z);
 
 /** How wide the squares are that a print lies on, in mm. */
 export const SQUARE = 10;
+/** Where their lines are on a bed that reaches so far from its middle, with its rim. */
+export function squaresIn(half: number): number[] {
+  const n = Math.floor(half / SQUARE - 1e-6);
+  return [-half, ...Array.from({ length: 2 * n + 1 }, (_, i) => (i - n) * SQUARE), half];
+}
 
 export class View {
   readonly canvas: HTMLCanvasElement;
@@ -407,12 +412,10 @@ export class View {
     const lines: number[] = [];
     if (!scene.together)
       for (const { middle, size } of scene.beds) {
-        const [w, d] = size;
-        const [x, y] = [middle[0] - w / 2, middle[1] - d / 2];
-        for (let i = 0; i <= w + 0.01; i += w / Math.round(w / 20))
-          lines.push(x + i, y, 0, x + i, y + d, 0);
-        for (let i = 0; i <= d + 0.01; i += d / Math.round(d / 20))
-          lines.push(x, y + i, 0, x + w, y + i, 0);
+        const [x, y] = middle;
+        const [w, d] = [size[0] / 2, size[1] / 2];
+        for (const at of squaresIn(w)) lines.push(x + at, y - d, 0, x + at, y + d, 0);
+        for (const at of squaresIn(d)) lines.push(x - w, y + at, 0, x + w, y + at, 0);
       }
     const made = upload(
       gl,
@@ -665,19 +668,10 @@ export class View {
 
   /** The pieces where they stand, and how far they reach. */
   private bodies(s: Scene): { bodies: Body[]; low: V3; high: V3 } {
-    const low: [number, number, number] = [Infinity, Infinity, Infinity];
-    const high: [number, number, number] = [-Infinity, -Infinity, -Infinity];
     const bodies: Body[] = [];
-    for (const { piece, stand } of this.standing(s)) {
+    const standing = this.standing(s);
+    for (const { piece, stand } of standing) {
       const { size, at, pose } = s.pieces[piece];
-      for (let corner = 0; corner < 8; corner++) {
-        const p = size.map((v, a) => ((corner >> a) & 1 ? v : 0));
-        for (const a of [0, 1, 2]) {
-          const v = stand[a] * p[0] + stand[a + 4] * p[1] + stand[a + 8] * p[2] + stand[a + 12];
-          low[a] = Math.min(low[a], v);
-          high[a] = Math.max(high[a], v);
-        }
-      }
       // Of all the lines only those that cross this piece.
       const across = (all: readonly number[], a: 0 | 1, long = size[a]) =>
         all.map((v) => v - (at?.[a] ?? 0)).filter((v) => v > -0.5 && v < long + 0.5);
@@ -701,7 +695,9 @@ export class View {
             box: undefined,
           });
     }
-    return bodies.length > 0 ? { bodies, low, high } : { bodies, low: [0, 0, 0], high: [1, 1, 0] };
+    if (bodies.length === 0) return { bodies, low: [0, 0, 0], high: [1, 1, 0] };
+    const boxes = standing.map(({ piece, stand }) => ({ size: s.pieces[piece].size, stand }));
+    return { bodies, ...reachAt(boxes) };
   }
 
   /** Which piece stands where: together as one object, or on the plates. */
