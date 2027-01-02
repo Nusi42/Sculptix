@@ -6,6 +6,24 @@ export interface Triangles {
   triangles: Uint32Array;
 }
 
+type Corner = [x: number, y: number, z: number];
+/** How far meshes reach together, each way; from infinity to less than that where there are none. */
+export function endsOf(meshes: Iterable<Pick<Triangles, "positions">>): {
+  low: Corner;
+  high: Corner;
+} {
+  const low: Corner = [Infinity, Infinity, Infinity];
+  const high: Corner = [-Infinity, -Infinity, -Infinity];
+  for (const { positions: p } of meshes)
+    for (let i = 0; i < p.length; i += 3)
+      for (const a of [0, 1, 2] as const) {
+        const v = p[i + a] ?? 0;
+        if (v < low[a]) low[a] = v;
+        if (v > high[a]) high[a] = v;
+      }
+  return { low, high };
+}
+
 /** Twice the area of the triangle whose first corner is number `t`, pointing out of the solid. */
 export function areaVector(m: Triangles, t: number): [number, number, number] {
   const p = (corner: number, axis: number) =>

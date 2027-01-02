@@ -71,8 +71,15 @@ export interface Spool {
   metres: number;
 }
 
-/** What every program takes of a filament: metres of one colour, colours in turn, letters. */
-export const SPOOL_LIMITS = { metres: [0.05, 200], colours: 12, name: 60 } as const;
+/**
+ * What every program takes of a filament: metres of one colour, colours in turn, letters; and at
+ * `most` so many filaments, which is what printers hold.
+ */
+export const SPOOL_LIMITS = { metres: [0.05, 200], colours: 12, name: 60, most: 16 } as const;
+
+/** What is seen of a spool: its colours in turn, or the only one. */
+export const coloursOf = ({ colour, cycle }: Pick<Spool, "colour" | "cycle">): readonly string[] =>
+  cycle.length > 1 ? cycle : [colour];
 
 /** The colour of a spool `metres` after its cycle began; one runs into the next. */
 export function colourAlong({ colour, cycle, metres: each }: Spool, metres: number): Rgb {
@@ -196,6 +203,16 @@ export const usualFilaments = (dark: boolean): readonly [object: string, other: 
   const [slate, cream] = ["#43484e", "#f4efe6"] as const;
   return dark ? [cream, slate] : [slate, cream];
 };
+
+/**
+ * The same for an object with a light in it, on every page: one that lets the light through, and
+ * a dark one for what is seen against it.
+ */
+export const USUAL_LIT: readonly [object: FilamentLook, other: FilamentLook] = [
+  { colour: usualFilaments(true)[0], finish: "translucent" },
+  { colour: usualFilaments(true)[1], finish: "matt" },
+];
+type FilamentLook = Readonly<{ colour: string; finish: Finish }>;
 
 /**
  * The place of the filament that differs most from the colours something new lies on; the first

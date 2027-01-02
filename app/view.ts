@@ -5,6 +5,7 @@ import { CORNER } from "../kit/view/solids.ts";
 import { cleared, discard, upload, type Mesh } from "../kit/view/meshes.ts";
 import { program, survivesLoss, webgl } from "../kit/view/program.ts";
 import { lens, multiply, onCanvas } from "../kit/view/space.ts";
+import type { Light } from "../kit/view/passing.ts";
 import { Pictures } from "../kit/view/pictures.ts";
 import { bandsOf, type Bands, type Body, type Scene as Drawing } from "../kit/view/studio.ts";
 import { sharesOf, type Finish } from "../kit/print/colour.ts";
@@ -171,6 +172,7 @@ const BUTTON_ROOM = 56;
 interface Batch extends Mesh {
   colour: Colour;
   finish?: Finish | undefined;
+  distance?: number | undefined;
   stand: number[];
   piece: number;
 }
@@ -188,6 +190,10 @@ export interface Scene {
   along?: readonly Colour[];
   /** Where they belong instead of on the plates. */
   together: boolean;
+  /** Through how many mm of each filament a tenth of the light gets. */
+  distances: readonly (number | undefined)[];
+  /** How far around it is bent, in degrees: 360 is a whole turn. */
+  bend: number;
   /** Put together it stands, as what is bent does: its height counts for the view. */
   stands: boolean;
   cuts: Cuts;
@@ -215,6 +221,7 @@ export class View {
   /** Draws the pieces as they come off the printer. */
   private readonly pictures: Pictures;
   private isPlain = false;
+  private isLit = false;
   private scene: Scene | undefined;
   private asked = false;
 
@@ -388,6 +395,7 @@ export class View {
           ...upload(gl, part.positions, part.triangles),
           colour: scene.colours[part.slot] ?? [1, 1, 1],
           finish: scene.finishes[part.slot],
+          distance: scene.distances[part.slot],
           stand: [],
           piece,
         })),
@@ -585,6 +593,28 @@ export class View {
     this.draw();
   }
 
+  /** Why no light can be shown here; undefined where it can. */
+  get lightFault(): string | undefined {
+    return this.pictures.lightFault;
+  }
+  /** Whether a lamp shines through what is put together: look at `lightFault` first. */
+  set lit(to: boolean) {
+    this.isLit = to;
+    this.draw();
+  }
+
+  /** The lamp in or behind the object, which reaches from `low` to `high`. */
+  private lightIn({ bend }: Scene, low: V3, high: V3): Light {
+    const middle = [0, 1, 2].map((a) => (low[a] + high[a]) / 2) as V3;
+    const { wide, middle: round } = this.bounds();
+    if (this.showsBall) return { from: round, usual: wide / 2 };
+    // Flat it lies on its back, with a bright surface below it.
+    if (bend === 0) return { way: [0, 0, 1] };
+    // Around the axis that it is bent around: its front is towards us.
+    const usual = (high[0] - low[0]) / 2 / (bend < 180 ? Math.sin(radians(bend / 2)) : 1);
+    return { from: [middle[0], low[1] + usual, middle[2]], usual };
+  }
+
   draw(): void {
     this.canvas.dataset.drawn = "false";
     if (this.asked) return;
@@ -617,8 +647,10 @@ export class View {
     if (!s) throw new Error("nothing is made yet");
     const { eye, turn, seen, before } = this.camera();
     const lamp = this.lampFor(turn);
+    const shown = this.bodies(s);
     return {
-      ...this.bodies(s),
+      ...shown,
+      light: this.isLit && s.together ? this.lightIn(s, shown.low, shown.high) : undefined,
       beds: s.together ? [] : s.beds,
       square: SQUARE,
       table: sharesOf(getComputedStyle(canvas).getPropertyValue("--table").trim()),
@@ -659,6 +691,7 @@ export class View {
             stand,
             colour: this.bands ?? b.colour,
             finish: b.finish,
+            distance: b.distance,
             layers: { grew: [0, 0, 1], from: 0, first: s.first, height: s.layer },
             cut: Number.isFinite(this.cut) ? [0, 0, 1, this.cut] : undefined,
             seams:

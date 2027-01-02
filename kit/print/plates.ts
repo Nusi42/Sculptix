@@ -1,6 +1,7 @@
 // Lays things on as few print beds as possible, turned by a quarter where that helps. The
 // same places serve the file (`write3mf`) and the view (`stand`).
 import type { Bed } from "./printers.ts";
+import { endsOf, type Triangles } from "./stl.ts";
 import type { Item } from "./threemf.ts";
 
 type Matrix = readonly number[];
@@ -49,6 +50,27 @@ export function withInlays<T>(all: readonly T[], isIn: (one: T) => boolean): T[]
   }
   return out;
 }
+
+/** What meshes cover together, seen from above. */
+export function footprintOf(
+  meshes: Iterable<Pick<Triangles, "positions">>,
+): Pick<Footprint, "low" | "high"> {
+  const { low, high } = endsOf(meshes);
+  return { low: [low[0], low[1]], high: [high[0], high[1]] };
+}
+
+/** What lies on each plate that has something, the first plate first. What says no plate is on that. */
+export const onPlates = <T>(
+  all: readonly T[],
+  plateOf: (one: T, i: number) => number | undefined,
+): T[][] =>
+  [...Map.groupBy(all, (one, i) => plateOf(one, i) ?? 0)]
+    .sort(([a], [b]) => a - b)
+    .map(([, on]) => on);
+
+/** How many filaments a file has, of several files the one with the most: for `exportArea`. */
+export const mostFilaments = (plates: readonly Iterable<number>[]): number =>
+  Math.max(0, ...plates.map((filaments) => new Set(filaments).size));
 
 /** Room between two things, and to the edge of the bed where there is some, in mm. */
 const GAP = 5;

@@ -218,6 +218,10 @@ is told. Upright prints are split, too, with tiles no higher than the bed is wid
 Lithophanes get tiles without joints or numbers, as light would show them. Only bent objects stay
 whole.
 
+**The light of a lithophane** (`kit/view/passing.ts`) is shown in the object: what lies flat has a bright surface
+behind it, what is bent a lamp on the axis that it is bent around, and a ball one in its middle. How much gets through
+follows from the thickness on the way and the filament's transmission distance.
+
 **Object** shows the whole put together, **Print bed** the pieces as they are printed. Each piece has its
 place in the whole (`at` and `pose` in `engine/build.ts`): one that is printed upright lies down again,
 and a bent one stands without a bed. The size below the view is that of the whole, bent if it is bent.

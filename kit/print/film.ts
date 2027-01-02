@@ -1,7 +1,7 @@
 // How much light gets through a filament. Kubelka and Munk's model: each layer swallows some
 // light and scatters some. The transmission distance, where a tenth of the light still gets
 // through, says how strongly a filament scatters.
-import { linear, rgbOf, type Finish, type Rgb } from "./colour.ts";
+import { linear, rgbOf, usualColour, type Finish, type Rgb, type Spool } from "./colour.ts";
 import { SOFT, type Material } from "./estimate.ts";
 
 /** A layer of a filament: what it throws back and what it lets through, for red, green, blue. */
@@ -33,6 +33,9 @@ vec3 through(vec4 hides) {
   return 1.0 / ((hides.rgb + hides.a) * sinh(q) / q + cosh(q));
 }`;
 
+/** How bright a light of these colours is. */
+const brightness = ([r, g, b]: Rgb): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
 /** How often a colour swallows light for each time it scatters it. */
 const swallowed = (rgb: Rgb): Rgb =>
   rgb.map((v) => {
@@ -48,9 +51,7 @@ export function hides(rgb: Rgb, distance: number): Hides {
   if (before) return before;
   const ks = swallowed(rgb);
   const passed = (scatters: number) =>
-    0.2126 * light(ks[0] * scatters, scatters).through +
-    0.7152 * light(ks[1] * scatters, scatters).through +
-    0.0722 * light(ks[2] * scatters, scatters).through;
+    brightness(ks.map((k) => light(k * scatters, scatters).through) as unknown as Rgb);
   let [low, high] = [0, 40];
   for (let i = 0; i < 40; i++) {
     const middle = (low + high) / 2;
@@ -82,11 +83,37 @@ export const TRANSLUCENT_GUESS = 3;
  */
 export function guessedDistance(colour: string, finish: Finish): number {
   const [r, g, b] = rgbOf(colour);
-  const bright = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  const bright = brightness([linear(r), linear(g), linear(b)]);
   const strong = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
   const far = 0.6 + 4.6 * bright ** 0.8 + 1.2 * strong * (0.3 + bright);
   return Math.round(far * (finish === "translucent" ? TRANSLUCENT_GUESS : 1) * 10) / 10;
 }
+
+/**
+ * How much of a light comes through `mm` of a filament, from 0 to 1. One that changes its colour
+ * hides as its mean colour does, as the view shows it. `distance` is known for some filaments.
+ */
+export function passes(
+  spool: Pick<Spool, "colour" | "cycle"> & { finish: Finish; distance?: number },
+  mm: number,
+): number {
+  const colour = usualColour({ ...spool, metres: 1 });
+  const far = spool.distance ?? guessedDistance(colour, spool.finish);
+  return brightness(filmOf(rgbOf(colour), Math.max(0, mm), far).through);
+}
+
+/** So little of the light makes it hardly worth having. */
+const HARDLY = 0.03;
+/** What to say of a wall `mm` thick of a filament that lets hardly any light through, if it does not. */
+export const darkNote = (
+  spool: Parameters<typeof passes>[0],
+  mm: number,
+): [said: string] | undefined =>
+  passes(spool, mm) < HARDLY
+    ? [
+        "Hardly any light gets through this filament. Choose a lighter or translucent one, or make the wall thinner.",
+      ]
+    : undefined;
 
 /** What has to be said wherever something is made for a light inside, and the values for it. */
 export const ledNote = (material: Material): [said: string, material: string, soft: number] => [

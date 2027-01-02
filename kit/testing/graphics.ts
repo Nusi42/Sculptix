@@ -24,11 +24,21 @@ export const loseGraphics = (view: Locator): Promise<void> =>
  * pages at once without a graphics card: there the look of a print takes seconds.
  * `storedAs` is the name `lookButtons` keeps the choice under.
  */
-export async function plainly(page: Page, storedAs: string): Promise<void> {
-  await page.addInitScript((name) => {
-    if (localStorage.getItem(name) === null) localStorage.setItem(name, "true");
-  }, storedAs);
-}
+export const plainly = (page: Page, storedAs: string): Promise<void> =>
+  unlessChosen(page, storedAs, "true");
+
+/** Has no light on from the start, unless the page is told otherwise, for the same reason. */
+export const unlit = (page: Page, storedAs: string): Promise<void> =>
+  unlessChosen(page, storedAs, "false");
+
+const unlessChosen = async (page: Page, storedAs: string, value: string): Promise<void> => {
+  await page.addInitScript(
+    ([name, value]) => {
+      if (localStorage.getItem(name) === null) localStorage.setItem(name, value);
+    },
+    [storedAs, value] as const,
+  );
+};
 
 /** What a view of solids shows, once it is as good as it gets, without the buttons over it. */
 export async function seenIn(view: Locator): Promise<Buffer> {

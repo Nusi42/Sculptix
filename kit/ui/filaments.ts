@@ -1,7 +1,14 @@
 // The list of the user's filaments, each with its colour and a name: the same in every
 // program, and the choice of one of them by its colour. It holds no filaments: the app hands
 // in what there is and hears what is wanted.
-import { addedColour, FINISHES, SPOOL_LIMITS, type Finish, type Spool } from "../print/colour.ts";
+import {
+  addedColour,
+  coloursOf,
+  FINISHES,
+  SPOOL_LIMITS,
+  type Finish,
+  type Spool,
+} from "../print/colour.ts";
 import { begun, inOne, removed, type Filament, type Holder } from "../work/filaments.ts";
 import { colourField, number } from "./controls.ts";
 import { button, h } from "./dom.ts";
@@ -400,7 +407,7 @@ export function filamentChoice(o: FilamentChoice) {
     const f = o.all()[i];
     return {
       name: (f?.name ?? "") || t("Filament {0}", i + 1),
-      colours: f ? (f.cycle.length > 1 ? f.cycle : [f.colour]) : [],
+      colours: f ? coloursOf(f) : [],
       icon: undefined,
     };
   };

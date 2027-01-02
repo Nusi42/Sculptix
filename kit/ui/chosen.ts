@@ -1,5 +1,6 @@
 // Handles to pull the sides of the thing that is chosen in a drawing. They are laid over it, in
 // pixels of the page, so they are as large as a finger or a mouse needs whatever its scale is.
+import { clamp } from "../print/numbers.ts";
 import { h } from "./dom.ts";
 
 /** Where something is seen, in pixels from the upper left corner of what the parts lie in. */
@@ -40,7 +41,6 @@ const INSIDE = 20;
 const byFinger = () => matchMedia("(pointer: coarse)").matches;
 const between = ([low, high]: readonly [number, number], side: -1 | 0 | 1) =>
   low + ((high - low) * (side + 1)) / 2;
-const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
 
 /**
  * Handles on the sides and corners; for a finger, and on small things, a single one just outside

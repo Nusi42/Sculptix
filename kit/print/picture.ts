@@ -2,6 +2,7 @@
 import { bestOf, nearest, oklab, paletteOf, rgbOf, squared, type Lab, type Rgb } from "./colour.ts";
 import { contours, simplified } from "./contours.ts";
 import { evened, withoutSpecks } from "./labels.ts";
+import { clamp } from "./numbers.ts";
 import { boundsOf, signedArea, type Art, type Layer, type Vec2 } from "./outline.ts";
 
 /** A decoded picture: red, green, blue and opacity for each pixel, from the top left. */
@@ -90,8 +91,6 @@ interface Ink {
 const SOFT = 0.06;
 /** How far the steps between two colours are smoothed, in points. */
 const EVEN = 0.8;
-
-const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
 /** The ink of one pixel. What is see-through counts as white. */
 function inkOf(channel: PictureOptions["channel"], rgba: [number, number, number, number]): number {

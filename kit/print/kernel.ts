@@ -39,9 +39,16 @@ export function trianglesOf(solid: Manifold, { joined = false } = {}): Triangles
   };
 }
 
-/** The solid that a mesh encloses; throws when it is open. */
-export const solidOf = (
+/**
+ * The solid that a mesh encloses; throws when it is open. A mesh whose triangles have corners of
+ * their own, as in some files, is open for the kernel: `merge` joins those that are in one place.
+ */
+export function solidOf(
   { Manifold, Mesh }: Pick<Kernel, "Manifold" | "Mesh">,
   { positions, triangles }: Triangles,
-): Manifold =>
-  new Manifold(new Mesh({ numProp: 3, vertProperties: positions, triVerts: triangles }));
+  { merge = false } = {},
+): Manifold {
+  const mesh = new Mesh({ numProp: 3, vertProperties: positions, triVerts: triangles });
+  // It gives back another mesh and leaves its own as it was.
+  return new Manifold(merge ? mesh.merge() : mesh);
+}

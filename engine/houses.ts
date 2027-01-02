@@ -79,7 +79,7 @@ export function ridgeOf(ring: readonly number[]): number {
 export const tidyTurn = (turn: number): number => ((turn % 360) + 360) % 360;
 
 /** How many numbers the outlines of a house have. */
-export const numbersIn = ({ rings }: Pick<House, "rings">): number =>
+export const numbersOf = ({ rings }: Pick<House, "rings">): number =>
   rings.reduce((n, ring) => n + ring.length, 0);
 /** The houses that there is room for, in their order: of too many the smallest go. */
 export function largest(houses: readonly House[], most = HOUSE_NUMBERS): House[] {
@@ -92,7 +92,7 @@ export function largest(houses: readonly House[], most = HOUSE_NUMBERS): House[]
   let left = most;
   const kept = new Set<House>();
   for (const one of [...houses].sort((a, b) => (size.get(b) ?? 0) - (size.get(a) ?? 0))) {
-    left -= numbersIn(one);
+    left -= numbersOf(one);
     if (left < 0) break;
     kept.add(one);
   }

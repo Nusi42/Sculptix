@@ -16,7 +16,8 @@
 }
 /* How large the solids are, beside their lines. */
 .size,
-.scale {
+.scale,
+.rough {
   position: absolute;
   margin: 0;
   padding: 0 5px;
@@ -44,13 +45,15 @@
 }
 /* What is seen then is no promise. It takes the place of the scale. */
 .rough {
-  position: absolute;
   bottom: 8px;
-  inset-inline: 10px;
-  margin: 0;
-  color: var(--soft);
-  font-size: 12px;
-  pointer-events: none;
+  inset-inline-start: 10px;
+  max-width: calc(100% - 20px);
+  white-space: normal;
+  /* The sizes may come to lie below it. */
+  z-index: 1;
+}
+.rough > .brief {
+  display: none;
 }
 .model[data-lit] .scale {
   display: none;
@@ -64,6 +67,12 @@
 }
 .looks > .opener {
   display: none;
+}
+/* One that is out can still be pressed, and says why. */
+.looks > .square[aria-disabled="true"] {
+  border-color: var(--line);
+  opacity: 0.45;
+  cursor: default;
 }
 .looks [aria-pressed="true"] {
   border-color: var(--accent);
@@ -103,9 +112,10 @@
 /*
  * In a narrow view they would cover what is looked at, and the other corner has switches of the
  * program's own: one button brings them, below each other, and in a second column where the
- * view is low.
+ * view is low. Ten of them beside a switch of three choices, in the longest language, need about
+ * so much room.
  */
-@container model (max-width: 560px) {
+@container model (max-width: 820px) {
   .looks {
     flex-flow: column wrap-reverse;
     align-content: flex-start;
@@ -125,5 +135,23 @@
   }
   .looks:not(.open) > :not(.opener, .bulb) {
     display: none;
+  }
+  .rough > :not(.brief) {
+    display: none;
+  }
+  .rough > .brief {
+    display: inline;
+  }
+}
+/* So small that a second column would cover the switches: they begin below these, the eye stays. */
+@container model (max-width: 340px) {
+  .looks.open {
+    top: 58px;
+    max-height: calc(100% - 68px);
+  }
+  .looks.open > .opener {
+    position: absolute;
+    top: -48px;
+    inset-inline-end: 0;
   }
 }

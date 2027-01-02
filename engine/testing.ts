@@ -1,7 +1,7 @@
 // What several tests need.
 import type { Pixels } from "../kit/print/picture.ts";
 import type { Manifold } from "manifold-3d";
-import { loadKernel } from "../kit/print/kernel.ts";
+import { loadKernel, solidOf } from "../kit/print/kernel.ts";
 import { kernelFile } from "../kit/testing/solids.ts";
 import { build, settled, type Built, type Share } from "./build.ts";
 import { DEFAULTS, type Design } from "./design.ts";
@@ -14,10 +14,7 @@ export const wasm = kernelFile();
 export async function solidsIn(built: Built): Promise<Manifold[]> {
   const k = await loadKernel(wasm);
   return built.pieces.map((p) => {
-    const { positions, triangles } = p.parts[0];
-    const mesh = new k.Mesh({ numProp: 3, vertProperties: positions, triVerts: triangles });
-    mesh.merge();
-    return new k.Manifold(mesh).translate(p.at ?? [0, 0, 0]);
+    return solidOf(k, p.parts[0], { merge: true }).translate(p.at ?? [0, 0, 0]);
   });
 }
 

@@ -63,6 +63,11 @@ export type V3 = readonly [number, number, number];
 // prettier-ignore
 export const STAYS: Matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
+/** Moves everything by so much. */
+// prettier-ignore
+export const shift = (x: number, y: number, z: number): Matrix =>
+  [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+
 export const unit = ([x, y, z]: V3): V3 => {
   const long = Math.hypot(x, y, z) || 1;
   return [x / long, y / long, z / long];

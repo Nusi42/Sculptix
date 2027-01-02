@@ -1,5 +1,6 @@
 // Small drawings for the inset: what a setting measures, and how something was before and
 // is now. The styles for the kinds of shapes are in inset.css.
+import { clamp } from "../print/numbers.ts";
 import { svg } from "./dom.ts";
 
 /** The size of every drawing in its own units; a phone shows it smaller. */
@@ -23,7 +24,7 @@ export const word = (
   anchor: "start" | "middle" | "end" = "middle",
 ): SVGElement => svg("text", { x, y, "text-anchor": anchor }, text);
 export const between = (least: number, value: number, most: number): number =>
-  Math.min(most, Math.max(least, value));
+  clamp(value, least, most);
 
 /** A line between two places with a stroke at each end, and what it measures. */
 export function across(

@@ -1,5 +1,8 @@
 // Grids of numbers: blurring, resizing and what else pictures and heights share.
 // Row 0 is the top of the picture.
+import { clamp, smoothstep } from "../kit/print/numbers.ts";
+
+export { clamp, smoothstep };
 
 export interface Grid {
   width: number;
@@ -14,14 +17,9 @@ export interface Pixels {
   data: Uint8ClampedArray<ArrayBuffer>;
 }
 
-export const clamp = (v: number, low = 0, high = 1): number => Math.min(high, Math.max(low, v));
 export const radians = (degrees: number): number => (degrees * Math.PI) / 180;
 export const degrees = (radians: number): number => (radians * 180) / Math.PI;
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
-export const smoothstep = (a: number, b: number, v: number): number => {
-  const t = clamp((v - a) / (b - a || 1e-9));
-  return t * t * (3 - 2 * t);
-};
 
 export const grid = (width: number, height: number, at?: Float32Array): Grid => ({
   width,

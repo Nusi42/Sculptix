@@ -165,6 +165,25 @@ function changeFiles({ changes, filaments }: Plate): ZipEntry[] {
   ];
 }
 
+/** What a plate is called, counted from 0: by its number where there are several. */
+export const plateTitle = (name: string, plate: number, plates: number): string =>
+  plates > 1 ? `${name}-plate-${plate + 1}` : name;
+
+/** A file for each plate, one after the other, as each is large while it is written. */
+export async function plateFiles(
+  program: string,
+  name: string,
+  plates: number,
+  of: (plate: number) => Omit<Plate, "program" | "title">,
+): Promise<ZipEntry[]> {
+  const files: ZipEntry[] = [];
+  for (let plate = 0; plate < plates; plate++) {
+    const title = plateTitle(name, plate, plates);
+    files.push({ name: `${title}.3mf`, bytes: await write3mf({ ...of(plate), program, title }) });
+  }
+  return files;
+}
+
 export async function write3mf(plate: Plate): Promise<Uint8Array<ArrayBuffer>> {
   return zip([
     {

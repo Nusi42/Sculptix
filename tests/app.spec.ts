@@ -52,6 +52,19 @@ const nearnessOf = async (page: Page) =>
   Number(await page.locator("#view").getAttribute("data-nearness"));
 const near = (page: Page, percent: number) => expect.poll(() => nearnessOf(page)).toBe(percent);
 
+/** In a view that is not so wide the buttons over it wait behind the eye. */
+const openLooks = async (page: Page) => {
+  const eye = page.getByRole("button", { name: "Look from", exact: true });
+  if ((await eye.getAttribute("aria-expanded")) === "false") await eye.click();
+};
+
+/** The view once it is finished. */
+const drawnIn = async (page: Page): Promise<Buffer> => {
+  const view = page.locator("#view");
+  await expect(view).toHaveAttribute("data-drawn", "true", { timeout: 60_000 });
+  return view.screenshot();
+};
+
 const go = async (page: Page, step: string) => {
   await page.locator(`[data-step=${step}]`).click();
   await idle(page);
@@ -438,7 +451,7 @@ test("large prints are split, one file for each plate", async ({ page }) => {
   await expect(page.locator("#facts")).toContainText("on 2 print beds");
   const file = await saved(page, () => exportAs(page, "3mf"));
   expect(file.name).toBe("Snail.zip");
-  expect([...(await unzip(file.bytes)).keys()]).toContain("Snail plate 2.3mf");
+  expect([...(await unzip(file.bytes)).keys()]).toContain("Snail-plate-2.3mf");
   expect(errors).toEqual([]);
 });
 
@@ -596,7 +609,8 @@ test("a lithophane 2 m wide is split into plates by itself", async ({ page }) =>
   await expect(page.locator("#facts")).toContainText("Parts: 63 · on 63 print beds", {
     timeout: 60_000,
   });
-  await expect(page.locator("#notes")).toBeHidden();
+  // What every one has to say, and no fault.
+  await expect(page.locator("#notes li")).toHaveText([/^Only for an LED light/]);
   await expect(page.getByRole("radiogroup", { name: "Split into tiles" })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -1077,7 +1091,10 @@ test("the wheel zooms to the pointer, and 0 shows all again", async ({ page }) =
   await page.keyboard.press("0");
   await near(page, 100);
   // The buttons do the same from the middle.
-  const press = (name: string) => page.locator(".looks").getByRole("button", { name }).click();
+  const press = async (name: string) => {
+    await openLooks(page);
+    await page.locator(".looks").getByRole("button", { name }).click();
+  };
   await press("Zoom in");
   await near(page, 125);
   await press("Zoom out");
@@ -1203,6 +1220,40 @@ test("the reset is in the header on the narrowest phone, and its message can be 
   });
   expect(Math.min(...text.map((v, i) => Math.abs(v - back[i])))).toBeGreaterThan(150);
   await context.close();
+});
+
+test("a lithophane is shown with its light, which only an LED may be", async ({ page }) => {
+  const errors = await open(page);
+  const bulb = page.getByRole("button", { name: "Light on", exact: true });
+  const object = page.getByRole("radio", { name: "Object", exact: true });
+  await object.check();
+  await idle(page);
+  await expect(bulb).toBeHidden();
+  await expect(page.locator("#notes")).not.toContainText("LED");
+  await go(page, "colours");
+  await page.getByRole("button", { name: "Lithophane" }).click();
+  await object.check();
+  await idle(page);
+  await expect(page.locator("#notes")).toContainText("Only for an LED light");
+  const stage = page.locator("#stage");
+  await expect(stage).not.toHaveAttribute("data-lit");
+  const dark = await drawnIn(page);
+  await bulb.click();
+  await expect(stage).toHaveAttribute("data-lit");
+  await expect(page.locator("#corner")).toBeHidden();
+  expect((await drawnIn(page)).equals(dark)).toBe(false);
+  // Bent around it has the lamp inside.
+  await go(page, "object");
+  await page.getByRole("textbox", { name: "Bend around" }).fill("180");
+  await page.getByRole("textbox", { name: "Bend around" }).press("Enter");
+  await idle(page);
+  await drawnIn(page);
+  // On the print bed there is none, and the button says so.
+  await page.getByRole("radio", { name: "Print bed", exact: true }).check();
+  await idle(page);
+  await expect(bulb).toBeDisabled();
+  await expect(stage).not.toHaveAttribute("data-lit");
+  expect(errors).toEqual([]);
 });
 
 test("a lithophane gives back the thickness that was set before", async ({ page }) => {
@@ -2418,6 +2469,7 @@ test("the object is shown as it comes off the printer, or plainly", async ({ pag
   await expect(plain).toHaveAttribute("aria-pressed", "true");
   const view = page.locator("#view");
   const before = await seenIn(view);
+  await openLooks(page);
   await plain.click();
   await expect(plain).toHaveAttribute("aria-pressed", "false");
   expect((await seenIn(view)).equals(before)).toBe(false);

@@ -1,9 +1,20 @@
 // A design: everything that is set, without the picture and what was drawn by hand.
-import { FINISHES, SPOOL_LIMITS } from "../kit/print/colour.ts";
-import { AS_OBJECT, type Holder } from "../kit/work/filaments.ts";
+import { SPOOL_LIMITS } from "../kit/print/colour.ts";
+import { AS_OBJECT, filamentsIn, type Holder } from "../kit/work/filaments.ts";
+import {
+  choicesIn,
+  isRecord,
+  numberIn,
+  numbersIn,
+  oneOf,
+  record,
+  switchesIn,
+  textIn,
+  type Loose,
+} from "../kit/work/read.ts";
 import { plain, SETS, type Filament } from "./filaments.ts";
 import { MOST_MARKS, readMark, type Mark } from "./marks.ts";
-import { HOUSE_NUMBERS, numbersIn, ROOFS, type House } from "./houses.ts";
+import { HOUSE_NUMBERS, numbersOf, ROOFS, type House } from "./houses.ts";
 import { PROJECTIONS, type Projection } from "./projection.ts";
 import { clamp } from "./raster.ts";
 import { plainLayer } from "./relief.ts";
@@ -375,7 +386,7 @@ export const NAME_GIVEN = 60;
 /** How many letters a name has at most. */
 export const NAME_LIMITS = { work: 100, layer: 60, printer: 80 } as const;
 export const MOST_LAYERS = 24;
-export const MOST_FILAMENTS = 16;
+export const MOST_FILAMENTS = SPOOL_LIMITS.most;
 /** Of the filament, that somebody sets by hand. */
 export const MOST_CHANGES = 40;
 /** The last layer, counted from 1, before which the filament can change. */
@@ -438,62 +449,59 @@ export const holder: Holder<Design, Filament> = {
   }),
 };
 
-const COLOUR = /^#[0-9a-f]{6}$/;
-type Loose = Record<string, unknown>;
-const isObject = (v: unknown): v is Loose => typeof v === "object" && v !== null;
-const list = (v: unknown): Loose[] => (Array.isArray(v) ? v.filter(isObject) : []);
-const text = (v: unknown, most: number, or: string) =>
-  typeof v === "string" && v.trim() !== "" ? v.slice(0, most) : or;
-const number = (v: unknown, low: number, high: number, or: number) =>
-  typeof v === "number" && Number.isFinite(v) ? clamp(v, low, high) : or;
+const list = (v: unknown): Loose[] => (Array.isArray(v) ? v.filter(isRecord) : []);
+/** A name that says something, or the usual one. */
+const named = (v: unknown, most: number, usual: string) => textIn(v, most, usual, { blank: false });
+/** A number of a part of the design. */
+const partIn = (v: unknown, key: keyof typeof PART_LIMITS, usual: number) =>
+  numberIn(v, PART_LIMITS[key], usual);
 
 function aboutIn(raw: unknown): RouteAbout | null {
-  if (!isObject(raw) || typeof raw.name !== "string") return null;
+  if (!isRecord(raw) || typeof raw.name !== "string") return null;
   const { when } = raw;
   return {
     name: raw.name.slice(0, NAME_LIMITS.work),
-    metres: number(raw.metres, 0, 1e9, 0),
-    climb: number(raw.climb, 0, 1e7, 0),
+    metres: numberIn(raw.metres, [0, 1e9], 0),
+    climb: numberIn(raw.climb, [0, 1e7], 0),
     when: typeof when === "number" && Math.abs(when) < 8e15 ? when : null,
     titled: raw.titled === true,
   };
 }
 
+/** The numbers that count something. */
+const WHOLE = [
+  "frameFilament",
+  "standFilament",
+  "bodyFilament",
+  "colours",
+  "stack",
+  "copies",
+  "across",
+  "down",
+  "steps",
+] as const;
+
 /** A design from a file: what is missing or impossible gets its usual value. */
 export function readDesign(from: unknown): Design {
-  const given = isObject(from) ? from : {};
-  const out: Loose = { ...DEFAULTS };
-  for (const [key, usual] of Object.entries(DEFAULTS)) {
-    const v = given[key];
-    if (key in LIMITS) {
-      const [low, high] = LIMITS[key as keyof typeof LIMITS];
-      out[key] = number(v, low, high, usual as number);
-    } else if (key in CHOICES) {
-      out[key] = (CHOICES[key as keyof typeof CHOICES] as readonly unknown[]).includes(v)
-        ? v
-        : usual;
-    } else if (typeof usual === "boolean") out[key] = typeof v === "boolean" ? v : usual;
-  }
-  out.printer =
-    typeof given.printer === "string"
-      ? given.printer.slice(0, NAME_LIMITS.printer)
-      : DEFAULTS.printer;
+  const given = record(from);
+  const out: Record<string, unknown> = {
+    ...DEFAULTS,
+    ...numbersIn(given, LIMITS, DEFAULTS, WHOLE),
+    ...choicesIn(given, CHOICES, DEFAULTS),
+    ...switchesIn(given, DEFAULTS),
+    printer: textIn(given.printer, NAME_LIMITS.printer, DEFAULTS.printer),
+  };
   let left = ROUTE_POINTS * 2;
-  const m = isObject(given.map) ? given.map : undefined;
+  const m = isRecord(given.map) ? given.map : undefined;
   out.map = m && {
-    projection: PROJECTIONS.find((p) => p === m.projection) ?? "web",
-    x: number(m.x, ...PART_LIMITS["map.x"], 0.5),
-    y: number(m.y, ...PART_LIMITS["map.y"], 0.5),
-    wide: number(m.wide, ...PART_LIMITS["map.wide"], 1e-4),
-    tall: number(m.tall, ...PART_LIMITS["map.tall"], 0.75),
-    rise: number(m.rise, ...PART_LIMITS["map.rise"], 0.05),
-    sunk: number(m.sunk, ...PART_LIMITS["map.sunk"], 0.05),
-    show: Object.fromEntries(
-      Object.entries(MAP_SHOW).map(([key, usual]) => {
-        const v = isObject(m.show) ? m.show[key] : undefined;
-        return [key, typeof v === "boolean" ? v : usual];
-      }),
-    ),
+    projection: oneOf(PROJECTIONS, m.projection, "web"),
+    x: partIn(m.x, "map.x", 0.5),
+    y: partIn(m.y, "map.y", 0.5),
+    wide: partIn(m.wide, "map.wide", 1e-4),
+    tall: partIn(m.tall, "map.tall", 0.75),
+    rise: partIn(m.rise, "map.rise", 0.05),
+    sunk: partIn(m.sunk, "map.sunk", 0.05),
+    show: switchesIn(record(m.show), MAP_SHOW),
     route: (Array.isArray(m.route) ? m.route : []).flatMap((line: unknown) => {
       if (!Array.isArray(line) || line.length < 4 || line.length % 2 !== 0) return [];
       left -= line.length;
@@ -502,7 +510,7 @@ export function readDesign(from: unknown): Design {
     }),
     about: aboutIn(m.about),
     mirrored: m.mirrored === true,
-    turned: Math.round(number(m.turned, ...PART_LIMITS["map.turned"], 0)),
+    turned: Math.round(partIn(m.turned, "map.turned", 0)),
   };
   out.map ??= null;
   let room = HOUSE_NUMBERS;
@@ -516,46 +524,25 @@ export function readDesign(from: unknown): Design {
         r.every((v) => typeof v === "number" && Math.abs(v) < 1e5),
     );
     if (!good || rings.length === 0) return [];
-    room -= numbersIn({ rings });
+    room -= numbersOf({ rings });
     if (room < 0) return [];
     return [
       {
         rings,
-        roof: ROOFS.find((r) => r === one.roof) ?? "flat",
-        rise: number(one.rise, ...PART_LIMITS["house.rise"], 0),
-        turn: number(one.turn, ...PART_LIMITS["house.turn"], 0),
+        roof: oneOf(ROOFS, one.roof, "flat"),
+        rise: partIn(one.rise, "house.rise", 0),
+        turn: partIn(one.turn, "house.turn", 0),
       },
     ];
   });
-  const whole = [
-    "frameFilament",
-    "standFilament",
-    "bodyFilament",
-    "colours",
-    "stack",
-    "copies",
-    "across",
-    "down",
-    "steps",
-  ];
-  for (const key of whole) out[key] = Math.round(out[key] as number);
 
-  const filaments = list(given.filaments)
-    .slice(0, MOST_FILAMENTS)
-    .filter((f) => typeof f.colour === "string" && COLOUR.test(f.colour))
-    .map((f): Filament => {
-      const usual = plain(text(f.name, SPOOL_LIMITS.name, ""), f.colour as string);
-      const cycle = (Array.isArray(f.cycle) ? f.cycle : []).filter(
-        (c): c is string => typeof c === "string" && COLOUR.test(c),
-      );
-      return {
-        ...usual,
-        distance: number(f.distance, ...PART_LIMITS["filament.distance"], usual.distance),
-        cycle: cycle.length > 1 ? cycle.slice(0, SPOOL_LIMITS.colours) : [],
-        metres: number(f.metres, ...PART_LIMITS["filament.metres"], 1),
-        finish: FINISHES.find((one) => one === f.finish) ?? usual.finish,
-      };
-    });
+  const filaments = filamentsIn(given.filaments, {
+    ...{ capitals: false, trimmed: false },
+    plain: (colour) => plain("", colour),
+    more: (raw, { distance }) => ({
+      distance: partIn(raw.distance, "filament.distance", distance),
+    }),
+  });
   out.filaments = filaments.length > 0 ? filaments : DEFAULTS.filaments;
   const most = (out.filaments as Filament[]).length - 1;
   out.bodyFilament = Math.min(out.bodyFilament as number, most);
@@ -567,14 +554,14 @@ export function readDesign(from: unknown): Design {
     .map((l, i): Layer => {
       const usual = plainLayer(i === 0 ? "Background" : `Layer ${i}`);
       return {
-        name: text(l.name, NAME_LIMITS.layer, usual.name),
-        lift: number(l.lift, ...PART_LIMITS["layer.lift"], 0),
-        strength: number(l.strength, ...PART_LIMITS["layer.strength"], 1),
-        detail: number(l.detail, ...PART_LIMITS["layer.detail"], 1),
-        round: number(l.round, ...PART_LIMITS["layer.round"], 0),
+        name: named(l.name, NAME_LIMITS.layer, usual.name),
+        lift: partIn(l.lift, "layer.lift", 0),
+        strength: partIn(l.strength, "layer.strength", 1),
+        detail: partIn(l.detail, "layer.detail", 1),
+        round: partIn(l.round, "layer.round", 0),
         shown: l.shown !== false,
         piece: i > 0 && l.piece === true,
-        filament: Math.round(number(l.filament, -1, most, -1)),
+        filament: Math.round(numberIn(l.filament, [-1, most], -1)),
       };
     });
   out.layers = layers.length > 0 ? layers : DEFAULTS.layers;
@@ -584,8 +571,8 @@ export function readDesign(from: unknown): Design {
   out.bands = list(given.bands)
     .slice(0, MOST_CHANGES)
     .map((b) => ({
-      filament: Math.round(number(b.filament, 0, most, 0)),
-      from: Math.round(number(b.from, 0, LAST_LAYER, 0)),
+      filament: Math.round(numberIn(b.filament, [0, most], 0)),
+      from: Math.round(numberIn(b.from, [0, LAST_LAYER], 0)),
     }))
     .sort((a, b) => a.from - b.from);
   return out as unknown as Design;

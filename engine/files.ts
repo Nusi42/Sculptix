@@ -3,12 +3,12 @@ import type { Built, Slot } from "./build.ts";
 import { changedByHand, type Design } from "./design.ts";
 import { topOf } from "./paint.ts";
 import { PROGRAM } from "./project.ts";
-import { stand, type Layout } from "../kit/print/plates.ts";
+import { mostFilaments, onPlates, stand, type Layout } from "../kit/print/plates.ts";
 import { moved } from "../kit/view/ready.ts";
 import { crc32, type ZipEntry } from "../kit/print/zip.ts";
 import { writeObj } from "../kit/print/obj.ts";
 import { writeStl } from "../kit/print/stl.ts";
-import { write3mf, type Change } from "../kit/print/threemf.ts";
+import { plateFiles, plateTitle, type Change } from "../kit/print/threemf.ts";
 import type { Grid } from "./raster.ts";
 
 export const FORMATS = ["3mf", "stl", "obj"] as const;
@@ -49,22 +49,19 @@ export async function platesAs(
   layout: Layout,
   { changes, slots: used }: ReturnType<typeof changesOf>,
 ): Promise<ZipEntry[]> {
-  const out: ZipEntry[] = [];
   const things = built.pieces.map(({ name, parts }) => ({
     name,
     bodies: parts.map((part) => ({ ...part, filament: part.slot + 1 })),
   }));
   const filaments = used.map(({ name, colour }, i) => ({ number: i + 1, name, colour }));
-  for (let plate = 0; plate < layout.plates; plate++) {
-    const items = layout.items.filter((p) => p.plate === plate);
-    const title = layout.plates > 1 ? `${name} plate ${plate + 1}` : name;
-    if (format === "3mf") {
-      out.push({
-        name: `${title}.3mf`,
-        bytes: await write3mf({ program: PROGRAM, title, filaments, things, items, changes }),
-      });
-      continue;
-    }
+  const plates = onPlates(layout.items, (p) => p.plate);
+  if (format === "3mf")
+    return plateFiles(PROGRAM, name, plates.length, (plate) => ({
+      ...{ filaments, things, items: plates[plate], changes },
+    }));
+  const out: ZipEntry[] = [];
+  for (const [plate, items] of plates.entries()) {
+    const title = plateTitle(name, plate, plates.length);
     const bodies = items.flatMap((at) =>
       built.pieces[at.thing].parts.map((part) => ({
         ...moved(part, stand(at, CORNER)),
@@ -93,11 +90,12 @@ export async function platesAs(
 }
 
 /** How many filaments the bodies of one plate have, at most; what comes at a stop is not in them. */
-export const filamentsIn = (built: Built, { items }: Layout): number =>
-  [...Map.groupBy(items, (p) => p.plate).values()].reduce((most, on) => {
-    const slots = on.flatMap((at) => built.pieces[at.thing].parts.map((part) => part.slot));
-    return Math.max(most, new Set(slots).size);
-  }, 0);
+export const filamentsOn = (built: Built, { items }: Layout): number =>
+  mostFilaments(
+    onPlates(items, (p) => p.plate).map((on) =>
+      on.flatMap((at) => built.pieces[at.thing].parts.map((part) => part.slot)),
+    ),
+  );
 
 /** A grey PNG with 16 bits a point, as CNC and laser programs take it: white is high. */
 export async function writeDepthPng(g: Grid): Promise<Uint8Array<ArrayBuffer>> {

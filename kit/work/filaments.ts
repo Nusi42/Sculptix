@@ -1,12 +1,81 @@
 // What a change of the user's filaments means for a design. The program says once, as a
 // `Holder`, where its designs name filaments; the rules are the same in every program.
-import { standsOutFrom, usualColour, type Finish, type Spool } from "../print/colour.ts";
+import {
+  FINISHES,
+  SPOOL_LIMITS,
+  standsOutFrom,
+  usualColour,
+  type Finish,
+  type Spool,
+} from "../print/colour.ts";
+import { isRecord, numberIn, oneOf, textIn, type Loose } from "./read.ts";
 
 export interface Filament extends Spool {
   /** Empty for one that goes by its number. */
   name: string;
   finish: Finish;
 }
+
+/** How the files of a program say filaments, where programs differ. */
+export interface FilamentForm {
+  /** Colours with capital letters are taken, in small ones; others drop them. */
+  capitals: boolean;
+  /** Names lose the spaces around them before they are cut. */
+  trimmed: boolean;
+}
+
+/** A colour as `#rrggbb`; undefined for everything else. */
+export function colourIn(v: unknown, { capitals }: Pick<FilamentForm, "capitals">) {
+  if (typeof v !== "string" || !(capitals ? /^#[0-9a-f]{6}$/i : /^#[0-9a-f]{6}$/).test(v))
+    return undefined;
+  return v.toLowerCase();
+}
+/** The colours of a list, without what is none. */
+export const coloursIn = (v: unknown, form: Pick<FilamentForm, "capitals">): string[] =>
+  (Array.isArray(v) ? (v as unknown[]) : []).flatMap((one) => colourIn(one, form) ?? []);
+/** The colours along a spool: none where there are fewer than two. */
+export function cycleIn(v: unknown, form: Pick<FilamentForm, "capitals">): string[] {
+  const all = coloursIn(v, form);
+  return all.length > 1 ? all.slice(0, SPOOL_LIMITS.colours) : [];
+}
+/** Metres from one colour to the next. */
+export const metresIn = (v: unknown, usual: number): number =>
+  numberIn(v, SPOOL_LIMITS.metres, usual);
+/** The name of a filament; empty where it says nothing. */
+export const nameIn = (v: unknown, { trimmed }: Pick<FilamentForm, "trimmed">): string =>
+  textIn(trimmed && typeof v === "string" ? v.trim() : v, SPOOL_LIMITS.name, "", { blank: false });
+export const finishIn = (v: unknown, usual: Finish = "matt"): Finish => oneOf(FINISHES, v, usual);
+
+/**
+ * The filaments of a list from anywhere, such as a file; what has no colour is left out, and the
+ * list may come out empty. `plain` is a filament of one colour with all that is usual, `more`
+ * reads what only this program keeps of one.
+ */
+export const filamentsIn = <F extends Filament>(
+  v: unknown,
+  o: FilamentForm & {
+    plain: (colour: string) => F;
+    more?: (raw: Loose, usual: F) => Partial<F>;
+  },
+): F[] =>
+  (Array.isArray(v) ? (v as unknown[]) : [])
+    .filter(isRecord)
+    .slice(0, SPOOL_LIMITS.most)
+    .flatMap((raw) => {
+      const colour = colourIn(raw.colour, o);
+      if (colour === undefined) return [];
+      const usual = o.plain(colour);
+      return [
+        {
+          ...usual,
+          name: nameIn(raw.name, o),
+          cycle: cycleIn(raw.cycle, o),
+          metres: metresIn(raw.metres, usual.metres),
+          finish: finishIn(raw.finish, usual.finish),
+          ...o.more?.(raw, usual),
+        },
+      ];
+    });
 
 /** Of something that has no filament of its own. */
 export const AS_OBJECT = -1;

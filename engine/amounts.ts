@@ -9,7 +9,7 @@ import {
 import type { Built } from "./build.ts";
 import { changedByHand, type Design } from "./design.ts";
 import type { changesOf } from "./files.ts";
-import type { Layout } from "../kit/print/plates.ts";
+import { onPlates, type Layout } from "../kit/print/plates.ts";
 import { isChanging } from "../kit/print/spool.ts";
 
 /** Whether it is printed without infill: light or the colours would tell. */
@@ -68,13 +68,13 @@ export function takenBy(
 export function changesIn(built: Built, layout: Pick<Layout, "items">, s: Design): number {
   const byHand = changedByHand(s);
   if (!byHand && built.slots.length < 2) return 0;
-  const plates = new Map<number, Set<number>>();
-  for (const { plate, thing } of layout.items)
-    plates.set(plate, (plates.get(plate) ?? new Set()).add(thing));
+  const plates = onPlates(layout.items, (p) => p.plate).map(
+    (on) => new Set(on.map(({ thing }) => thing)),
+  );
   // The same things beside each other change in the same layers, and many plates are alike.
   const known = new Map<string, number>();
   let sum = 0;
-  for (const things of plates.values()) {
+  for (const things of plates) {
     if (byHand) {
       // Each change that something on the plate is high enough for.
       sum += Math.max(

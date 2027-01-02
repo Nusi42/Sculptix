@@ -4,6 +4,8 @@ import aboutPicture from "../docs/media/about.png?inline";
 import appIcon from "./public/icon.svg?inline";
 import ownLicence from "../LICENSE?raw";
 import { rgbOf, sharesOf } from "../kit/print/colour.ts";
+import { ledNote } from "../kit/print/film.ts";
+import { materialOf } from "../kit/print/estimate.ts";
 import {
   gathered,
   hasPockets,
@@ -68,7 +70,7 @@ import { gramsSaid, instructions, pieceName } from "./guide.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { Desk, Superseded } from "../kit/work/desk.ts";
 import { changesIn, takenBy } from "../engine/amounts.ts";
-import { changesOf, filamentsIn } from "../engine/files.ts";
+import { changesOf, filamentsOn } from "../engine/files.ts";
 import { brand } from "../kit/ui/brand.ts";
 import { exportArea, tooLarge } from "../kit/ui/export.ts";
 import { changesFact, changesText, ownPrice, sizeText, takenText } from "../kit/ui/filament.ts";
@@ -472,6 +474,8 @@ function showScene(): void {
   if (!print) return;
   const { built, layout, along } = print;
   const s = printed?.design ?? design();
+  // Whether there is something to light follows from what was made.
+  aims.sync();
   const colours = built.slots.map(({ colour }) => sharesOf(colour));
   view.setScene({
     pieces: built.pieces,
@@ -482,6 +486,8 @@ function showScene(): void {
     colours,
     // A mixture of several is matt.
     finishes: built.slots.map(({ filament }) => s.filaments[filament]?.finish),
+    distances: built.slots.map(({ filament }) => s.filaments[filament]?.distance),
+    bend: s.bend,
     together: shown === "object" && built.pieces.some((p) => p.at ?? isHalf(p)),
     stands: s.bend > 0,
     first: s.first,
@@ -631,6 +637,8 @@ const aims = lookButtons(
   {
     canvas,
     keys: "with Shift",
+    say: toast,
+    onBeds: () => shown === "plates",
     look: (from) => {
       view.aim(from);
     },
@@ -639,6 +647,16 @@ const aims = lookButtons(
       show: (plain) => {
         view.plain = plain;
       },
+    },
+    light: {
+      storedAs: "Sculptix.lit",
+      first: true,
+      there: () =>
+        shown !== "relief" && !cardShown && (printed?.design ?? design()).style === "lithophane",
+      show: (lit) => {
+        view.lit = lit;
+      },
+      why: () => (view.lightFault === undefined ? undefined : t(view.lightFault)),
     },
     // A relief is solid.
     cut: undefined,
@@ -733,6 +751,7 @@ function showButtons(): void {
   // A relief is a picture on the wall: only from the front and the corner is there something to see.
   // The relief as it is worked on is always plain.
   find("plain").hidden = shown === "relief";
+  aims.sync();
   aims.offer(shown === "relief" ? ["home", "front"] : ["home", "front", "top", "below"]);
   cutBox.hidden = shown === "relief";
   tools.options.hidden = shown !== "relief";
@@ -1135,7 +1154,7 @@ async function savePrint(format: Format): Promise<{ filaments: number }> {
   const done = busy(t("Writing the file…"));
   try {
     saveFile(await sure.ask({ do: "save", format, name, print, design: named(w.design) }));
-    return { filaments: filamentsIn(print.built, print.layout) };
+    return { filaments: filamentsOn(print.built, print.layout) };
   } finally {
     done();
   }
@@ -1285,7 +1304,7 @@ const actions: Actions = {
           }),
         );
         const hints = card.built.notes.map(said);
-        if (filamentsIn(card.built, card.layout) > 1)
+        if (filamentsOn(card.built, card.layout) > 1)
           hints.push(
             t("Filaments missing in the slicer? Open the file with Import, not as a project."),
           );
@@ -1469,6 +1488,9 @@ function showFacts(): void {
       : changesFact(print.changes, { several: mine.several && !changedByHand(s), t, toOne }),
   ]);
   area.notes([
+    ...(s.style === "lithophane" && !cardShown
+      ? [{ text: t(...ledNote(materialOf(s.material))), wrong: false }]
+      : []),
     ...(layout.tooLarge.length > 0 ? [tooLarge(t, head.toPrinter)] : []),
     ...built.notes.map((n) => ({
       text: said(n),

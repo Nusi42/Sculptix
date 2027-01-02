@@ -8,6 +8,10 @@ const START = 360;
 /** What filaments are made of, by the name that is on the spool: how much 1 cm³ weighs, in g. */
 export const MATERIALS = { PLA: 1.24, PETG: 1.27, ASA: 1.07 } as const;
 export type Material = keyof typeof MATERIALS;
+/** The same in small letters, as designs name them. */
+export const MATERIAL_NAMES: readonly Lowercase<Material>[] = (
+  Object.keys(MATERIALS) as Material[]
+).map((name) => name.toLowerCase() as Lowercase<Material>);
 /** From about how many °C on it gets soft, as data sheets say. */
 export const SOFT: Readonly<Record<Material, number>> = { PLA: 55, PETG: 65, ASA: 95 };
 /** The material that a design names in small letters; PLA for one that is none of these. */

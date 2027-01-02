@@ -1,6 +1,7 @@
 // Texts and pictures of one's own on the front, the back or the stand: where they lie, and how they
 // are cut in or stand out.
 import type { CrossSection, Manifold, ManifoldToplevel } from "manifold-3d";
+import { choicesIn, numbersIn, switchesIn, textIn } from "../kit/work/read.ts";
 import type { Art, Vec2 } from "../kit/print/outline.ts";
 import { isKeptPicture, tracedOnce, usualPicture, type Pixels } from "../kit/print/picture.ts";
 import { clamp, radians, sampleAt, type Grid } from "./raster.ts";
@@ -78,20 +79,17 @@ export const MARK_PICTURE = 4_000_000;
 
 /** A mark from a file: what is missing or impossible gets its usual value. */
 export function readMark(raw: Readonly<Record<string, unknown>>, filaments: number): Mark {
-  const out: Record<string, unknown> = { ...NEW_MARK };
-  for (const [key, all] of Object.entries(MARK_CHOICES))
-    if ((all as readonly unknown[]).includes(raw[key])) out[key] = raw[key];
-  for (const [key, [low, high]] of Object.entries(MARK_LIMITS)) {
-    const v = raw[key];
-    if (typeof v === "number" && Number.isFinite(v)) out[key] = clamp(v, low, high);
-  }
-  out.colours = Math.round(out.colours as number);
-  out.filament = Math.min(filaments - 1, Math.round(out.filament as number));
-  if (typeof raw.invert === "boolean") out.invert = raw.invert;
-  if (typeof raw.text === "string") out.text = raw.text.slice(0, MARK_LETTERS);
+  const out: Mark = {
+    ...NEW_MARK,
+    ...choicesIn(raw, MARK_CHOICES, NEW_MARK),
+    ...numbersIn(raw, MARK_LIMITS, NEW_MARK, ["colours", "filament"]),
+    ...switchesIn(raw, NEW_MARK),
+    text: textIn(raw.text, MARK_LETTERS, NEW_MARK.text),
+  };
+  out.filament = Math.min(filaments - 1, out.filament);
   // Never an address that something would be loaded from.
   if (isKeptPicture(raw.picture, MARK_PICTURE)) out.picture = raw.picture;
-  return out as unknown as Mark;
+  return out;
 }
 
 export const isEmpty = (m: Mark): boolean =>

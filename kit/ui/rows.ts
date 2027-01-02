@@ -6,12 +6,16 @@ import { afterClick, h } from "./dom.ts";
 import type { Say } from "./filament.ts";
 import { filamentChoice, type FilamentChoice } from "./filaments.ts";
 import { same } from "../work/saved.ts";
-import { MATERIALS, SOFT, type Material } from "../print/estimate.ts";
+import { MATERIAL_NAMES, SOFT, type Material } from "../print/estimate.ts";
 import { formatLength, lengthStep, parseLength, type LengthUnit } from "../print/lengths.ts";
+
+/** A text, or how to get the one of now: `sync` asks again. */
+export type Words = string | (() => string);
+const said = (words: Words): string => (typeof words === "string" ? words : words());
 
 export interface RowOptions {
   /** An explanation, opened by a mark beside the name. */
-  help?: string;
+  help?: Words;
   /** Whether the row is there. */
   when?: () => boolean;
   /**
@@ -108,7 +112,9 @@ export class Rows {
     return fields.explained(text, `help${count++}`, this.t("Help: {0}", name));
   }
 
-  row(label: string, control: HTMLElement, o: RowOptions = {}): HTMLElement {
+  /** `label` is also what those who hear the page are told of the control and its buttons. */
+  row(label: Words, control: HTMLElement, o: RowOptions = {}): HTMLElement {
+    let called = said(label);
     const many = control.matches("[role=radiogroup]");
     const field = control.matches("input,select,button")
       ? control
@@ -117,33 +123,43 @@ export class Rows {
     const id = field.id || `row${count++}`;
     if (!many) field.id = id;
     const { blocked, used, when } = o;
-    const help = o.help === undefined && !blocked ? undefined : this.explained(label, o.help ?? "");
+    const explains = o.help;
+    const more = () => (explains === undefined ? "" : said(explains));
+    const help = explains === undefined && !blocked ? undefined : this.explained(called, more());
+    // Several buttons say themselves what they are for.
+    const name = many ? h("span", {}, called) : h("label", { for: id }, called);
     const really = used && h("output", { class: "used" });
     const e = h(
       "div",
       { class: "row" },
-      h(
-        "div",
-        { class: "name" },
-        // Several buttons say themselves what they are for.
-        many ? h("span", {}, label) : h("label", { for: id }, label),
-        ...(help ? [help.mark] : []),
-      ),
+      h("div", { class: "name" }, name, ...(help ? [help.mark] : [])),
       control,
       ...(really ? [really] : []),
       ...(help ? [help.more] : []),
     );
     const off = new Set<Disabled>();
+    const rename = (to: string) => {
+      if (to === called) return;
+      const was = this.names(called);
+      const now = this.names(to);
+      name.textContent = to;
+      for (const one of [e, ...e.querySelectorAll("[aria-label]")]) {
+        const at = was.indexOf(one.getAttribute("aria-label") ?? "");
+        if (at >= 0) one.setAttribute("aria-label", now[at] ?? to);
+      }
+      called = to;
+    };
     const sync = () => {
       if (when) e.hidden = !when();
       if (e.hidden) return;
+      rename(said(label));
       if (really)
         afterClick(really, () => {
           really.textContent = used?.() ?? "";
         });
-      if (!blocked || !help) return;
-      const why = blocked();
-      const text = why ?? o.help ?? "";
+      if (!help) return;
+      const why = blocked?.();
+      const text = why ?? more();
       help.more.textContent = help.mark.title = text;
       help.mark.hidden = text === "";
       if (text === "" && !help.more.hidden) help.mark.click();
@@ -160,19 +176,29 @@ export class Rows {
           }
     };
     // The control has its own way to follow, so the row keeps another.
-    return when || blocked || used ? this.follows(e, sync) : e;
+    const follows = when ?? blocked ?? used;
+    return follows || [label, explains].some((words) => typeof words === "function")
+      ? this.follows(e, sync)
+      : e;
+  }
+
+  /** What the parts of a row are called after its label, which changes with it. */
+  private names(label: string): string[] {
+    const { t } = this;
+    return [label, t("Help: {0}", label), t("{0}: less", label), t("{0}: more", label)];
   }
 
   /** A slider with a field for the exact number. */
-  number(label: string, get: Get<number>, put: Put<number>, o: NumberRow): HTMLElement {
+  number(label: Words, get: Get<number>, put: Put<number>, o: NumberRow): HTMLElement {
     const times = o.times ?? 1;
     const digits = o.digits ?? (String(o.step).split(".")[1] ?? "").length;
     const { length } = o;
     const text = (v: number) => String(Number((v * times).toFixed(digits)));
+    const called = said(label);
     const { element, show } = fields.number({
       t: this.t,
       id: "",
-      label,
+      label: called,
       get,
       put,
       min: o.min,
@@ -190,8 +216,8 @@ export class Rows {
         by: (e: KeyboardEvent) => lengthStep(o.step, length()) * (e.shiftKey ? 10 : 1),
       }),
       steps: o.count && {
-        less: this.t("{0}: less", label),
-        more: this.t("{0}: more", label),
+        less: this.t("{0}: less", called),
+        more: this.t("{0}: more", called),
         whole: true,
       },
     });
@@ -200,7 +226,7 @@ export class Rows {
 
   /** A list to choose from. A third text is the heading that an entry is listed under. */
   list<T extends string>(
-    label: string,
+    label: Words,
     options: () => readonly (readonly [value: T, text: string, group?: string])[],
     get: Get<T>,
     put: Put<T>,
@@ -232,13 +258,17 @@ export class Rows {
 
   /** A choice of few; without `inside` each is seen in its words, in a row of its own. */
   choice<T extends string>(
-    label: string,
+    label: Words,
     options: readonly fields.Choice<T>[],
     get: Get<T>,
     put: Put<T>,
     o: RowOptions = {},
   ): HTMLElement {
-    const { element, show } = fields.segments({ id: `choice${count++}`, label }, [...options], put);
+    const { element, show } = fields.segments(
+      { id: `choice${count++}`, label: said(label) },
+      [...options],
+      put,
+    );
     const row = this.row(
       label,
       this.follows(element, () => {
@@ -257,29 +287,29 @@ export class Rows {
   material(
     get: Get<Lowercase<Material>>,
     put: Put<Lowercase<Material>>,
-    { more, ...o }: Omit<RowOptions, "help"> & { more?: string } = {},
+    { more, ...o }: Omit<RowOptions, "help"> & { more?: Words } = {},
   ): HTMLElement {
     return this.choice(this.t("Material"), materials(), get, put, {
       ...o,
-      help: [materialHelp(this.t), ...(more === undefined ? [] : [more])].join(" "),
+      help: () => `${materialHelp(this.t)} ${more === undefined ? "" : said(more)}`.trim(),
     });
   }
 
   /** One of the filaments, chosen by its colour; the other options are those of `filamentChoice`. */
   filament(
-    label: string,
+    label: Words,
     o: RowOptions & Omit<FilamentChoice, "label" | "t" | "narrow">,
   ): HTMLElement {
     const { id, all, none, get, put, ...options } = o;
     const choice = filamentChoice({
-      ...{ id, label, t: this.t, all, none, get, put },
+      ...{ id, label: said(label), t: this.t, all, none, get, put },
       narrow: false,
     });
     return this.row(label, this.follows(choice.element, choice.sync), options);
   }
 
   /** Something that is on or off. */
-  onOff(label: string, get: Get<boolean>, put: Put<boolean>, o: RowOptions = {}): HTMLElement {
+  onOff(label: Words, get: Get<boolean>, put: Put<boolean>, o: RowOptions = {}): HTMLElement {
     const input = h("input", { type: "checkbox", role: "switch" });
     input.addEventListener("change", () => {
       put(input.checked);
@@ -294,10 +324,7 @@ export class Rows {
 
 /** The materials to choose from, for a control of `segments`. */
 export const materials = (): fields.Choice<Lowercase<Material>>[] =>
-  (Object.keys(MATERIALS) as Material[]).map((name) => ({
-    value: name.toLowerCase() as Lowercase<Material>,
-    label: name,
-  }));
+  MATERIAL_NAMES.map((value) => ({ value, label: value.toUpperCase() }));
 /** What the choice of a material decides. */
 export const materialHelp = (t: Say): string =>
   t(

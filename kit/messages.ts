@@ -18,6 +18,7 @@ export const MESSAGES = {
   program: ["This browser cannot show 3D (WebGL 2 is missing). Saving files still works."],
   passing: ["This browser cannot show the light."],
   film: [
+    "Hardly any light gets through this filament. Choose a lighter or translucent one, or make the wall thinner.",
     "Only for an LED light that stays cool. Never use a candle or a bulb that gets hot: {0} gets soft from about {1} °C.",
   ],
   pictures: ["This file is no picture the browser can read."],

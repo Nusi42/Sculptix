@@ -1,8 +1,10 @@
 // What the page tests of every program do in the same way. What returns faults gives a line for
 // each, to be compared with an empty list.
 import { readFileSync } from "node:fs";
-import type { FileChooser, Locator, Page } from "@playwright/test";
-import { drawsAll, plainly } from "./graphics.ts";
+import type { Browser, BrowserContextOptions, FileChooser, Locator, Page } from "@playwright/test";
+import { LANGUAGES } from "../ui/lang.ts";
+import { drawsAll, loseGraphics, plainly, seenIn, unlit } from "./graphics.ts";
+import { alike } from "./pictures.ts";
 
 /**
  * As somebody finds the page who was here before: without the hint of a first visit, and in mm
@@ -16,12 +18,35 @@ export const visitedBefore = async (page: Page, program: string): Promise<void> 
   }, program);
 };
 
-/** How most tests find the page: used before, with solids shown plainly, and all of them drawn. */
+/**
+ * How most tests find the page: used before, with solids shown plainly and without a light, and all
+ * of them drawn.
+ */
 export async function asUsual(page: Page, program: string): Promise<void> {
   drawsAll(page);
   await visitedBefore(page, program);
   await plainly(page, `${program}.plain`);
+  await unlit(page, `${program}.lit`);
 }
+
+/** What goes wrong in the page from now on, to be compared with an empty list at the end. */
+export function errorsOf(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  return errors;
+}
+
+/** A page on a phone, for fingers. Close its context at the end: `page.context().close()`. */
+export const onPhone = async (
+  browser: Browser,
+  more: BrowserContextOptions = {},
+): Promise<Page> => {
+  const context = await browser.newContext({
+    ...{ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
+    ...more,
+  });
+  return context.newPage();
+};
 
 /** Shows the page in this language; "test" puts everything that is translated into ⟦ ⟧. */
 export const inLanguage = async (page: Page, program: string, code: string): Promise<void> => {
@@ -32,6 +57,15 @@ export const inLanguage = async (page: Page, program: string, code: string): Pro
     [`${program}.language`, code] as const,
   );
 };
+
+/** For `roomFaults`: every language, each shown by `visit`, which goes to the page and waits for it. */
+export const everyLanguage = (page: Page, program: string, visit: () => Promise<unknown>) => ({
+  languages: LANGUAGES.map(([code]) => code),
+  show: async (code: string): Promise<void> => {
+    await inLanguage(page, program, code);
+    await visit();
+  },
+});
 
 /** As in a browser that keeps nothing: every way to do so throws. */
 export const keepsNothing = async (page: Page): Promise<void> => {
@@ -66,6 +100,31 @@ export const drop = (
     const marked = document.body.classList.contains("over");
     return { taken: send("drop") && over, marked };
   }, what);
+
+/**
+ * Pastes a file, and a text if there is one beside it, `into` the first such element, and tells
+ * whether the page took it: a text for a field is left to the browser.
+ */
+export const paste = (
+  page: Page,
+  into: string,
+  { file, text }: { file?: { name: string; content: string; type?: string }; text?: string },
+): Promise<boolean> =>
+  page
+    .locator(into)
+    .first()
+    .evaluate(
+      (at, { file, text }) => {
+        const clipboardData = new DataTransfer();
+        if (file)
+          clipboardData.items.add(new File([file.content], file.name, { type: file.type ?? "" }));
+        if (text !== undefined) clipboardData.setData("text/plain", text);
+        const e = new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true });
+        at.dispatchEvent(e);
+        return e.defaultPrevented;
+      },
+      { file, text },
+    );
 
 /** The same in every language, keys to press included. */
 const SAME =
@@ -319,13 +378,83 @@ export async function sizesFaults(page: Page, view: Locator): Promise<string[]> 
   return outside ? [] : ["no size came outside the view"];
 }
 
-/** What is saved by `act`, such as a click on a button: what the file is called, and what it holds. */
+/**
+ * Whether a view of solids follows the pointer, the wheel and the keys, comes back with a double
+ * click, and is the same after the graphics card was away.
+ */
+export async function viewFaults(page: Page, view: Locator): Promise<string[]> {
+  const faults: string[] = [];
+  const first = await seenIn(view);
+  let before = first;
+  const turns = async (by: string, act: () => Promise<unknown>) => {
+    await act();
+    const now = await seenIn(view);
+    if (alike(now, before)) faults.push(`${by} changes nothing`);
+    before = now;
+  };
+  await turns("the pointer", () => dragBy(page, view, [-120, 70], 3));
+  await turns("the wheel", () => page.mouse.wheel(0, -300));
+  await turns("a key", async () => {
+    await view.press("ArrowLeft");
+    // The frame of what the keys go to is no answer.
+    await view.blur();
+  });
+  await view.dblclick();
+  // Without what the pointer lights up.
+  await page.mouse.move(2, 2);
+  await view.blur();
+  if (!alike(await seenIn(view), first)) faults.push("a double click does not bring it back");
+  await loseGraphics(view);
+  if (!alike(await seenIn(view), first))
+    faults.push("it is another one after the graphics card was away");
+  return faults;
+}
+
+/**
+ * Whether the colours follow the system until others are chosen, and stay as chosen in another
+ * language, one that is read from the right. `open` goes to the page, which is new to this browser.
+ */
+export async function themeFaults(page: Page, open: () => Promise<unknown>): Promise<string[]> {
+  const faults: string[] = [];
+  const has = async (name: "theme" | "dir", value: string, when: string) => {
+    await page
+      .waitForFunction(
+        ([name, value]) =>
+          (name === "dir"
+            ? document.documentElement.dir
+            : document.documentElement.dataset.theme) === value,
+        [name, value] as const,
+        { timeout: 5000 },
+      )
+      .catch(() => faults.push(`${when} it is not ${value}`));
+  };
+  await page.emulateMedia({ colorScheme: "light" });
+  await open();
+  await has("theme", "light", "like a light system");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await has("theme", "dark", "once the system is dark");
+  await page.locator("#menu").click();
+  await page.locator("#theme").click();
+  await has("theme", "light", "once light is chosen");
+  await page.locator("#language").selectOption("ar");
+  await has("dir", "rtl", "in Arabic");
+  await has("theme", "light", "in another language");
+  return faults;
+}
+
+/**
+ * What is saved by `act`, such as a click on a button: what the file is called, and what it holds.
+ * A file that takes longer to make than what a test usually waits for needs a `timeout` of its own,
+ * in ms.
+ */
 export async function savedBy(
   page: Page,
   act: () => Promise<unknown>,
+  { timeout }: { timeout?: number } = {},
 ): Promise<{ name: string; bytes: Buffer }> {
-  const [download] = await Promise.all([page.waitForEvent("download"), act()]);
-  return { name: download.suggestedFilename(), bytes: readFileSync(await download.path()) };
+  const download = page.waitForEvent("download", timeout === undefined ? {} : { timeout });
+  const [file] = await Promise.all([download, act()]);
+  return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) };
 }
 
 /** Gives these files to what `act` opens to choose some. */

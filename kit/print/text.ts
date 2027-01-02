@@ -190,8 +190,16 @@ function outline(path: string, from: number): Vec2[][] {
   return area < 0 ? loops.map((l) => l.toReversed()) : loops;
 }
 
-/** An accent that was typed by itself is part of its letter. */
-const composed = (text: string) => text.normalize("NFC");
+/**
+ * A text as it is drawn. An accent that was typed by itself is part of its letter; a space that
+ * keeps words together or is narrow, as copied texts have it, is a plain one; and marks that only
+ * say which way to read are not there.
+ */
+const composed = (text: string) =>
+  text
+    .normalize("NFC")
+    .replace(/[\u00a0\u202f\u2009]/g, " ")
+    .replace(/[\u200e\u200f\u061c]/g, "");
 
 /**
  * The letters of a text that a font lacks, each once: a frame is drawn for them, which a program

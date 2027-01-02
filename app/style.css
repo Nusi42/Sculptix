@@ -290,9 +290,7 @@ main {
   /* The buttons for the directions, of the kit, ask for the model it holds. */
   container: stage model / inline-size;
   display: block;
-  position: relative;
   min-width: 0;
-  min-height: 0;
   overflow: hidden;
   background: radial-gradient(circle at 50% 40%, var(--glow), var(--ground) 75%);
 }
@@ -305,10 +303,6 @@ main {
 }
 .pieces #stage {
   grid-column: 1 / -1;
-}
-#view {
-  position: absolute;
-  inset: 0;
 }
 #view:focus-visible {
   outline-offset: -3px;
@@ -373,6 +367,10 @@ body:not(.pieces) #view:not([data-hand="move"], [data-hand="crop"], [data-moving
   min-width: 38px;
   white-space: nowrap;
   min-height: 38px;
+}
+/* With a light in the object, the one outside hardly shows. */
+#stage[data-lit] > #corner {
+  display: none;
 }
 #stage > .scale {
   inset-inline-start: 12px;

@@ -3,6 +3,7 @@
 // plainly. Drawn only when something changed.
 import { sharesOf, type Finish } from "../print/colour.ts";
 import type { Runs } from "../print/spool.ts";
+import { endsOf } from "../print/stl.ts";
 import { h } from "../ui/dom.ts";
 import { gestures, usualDrag, type Place } from "./gestures.ts";
 import { cleared, discard, upload, type Mesh } from "./meshes.ts";
@@ -268,7 +269,10 @@ export class SolidsView {
         from: typeof colour === "string" ? 0 : lowestAlong(positions, grew),
       }),
     );
-    const parts = solids.map((s) => ({ ...s, ...boundsOf(s.positions) }));
+    const parts = solids.map((s) => {
+      const { low, high } = endsOf([s]);
+      return { ...s, min: low, max: high };
+    });
     this.parts = parts;
     this.chosen = this.chosen.filter((i) => i < parts.length);
     this.aim = undefined;
@@ -708,19 +712,6 @@ function lowestAlong(positions: Float32Array, [x, y, z]: Readonly<V3>): number {
       x * (positions[i] ?? 0) + y * (positions[i + 1] ?? 0) + z * (positions[i + 2] ?? 0),
     );
   return least;
-}
-
-/** How far a solid reaches each way. */
-function boundsOf(positions: Float32Array): { min: V3; max: V3 } {
-  const min: V3 = [Infinity, Infinity, Infinity];
-  const max: V3 = [-Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < positions.length; i += 3)
-    for (const a of [0, 1, 2] as const) {
-      const v = positions[i + a] ?? 0;
-      if (v < min[a]) min[a] = v;
-      if (v > max[a]) max[a] = v;
-    }
-  return { min, max };
 }
 
 /** The lines of print beds, each from its middle on, with its rim. */
