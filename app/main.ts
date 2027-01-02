@@ -44,7 +44,7 @@ import {
   sampleAt,
 } from "../engine/raster.ts";
 import { plainLayer } from "../engine/relief.ts";
-import { USUAL_SIDE } from "../engine/project.ts";
+import { PROGRAM, USUAL_SIDE } from "../engine/project.ts";
 import { byDepth, depthSteps } from "../engine/select.ts";
 import { estimateDepth } from "./ai.ts";
 import { Crop } from "./crop.ts";
@@ -1526,7 +1526,7 @@ function go(to: Step): void {
 const about = find<HTMLDialogElement>("about");
 aboutBox(about, {
   t,
-  name: "Sculptix",
+  name: PROGRAM,
   version: VERSION,
   picture: {
     src: aboutPicture,
@@ -1561,7 +1561,7 @@ onUnit(() => {
   view.draw();
 });
 const more = h("div", { class: "tools", id: "more" });
-const title = h("h1", {}, "Sculptix");
+const title = h("h1", {}, PROGRAM);
 const nameTab = brand(title, appIcon);
 find("head").append(
   title,
@@ -1598,7 +1598,7 @@ const head = headTools(
       },
     },
     save: {
-      tip: t("Keep the work as a file to open again"),
+      tip: t("Keep the design as a file to open again"),
       run: () => {
         if (!isOpen()) return;
         act(async () => {
