@@ -264,7 +264,8 @@ top: `changesIn` counts the layers in which a printer with one nozzle has to cha
 - More than one file comes as a ZIP.
 - **Depth map**: a PNG with 16 bits of grey, white is high.
 - **Instructions**: a page to print or to keep, with the plates, the filaments, the changes and the
-  settings that matter for this way of printing.
+  settings that matter for this way of printing; those of a lithophane also say
+  that only an LED may light it.
 
 ## The project file
 

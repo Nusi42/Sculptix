@@ -17,6 +17,12 @@ export const usualFilaments = (): Filament[] => [
   plain(t("White"), "#f4f4f0", 5),
 ];
 
+/** What is said once all filaments of this design are others: changes of one's own are gone with them. */
+export const replacedSaid = ({ style, autoBands, bands }: Design): string =>
+  style === "bands" && !autoBands && bands.length > 0
+    ? t("Your own filament changes were replaced. Undo brings them back.")
+    : t("Done. Undo brings your design back.");
+
 type Way = Pick<Design, "style" | "change" | "material">;
 /** How a picture is printed until somebody chooses, and who changes the filament if it is painted. */
 export const usualWay = (): Way => ({

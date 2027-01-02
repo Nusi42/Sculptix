@@ -1,13 +1,11 @@
 // Filaments: plain ones, and those that change their colour along the spool.
-import type { Finish, Spool } from "../kit/print/colour.ts";
 import { guessedDistance } from "../kit/print/film.ts";
 import { isChanging } from "../kit/print/spool.ts";
+import type { Filament as AnyFilament } from "../kit/work/filaments.ts";
 
-export interface Filament extends Spool {
-  name: string;
+export interface Filament extends AnyFilament {
   /** Through how many mm a tenth of the light still gets. */
   distance: number;
-  finish: Finish;
   /** Empty for a plain filament. */
   cycle: string[];
 }

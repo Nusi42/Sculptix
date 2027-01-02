@@ -8,7 +8,16 @@ import { bedFor, platesOf } from "./plates.ts";
 import { plainLayer } from "./relief.ts";
 import { ball, design, made, wasm, solidsIn } from "./testing.ts";
 import { closedVolume } from "../kit/testing/solids.ts";
-import { gathered, isHalf, outerSize, reachOf, settled, type Built } from "./build.ts";
+import {
+  gathered,
+  hasStand,
+  isHalf,
+  outerSize,
+  PARTS,
+  reachOf,
+  settled,
+  type Built,
+} from "./build.ts";
 
 /** Every part is closed and stands on the plate, and its volume is what is told. */
 function sound(built: Built): number {
@@ -343,6 +352,24 @@ test("a ball is two closed halves as large as said, in colours, too", async () =
     assert.ok(v > solid * 25 ** 3 * 0.99 && v < solid * 27 ** 3, String(v / solid / 25 ** 3));
     // The core sends no part of it elsewhere: the bodies lie side by side.
     assert.ok(built.pieces.every((p) => p.parts.length === (part.style ? p.parts.length : 1)));
+  }
+});
+
+test("a stand is made exactly where the page says that there is one", async () => {
+  for (const [part, wanted] of [
+    [{ stand: true }, true],
+    [{ stand: false }, false],
+    [{ stand: true, bend: 90 }, false],
+    [{ stand: true, ball: true, depth: 2 }, true],
+    [{ stand: true, ball: true, depth: 2, bend: 90 }, true],
+  ] satisfies [Partial<Design>, boolean][]) {
+    const { built } = await made(part);
+    assert.equal(hasStand(design(part)), wanted);
+    assert.equal(
+      built.pieces.some((p) => p.name === PARTS.stand),
+      wanted,
+      JSON.stringify(part),
+    );
   }
 });
 

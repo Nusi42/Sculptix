@@ -34,7 +34,7 @@ import {
   type MapView,
 } from "./map.ts";
 import { latitudeOf } from "./projection.ts";
-import { grid } from "./raster.ts";
+import { degrees, grid } from "./raster.ts";
 import { shapeOf } from "./relief.ts";
 import { square, tile, type Drawn } from "./testing.ts";
 import { FONTS, missingLetters } from "../kit/print/text.ts";
@@ -53,7 +53,7 @@ test("places on the globe are where web maps have them", () => {
   // The example in the wiki of OpenStreetMap, "Slippy map tilenames".
   const { x, y } = spotOf(139.7006793, 35.6590699);
   assert.deepEqual([Math.floor(x * 2 ** 18), Math.floor(y * 2 ** 18)], [232798, 103246]);
-  assert.ok(Math.abs((latitudeOf(y) * 180) / Math.PI - 35.6590699) < 1e-9);
+  assert.ok(Math.abs(degrees(latitudeOf(y)) - 35.6590699) < 1e-9);
   assert.ok(Math.abs(metresAcross({ x: 0.5, y: 0.5, wide: 1, tall: 1 }) - 40_075_017) < 1);
 });
 
@@ -355,6 +355,9 @@ test("a route knows its length, its climb and its day, but not when its file was
   const nameOf = (way: string) => routeIn(`<gpx>${file}${way}</gpx>`)?.name;
   assert.equal(nameOf(planned.replace("<rte>", "<rte><name>Pass</name>")), "Pass");
   assert.equal(nameOf(planned), "All my ways");
+  assert.equal(nameOf(planned.replace("<rte>", "<rte><name> </name>")), "All my ways");
+  const spelled = planned.replaceAll(/<(\/?)(?=rte)/g, "<$1gpx:");
+  assert.equal(nameOf(spelled.replace("<gpx:rte>", "<gpx:rte><gpx:name>Pass</gpx:name>")), "Pass");
   // A day alone is the same day everywhere.
   const kml = `<kml><Placemark><name>Road</name><TimeStamp><when>2024-05-01</when></TimeStamp>
     <LineString><coordinates>11,47,100 11,47.1,200</coordinates></LineString></Placemark></kml>`;
@@ -389,6 +392,10 @@ test("the name of a route is read as it is written in the file", () => {
   // Only once, and a number that is no sign stays.
   assert.equal(nameOf("A &amp;lt; B &#9999999;"), "A &lt; B &#9999999;");
   assert.equal(nameOf(""), "");
+  // What never ends as a name takes no time to find out.
+  const from = performance.now();
+  assert.equal(nameOf(`${"<![CDATA[a]]>".repeat(28)}<b/>`), "");
+  assert.ok(performance.now() - from < 500);
 });
 
 test("the title of a route has only letters that can be printed, in every language", () => {

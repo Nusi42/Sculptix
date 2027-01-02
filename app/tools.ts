@@ -44,6 +44,13 @@ interface Info {
   /** Said to a finger in place of `help`. */
   touch?: string;
 }
+/** What is said of those that are drawn from corner to corner. */
+const DRAGGED = () => ({
+  help: t("Drag from corner to corner."),
+  keys: t(
+    "Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.",
+  ),
+});
 const TOOLS = (): Info[][] => [
   [
     {
@@ -68,19 +75,13 @@ const TOOLS = (): Info[][] => [
       tool: "box",
       key: "m",
       name: t("Rectangle"),
-      help: t("Drag from corner to corner."),
-      keys: t(
-        "Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.",
-      ),
+      ...DRAGGED(),
     },
     {
       tool: "ellipse",
       key: "M",
       name: t("Oval"),
-      help: t("Drag from corner to corner."),
-      keys: t(
-        "Shift adds, Alt takes away, both keep the overlap; Shift during the drag makes all sides alike.",
-      ),
+      ...DRAGGED(),
     },
     {
       tool: "lasso",

@@ -927,13 +927,15 @@ export function routeIn(text: string): Route | undefined {
         .match(/<Placemark\b[^>]*>[^]*?<\/Placemark>/g)
         ?.find((one) => /<(?:LineString|gx:Track)\b/.test(one))) ||
     text;
-  const nameIn = (tags: string) =>
-    new RegExp(`<(?:${tags})\\b[^>]*>\\s*<name>((?:<!\\[CDATA\\[[^]*?\\]\\]>|[^<])+)</name>`).exec(
-      own,
-    )?.[1];
+  // Each tag may say first whose it is, and a CDATA ends at its first end, or a long name takes ages.
+  const [tag, cdata] = ["(?:[\\w-]+:)?", "<!\\[CDATA\\[(?:(?!\\]\\]>)[^])*\\]\\]>"];
+  const nameIn = (tags: string) => {
+    const name = `<${tag}name>((?:${cdata}|[^<])+)</${tag}name>`;
+    const found = new RegExp(`<${tag}(?:${tags})\\b[^>]*>\\s*${name}`).exec(own)?.[1];
+    return readXml(found ?? "").trim();
+  };
   // That of the whole file only where the way has none of its own.
-  const called = (isKml ? nameIn("Placemark") : (nameIn("trk|rte") ?? nameIn("metadata"))) ?? "";
-  const name = readXml(called).trim();
+  const name = isKml ? nameIn("Placemark") : nameIn("trk|rte") || nameIn("metadata");
   // That of the first point: a file says when it was written, too.
   const from = isKml ? 0 : Math.max(0, own.search(/<(?:[\w-]+:)?(?:trkpt|rtept)\b/));
   const said = /<(?:[\w-]+:)?(?:time|when)>\s*([^<\s]+)/.exec(own.slice(from))?.[1] ?? "";

@@ -354,6 +354,10 @@ const length = (m: number): string => {
 };
 
 type Tiles = Omit<MapSource, "buildings">;
+/** Everything in a layer of the tiles, with the tile that it is in. */
+function eachIn({ tiles }: Tiles, layer: string, on: (f: Feature, one: TileName) => void): void {
+  for (const { name, tile } of tiles) for (const f of tile[layer] ?? []) on(f, name);
+}
 
 /** Where a place is on a canvas, if it can be seen. */
 type Place = (x: number, y: number) => [number, number] | undefined;
@@ -399,11 +403,8 @@ function paintGround(
         else to.lineTo(x, y);
       }
   };
-  const all = (layer: string, on: (f: Feature, one: TileName) => void) => {
-    for (const { name, tile } of have.tiles) for (const f of tile[layer] ?? []) on(f, name);
-  };
   const areas = (layer: string, colour: (f: Feature) => number | undefined) => {
-    all(layer, (f, one) => {
+    eachIn(have, layer, (f, one) => {
       const c = f.kind === 3 ? colour(f) : undefined;
       if (c === undefined) return;
       to.fillStyle = MAP_COLOURS[c];
@@ -430,7 +431,7 @@ function paintGround(
     ["waterway", WATER, show.water],
     ["transportation", ROAD, show.roads],
   ] as const)
-    all(layer, (f, one) => {
+    eachIn(have, layer, (f, one) => {
       const wide = shown && widthOf(layer, f);
       if (!wide) return;
       to.strokeStyle = MAP_COLOURS[c];
@@ -549,9 +550,6 @@ function paintNames(to: CanvasRenderingContext2D, v: MapView, have: Tiles, dense
       return [-1, -1];
     return at;
   };
-  const all = (layer: string, act: (f: Feature, one: TileName) => void) => {
-    for (const { name, tile } of have.tiles) for (const f of tile[layer] ?? []) act(f, name);
-  };
   // Names, the important ones first, and none over another.
   const names: {
     say: string;
@@ -572,20 +570,20 @@ function paintNames(to: CanvasRenderingContext2D, v: MapView, have: Tiles, dense
   };
   const km = metresAcross(v) / 1000;
   const far = km > 9000;
-  all("place", (f, one) => {
+  eachIn(have, "place", (f, one) => {
     const kind = String(f.is.class);
     // Of a continent the countries are enough, or the names of their parts lie over them.
     const rank = far && kind === "state" ? 99 : (ranks[kind] ?? (km < 25 ? 6 : 99));
     if (rank < 99) point(f, one, rank + Number(f.is.rank ?? 50) / 100, rank < 3 ? 14 : 12);
   });
-  all("mountain_peak", (f, one) => {
+  eachIn(have, "mountain_peak", (f, one) => {
     point(f, one, 3 + Number(f.is.rank ?? 50) / 100, 12, "▲ ");
   });
-  all("water_name", (f, one) => {
+  eachIn(have, "water_name", (f, one) => {
     point(f, one, 5, 12);
   });
   if (km < 3)
-    all("transportation_name", (f, one) => {
+    eachIn(have, "transportation_name", (f, one) => {
       const say = named(f);
       const l = f.lines.reduce((a, b) => (b.length > a.length ? b : a), f.lines[0]);
       if (!say || f.kind !== 2 || l.length < 4) return;
@@ -1204,14 +1202,13 @@ export function askMap(
     }
     for (const b of [nearer, farther]) b.ariaDisabled = String(laid === "ball");
   };
-  const nearer = does("plus", t("Zoom in"), () => {
-    if (laid === "ball") say(t("The whole world is in the frame."));
-    else zoom(0.5);
-  });
-  const farther = does("minus", t("Zoom out"), () => {
-    if (laid === "ball") say(t("The whole world is in the frame."));
-    else zoom(2);
-  });
+  const zooms = (glyph: "plus" | "minus", called: string, by: number) =>
+    does(glyph, called, () => {
+      if (laid === "ball") say(t("The whole world is in the frame."));
+      else zoom(by);
+    });
+  const nearer = zooms("plus", t("Zoom in"), 0.5);
+  const farther = zooms("minus", t("Zoom out"), 2);
   press();
   offer();
 

@@ -1,11 +1,10 @@
 // Choosing a piece of the map, with a stand-in for the services: the real ones are for people.
 import { expect, test, type Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { projectFile } from "../engine/project.ts";
 import { square, tile } from "../engine/testing.ts";
 import { unzip } from "../kit/print/zip.ts";
-import { asUsual, chosenBy } from "../kit/testing/page.ts";
+import { asUsual, chosenBy, errorsOf, onPhone, savedBy } from "../kit/testing/page.ts";
 
 const LIGHT = pathToFileURL("dist/site/index.html").href;
 
@@ -39,6 +38,9 @@ const COUNTRY = {
   },
 };
 
+/** The work as a file. */
+const stored = (page: Page) => savedBy(page, () => page.locator("#store").click());
+
 /** One house with a gabled roof in the middle of what is asked for; `fail` makes the service too busy. */
 let fail = false;
 function roofs(url: string): { status: number; json?: unknown } {
@@ -65,10 +67,10 @@ async function open(page: Page): Promise<{
   down: (is: boolean) => void;
   slow: (ms: number) => void;
 }> {
-  const [asked, errors]: string[][] = [[], []];
+  const asked: string[] = [];
+  const errors = errorsOf(page);
   let broken = false;
   let late = 0;
-  page.on("pageerror", (e) => errors.push(e.message));
   const heights = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 256;
@@ -245,12 +247,7 @@ for (const [name, width, height] of [
   ["sideways", 800, 360],
 ] as const)
   test(`everything of the map is in reach on a phone held ${name}`, async ({ browser }) => {
-    const context = await browser.newContext({
-      viewport: { width, height },
-      hasTouch: true,
-      isMobile: true,
-    });
-    const page = await context.newPage();
+    const page = await onPhone(browser, { viewport: { width, height } });
     await asUsual(page, "Sculptix");
     await open(page);
     const { map, field, take } = await openMap(page);
@@ -287,7 +284,7 @@ for (const [name, width, height] of [
     expect(box && box.y >= 0 && box.y + box.height <= height).toBe(true);
     await ball.tap();
     await expect(map.locator("output")).toContainText("Ø 100 mm");
-    await context.close();
+    await page.context().close();
   });
 
 test("the scale stands clear of the buttons where one reads from the right", async ({
@@ -531,12 +528,8 @@ test("a reset asks no AI for the heights of a map", async ({ page }) => {
     canvas.getContext("2d")?.fillRect(20, 10, 30, 20);
     return canvas.toDataURL().split(",")[1];
   });
-  const save = async () => {
-    const download = page.waitForEvent("download");
-    await page.locator("#store").click();
-    return readFileSync(await (await download).path());
-  };
-  const depth = async () => (await projectFile("test").read(new Uint8Array(await save()))).depth;
+  const depth = async () =>
+    (await projectFile("test").read(new Uint8Array((await stored(page)).bytes))).depth;
   await page.locator("[data-step=relief]").click();
   const measured = await depth();
   await chosenBy(page, () => page.getByRole("button", { name: "Use a depth map…" }).click(), {
@@ -545,7 +538,7 @@ test("a reset asks no AI for the heights of a map", async ({ page }) => {
   await idle(page);
   const own = await depth();
   expect(own).not.toEqual(measured);
-  const file = await save();
+  const file = (await stored(page)).bytes;
   await page.locator("#reset").click();
   await idle(page);
   expect(await depth()).toEqual(measured);
@@ -599,14 +592,12 @@ test("after a map that is a lithophane, the next picture is as thick as its kind
   await page.getByRole("textbox", { name: "Width" }).press("Enter");
   await idle(page);
   await page.locator("#name").fill("sea");
-  const download = page.waitForEvent("download");
-  await page.locator("#store").click();
-  const path = await (await download).path();
+  const sea = (await stored(page)).bytes;
   await openFile("box.png", Buffer.from(png, "base64"));
   expect(await thick()).toEqual(["0.8", "2.4"]);
   // Nobody has chosen it for the next one: that is as usual again.
   await page.locator("#reset").click();
-  await openFile("sea.sculptix", readFileSync(path));
+  await openFile("sea.sculptix", sea);
   await openFile("box.png", Buffer.from(png, "base64"));
   expect(await thick()).toEqual(["2", "7"]);
   expect(errors).toEqual([]);
@@ -628,9 +619,7 @@ async function savedDesign(page: Page): Promise<{
   marks: { side: string; text: string }[];
   map: { show: { roofs: boolean } } | null;
 }> {
-  const download = page.waitForEvent("download");
-  await page.locator("#store").click();
-  const files = await unzip(new Uint8Array(readFileSync(await (await download).path())));
+  const files = await unzip(new Uint8Array((await stored(page)).bytes));
   for (const [name, bytes] of files) {
     if (!name.endsWith(".json")) continue;
     const said = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;

@@ -19,6 +19,7 @@ import { usualColour } from "../kit/print/colour.ts";
 import { changedByHand, standing, type Design, type Layer } from "./design.ts";
 import { steadyIn } from "./filaments.ts";
 import { loadKernel, solidOf, trianglesOf } from "../kit/print/kernel.ts";
+import { shift, type Matrix } from "../kit/view/space.ts";
 import { note, type Note } from "./note.ts";
 import { box, circle, figures, outlineOf } from "./outline.ts";
 import { changesAlong, layersIn, stackOf, topOf, type Labels, type Paint } from "./paint.ts";
@@ -40,6 +41,7 @@ import {
   putInto,
   sideOf,
   SLOPE,
+  SLOPE_HIGH,
   standWide,
   withCut,
   type Bodies,
@@ -75,14 +77,14 @@ export interface Piece {
   /** Where it belongs in the whole, for the view that puts all together; undefined for extras. */
   at?: [number, number, number];
   /** How it is turned in the whole, if it is, and an extra where it is used: a matrix by columns. */
-  pose?: number[];
+  pose?: Matrix;
   /** Of a stand with texts and pictures, where the lower left of the slope for them is in the whole. */
-  slope?: number[];
+  slope?: Matrix;
 }
 
 /** Where a piece is in the whole, as a matrix by columns; undefined for what is not shown there. */
-export const standOf = ({ at, pose }: Pick<Piece, "at" | "pose">): number[] | undefined =>
-  pose ?? (at && [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...at, 1]);
+export const standOf = ({ at, pose }: Pick<Piece, "at" | "pose">): Matrix | undefined =>
+  pose ?? (at && shift(...at));
 
 /** From where to where the object reaches with all its tiles, without extras. */
 export function reachOf(pieces: readonly Pick<Piece, "at" | "pose" | "size">[]): {
@@ -280,8 +282,13 @@ export function groundOf(s: Design, high: number): Ground {
 }
 /** Whether texts and pictures of one's own can be on it: light would show them, a ball is round. */
 export const takesMarks = (s: Design): boolean => !s.ball && s.style !== "lithophane";
-/** Whether there is a stand with room for them: that of a ball is round, and what is bent needs none. */
-export const standTakesMarks = (s: Design): boolean => s.stand && !s.ball && s.bend === 0;
+/** Whether it can have a stand: what is bent stands by itself. */
+export const canHaveStand = (s: Pick<Design, "ball" | "bend">): boolean => s.ball || s.bend === 0;
+/** Whether one is printed with it. */
+export const hasStand = (s: Pick<Design, "stand" | "ball" | "bend">): boolean =>
+  s.stand && canHaveStand(s);
+/** Whether there is a stand with room for them: that of a ball is round. */
+export const standTakesMarks = (s: Design): boolean => hasStand(s) && !s.ball;
 
 /** A ball has no outline, no back and no edge to stand on. */
 const round = (s: Design): Design => ({
@@ -620,11 +627,7 @@ class Maker {
     const { width, height } = w.heights;
     const collect = (all: readonly (readonly [number, Manifold | undefined])[]) => {
       const out = new Map<number, Manifold>();
-      for (const [slot, part] of all) {
-        if (!part || part.isEmpty()) continue;
-        const same = out.get(slot);
-        out.set(slot, same ? same.add(part) : part);
-      }
+      for (const [slot, part] of all) if (part) putInto(out, slot, part);
       return out;
     };
     if (s.style === "bands" && s.change === "printer") {
@@ -1160,7 +1163,7 @@ class Maker {
     low: number,
     marks: readonly (Cut & { slot?: number | undefined })[],
     own: number,
-  ): { bodies: Bodies; pose: number[]; slope?: number[] } {
+  ): { bodies: Bodies; pose: Matrix; slope?: Matrix } {
     const { s, w } = this;
     const { width, height, at } = w.heights;
     // As thick as the object is where it stands in the slot, which takes in its frame, too.
@@ -1191,12 +1194,14 @@ class Maker {
     const before: Vec2[] =
       written.length === 0
         ? [
-            [6, 16],
+            [6, STAND.high],
             [0, 9],
             [0, 0],
           ]
         : [[...SLOPE.high], [...SLOPE.low], [SLOPE.low[0], 0]];
-    const profile = this.flat([[[long, 0], [long, 5], [slot + 22, 16], ...before]]);
+    const profile = this.flat([
+      [[long, 0], [long, STAND.edge], [slot + 22, STAND.high], ...before],
+    ]);
     const [c, n] = [Math.cos(lean), Math.sin(lean)];
     const turned = ([x, y]: Vec2): Vec2 => [10 + x * c + y * n, 5 + y * c - x * n * 0.5];
     const slotOf = (high: number) =>
@@ -1215,14 +1220,14 @@ class Maker {
     const rib = this.flat([
       [
         [long, 0],
-        [long, 5],
+        [long, STAND.edge],
         [backX + STAND.rib / 2, backY],
         [backX - 2, backY],
         [backX - 2, 0],
       ],
     ]);
     const ribs =
-      backY > 16
+      backY > STAND.high
         ? [0, across - STAND.rib].map((z) =>
             rib
               .subtract(slotOf(held + 5))
@@ -1239,10 +1244,7 @@ class Maker {
       [own, this.k.Manifold.union([profile.subtract(slotOf(40)).extrude(across), ...ribs])],
     ]);
     // From the slope's own plane to the foot: along it, up it, and out of it.
-    const [a, b] = [0, 1].map(
-      (i) =>
-        (SLOPE.high[i] - SLOPE.low[i]) / Math.hypot(...SLOPE.high.map((v, j) => v - SLOPE.low[j])),
-    );
+    const [a, b] = [0, 1].map((i) => (SLOPE.high[i] - SLOPE.low[i]) / SLOPE_HIGH);
     const onSlope = [0, 0, 1, 0, a, b, 0, 0, -b, a, 0, 0, ...SLOPE.low, 0, 1] as const;
     for (const { raised, region, depth, slot: filled } of written) {
       const [from, to] = raised ? [-0.05, depth] : [-depth, 1];
@@ -1277,9 +1279,10 @@ class Maker {
 
 /**
  * How a stand holds what is `tall`: so much of it is held from behind, and so much of it the foot
- * reaches further than the middle, as shares; and how wide a rib behind it is, in mm.
+ * reaches further than the middle, as shares; and in mm how wide a rib behind it is, and how high
+ * the foot is at the slot and at its far edge.
  */
-const STAND = { held: 0.25, spare: 0.06, rib: 12 };
+const STAND = { held: 0.25, spare: 0.06, rib: 12, high: SLOPE.high[1], edge: 5 };
 
 const turnsLeft = (loop: readonly Vec2[]) => signedArea(loop) > 0;
 
@@ -1308,10 +1311,7 @@ const MARKED = 1 << 16;
 /** With the marks' own filaments among the others. */
 function unmarked(bodies: Bodies): Bodies {
   const out: Bodies = new Map();
-  for (const [at, body] of bodies) {
-    const same = out.get(at % MARKED);
-    out.set(at % MARKED, same ? same.add(body) : body);
-  }
+  for (const [at, body] of bodies) putInto(out, at % MARKED, body);
   return out;
 }
 
@@ -1592,12 +1592,12 @@ function half({ m, draw, base, top }: Plan, up: 1 | -1): Half {
 }
 
 /** What a ball stands in; it touches it in a ring. */
-function bowl({ k, radius }: Maker): { foot: Manifold; pose: number[] } {
+function bowl({ k, radius }: Maker): { foot: Manifold; pose: Matrix } {
   const out = 0.7 * radius + 1;
   const foot = k.Manifold.cylinder(2 + 0.286 * radius, out, undefined, 128).subtract(
     k.Manifold.sphere(radius, 180).translate(0, 0, 2 + radius),
   );
-  const pose = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -out, -out, -2, 1];
+  const pose = shift(-out, -out, -2);
   return { foot, pose };
 }
 
@@ -1668,7 +1668,7 @@ export async function build(
         pieces.push({ tile: n, ...piece(PARTS.tray, lies, m.slots, slots, undefined, stops) });
       } else m.notes.push(note("Without the puzzle pieces there is no tray."));
     }
-    if (n === count - 1 && s.stand && s.bend === 0) {
+    if (n === count - 1 && hasStand(s)) {
       const { bodies, pose, slope } = m.stand(size.y0, plan.marks, standSlot(plan));
       const upright = [...bodies].map(([at, b]) => [at, b.rotate(90, 0, 0)] as const);
       const stand = piece(PARTS.stand, upright, m.slots, slots, undefined, stops);
@@ -1689,7 +1689,7 @@ export async function build(
       const one = piece(PARTS.pin, [[base, pin]], m.slots, slots, undefined);
       pieces.push({ tile: n, ...one, count: PEG.at.length });
     }
-    if (!s.stand) continue;
+    if (!hasStand(s)) continue;
     const foot = bowl(m);
     const stand = piece(PARTS.stand, [[standSlot(plan), foot.foot]], m.slots, slots, undefined);
     pieces.push({ tile: n, ...stand, pose: foot.pose });

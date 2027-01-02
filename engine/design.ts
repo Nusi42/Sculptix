@@ -1,5 +1,6 @@
 // A design: everything that is set, without the picture and what was drawn by hand.
 import { SPOOL_LIMITS } from "../kit/print/colour.ts";
+import { MATERIAL_NAMES } from "../kit/print/estimate.ts";
 import { AS_OBJECT, filamentsIn, type Holder } from "../kit/work/filaments.ts";
 import {
   choicesIn,
@@ -13,7 +14,7 @@ import {
   type Loose,
 } from "../kit/work/read.ts";
 import { plain, SETS, type Filament } from "./filaments.ts";
-import { MOST_MARKS, readMark, type Mark } from "./marks.ts";
+import { FILAMENT_PLACES, MOST_MARKS, OWN_FILAMENT, readMark, type Mark } from "./marks.ts";
 import { HOUSE_NUMBERS, numbersOf, ROOFS, type House } from "./houses.ts";
 import { PROJECTIONS, type Projection } from "./projection.ts";
 import { clamp } from "./raster.ts";
@@ -42,7 +43,6 @@ export interface Band {
 
 const STYLES = ["one", "areas", "bands", "layers", "nozzle", "lithophane"] as const;
 const CHANGES = ["printer", "hand"] as const;
-const MATERIALS = ["pla", "petg", "asa"] as const;
 export const CHOICES = {
   source: ["ai", "brightness", "flat"],
   given: ["no", "file", "model"],
@@ -55,10 +55,10 @@ export const CHOICES = {
   split: ["fit", "own", "none"],
   joint: ["keys", "click", "pins", "puzzle", "none"],
   halves: ["pins", "filament", "none"],
-  material: MATERIALS,
+  material: MATERIAL_NAMES,
   nextStyle: ["", ...STYLES],
   nextChange: ["", ...CHANGES],
-  nextMaterial: ["", ...MATERIALS],
+  nextMaterial: ["", ...MATERIAL_NAMES],
 } as const;
 
 export type Choice<K extends keyof typeof CHOICES> = (typeof CHOICES)[K][number];
@@ -337,14 +337,14 @@ export const LIMITS = {
   corner: [0, 200],
   frameWidth: [1, 60],
   frameHeight: [0.6, 80],
-  frameFilament: [-1, 15],
-  standFilament: [-1, 15],
+  frameFilament: OWN_FILAMENT,
+  standFilament: OWN_FILAMENT,
   magnetWidth: [2, 30],
   magnetDepth: [0.6, 10],
   bend: [0, 350],
   solidBase: [0.4, 20],
   solidDepth: [0.4, 300],
-  bodyFilament: [0, 15],
+  bodyFilament: FILAMENT_PLACES,
   colours: [2, 48],
   smallest: [0, 20],
   dots: [0, 20],

@@ -1,6 +1,7 @@
 // Grids of numbers: blurring, resizing and what else pictures and heights share.
 // Row 0 is the top of the picture.
 import { clamp, smoothstep } from "../kit/print/numbers.ts";
+import type { Pixels as AnyPixels } from "../kit/print/picture.ts";
 
 export { clamp, smoothstep };
 
@@ -10,10 +11,8 @@ export interface Grid {
   at: Float32Array;
 }
 
-/** A decoded picture: red, green, blue and opacity for each pixel. */
-export interface Pixels {
-  width: number;
-  height: number;
+/** A decoded picture as a canvas has it. */
+export interface Pixels extends AnyPixels {
   data: Uint8ClampedArray<ArrayBuffer>;
 }
 

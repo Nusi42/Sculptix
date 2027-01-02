@@ -4,7 +4,7 @@ import type { Direction } from "../kit/view/solids.ts";
 import { CORNER } from "../kit/view/solids.ts";
 import { cleared, discard, upload, type Mesh } from "../kit/view/meshes.ts";
 import { program, survivesLoss, webgl } from "../kit/view/program.ts";
-import { lens, multiply, onCanvas } from "../kit/view/space.ts";
+import { lens, multiply, onCanvas, shift, type Matrix, type V3 } from "../kit/view/space.ts";
 import type { Light } from "../kit/view/passing.ts";
 import { Pictures } from "../kit/view/pictures.ts";
 import { bandsOf, type Bands, type Body, type Scene as Drawing } from "../kit/view/studio.ts";
@@ -14,8 +14,12 @@ import { clamp, radians, sampleAt, type Grid, type Pixels } from "../engine/rast
 import { stand, type bedsOf, type Placed } from "../kit/print/plates.ts";
 import { isHalf, reachOf, standOf, type Piece } from "../engine/build.ts";
 
-type V3 = [number, number, number];
 type Colour = readonly [number, number, number];
+/** A number for each direction. */
+const three = (of: (a: number) => number): V3 => [of(0), of(1), of(2)];
+/** From how the eye sees a direction to where it goes in the world that was turned for it. */
+const turnedBack = (turn: Matrix, [x, y, z]: V3): V3 =>
+  three((a) => turn[a * 4] * x + turn[a * 4 + 1] * y + turn[a * 4 + 2] * z);
 export type Look = "clay" | "picture" | "print";
 
 const HEAD = `#version 300 es
@@ -159,10 +163,10 @@ void main() {
 }`;
 
 const FIELD_OF_VIEW = radians(30);
+/** All of it, in the middle of the view. */
+const WHOLE = { away: 1, x: 0, y: 0 };
 /** How one looks at the pieces at first, */
 const START = CORNER;
-/** Where a piece stays that is not moved. */
-const STAYS = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 /** and the room around them for the rulers, in pixels. */
 const RULER_ROOM = 24;
 /** What stands has that much above and below it, for the buttons. */
@@ -173,7 +177,6 @@ interface Batch extends Mesh {
   colour: Colour;
   finish?: Finish | undefined;
   distance?: number | undefined;
-  stand: number[];
   piece: number;
 }
 
@@ -200,7 +203,7 @@ export interface Scene {
 }
 
 /** A sheet that lies level, this high above the ground. */
-export const level = (z: number): number[] => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, z, 1];
+export const level = (z: number): Matrix => shift(0, 0, z);
 
 /** How wide the squares are that a print lies on, in mm. */
 export const SQUARE = 10;
@@ -247,10 +250,10 @@ export class View {
   cut = Infinity;
   selecting = false;
   private cameras = {
-    relief: { turn: 0, tilt: 0, away: 1, x: 0, y: 0, fit: 0 },
-    flat: { turn: 0, tilt: 0, away: 1, x: 0, y: 0, fit: 0 },
-    object: { ...START, away: 1, x: 0, y: 0, fit: 0 },
-    plates: { ...START, away: 1, x: 0, y: 0, fit: 0 },
+    relief: { turn: 0, tilt: 0, ...WHOLE, fit: 0 },
+    flat: { turn: 0, tilt: 0, ...WHOLE, fit: 0 },
+    object: { ...START, ...WHOLE, fit: 0 },
+    plates: { ...START, ...WHOLE, fit: 0 },
   };
   private get cam() {
     return this.cameras[this.mode === "relief" && this.flat ? "flat" : this.mode];
@@ -396,7 +399,6 @@ export class View {
           colour: scene.colours[part.slot] ?? [1, 1, 1],
           finish: scene.finishes[part.slot],
           distance: scene.distances[part.slot],
-          stand: [],
           piece,
         })),
       );
@@ -417,7 +419,7 @@ export class View {
       Float32Array.from(lines),
       Uint32Array.from({ length: lines.length / 3 }, (_, i) => i),
     );
-    this.lines = { ...made, colour: [0.5, 0.5, 0.5], stand: [], piece: -1 };
+    this.lines = { ...made, colour: [0.5, 0.5, 0.5], piece: -1 };
     if (this.bands) gl.deleteTexture(this.bands.picture);
     this.bands = scene.along && bandsOf(gl, scene.along);
     this.draw();
@@ -506,20 +508,21 @@ export class View {
     return this.cam.tilt < 0;
   }
 
-  /** From the eye through a place on the screen. */
-  private rayAt(clientX: number, clientY: number): { eye: V3; ray: V3 } {
+  /** How far a place on the screen is to the right of and above the middle, at 1 in front of the eye. */
+  private besideMiddle(clientX: number, clientY: number): [x: number, y: number] {
     const { left, top, width, height } = this.canvas.getBoundingClientRect();
-    const { eye, turn } = this.camera();
     const t = Math.tan(FIELD_OF_VIEW / 2);
-    const from = [
+    return [
       (((clientX - left) / width) * 2 - 1) * t * (width / height),
       (1 - ((clientY - top) / height) * 2) * t,
-      -1,
     ];
-    const ray = [0, 1, 2].map(
-      (a) => turn[a * 4] * from[0] + turn[a * 4 + 1] * from[1] + turn[a * 4 + 2] * from[2],
-    ) as V3;
-    return { eye, ray };
+  }
+
+  /** From the eye through a place on the screen. */
+  private rayAt(clientX: number, clientY: number): { eye: V3; ray: V3 } {
+    const { eye, turn } = this.camera();
+    const [x, y] = this.besideMiddle(clientX, clientY);
+    return { eye, ray: turnedBack(turn, [x, y, -1]) };
   }
 
   /** How far away all corners are seen as one looks at first, with room for the rulers. */
@@ -571,15 +574,13 @@ export class View {
       const [cu, su] = [Math.cos(c.tilt - Math.PI / 2), Math.sin(c.tilt - Math.PI / 2)];
       turn = [ct, cu * st, su * st, 0, -st, cu * ct, su * ct, 0, 0, -su, cu, 0, 0, 0, 0, 1];
     }
-    const move = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -middle[0], -middle[1], -middle[2], 1];
-    const back = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, c.x * fit, c.y * fit, -away, 1];
+    const move = shift(-middle[0], -middle[1], -middle[2]);
+    const back = shift(c.x * fit, c.y * fit, -away);
     const [near, far] = [Math.max(away * 0.02, 0.5), away + (wide + high + tall) * 2];
     const seen = lens(FIELD_OF_VIEW, aspect, near, far);
     // The eye is where the turned space has its 0.
-    const e = [-c.x * fit, -c.y * fit, away];
-    const eye = [0, 1, 2].map(
-      (a) => turn[a * 4] * e[0] + turn[a * 4 + 1] * e[1] + turn[a * 4 + 2] * e[2] + middle[a],
-    ) as V3;
+    const from = turnedBack(turn, [-c.x * fit, -c.y * fit, away]);
+    const eye = three((a) => from[a] + middle[a]);
     const before = multiply(back, multiply(turn, move));
     return { view: multiply(seen, before), eye, turn, seen, before };
   }
@@ -605,7 +606,7 @@ export class View {
 
   /** The lamp in or behind the object, which reaches from `low` to `high`. */
   private lightIn({ bend }: Scene, low: V3, high: V3): Light {
-    const middle = [0, 1, 2].map((a) => (low[a] + high[a]) / 2) as V3;
+    const middle = three((a) => (low[a] + high[a]) / 2);
     const { wide, middle: round } = this.bounds();
     if (this.showsBall) return { from: round, usual: wide / 2 };
     // Flat it lies on its back, with a bright surface below it.
@@ -635,10 +636,7 @@ export class View {
   /** Where the lamp is; it stays there while the object turns. */
   private lampFor(turn: readonly number[]): V3 {
     const { turn: a, tilt: b } = this.lamp;
-    const l = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
-    return [0, 1, 2].map(
-      (i) => turn[i * 4] * l[0] + turn[i * 4 + 1] * l[1] + turn[i * 4 + 2] * l[2],
-    ) as V3;
+    return turnedBack(turn, [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)]);
   }
 
   /** The pieces as they come off the printer. */
@@ -667,8 +665,8 @@ export class View {
 
   /** The pieces where they stand, and how far they reach. */
   private bodies(s: Scene): { bodies: Body[]; low: V3; high: V3 } {
-    const low: V3 = [Infinity, Infinity, Infinity];
-    const high: V3 = [-Infinity, -Infinity, -Infinity];
+    const low: [number, number, number] = [Infinity, Infinity, Infinity];
+    const high: [number, number, number] = [-Infinity, -Infinity, -Infinity];
     const bodies: Body[] = [];
     for (const { piece, stand } of this.standing(s)) {
       const { size, at, pose } = s.pieces[piece];
@@ -707,13 +705,13 @@ export class View {
   }
 
   /** Which piece stands where: together as one object, or on the plates. */
-  private standing(s: Scene): { piece: number; stand: number[] }[] {
+  private standing(s: Scene): { piece: number; stand: Matrix }[] {
     return s.together
       ? s.pieces.flatMap((p, piece) => {
           const stand = standOf(p);
           return stand ? [{ piece, stand }] : [];
         })
-      : s.items.map((i) => ({ piece: i.thing, stand: [...stand(i, s.beds[i.plate])] }));
+      : s.items.map((i) => ({ piece: i.thing, stand: stand(i, s.beds[i.plate]) }));
   }
 
   private paint(): void {
@@ -760,7 +758,7 @@ export class View {
     }
     const s = this.scene;
     if (!s) return;
-    const mesh = (b: Batch, stand: number[]) => {
+    const mesh = (b: Batch, stand: Matrix) => {
       gl.uniformMatrix4fv(u("stand"), false, stand);
       gl.uniform3fv(u("colour"), b.colour);
       gl.bindVertexArray(b.array);
@@ -771,7 +769,7 @@ export class View {
     gl.uniform1f(u("cut"), 1e9);
     gl.uniform1i(u("lit"), 0);
     gl.uniform1i(u("along"), 0);
-    if (this.lines && !s.together) mesh(this.lines, [...STAYS.slice(0, 14), -0.05, 1]);
+    if (this.lines && !s.together) mesh(this.lines, shift(0, 0, -0.05));
     gl.uniform1i(u("lit"), 1);
     gl.uniform1f(u("cut"), Math.min(1e9, this.cut));
     if (this.bands) {
@@ -817,6 +815,8 @@ export class View {
       const [px, py, pz] = [0, 1, 2].map((a) => eye[a] + ray[a] * d);
       return { x: px / scale + g.width / 2 - 0.5, y: g.height / 2 - py / scale - 0.5, z: pz };
     };
+    const isOver = (p: { x: number; y: number }) =>
+      p.x < -0.5 || p.y < -0.5 || p.x > g.width - 0.5 || p.y > g.height - 0.5;
     if (Math.abs(ray[2]) < 1e-6) return undefined;
     let [highest, sum, n] = [0, 0, 0];
     if (!this.flat)
@@ -827,8 +827,7 @@ export class View {
       }
     if (beside || this.flat) {
       const p = at(((n > 0 ? sum / n : 0) - eye[2]) / ray[2]);
-      const over = p.x < -0.5 || p.y < -0.5 || p.x > g.width - 0.5 || p.y > g.height - 0.5;
-      return over && !beside ? undefined : { x: p.x, y: p.y };
+      return isOver(p) && !beside ? undefined : { x: p.x, y: p.y };
     }
     // From just above the relief down to the ground.
     const enter = Math.max(0, (highest + 0.5 - eye[2]) / ray[2]);
@@ -839,8 +838,7 @@ export class View {
     for (let i = 0; i <= STEPS; i++) {
       const d = enter + ((leave - enter) * i) / STEPS;
       const p = at(d);
-      const over = p.x < -0.5 || p.y < -0.5 || p.x > g.width - 0.5 || p.y > g.height - 0.5;
-      if (!over && p.z <= sampleAt(g, p.x, p.y)) {
+      if (!isOver(p) && p.z <= sampleAt(g, p.x, p.y)) {
         let [a, b] = [before, d];
         for (let k = 0; k < 12; k++) {
           const m = (a + b) / 2;
@@ -882,10 +880,9 @@ export class View {
     const was = c.away;
     c.away = clamp(c.away * by, 0.06, 6);
     if (clientX !== undefined && clientY !== undefined) {
-      const { left, top, width, height } = this.canvas.getBoundingClientRect();
-      const t = Math.tan(FIELD_OF_VIEW / 2) * (c.away - was);
-      c.x += (((clientX - left) / width) * 2 - 1) * t * (width / height);
-      c.y += (1 - ((clientY - top) / height) * 2) * t;
+      const [x, y] = this.besideMiddle(clientX, clientY);
+      c.x += x * (c.away - was);
+      c.y += y * (c.away - was);
     }
     this.draw();
   }
@@ -897,13 +894,13 @@ export class View {
 
   /** All of it, from where one looks already. */
   fit(): void {
-    Object.assign(this.cam, { away: 1, x: 0, y: 0 });
+    Object.assign(this.cam, WHOLE);
     this.draw();
   }
 
   /** All of everything, also of what is not shown now. */
   fitAll(): void {
-    for (const c of Object.values(this.cameras)) Object.assign(c, { away: 1, x: 0, y: 0 });
+    for (const c of Object.values(this.cameras)) Object.assign(c, WHOLE);
     this.draw();
   }
 
@@ -925,7 +922,7 @@ export class View {
       // With what is above still above.
       below: { turn: Math.PI, tilt: -Math.PI / 2 },
     };
-    Object.assign(this.cam, looks[from], { away: 1, x: 0, y: 0 });
+    Object.assign(this.cam, looks[from], WHOLE);
     this.draw();
   }
 }

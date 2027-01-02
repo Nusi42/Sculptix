@@ -15,7 +15,7 @@ import {
   type Layer,
   thicknessIn,
 } from "../engine/design.ts";
-import { hasPockets, isApart } from "../engine/build.ts";
+import { canHaveStand, hasPockets, hasStand, isApart } from "../engine/build.ts";
 import { wrapsBall } from "../engine/map.ts";
 import { isChanging } from "../kit/print/spool.ts";
 import { SETS } from "../engine/filaments.ts";
@@ -32,7 +32,7 @@ import { does, icon, type IconName } from "./icons.ts";
 import { marksGroup, type MarkActions } from "./marks.ts";
 import { t } from "./lang.ts";
 import { exactly, length, sizes, unit } from "./units.ts";
-import { chooseNext, filamentsDo } from "./begin.ts";
+import { chooseNext, filamentsDo, replacedSaid } from "./begin.ts";
 import { bed, change, design, isOpen, set, setLayer, work } from "./state.ts";
 
 export interface Actions {
@@ -50,6 +50,14 @@ export interface Actions {
   cutFor: (colour: string) => void;
   testCard: () => void;
 }
+
+/** Neither a ball nor bent. */
+const flat = () => d().bend === 0 && !d().ball;
+/** What a bent object does without, */
+const bentSays = () => t("Bent objects are not split and have no pieces of their own.");
+/** and the same as a line that is only there for one. */
+const bentNote = () =>
+  rows.shownWhen(h("p", { class: "help" }, bentSays()), () => !flat() && !d().ball);
 
 /** The layer whose settings are open. */
 let current = 0;
@@ -165,8 +173,10 @@ export function reliefPanel(a: Actions): HTMLElement {
   let made = "";
   rows.follows(list, () => {
     const { layers } = d();
+    const pockets = hasPockets(d());
     const key = JSON.stringify([
       layers.map((l) => [l.name, l.shown, l.piece, l.filament]),
+      pockets,
       d().filaments.map((f) => f.colour),
       currentLayer(),
     ]);
@@ -229,7 +239,7 @@ export function reliefPanel(a: Actions): HTMLElement {
         name.addEventListener("keydown", (e) => {
           if (e.key === "F2") rename();
         });
-        if (l.piece) line.append(h("span", { class: "tag" }, t("own piece")));
+        if (pockets && isApart(l, i)) line.append(h("span", { class: "tag" }, t("own piece")));
         if (i > 0)
           line.append(
             button(
@@ -319,7 +329,7 @@ export function reliefPanel(a: Actions): HTMLElement {
               : d().style === "lithophane"
                 ? fromColours()
                 : d().bend > 0
-                  ? t("Bent objects are not split and have no pieces of their own.")
+                  ? bentSays()
                   : changedByHand(d())
                     ? t("The filament is changed for the whole print at once.")
                     : undefined,
@@ -619,7 +629,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
       const marks = d().marks.map((m) =>
         m.filament < filaments.length ? m : { ...m, filament: -1 },
       );
-      const byHand = !d().autoBands && d().style === "bands";
+      const says = replacedSaid(d());
       set(
         {
           ...{ filaments, bodyFilament: 0, frameFilament: -1, standFilament: -1, layers, marks },
@@ -627,11 +637,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
         },
         "",
       );
-      a.say(
-        byHand
-          ? t("Your own filament changes were replaced. Undo brings them back.")
-          : t("Done. Undo brings your design back."),
-      );
+      a.say(says);
     },
   );
   const bands = h("div", { class: "bands" });
@@ -900,7 +906,6 @@ function ownFilament(part: "frame" | "stand", label: string, when: () => boolean
 
 export function objectPanel(a: MarkActions): HTMLElement {
   const plain = () => !d().ball;
-  const flat = () => d().bend === 0 && plain();
   /** A map has to be the whole world for a ball. */
   const partial = () => {
     const { map, ball } = d();
@@ -1063,10 +1068,7 @@ export function objectPanel(a: MarkActions): HTMLElement {
           "0 is flat, 90 a screen around a lamp, 350 almost a whole cylinder. It is printed upright.",
         ),
       }),
-      rows.shownWhen(
-        h("p", { class: "help" }, t("Bent objects are not split and have no pieces of their own.")),
-        () => plain() && !flat(),
-      ),
+      bentNote(),
       keyed(
         "hang",
         sets(
@@ -1103,12 +1105,12 @@ export function objectPanel(a: MarkActions): HTMLElement {
           (stand) => {
             set({ stand });
           },
-          { when: () => flat() || d().ball },
+          { when: () => canHaveStand(d()) },
         ),
       ),
       sets(
         "standFilament",
-        ownFilament("stand", t("Filament of the stand"), () => (flat() || d().ball) && d().stand),
+        ownFilament("stand", t("Filament of the stand"), () => hasStand(d())),
       ),
     ),
     marksGroup(a),
@@ -1131,7 +1133,6 @@ export function printPanel(
     return printer || sizes([bedWidth, bedDepth]);
   });
   const toPrinter = rows.row(t("Printer"), rows.follows(which.element, which.sync));
-  const flat = () => d().bend === 0 && !d().ball;
   const whole = () => {
     if (!isOpen()) return undefined;
     return inOnePiece(d(), highOf(d(), work().picture))
@@ -1178,10 +1179,7 @@ export function printPanel(
       "plates",
       t("Print bed"),
       true,
-      rows.shownWhen(
-        h("p", { class: "help" }, t("Bent objects are not split and have no pieces of their own.")),
-        () => d().bend !== 0 && !d().ball,
-      ),
+      bentNote(),
       rows.shownWhen(
         h("p", { class: "help" }, t("The halves lie on their flat sides.")),
         () => d().ball,

@@ -9,7 +9,8 @@ import { h } from "../kit/ui/dom.ts";
 import { language, t } from "./lang.ts";
 import type { Print } from "./worker.ts";
 import { takenBy } from "../engine/amounts.ts";
-import type { Estimate } from "../kit/print/estimate.ts";
+import { materialOf, type Estimate } from "../kit/print/estimate.ts";
+import { ledNote } from "../kit/print/film.ts";
 import { changesText, takenText } from "../kit/ui/filament.ts";
 
 const STYLE = `body{font:15px/1.5 system-ui,sans-serif;max-width:820px;margin:32px auto;padding:0 20px;color:#22252a}
@@ -130,6 +131,7 @@ export function instructions(
     h("h1", {}, name),
     h("p", {}, sizes(outerSize(built, s))),
     h("img", { src: picture, alt: "" }),
+    ...(s.style === "lithophane" ? [h("p", {}, t(...ledNote(materialOf(s.material))))] : []),
     ...part(t("Settings of the slicer"), list(...tips)),
     ...part(
       t("Filaments"),

@@ -13,9 +13,12 @@ import {
   covered,
   dragBy,
   drop,
+  errorsOf,
   firstVisitFaults,
   inLanguage,
   keepsNothing,
+  onPhone,
+  paste,
   roomFaults,
   savedBy,
   SCREENS,
@@ -39,8 +42,7 @@ async function idle(page: Page): Promise<void> {
 }
 
 async function open(page: Page, at = LIGHT): Promise<string[]> {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = errorsOf(page);
   await page.goto(at);
   await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
   await idle(page);
@@ -56,13 +58,6 @@ const near = (page: Page, percent: number) => expect.poll(() => nearnessOf(page)
 const openLooks = async (page: Page) => {
   const eye = page.getByRole("button", { name: "Look from", exact: true });
   if ((await eye.getAttribute("aria-expanded")) === "false") await eye.click();
-};
-
-/** The view once it is finished. */
-const drawnIn = async (page: Page): Promise<Buffer> => {
-  const view = page.locator("#view");
-  await expect(view).toHaveAttribute("data-drawn", "true", { timeout: 60_000 });
-  return view.screenshot();
 };
 
 const go = async (page: Page, step: string) => {
@@ -260,13 +255,10 @@ test("Invert takes the selection as the tolerance left it", async ({ page }) => 
 });
 
 test("two fingers move the view and leave the selection alone", async ({ browser }) => {
-  const context = await browser.newContext({
-    ...{ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
-  });
-  const page = await context.newPage();
+  const page = await onPhone(browser);
   await asUsual(page, "Sculptix");
   const errors = await open(page);
-  const fingers = await context.newCDPSession(page);
+  const fingers = await page.context().newCDPSession(page);
   const touch = async (type: "touchStart" | "touchMove" | "touchEnd", ...at: number[][]) => {
     const places = await Promise.all(at.map(([x, y]) => place(page, x, y)));
     await fingers.send("Input.dispatchTouchEvent", {
@@ -301,7 +293,7 @@ test("two fingers move the view and leave the selection alone", async ({ browser
   await page.keyboard.press("Enter");
   await expect(made).toBeEnabled();
   expect(errors).toEqual([]);
-  await context.close();
+  await page.context().close();
 });
 
 test("brushes change the relief, and undo takes it back", async ({ page }) => {
@@ -366,6 +358,8 @@ for (const [way, least] of ways)
     expect(text).toContain("Settings of the slicer");
     if (way === "Mixing nozzle") expect(text).toContain("M163 S0 P");
     if (way === "Filament painting") expect(text).toContain("Changes of the filament");
+    // Whoever prints it may never see the page.
+    expect(text.includes("Only for an LED light")).toBe(way === "Lithophane");
     expect(errors).toEqual([]);
   });
 
@@ -571,8 +565,11 @@ test("a printer for one filament gets a bed for each, whatever is opened", async
     await page.getByRole("textbox", { name: "Bend around" }).press("Enter");
     await go(page, "relief");
   };
+  const tag = page.locator(".layer .tag");
+  await expect(tag).toHaveCount(1);
   await bend("90");
   await expect(own).toBeDisabled();
+  await expect(tag).toHaveCount(0);
   await expect(page.locator("#settings")).toContainText("have no pieces of their own");
   await bend("0");
   await expect(own).toBeEnabled();
@@ -680,8 +677,7 @@ test("the test card, the depth map and the STL are saved", async ({ page }) => {
 });
 
 test("a picture that is dropped while the page begins is opened", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = errorsOf(page);
   await page.goto(LIGHT);
   await page.evaluate(
     async (data) => {
@@ -877,8 +873,7 @@ for (const [held, viewport] of [
   ["sideways", { width: 844, height: 390 }],
 ] as const)
   test(`a phone held ${held} names the tools and shows what comes next`, async ({ browser }) => {
-    const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
-    const page = await context.newPage();
+    const page = await onPhone(browser, { viewport });
     await visitedBefore(page, "Sculptix");
     const errors = await open(page);
     const said = page.locator("#explained");
@@ -912,16 +907,13 @@ for (const [held, viewport] of [
     await expect(said).toHaveText("Print bed");
     await expect(said).toBeHidden();
     expect(errors).toEqual([]);
-    await context.close();
+    await page.context().close();
   });
 
 test("a finger takes every corner of the crop frame, also a little beside it", async ({
   browser,
 }) => {
-  const context = await browser.newContext({
-    ...{ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
-  });
-  const page = await context.newPage();
+  const page = await onPhone(browser);
   await visitedBefore(page, "Sculptix");
   const errors = await open(page);
   await page.locator('[data-tool="crop"]').click();
@@ -971,7 +963,7 @@ test("a finger takes every corner of the crop frame, also a little beside it", a
   await page.keyboard.press("Escape");
   await expect(page.locator('.handles [data-sides="1,1"]')).toBeHidden();
   expect(errors).toEqual([]);
-  await context.close();
+  await page.context().close();
 });
 
 test("areas are selected by dragging, added, cut and moved as in other programs", async ({
@@ -1190,13 +1182,10 @@ test("the mouse turns and moves the view, with a brush in hand, too", async ({ p
 test("the reset is in the header on the narrowest phone, and its message can be read", async ({
   browser,
 }) => {
-  const context = await browser.newContext({
+  const page = await onPhone(browser, {
     viewport: { width: 320, height: 640 },
-    hasTouch: true,
-    isMobile: true,
     colorScheme: "light",
   });
-  const page = await context.newPage();
   await asUsual(page, "Sculptix");
   await open(page);
   const tops = await page
@@ -1219,7 +1208,7 @@ test("the reset is in the header on the narrowest phone, and its message can be 
     return [color, backgroundColor].map((c) => (c.match(/\d+/g) ?? []).slice(0, 3).map(Number));
   });
   expect(Math.min(...text.map((v, i) => Math.abs(v - back[i])))).toBeGreaterThan(150);
-  await context.close();
+  await page.context().close();
 });
 
 test("a lithophane is shown with its light, which only an LED may be", async ({ page }) => {
@@ -1237,17 +1226,18 @@ test("a lithophane is shown with its light, which only an LED may be", async ({ 
   await expect(page.locator("#notes")).toContainText("Only for an LED light");
   const stage = page.locator("#stage");
   await expect(stage).not.toHaveAttribute("data-lit");
-  const dark = await drawnIn(page);
+  const view = page.locator("#view");
+  const dark = await seenIn(view);
   await bulb.click();
   await expect(stage).toHaveAttribute("data-lit");
   await expect(page.locator("#corner")).toBeHidden();
-  expect((await drawnIn(page)).equals(dark)).toBe(false);
+  expect((await seenIn(view)).equals(dark)).toBe(false);
   // Bent around it has the lamp inside.
   await go(page, "object");
   await page.getByRole("textbox", { name: "Bend around" }).fill("180");
   await page.getByRole("textbox", { name: "Bend around" }).press("Enter");
   await idle(page);
-  await drawnIn(page);
+  await seenIn(view);
   // On the print bed there is none, and the button says so.
   await page.getByRole("radio", { name: "Print bed", exact: true }).check();
   await idle(page);
@@ -1986,16 +1976,13 @@ test("a 3MF of several filaments says how a slicer opens it", async ({ page }) =
 });
 
 test("a first visit is led to the printer, once", async ({ browser }) => {
-  const context = await browser.newContext({
-    ...{ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
-  });
-  const page = await context.newPage();
+  const page = await onPhone(browser);
   await plainly(page, "Sculptix.plain");
   const faults = await firstVisitFaults(page, async () => {
     await open(page);
   });
   expect(faults).toEqual([]);
-  await context.close();
+  await page.context().close();
 });
 
 test("new work begins in filaments the printer can change", async ({ page }) => {
@@ -2286,30 +2273,19 @@ test("a message goes when a change makes it untrue, and a file gets a name it ca
   await page.getByRole("radio", { name: "Circle" }).check();
   await expect(page.locator("#toast")).toBeHidden();
   await page.locator("#name").fill("A/B: cat?");
-  const [file] = await Promise.all([
-    page.waitForEvent("download"),
-    page.keyboard.press("Control+s"),
-  ]);
-  expect(file.suggestedFilename()).toBe("A B cat.sculptix");
+  const file = await savedBy(page, () => page.keyboard.press("Control+s"));
+  expect(file.name).toBe("A B cat.sculptix");
   await expect(page.locator("#name")).toHaveValue("A/B: cat?");
   expect(errors).toEqual([]);
 });
 
 test("text with a picture beside it can be pasted into the name", async ({ page }) => {
   const errors = await open(page);
-  const paste = (text: boolean) =>
-    page.locator("#name").evaluate((field, text) => {
-      const clipboardData = new DataTransfer();
-      if (text) clipboardData.setData("text/plain", "cell");
-      clipboardData.items.add(new File(["no picture"], "image.png", { type: "image/png" }));
-      const e = new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true });
-      field.dispatchEvent(e);
-      return e.defaultPrevented;
-    }, text);
-  expect(await paste(true)).toBe(false);
+  const file = { name: "image.png", content: "no picture", type: "image/png" };
+  expect(await paste(page, "#name", { file, text: "cell" })).toBe(false);
   await expect(page.locator("#toast")).toBeHidden();
   // A picture alone is meant for the page: this one cannot be read, and that is said.
-  expect(await paste(false)).toBe(true);
+  expect(await paste(page, "#name", { file })).toBe(true);
   await expect(page.locator("#toast")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -2648,10 +2624,7 @@ for (const [name, viewport, part] of [0, 1, 2, 3, 4, 5].flatMap(
 test("on a phone the settings fold away and take the size they are dragged to", async ({
   browser,
 }) => {
-  const context = await browser.newContext({
-    ...{ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
-  });
-  const page = await context.newPage();
+  const page = await onPhone(browser);
   await asUsual(page, "Sculptix");
   await open(page);
   const fold = page.locator("#fold");
@@ -2688,7 +2661,7 @@ test("on a phone the settings fold away and take the size they are dragged to", 
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(fold).toBeHidden();
   await expect(page.locator("#settings")).toBeVisible();
-  await context.close();
+  await page.context().close();
 });
 
 for (const part of [0, 1, 2, 3, 4, 5])
@@ -2740,12 +2713,9 @@ test("a print under way is waited for by the next step and by the export", async
   await page.locator("[data-step=print]").click();
   await page.locator("[data-step=relief]").click();
   await page.locator("[data-step=print]").click();
-  const [download] = await Promise.all([
-    // The whole print is computed first, beside those of the other tests.
-    page.waitForEvent("download", { timeout: 30_000 }),
-    page.locator("#export").click(),
-  ]);
-  expect(download.suggestedFilename()).toMatch(/3mf$/);
+  // The whole print is computed first, beside those of the other tests.
+  const { name } = await savedBy(page, () => page.locator("#export").click(), { timeout: 30_000 });
+  expect(name).toMatch(/3mf$/);
   expect(await page.evaluate(() => (window as unknown as { asked: string[] }).asked.length)).toBe(
     1,
   );
@@ -2775,8 +2745,7 @@ test("the website opens at once from its copy, however bad the connection is", a
 });
 
 test("a 3D model becomes a relief from the side that is chosen", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = errorsOf(page);
   await page.goto(LIGHT);
   await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
   const obj = "v 0 0 0\nv 40 0 0\nv 0 20 0\nv 0 0 30\nf 1 3 2\nf 1 2 4\nf 2 3 4\nf 1 4 3\n";

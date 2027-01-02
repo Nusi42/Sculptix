@@ -9,6 +9,7 @@ import { materialOf } from "../kit/print/estimate.ts";
 import {
   gathered,
   hasPockets,
+  hasStand,
   isApart,
   isHalf,
   outerSize,
@@ -123,7 +124,15 @@ import { isWriting, shownKey, Tools } from "./tools.ts";
 import { SQUARE, View, type Look } from "./view.ts";
 import type { Answers, Preview, Print, Request, Source } from "./worker.ts";
 import { exactly, length, onUnit, sizes, units } from "./units.ts";
-import { chooseNext, choiceOf, filamentsDo, nextWay, usualDesign, usualWay } from "./begin.ts";
+import {
+  chooseNext,
+  choiceOf,
+  filamentsDo,
+  nextWay,
+  replacedSaid,
+  usualDesign,
+  usualWay,
+} from "./begin.ts";
 import { printerRows } from "../kit/ui/printer.ts";
 import type { Note } from "../engine/note.ts";
 
@@ -1442,7 +1451,7 @@ const changesFilament = (s: Design): boolean =>
   s.style === "one" || s.style === "lithophane"
     ? s.frameFilament >= 0 ||
       (hasPockets(s) && s.layers.some((l, i) => isApart(l, i) && l.filament >= 0)) ||
-      (s.stand && (s.ball || s.bend === 0) && s.standFilament >= 0) ||
+      (hasStand(s) && s.standFilament >= 0) ||
       s.marks.some(
         (m) =>
           (m.side === "stand" ? standTakesMarks : takesMarks)(s) &&
@@ -1452,14 +1461,9 @@ const changesFilament = (s: Design): boolean =>
 
 /** Everything in one filament, as one step. */
 function toOne(): void {
-  const { style, autoBands, bands } = design();
-  const byHand = style === "bands" && !autoBands && bands.length > 0;
+  const says = replacedSaid(design());
   filamentsDo.toOne();
-  toast(
-    byHand
-      ? t("Your own filament changes were replaced. Undo brings them back.")
-      : t("Done. Undo brings your design back."),
-  );
+  toast(says);
 }
 /** What is known by now; while a print is made anew, what was known of the last one stays. */
 function showFacts(): void {

@@ -1,6 +1,7 @@
 // Texts and pictures of one's own on the front, the back or the stand: where they lie, and how they
 // are cut in or stand out.
 import type { CrossSection, Manifold, ManifoldToplevel } from "manifold-3d";
+import { SPOOL_LIMITS } from "../kit/print/colour.ts";
 import { choicesIn, numbersIn, switchesIn, textIn } from "../kit/work/read.ts";
 import type { Art, Vec2 } from "../kit/print/outline.ts";
 import { isKeptPicture, tracedOnce, usualPicture, type Pixels } from "../kit/print/picture.ts";
@@ -63,9 +64,13 @@ export const NEW_MARK: Mark = {
   y: 0.5,
   turn: 0,
 };
+/** The places that a filament can have in the list. */
+export const FILAMENT_PLACES = [0, SPOOL_LIMITS.most - 1] as const;
+/** The same where there is no need of one: then it is -1. */
+export const OWN_FILAMENT = [-1, FILAMENT_PLACES[1]] as const;
 export const MARK_LIMITS = {
   colours: [2, 8],
-  filament: [-1, 15],
+  filament: OWN_FILAMENT,
   size: [2, 1000],
   depth: [0.2, 5],
   x: [0, 1],
@@ -166,7 +171,8 @@ export function onObject(m: Mark, art: Art, place: MarkPlace, wide: number): (p:
 
 /** The sloped front that a stand gets for texts and pictures: its lower and its upper edge from the side. */
 export const SLOPE = { low: [-10, 3], high: [5.5, 16] } as const;
-const SLOPE_HIGH = Math.hypot(SLOPE.high[0] - SLOPE.low[0], SLOPE.high[1] - SLOPE.low[1]);
+/** How long that front is from edge to edge. */
+export const SLOPE_HIGH = Math.hypot(SLOPE.high[0] - SLOPE.low[0], SLOPE.high[1] - SLOPE.low[1]);
 /** How wide the stand of an object is, in mm. */
 export const standWide = (wide: number): number => clamp(wide * 0.5, 30, 140);
 /** How wide and high the side is that a mark lies on, for an object of this size, in mm. */
