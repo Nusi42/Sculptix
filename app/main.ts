@@ -4,10 +4,18 @@ import aboutPicture from "../docs/media/about.png?inline";
 import appIcon from "./public/icon.svg?inline";
 import ownLicence from "../LICENSE?raw";
 import { rgbOf, sharesOf } from "../kit/print/colour.ts";
-import { gathered, outerSize, settled, standTakesMarks, takesMarks } from "../engine/build.ts";
-import { platesOf } from "../engine/plates.ts";
+import {
+  gathered,
+  isHalf,
+  outerSize,
+  settled,
+  standTakesMarks,
+  takesMarks,
+} from "../engine/build.ts";
+import { inOnePiece, platesOf } from "../engine/plates.ts";
 import { bedsOf } from "../kit/print/plates.ts";
 import {
+  asSteep,
   changedByHand,
   DEFAULTS,
   LIMITS,
@@ -20,7 +28,6 @@ import type { Format } from "../engine/files.ts";
 import { outlineOf } from "../engine/outline.ts";
 import { layersIn, topOf } from "../engine/paint.ts";
 import { LEAST } from "../engine/crop.ts";
-import { inOnePiece } from "../engine/plates.ts";
 import {
   brightness,
   clamp,
@@ -228,11 +235,8 @@ function outlineMask(): Uint8Array {
   const { width, height } = w.picture;
   const s = w.design;
   // Only around the layers does it depend on what they cover.
-  const same =
-    outline &&
-    outline.key === [s.shape, s.corner, s.width, width, height].join() &&
-    s.shape !== "subject";
-  if (outline && same) return outline.mask;
+  const key = [s.shape, s.corner, s.width, width, height].join();
+  if (outline?.key === key && s.shape !== "subject") return outline.mask;
   const loops = outlineOf(s, w.labels, w.picture);
   const paper = h("canvas", { width, height }).getContext("2d", { willReadFrequently: true });
   const mask = new Uint8Array(width * height).fill(1);
@@ -250,7 +254,7 @@ function outlineMask(): Uint8Array {
     const { data } = paper.getImageData(0, 0, width, height);
     for (let i = 0; i < mask.length; i++) mask[i] = data[i * 4 + 3] > 127 ? 1 : 0;
   }
-  outline = { key: [s.shape, s.corner, s.width, width, height].join(), mask };
+  outline = { key, mask };
   return mask;
 }
 function showMarks(): void {
@@ -473,7 +477,7 @@ function showScene(): void {
     colours,
     // A mixture of several is matt.
     finishes: built.slots.map(({ filament }) => s.filaments[filament]?.finish),
-    together: shown === "object" && built.pieces.some((p) => p.at ?? p.name.endsWith("half")),
+    together: shown === "object" && built.pieces.some((p) => p.at ?? isHalf(p)),
     stands: s.bend > 0,
     first: s.first,
     layer: s.layer,
@@ -853,14 +857,15 @@ usualIs(() => {
 
 /** Every setting as at the start: the picture or map stays, and so does what the menu holds. */
 function resetAll(): boolean {
-  const { design: now, labels: was, edit } = work();
+  const { design: now, labels: was, edit, picture } = work();
   const { printer, bedWidth, bedDepth, oneFilament } = now;
   const { labels, design: usual } = atStart();
   const next = { ...usual, printer, bedWidth, bedDepth, oneFilament };
   // A choice for the next picture is not seen here, so it alone is nothing to take back.
   const asUsual = same(next, { ...now, ...choiceOf(next) });
-  // A depth map that was opened is a setting, too: without it the AI is asked again.
-  const guessed = now.given === "file" && { depth: undefined };
+  // A depth map that was opened is a setting, too: without it the AI is asked again. Of a map the AI
+  // knows nothing: where its own heights are gone, as after a reload, those that are there stay.
+  const guessed = now.given === "file" && (!now.map || depths.has(picture)) && { depth: undefined };
   if (asUsual && edit.every((v) => v === 0) && labels.every((v, i) => v === was[i])) {
     chooseNext(choiceOf(next));
     return false;
@@ -930,18 +935,17 @@ async function modelled(model: Triangles, side: Side, name: string): Promise<Wor
   const { picture, depth, on } = seenFrom(model, side, USUAL_SIDE);
   return { ...(await workOn(picture, name, depth, modelLook())), labels: on };
 }
+/** Where the depth is known, nothing has to be evened out or added. */
+const KNOWN = { source: "ai", lean: 0, squash: 0, detail: 0, smooth: 0 } as const;
 const modelLook = (): Partial<Design> => ({
-  ...{ source: "ai", given: "model", style: "one", lean: 0, squash: 0, detail: 0, smooth: 0 },
+  ...{ ...KNOWN, given: "model", style: "one" },
   layers: [plainLayer(t("Background")), plainLayer(t("Model"))],
 });
 
-const mapLook = (): Partial<Design> => ({
-  ...{ source: "ai" as const, style: usualWay().style, shape: "rectangle" as const },
-  ...{ lean: 0, squash: 0, detail: 0, smooth: 0 },
-});
 /** How a map begins; a ball is as wide as its equator is long. */
 const lookOf = (map: MapOrigin, on: Uint8Array, ball: boolean): Partial<Design> => ({
-  ...{ ...mapLook(), map, ball, width: ball ? BALL_WIDE * Math.PI : MAP_WIDE },
+  ...{ ...KNOWN, style: usualWay().style, map, ball },
+  width: ball ? BALL_WIDE * Math.PI : MAP_WIDE,
   shape: on.includes(OUTSIDE) ? "subject" : "rectangle",
 });
 const depthOfMap = (m: MapOrigin, width: number, picture: Pixels): number =>
@@ -1097,10 +1101,7 @@ function moved(w: Work, how: Rearrange): Work | undefined {
       how.do === "turn"
         ? { ...s, width: clamp((s.width * height) / width, ...LIMITS.width) }
         : how.do === "crop" && s.map
-          ? {
-              ...s,
-              depth: clamp((s.depth * width) / size.width, ...LIMITS.depth),
-            }
+          ? { ...s, ...asSteep(s, size.width, width) }
           : s,
   };
 }
@@ -1408,7 +1409,7 @@ function sizeOf(built: Print["built"]): string {
   const s = printed?.design ?? design();
   if (cardShown) return sizes(size);
   if (!s.ball) return sizes(outerSize(built, s));
-  const all = Math.max(...pieces.filter((p) => p.name.endsWith("half")).map((p) => p.size[0]));
+  const all = Math.max(...pieces.filter(isHalf).map((p) => p.size[0]));
   return t("Ø {0}, with the relief {1}", length(s.width / Math.PI), length(all));
 }
 /** Whether the printer may have to change the filament, as far as the settings tell. */

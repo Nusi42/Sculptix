@@ -545,6 +545,12 @@ test("a printer for one filament gets a bed for each, whatever is opened", async
   await inOne(page);
   await go(page, "relief");
   const spools = page.getByRole("radiogroup", { name: "Filament", exact: true });
+  // Without a piece of its own there is only one filament, and the row says so.
+  const own = page.getByRole("switch", { name: "Print as a piece of its own" });
+  await own.uncheck();
+  await expect(spools.getByRole("radio").first()).toBeDisabled();
+  await expect(page.locator("#settings")).toContainText("Here all is in one filament");
+  await own.check();
   await spools.getByRole("radio", { name: "Terracotta" }).check();
   await go(page, "print");
   await expect(page.locator("#facts span").first()).toHaveText(/ · Parts: 2$/);

@@ -13,12 +13,12 @@ import {
   type Rgb,
 } from "../kit/print/colour.ts";
 import { blended, over } from "./colour.ts";
-import { changedByHand, standing, type Band, type Design } from "./design.ts";
+import { changedByHand, standing, tidyBands, type Band, type Design } from "./design.ts";
 import { metresOf } from "./amounts.ts";
 import { isChanging } from "../kit/print/spool.ts";
 import { dotted } from "./dots.ts";
 import { evened, withoutSpecks } from "../kit/print/labels.ts";
-import { clamp, grid, mix, type Grid, type Pixels } from "./raster.ts";
+import { clamp, grid, highestOf, mix, type Grid, type Pixels } from "./raster.ts";
 
 /** The picture with its brightness, contrast and saturation set. See-through becomes white. */
 export function adjusted(p: Pixels, s: Pick<Design, "light" | "contrast" | "saturation">): Pixels {
@@ -180,6 +180,9 @@ export function stacks(s: Pick<Design, "filaments" | "stack" | "layer" | "bodyFi
   return all.map(({ rgb, stack }) => ({ colour: hex(rgb), filament: stack.at(-1) ?? 0, stack }));
 }
 
+/** So many tools a mixing nozzle has at most. */
+export const MOST_MIXTURES = 16;
+
 /** How many points of the picture a patch of colour needs to stay, a few of them always. */
 const leastPoints = (width: number, s: Design): number =>
   s.smallest > 0 ? Math.max(9, ((s.smallest * width) / s.width) ** 2) : 0;
@@ -205,7 +208,7 @@ function areas(p: Pixels, labs: Float32Array, s: Design, labels: Uint8Array): Pa
       s.style === "nozzle"
         ? mixtures(s)
         : s.filaments.map((f, i) => ({ colour: usualColour(f), filament: i }));
-    const most = s.style === "nozzle" ? Math.min(s.colours, 16) : s.colours;
+    const most = s.style === "nozzle" ? Math.min(s.colours, MOST_MIXTURES) : s.colours;
     const best = bestOf(points, [...new Set(all.map((t) => t.colour))], most);
     tones = best.flatMap((c) => all.find((t) => t.colour === c) ?? []);
   }
@@ -331,7 +334,7 @@ export function bestBands(
     const tidy = next.filter(
       (b, i) => b.from < count && (i === 0 || (b.from > next[i - 1].from && b.from > 0)),
     );
-    const clean = tidy.filter((b, i) => i === 0 || b.filament !== tidy[i - 1].filament);
+    const clean = tidyBands(tidy);
     const then = cost(clean);
     const heat = least * 0.25 * (1 - round / ROUNDS) ** 2 + 1e-12;
     if (then < cur || roll() < Math.exp((cur - then) / heat)) {
@@ -420,9 +423,7 @@ export function coloursByLayer(
 ): Rgb[] {
   if (changesAlong(s)) return changingColours(s, heights, area, rows);
   if (!changedByHand(s)) return [];
-  let highest = 0;
-  for (const v of heights.at) highest = Math.max(highest, v);
-  return Array.from({ length: layersIn(highest, s) }, (_, l) => {
+  return Array.from({ length: layersIn(highestOf(heights), s) }, (_, l) => {
     const band = bands.findLast((b) => b.from <= l) ?? bands[0];
     return rgbOf(usualColour(s.filaments[band.filament]));
   });
@@ -439,9 +440,7 @@ export function changingColours(
 ): Rgb[] {
   const f = s.filaments[s.bodyFilament];
   if (standing(s)) return changingUpwards(s, heights, Math.sqrt(area), rows);
-  let highest = 0;
-  for (const v of heights.at) highest = Math.max(highest, v);
-  const count = layersIn(highest, s);
+  const count = layersIn(highestOf(heights), s);
   const above = new Float64Array(count + 1);
   for (const v of heights.at) above[Math.min(count, layersIn(v, s))]++;
   let used = s.cutOff;

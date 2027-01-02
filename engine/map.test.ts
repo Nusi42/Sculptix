@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULTS, MAP_SHOW, readDesign, ROUTE_POINTS, type MapOrigin } from "./design.ts";
+import {
+  asSteep,
+  DEFAULTS,
+  LIMITS,
+  MAP_SHOW,
+  readDesign,
+  ROUTE_POINTS,
+  type MapOrigin,
+} from "./design.ts";
 import {
   BUILDING,
   drawMap,
@@ -8,7 +16,6 @@ import {
   labelsOf,
   mapAfter,
   LAND,
-  latitudeOf,
   metresAcross,
   partOf,
   placeIn,
@@ -24,6 +31,7 @@ import {
   type MapSource,
   type MapView,
 } from "./map.ts";
+import { latitudeOf } from "./projection.ts";
 import { grid } from "./raster.ts";
 import { shapeOf } from "./relief.ts";
 import { square, tile, type Drawn } from "./testing.ts";
@@ -373,6 +381,13 @@ test("a route is a layer of its own that is found again in the picture and in a 
   };
   assert.deepEqual(readDesign({ map: broken }).map?.route, []);
   assert.deepEqual(readDesign({ map: broken }).map?.show, MAP_SHOW);
+});
+
+test("a map stays as steep when its size changes, and a lithophane of it as thick", () => {
+  const s = { ...DEFAULTS, depth: 12, solidDepth: 30 };
+  assert.deepEqual(asSteep(s, 100, 150), { depth: 18 });
+  assert.deepEqual(asSteep({ ...s, style: "lithophane" }, 100, 150), { solidDepth: 45 });
+  assert.deepEqual(asSteep(s, 1, 1000), { depth: LIMITS.depth[1] });
 });
 
 test("a part of a map that was turned and mirrored is found where it is on the world", () => {

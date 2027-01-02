@@ -3,8 +3,9 @@ import { FINISHES, SPOOL_LIMITS } from "../kit/print/colour.ts";
 import { AS_OBJECT, type Holder } from "../kit/work/filaments.ts";
 import { plain, SETS, type Filament } from "./filaments.ts";
 import { MOST_MARKS, readMark, type Mark } from "./marks.ts";
-import { HOUSE_NUMBERS, ROOFS, type House } from "./houses.ts";
+import { HOUSE_NUMBERS, numbersIn, ROOFS, type House } from "./houses.ts";
 import { PROJECTIONS, type Projection } from "./projection.ts";
+import { clamp } from "./raster.ts";
 import { plainLayer } from "./relief.ts";
 
 export interface Layer {
@@ -295,6 +296,19 @@ export function thicknessIn(
     : { base: solidBase, depth: solidDepth, solidBase, solidDepth };
 }
 
+/**
+ * The depth of a map that stays as steep as it was when what was `from` wide becomes `to` wide. A
+ * lithophane of it is as thick as light needs it, so there the depth changes that it has put aside.
+ */
+export function asSteep(
+  s: Pick<Design, "style" | "depth" | "solidDepth">,
+  from: number,
+  to: number,
+): Partial<Design> {
+  const key = s.style === "lithophane" ? "solidDepth" : "depth";
+  return { [key]: clamp((s[key] * to) / from, ...LIMITS[key]) };
+}
+
 /** What a number may be. */
 export const LIMITS = {
   light: [-1, 1],
@@ -422,7 +436,7 @@ const list = (v: unknown): Loose[] => (Array.isArray(v) ? v.filter(isObject) : [
 const text = (v: unknown, most: number, or: string) =>
   typeof v === "string" && v.trim() !== "" ? v.slice(0, most) : or;
 const number = (v: unknown, low: number, high: number, or: number) =>
-  typeof v === "number" && Number.isFinite(v) ? Math.min(high, Math.max(low, v)) : or;
+  typeof v === "number" && Number.isFinite(v) ? clamp(v, low, high) : or;
 
 function aboutIn(raw: unknown): RouteAbout | null {
   if (!isObject(raw) || typeof raw.name !== "string") return null;
@@ -493,7 +507,7 @@ export function readDesign(from: unknown): Design {
         r.every((v) => typeof v === "number" && Math.abs(v) < 1e5),
     );
     if (!good || rings.length === 0) return [];
-    room -= rings.reduce((n, r) => n + r.length, 0);
+    room -= numbersIn({ rings });
     if (room < 0) return [];
     return [
       {

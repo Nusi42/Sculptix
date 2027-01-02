@@ -30,6 +30,8 @@ export type Opened = Project & {
   /** Whether it says what somebody chose for the next picture, which version 1.4 did not. */
   chose: boolean;
 };
+/** What files say they were made with. */
+export const PROGRAM = "Sculptix";
 /** The largest side of a picture in points; larger ones are made smaller when they are opened. */
 export const MOST_SIDE = 1600;
 /** The longer side of a picture as it is worked on: finer than a nozzle draws on most prints. */
@@ -109,7 +111,7 @@ function read({ about, files }: Raw): Opened {
         Float32Array.from(new Uint16Array(kept.slice().buffer), (v) => v / 65535),
       );
   }
-  const name = typeof about.name === "string" ? about.name.slice(0, NAME_LIMITS.work) : "Sculptix";
+  const name = typeof about.name === "string" ? about.name.slice(0, NAME_LIMITS.work) : PROGRAM;
   const given = typeof about.design === "object" && about.design ? about.design : {};
   const lost = [
     ...leftOut({ ...given }, design),
@@ -134,7 +136,7 @@ function read({ about, files }: Raw): Opened {
 
 /** How projects are written and read; `version` is told to those who look into a file. */
 export function projectFile(version: string) {
-  const file = saved({ program: "Sculptix", version, steps: STEPS, read });
+  const file = saved({ program: PROGRAM, version, steps: STEPS, read });
   return {
     write: (p: Project) => packed(p, file.header()),
     read: async (bytes: Uint8Array<ArrayBuffer>): Promise<Opened> => {

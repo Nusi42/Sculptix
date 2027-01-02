@@ -7,6 +7,8 @@ import {
   MOST_CHANGES,
   MOST_FILAMENTS,
   MOST_LAYERS,
+  NAME_LIMITS,
+  PART_LIMITS,
   tidyBands,
   type Design,
   type Layer,
@@ -14,9 +16,9 @@ import {
 } from "../engine/design.ts";
 import { isChanging } from "../kit/print/spool.ts";
 import { SETS } from "../engine/filaments.ts";
-import { dotsOf, layersIn, stackOf } from "../engine/paint.ts";
+import { dotsOf, layersIn, MOST_MIXTURES, stackOf } from "../engine/paint.ts";
 import { clamp } from "../engine/raster.ts";
-import { inOnePiece } from "../engine/plates.ts";
+import { inOnePiece, needsTower } from "../engine/plates.ts";
 import { plainLayer } from "../engine/relief.ts";
 import { otherObject, readNumber, typed } from "../kit/ui/controls.ts";
 import { filamentChoice, filamentList } from "../kit/ui/filaments.ts";
@@ -192,7 +194,7 @@ export function reliefPanel(a: Actions): HTMLElement {
           },
         );
         const rename = () => {
-          const field = h("input", { type: "text", value: l.name, maxlength: 60 });
+          const field = h("input", { type: "text", value: l.name, maxlength: NAME_LIMITS.layer });
           field.setAttribute("aria-label", t("Name"));
           const leave = (keep: boolean) => {
             made = "";
@@ -246,12 +248,11 @@ export function reliefPanel(a: Actions): HTMLElement {
   const share = (
     label: string,
     key: "lift" | "strength" | "detail" | "round",
-    min: number,
-    max: number,
     far: number,
     help?: string,
     blocked = fromColours,
   ) => {
+    const [min, max] = PART_LIMITS[`layer.${key}`];
     const row = rows.number(
       label,
       () => own(key),
@@ -292,14 +293,12 @@ export function reliefPanel(a: Actions): HTMLElement {
         ),
       ),
       list,
-      share(t("Raise"), "lift", -1, 1.5, 1, undefined, () => fromColours() ?? single()),
-      share(t("Strength"), "strength", 0, 3, 2),
-      share(t("Fine detail"), "detail", 0, 3, 2, undefined, () => fromColours() ?? single()),
+      share(t("Raise"), "lift", 1, undefined, () => fromColours() ?? single()),
+      share(t("Strength"), "strength", 2),
+      share(t("Fine detail"), "detail", 2, undefined, () => fromColours() ?? single()),
       share(
         t("Roundness"),
         "round",
-        0,
-        1.5,
         1,
         t("Lets it bulge like a cushion: good for drawings and logos."),
       ),
@@ -332,6 +331,16 @@ export function reliefPanel(a: Actions): HTMLElement {
         put: (filament) => {
           put({ filament });
         },
+        blocked: () => {
+          const { style, ball, bend } = d();
+          if (style === "bands") return t("The filament is changed for the whole print at once.");
+          if (style !== "one" && style !== "lithophane") return undefined;
+          return style === "one" && own("piece") && currentLayer() > 0 && !ball && bend === 0
+            ? undefined
+            : t(
+                "Here all is in one filament: only a layer that is a piece of its own can have another.",
+              );
+        },
       }),
     ),
     group(
@@ -350,7 +359,7 @@ export function reliefPanel(a: Actions): HTMLElement {
         },
         a.askDepth,
       ),
-      depthFrom(["map", t("Map")], { when: () => d().map !== null }),
+      depthFrom(["map", t("Map")], { when: () => d().map !== null, blocked: fromColours }),
       depthFrom(["depthmap", t("Depth map")], {
         when: () => !d().map && d().given === "file",
         blocked: fromColours,
@@ -437,6 +446,7 @@ const further = new Map<number, HTMLElement>();
 function moreOf(i: number): HTMLElement[] {
   const before = further.get(i);
   if (before) rows.forget(before);
+  const [min, max] = PART_LIMITS["filament.distance"];
   const all = h(
     "div",
     {},
@@ -447,7 +457,7 @@ function moreOf(i: number): HTMLElement[] {
         const filaments = d().filaments.map((f, k) => (k === i ? { ...f, distance } : f));
         set({ filaments }, `distance ${i}`);
       },
-      { min: 0.1, max: 30, far: 10, step: 0.1, unit: "mm" },
+      { min, max, far: 10, step: 0.1, unit: "mm" },
     ),
   );
   further.set(i, all);
@@ -741,7 +751,7 @@ export function coloursPanel(a: Actions, legend: HTMLElement): HTMLElement {
         far: 24,
         // Of single or melted filaments there are only so many.
         used: () => {
-          const most = is("areas") ? d().filaments.length : is("nozzle") ? 16 : Infinity;
+          const most = is("areas") ? d().filaments.length : is("nozzle") ? MOST_MIXTURES : Infinity;
           return d().colours > most ? String(most) : undefined;
         },
       }),
@@ -917,8 +927,8 @@ export function objectPanel(a: MarkActions): HTMLElement {
             const { width, depth } = d();
             set({
               ball,
-              width: Math.min(LIMITS.width[1], Math.max(LIMITS.width[0], width * by)),
-              depth: Math.min(LIMITS.depth[1], Math.max(LIMITS.depth[0], depth / by)),
+              width: clamp(width * by, ...LIMITS.width),
+              depth: clamp(depth / by, ...LIMITS.depth),
             });
           },
           {
@@ -1155,7 +1165,7 @@ export function printPanel(
             set({ tower });
           },
           {
-            when: () => ["areas", "layers", "nozzle", "bands"].includes(d().style),
+            when: () => needsTower(d()),
             help: t("Slicers put one on the bed when colours change. It gets a strip at the back."),
           },
         ),

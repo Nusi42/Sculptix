@@ -1,5 +1,5 @@
 // The houses of a map as what they are: outlines with straight walls and a roof, not points.
-import { clamp, fill, grid, type Grid, type Rearrange } from "./raster.ts";
+import { clamp, fill, grid, mix, sampleAt, type Grid, type Rearrange } from "./raster.ts";
 
 export const ROOFS = ["flat", "gabled", "hipped", "pyramidal", "skillion", "dome"] as const;
 export type Roof = (typeof ROOFS)[number];
@@ -71,6 +71,27 @@ export function ridgeOf(ring: readonly number[]): number {
 /** The same turn between 0 and 360 degrees. */
 export const tidyTurn = (turn: number): number => ((turn % 360) + 360) % 360;
 
+/** How many numbers the outlines of a house have. */
+export const numbersIn = ({ rings }: Pick<House, "rings">): number =>
+  rings.reduce((n, ring) => n + ring.length, 0);
+/** The houses that there is room for, in their order: of too many the smallest go. */
+export function largest(houses: readonly House[], most = HOUSE_NUMBERS): House[] {
+  const size = new Map(
+    houses.map((one) => {
+      const { long, wide } = frameOf(one.rings[0], one.turn);
+      return [one, long * wide];
+    }),
+  );
+  let left = most;
+  const kept = new Set<House>();
+  for (const one of [...houses].sort((a, b) => (size.get(b) ?? 0) - (size.get(a) ?? 0))) {
+    left -= numbersIn(one);
+    if (left < 0) break;
+    kept.add(one);
+  }
+  return houses.filter((one) => kept.has(one));
+}
+
 /** How much of the roof there is at a place: 0 at the eaves, 1 at the ridge. */
 export function roofAt(roof: Roof, f: Frame, x: number, y: number): number {
   const s = ((x - f.x) * f.u + (y - f.y) * f.v) / f.long;
@@ -80,13 +101,14 @@ export function roofAt(roof: Roof, f: Frame, x: number, y: number): number {
     case "flat":
       return 1;
     case "gabled":
-      return clamp(1 - b, 0, 1);
+      return clamp(1 - b);
     case "hipped":
-      return clamp(Math.min(1 - b, ((1 - a) * f.long) / Math.min(f.wide, f.long)), 0, 1);
+      // All four slopes are as steep: the ridge lies along the longer side, whichever that is.
+      return clamp(Math.min((1 - b) * f.wide, (1 - a) * f.long) / Math.min(f.wide, f.long));
     case "pyramidal":
-      return clamp(1 - Math.max(a, b), 0, 1);
+      return clamp(1 - Math.max(a, b));
     case "skillion":
-      return clamp((1 - s) / 2, 0, 1);
+      return clamp((1 - s) / 2);
     case "dome":
       return Math.sqrt(Math.max(0, 1 - s * s - t * t));
   }
@@ -219,18 +241,8 @@ export function filled(from: Grid, hole: Uint8Array): Grid {
         const i = y * fine.width + x;
         if (n.at[i] >= 1) continue;
         // Between the middles of the coarser points.
-        const [u, v] = [
-          clamp((x + 0.5) / 2 - 0.5, 0, wide.width - 1),
-          clamp((y + 0.5) / 2 - 0.5, 0, wide.height - 1),
-        ];
-        const [u0, v0] = [Math.floor(u), Math.floor(v)];
-        const [u1, v1] = [Math.min(wide.width - 1, u0 + 1), Math.min(wide.height - 1, v0 + 1)];
-        const [a, b] = [u - u0, v - v0];
-        const at = (p: number, q: number) => wide.at[q * wide.width + p];
-        const even =
-          (at(u0, v0) * (1 - a) + at(u1, v0) * a) * (1 - b) +
-          (at(u0, v1) * (1 - a) + at(u1, v1) * a) * b;
-        fine.at[i] = fine.at[i] * n.at[i] + even * (1 - n.at[i]);
+        const even = sampleAt(wide, (x + 0.5) / 2 - 0.5, (y + 0.5) / 2 - 0.5);
+        fine.at[i] = mix(even, fine.at[i], n.at[i]);
       }
   }
   return levels[0];

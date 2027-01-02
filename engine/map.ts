@@ -1,10 +1,11 @@
 // A piece of the world: from map tiles and measured heights to a picture, its depth and layers.
 import { MAP_SHOW, NAME_GIVEN, ROUTE_POINTS, type MapOrigin, type MapShow } from "./design.ts";
 import { simplified } from "../kit/print/contours.ts";
+import { rgbOf } from "../kit/print/colour.ts";
 import type { Vec2 } from "../kit/print/outline.ts";
-import { frameOf, HOUSE_NUMBERS, ridgeOf, shareAt, type House } from "./houses.ts";
+import { frameOf, largest, ridgeOf, shareAt, type House } from "./houses.ts";
 import { FOOT, type Building } from "./osm.ts";
-import { extentOf, finder, placer, stretchAt, type Projection } from "./projection.ts";
+import { extentOf, finder, northOf, placer, stretchAt, type Projection } from "./projection.ts";
 import {
   blur,
   clamp,
@@ -30,12 +31,12 @@ export interface MapView extends Spot {
   projection?: Projection;
 }
 
-const AROUND = 40_075_016.7;
+/** The equator, in m. */
+export const AROUND = 40_075_016.7;
 export const spotOf = (lon: number, lat: number): Spot => ({
   x: (lon + 180) / 360,
-  y: 0.5 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI),
+  y: northOf((lat * Math.PI) / 180),
 });
-export const latitudeOf = (y: number): number => Math.atan(Math.sinh((0.5 - y) * 2 * Math.PI));
 /** As measured in its middle. */
 export const metresAcross = (v: MapView): number =>
   (v.wide * AROUND) / stretchAt(v.projection ?? "web", v.y);
@@ -85,7 +86,7 @@ export function tilesFor(v: MapView, most: number, finest: number): TileName[] {
   const n = 2 ** z;
   const [x0, x1] = [v.x - v.wide / 2, v.x + v.wide / 2].map((x) => Math.floor(x * n));
   const [y0, y1] = [v.y - (v.wide * v.tall) / 2, v.y + (v.wide * v.tall) / 2].map((y) =>
-    Math.max(0, Math.min(n - 1, Math.floor(y * n))),
+    clamp(Math.floor(y * n), 0, n - 1),
   );
   const out: TileName[] = [];
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.push({ z, x, y });
@@ -255,8 +256,15 @@ export const MAP_LAYERS = new Set([
 ]);
 
 const GREENS = new Set(["wood", "grass", "wetland", "cemetery", "pitch", "park"]);
-export const isGreen = (layer: string, f: Feature): boolean =>
-  layer === "park" ? false : GREENS.has(String(f.is.class));
+export const isIce = (f: Feature): boolean => f.is.class === "ice";
+/** The layers of a tile that say what grows or lies on the land. */
+export const COVERS = ["landcover", "landuse"] as const;
+/** What an area of these is drawn as; undefined where nothing of it is wanted. */
+export function coverIn(f: Feature, show: MapShow): typeof GREEN | typeof ICE | undefined {
+  if (f.kind !== 3) return undefined;
+  if (GREENS.has(String(f.is.class))) return show.green ? GREEN : undefined;
+  return show.water && isIce(f) ? ICE : undefined;
+}
 
 export const isSea = (f: Feature): boolean => f.is.class === "ocean";
 
@@ -366,7 +374,7 @@ function levelled(ground: Grid, wet: Uint8Array, reach: number, bottom: boolean)
       share.at[i] = 1;
       level.at[i] = at[i];
     }
-  const by = Math.min(60, Math.max(4, reach));
+  const by = clamp(reach, 4, 60);
   const [sum, count] = [blur(level, by), blur(share, by)];
   for (let i = 0; i < at.length; i++)
     if (share.at[i] > 0) at[i] = sum.at[i] / Math.max(1e-6, count.at[i]);
@@ -416,7 +424,7 @@ export function mapAfter(map: MapOrigin, how: Rearrange, width: number, height: 
 
 /** What each point of a drawn map is, from its colour. */
 export function labelsOf({ width, height, data }: Pixels): Uint8Array {
-  const colours = MAP_COLOURS.map(rgb);
+  const colours = MAP_COLOURS.map(rgbOf);
   const known = new Map<number, number>();
   const out = new Uint8Array(width * height);
   for (let i = 0; i < out.length; i++) {
@@ -432,7 +440,6 @@ export function labelsOf({ width, height, data }: Pixels): Uint8Array {
   }
   return out;
 }
-const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 
 interface Plot {
   labels: Uint8Array;
@@ -480,10 +487,10 @@ function plotted(v: MapView, from: MapSource, width: number, perMm: number, show
   const area = (label: number, lines: Float32Array[]) => {
     fill(lines, width, height, (a, b) => labels.fill(label, a, b));
   };
-  for (const layer of ["landcover", "landuse"])
+  for (const layer of COVERS)
     all(layer, (f, lines) => {
-      if (f.kind === 3 && show.green && isGreen(layer, f)) area(GREEN, lines);
-      else if (f.kind === 3 && show.water && f.is.class === "ice") area(ICE, lines);
+      const label = coverIn(f, show);
+      if (label !== undefined) area(label, lines);
     });
   all("water", (f, lines) => {
     if (f.is.brunnel === "tunnel") return;
@@ -596,8 +603,7 @@ function housed(found: Standing[], ground: Grid, labels: Uint8Array, exact: numb
     return { labels: own, high: at, houses: kept(roofs.map((r) => r.house)), raised };
   };
   const kept = (houses: readonly Standing[]): House[] => {
-    let left = HOUSE_NUMBERS;
-    return houses.flatMap(({ rings, roof, rise, turn }): House[] => {
+    const outlined = houses.flatMap(({ rings, roof, rise, turn }): House[] => {
       const lines = rings.flatMap((ring, i) => {
         const loop: Vec2[] = [];
         for (let j = 0; j < ring.length; j += 2) loop.push([ring[j], ring[j + 1]]);
@@ -607,10 +613,10 @@ function housed(found: Standing[], ground: Grid, labels: Uint8Array, exact: numb
         if (simple.length < 3) return i === 0 ? [[]] : [];
         return [simple.flat().map((v) => Math.round(v * 100) / 100)];
       });
-      left -= lines.reduce((n, l) => n + l.length, 0);
-      if (lines[0].length === 0 || left < 0) return [];
+      if (lines[0].length === 0) return [];
       return [{ rings: lines, roof, rise, turn: Math.round(turn * 10) / 10 }];
     });
+    return largest(outlined);
   };
   return raised(0);
 }
@@ -635,8 +641,8 @@ function reshaped(v: MapView, cover: MapView, plot: Plot, width: number, height:
       const found = find((i + 0.5 - width / 2) * each, (j + 0.5 - height / 2) * each);
       if (!found) continue;
       const [x, y] = [(found[0] - left) * by - 0.5, (found[1] - top) * by - 0.5];
-      const u = Math.max(0, Math.min(w - 1, Math.round(x)));
-      const row = Math.max(0, Math.min(h - 1, Math.round(y)));
+      const u = clamp(Math.round(x), 0, w - 1);
+      const row = clamp(Math.round(y), 0, h - 1);
       const k = j * width + i;
       labels[k] = plot.labels[row * w + u];
       // Nothing is measured beyond 85°: from there it goes gently to one height at the pole.
@@ -738,7 +744,7 @@ export function drawMap(
   const depth = grid(width, height);
   for (let i = 0; i < depth.at.length; i++)
     depth.at[i] = labels[i] === OUTSIDE ? 0 : (sunk + ((high.at[i] - low) / range) * real) / deep;
-  const colours = MAP_COLOURS.map(rgb);
+  const colours = MAP_COLOURS.map(rgbOf);
   const data = new Uint8ClampedArray(width * height * 4);
   for (let i = 0; i < labels.length; i++) {
     data.set(colours[labels[i]], i * 4);

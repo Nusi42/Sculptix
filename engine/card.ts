@@ -58,7 +58,7 @@ export async function testCard(wasm: Uint8Array, s: Design): Promise<Built> {
       },
     ];
   });
-  const size: [number, number, number] = [wide, high, floor + 15 * s.layer];
+  const size: [number, number, number] = [wide, high, floor + Math.max(...STEPS) * s.layer];
   return {
     pieces: [{ name: PARTS.card, parts, size, count: 1, tile: 0 }],
     slots: s.filaments.map((f, filament) => ({

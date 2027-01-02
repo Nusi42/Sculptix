@@ -1,8 +1,8 @@
 // Buildings with their roofs, as OpenStreetMap has them: what Overpass answers becomes outlines.
 import { MM_PER_INCH } from "../kit/print/lengths.ts";
-import { inside, signedArea } from "../kit/print/outline.ts";
+import { inside } from "../kit/print/outline.ts";
 import { ridgeOf, tidyTurn, type Roof } from "./houses.ts";
-import { clamp } from "./raster.ts";
+import { clamp, fill } from "./raster.ts";
 
 /** A building, or a part of one that is as high as itself. */
 export interface Building {
@@ -122,15 +122,19 @@ export function buildingsIn(
     }));
   });
   // What is drawn in parts is not drawn as a whole, too.
-  const parts = all
-    .filter((one) => one.part)
-    .map(({ ring }) => ({ middle: middleOf(ring), area: Math.abs(signedArea(ring)) }));
+  const parts = all.filter((one) => one.part).map(({ ring }) => ({ middle: middleOf(ring), ring }));
   return all.flatMap(({ tags, part, ring, holes }): Building[] => {
     if (!part) {
       const own = parts.filter(({ middle: [x, y] }) => inside([ring], x, y));
       // A few parts on a building need the building below them.
-      const covered = own.reduce((sum, p) => sum + p.area, 0);
-      if (covered > 0.7 * Math.abs(signedArea(ring))) return [];
+      if (
+        own.length > 0 &&
+        coveredBy(
+          own.map((p) => p.ring),
+          ring,
+        ) > 0.7
+      )
+        return [];
     }
     const roof = SHAPES[tags["roof:shape"] ?? ""] ?? "flat";
     const storeys = metresIn(tags["building:levels"]);
@@ -148,6 +152,26 @@ export function buildingsIn(
       },
     ];
   });
+}
+/** How much of an outline others cover together; what lies below each other counts once. */
+function coveredBy(others: readonly Spots[], ring: Spots): number {
+  const SIDE = 64;
+  const [left, right, top, bottom] = [0, 0, 1, 1].map((axis, i) =>
+    (i % 2 === 0 ? Math.min : Math.max)(...ring.map((p) => p[axis])),
+  );
+  const flat = (one: Spots) =>
+    one.flatMap(([x, y]) => [
+      ((x - left) / (right - left)) * SIDE,
+      ((y - top) / (bottom - top)) * SIDE,
+    ]);
+  const seen = new Uint8Array(SIDE * SIDE);
+  for (const one of others) fill([flat(one)], SIDE, SIDE, (from, to) => seen.fill(1, from, to));
+  let [all, covered] = [0, 0];
+  fill([flat(ring)], SIDE, SIDE, (from, to) => {
+    all += to - from;
+    for (let i = from; i < to; i++) covered += seen[i];
+  });
+  return covered / Math.max(1, all);
 }
 const middleOf = (ring: Spots): [number, number] => [
   ring.reduce((sum, p) => sum + p[0], 0) / ring.length,

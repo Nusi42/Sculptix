@@ -1,6 +1,5 @@
 // The work: the picture, its depth, the layers, what was done by hand, and the design.
-import { clamp } from "../engine/raster.ts";
-import { DEFAULTS, LIMITS, type Design, type Layer } from "../engine/design.ts";
+import { asSteep, DEFAULTS, type Design, type Layer } from "../engine/design.ts";
 import { projectFile, type Project } from "../engine/project.ts";
 import type { Grid, Pixels } from "../engine/raster.ts";
 import { browserStore } from "../kit/work/database.ts";
@@ -123,12 +122,10 @@ export const complete = (part: Partial<Work>): void => {
 
 export const set = (part: Partial<Design>, tag = Object.keys(part).join()): void => {
   const s = design();
-  // A map made larger is made higher, too: it stays as steep as it was. A lithophane of it is as
-  // thick as light needs it, whatever its size.
-  const key = s.style === "lithophane" ? "solidDepth" : "depth";
+  // A map made larger is made higher, too.
   const depth =
     s.map && part.width !== undefined && part.depth === undefined
-      ? { [key]: clamp((s[key] * part.width) / s.width, ...LIMITS[key]) }
+      ? asSteep(s, s.width, part.width)
       : {};
   change({ design: { ...s, ...depth, ...part } }, tag);
 };

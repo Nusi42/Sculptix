@@ -110,8 +110,9 @@ export function instructions(
     ]);
   const mixing = built.slots.some((x) => x.shares);
   const joint = built.tiles?.joint;
-  const tiles = built.pieces.filter((p) => /^Relief \d+-\d+$/.test(p.name));
-  const grid = tiles.map((p) => (/(\d+)-(\d+)/.exec(p.name) ?? []).slice(1).map(Number));
+  const tile = new RegExp(`^${PARTS.relief} (\\d+)-(\\d+)$`);
+  const tiles = built.pieces.filter((p) => !p.layer && tile.test(p.name));
+  const grid = tiles.map((p) => (tile.exec(p.name) ?? []).slice(1).map(Number));
   const rows = Math.max(0, ...grid.map(([r]) => r));
   const cols = Math.max(0, ...grid.map(([, c]) => c));
 

@@ -2,6 +2,7 @@
 import type { Built, Slot } from "./build.ts";
 import { changedByHand, type Design } from "./design.ts";
 import { topOf } from "./paint.ts";
+import { PROGRAM } from "./project.ts";
 import { stand, type Layout } from "../kit/print/plates.ts";
 import { moved } from "../kit/view/ready.ts";
 import { crc32, type ZipEntry } from "../kit/print/zip.ts";
@@ -9,8 +10,6 @@ import { writeObj } from "../kit/print/obj.ts";
 import { writeStl } from "../kit/print/stl.ts";
 import { write3mf, type Change } from "../kit/print/threemf.ts";
 import type { Grid } from "./raster.ts";
-
-const PROGRAM = "Sculptix";
 
 export const FORMATS = ["3mf", "stl", "obj"] as const;
 export type Format = (typeof FORMATS)[number];

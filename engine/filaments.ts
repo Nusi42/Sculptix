@@ -1,6 +1,7 @@
 // Filaments: plain ones, and those that change their colour along the spool.
 import type { Finish, Spool } from "../kit/print/colour.ts";
 import { guessedDistance } from "../kit/print/film.ts";
+import { isChanging } from "../kit/print/spool.ts";
 
 export interface Filament extends Spool {
   name: string;
@@ -19,6 +20,13 @@ export const plain = (name: string, colour: string, distance?: number): Filament
   cycle: [],
   metres: 1,
 });
+
+/**
+ * Those that a picture can be split into, with their places in the list: one that changes along the
+ * spool has no colour to count on.
+ */
+export const steadyIn = (all: readonly Filament[]): (Filament & { i: number })[] =>
+  all.map((f, i) => ({ ...f, i })).filter((f) => !isChanging(f));
 
 /** Sets to begin with. */
 export const SETS: Readonly<Record<string, readonly Filament[]>> = {

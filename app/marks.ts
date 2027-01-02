@@ -1,8 +1,8 @@
 // Texts and pictures of one's own on the object: their settings, and their outlines over the
 // view, which can be pulled to another place.
-import { isChanging } from "../kit/print/spool.ts";
 import { groundOf, settled, standTakesMarks, takesMarks } from "../engine/build.ts";
 import { changedByHand, holder, type Design } from "../engine/design.ts";
+import { steadyIn } from "../engine/filaments.ts";
 import {
   depthOf,
   isEmpty,
@@ -16,6 +16,7 @@ import {
   type Mark,
   type Written,
 } from "../engine/marks.ts";
+import { clamp } from "../engine/raster.ts";
 import { pathOf, type Vec2 } from "../kit/print/outline.ts";
 import { FONTS } from "../kit/print/text.ts";
 import { otherObject } from "../kit/ui/controls.ts";
@@ -191,7 +192,7 @@ export function marksGroup(a: MarkActions): HTMLElement {
       else put(part, "");
     },
     colours: { min: MARK_LIMITS.colours[0], max: MARK_LIMITS.colours[1] },
-    filaments: () => design().filaments.filter((f) => !isChanging(f)).length,
+    filaments: () => steadyIn(design().filaments).length,
   });
   const number = (
     key: keyof typeof MARK_LIMITS,
@@ -485,7 +486,7 @@ export class MarkFrames {
         const was = placeOfMark(mark, art, wide, high);
         const back = mark.side === "back" ? -1 : 1;
         const middle = (v: number) =>
-          Math.abs(v - 0.5) < SNAP ? 0.5 : Math.min(1, Math.max(0, Math.round(v * 1000) / 1000));
+          Math.abs(v - 0.5) < SNAP ? 0.5 : clamp(Math.round(v * 1000) / 1000);
         this.held = {
           x: middle((was.x + (p.x - from.x) * back) / wide),
           y: middle((was.y + p.y - from.y) / high),

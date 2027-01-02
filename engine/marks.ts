@@ -3,7 +3,7 @@
 import type { CrossSection, Manifold, ManifoldToplevel } from "manifold-3d";
 import type { Art, Vec2 } from "../kit/print/outline.ts";
 import { isKeptPicture, tracedOnce, usualPicture, type Pixels } from "../kit/print/picture.ts";
-import { sampleAt, type Grid } from "./raster.ts";
+import { clamp, sampleAt, type Grid } from "./raster.ts";
 import { capitalOf, FONTS, textArt, type Font } from "../kit/print/text.ts";
 
 export const MARK_CHOICES = {
@@ -83,7 +83,7 @@ export function readMark(raw: Readonly<Record<string, unknown>>, filaments: numb
     if ((all as readonly unknown[]).includes(raw[key])) out[key] = raw[key];
   for (const [key, [low, high]] of Object.entries(MARK_LIMITS)) {
     const v = raw[key];
-    if (typeof v === "number" && Number.isFinite(v)) out[key] = Math.min(high, Math.max(low, v));
+    if (typeof v === "number" && Number.isFinite(v)) out[key] = clamp(v, low, high);
   }
   out.colours = Math.round(out.colours as number);
   out.filament = Math.min(filaments - 1, Math.round(out.filament as number));
@@ -142,8 +142,7 @@ export function placeOfMark(m: Mark, art: Written, wide: number, high: number): 
   const [c, s] = [Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle))];
   const [across, up] = [w * c + h * s, w * s + h * c];
   const scale = Math.min(wanted, (ROOM * wide) / across, (ROOM * high) / up);
-  const within = (at: number, half: number, all: number) =>
-    Math.min(all - half, Math.max(half, at * all));
+  const within = (at: number, half: number, all: number) => clamp(at * all, half, all - half);
   return {
     x: within(m.x, (across * scale) / 2, wide),
     y: within(m.y, (up * scale) / 2, high),
@@ -171,7 +170,7 @@ export function onObject(m: Mark, art: Art, place: MarkPlace, wide: number): (p:
 export const SLOPE = { low: [-10, 3], high: [5.5, 16] } as const;
 const SLOPE_HIGH = Math.hypot(SLOPE.high[0] - SLOPE.low[0], SLOPE.high[1] - SLOPE.low[1]);
 /** How wide the stand of an object is, in mm. */
-export const standWide = (wide: number): number => Math.min(140, Math.max(30, wide * 0.5));
+export const standWide = (wide: number): number => clamp(wide * 0.5, 30, 140);
 /** How wide and high the side is that a mark lies on, for an object of this size, in mm. */
 export const sideOf = (side: Mark["side"], wide: number, high: number): [number, number] =>
   side === "stand" ? [standWide(wide), SLOPE_HIGH] : [wide, high];

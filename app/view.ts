@@ -10,7 +10,7 @@ import { bandsOf, type Bands, type Body, type Scene as Drawing } from "../kit/vi
 import { sharesOf, type Finish } from "../kit/print/colour.ts";
 import { clamp, sampleAt, type Grid, type Pixels } from "../engine/raster.ts";
 import { stand, type bedsOf, type Placed } from "../kit/print/plates.ts";
-import { reachOf, standOf, type Piece } from "../engine/build.ts";
+import { isHalf, reachOf, standOf, type Piece } from "../engine/build.ts";
 
 type V3 = [number, number, number];
 type Colour = readonly [number, number, number];
@@ -416,11 +416,7 @@ export class View {
 
   get showsBall(): boolean {
     const s = this.scene;
-    return (
-      this.mode !== "relief" &&
-      s?.together === true &&
-      s.pieces.some((p) => p.name.endsWith("half"))
-    );
+    return this.mode !== "relief" && s?.together === true && s.pieces.some(isHalf);
   }
 
   private bounds(): { middle: V3; wide: number; high: number; tall?: number } {
@@ -431,7 +427,7 @@ export class View {
       return { middle: [0, 0, 0], wide: this.width, high };
     }
     if (s.together) {
-      const halves = s.pieces.filter((p) => p.name.endsWith("half"));
+      const halves = s.pieces.filter(isHalf);
       if (halves.length > 0) {
         // A ball around the middle.
         const wide = Math.max(...halves.map((p) => p.size[0]));

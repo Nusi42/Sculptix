@@ -2,6 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { projectFile } from "../engine/project.ts";
 import { square, tile } from "../engine/testing.ts";
 import { unzip } from "../kit/print/zip.ts";
 import { asUsual, chosenBy } from "../kit/testing/page.ts";
@@ -516,6 +517,53 @@ test("the world becomes a ball of two halves", async ({ page }) => {
   await expect(form.getByRole("radio", { name: "Flat" })).toBeChecked();
   await expect(page.getByRole("textbox", { name: "Width" })).toHaveValue("150");
   await expect(page.getByRole("textbox", { name: "Depth of the relief" })).toHaveValue("7");
+  expect(errors).toEqual([]);
+});
+
+test("a reset asks no AI for the heights of a map", async ({ page }) => {
+  const { errors } = await open(page);
+  const { map, take } = await openMap(page);
+  await take.click();
+  await expect(map).toHaveCount(0);
+  await idle(page);
+  const png = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 80, height: 80 });
+    canvas.getContext("2d")?.fillRect(20, 10, 30, 20);
+    return canvas.toDataURL().split(",")[1];
+  });
+  const save = async () => {
+    const download = page.waitForEvent("download");
+    await page.locator("#store").click();
+    return readFileSync(await (await download).path());
+  };
+  const depth = async () => (await projectFile("test").read(new Uint8Array(await save()))).depth;
+  await page.locator("[data-step=relief]").click();
+  const measured = await depth();
+  await chosenBy(page, () => page.getByRole("button", { name: "Use a depth map…" }).click(), {
+    ...{ name: "own.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") },
+  });
+  await idle(page);
+  const own = await depth();
+  expect(own).not.toEqual(measured);
+  const file = await save();
+  await page.locator("#reset").click();
+  await idle(page);
+  expect(await depth()).toEqual(measured);
+  // A file knows only the heights that are in it.
+  await chosenBy(page, () => page.locator("#open").click(), {
+    ...{ name: "own.sculptix", mimeType: "", buffer: file },
+  });
+  await idle(page);
+  await page.locator("#reset").click();
+  await idle(page);
+  expect(await depth()).toEqual(own);
+  // A lithophane takes its heights from the colours, and the row says so.
+  const row = page.getByRole("radiogroup", { name: "Depth from" });
+  await expect(row.getByRole("radio", { name: "Map" })).toBeEnabled();
+  await page.locator("[data-step=colours]").click();
+  await page.locator(".styles button", { hasText: "Lithophane" }).click();
+  await page.locator("[data-step=relief]").click();
+  await expect(row.getByRole("radio", { name: "Map" })).toBeDisabled();
   expect(errors).toEqual([]);
 });
 

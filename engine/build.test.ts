@@ -8,7 +8,7 @@ import { bedFor, platesOf } from "./plates.ts";
 import { plainLayer } from "./relief.ts";
 import { ball, design, made, wasm, solidsIn } from "./testing.ts";
 import { closedVolume } from "../kit/testing/solids.ts";
-import { gathered, outerSize, reachOf, settled, type Built } from "./build.ts";
+import { gathered, isHalf, outerSize, reachOf, settled, type Built } from "./build.ts";
 
 /** Every part is closed and stands on the plate, and its volume is what is told. */
 function sound(built: Built): number {
@@ -281,10 +281,18 @@ test("copies lie on the plates, in front of the prime tower", () => {
   }
 });
 
+test("a layer that is called as half of a ball is none", () => {
+  assert.ok(isHalf({ name: "Upper half" }) && isHalf({ name: "Lower half" }));
+  assert.ok(!isHalf({ name: "Upper half", layer: true }) && !isHalf({ name: "Left half" }));
+});
+
 test("colour changes leave room for a prime tower", () => {
   assert.equal(bedFor(design()).bedDepth, DEFAULTS.bedDepth);
   assert.equal(bedFor(design({ style: "areas" })).bedDepth, DEFAULTS.bedDepth - 45);
-  assert.equal(bedFor(design({ style: "bands", change: "hand" })).bedDepth, DEFAULTS.bedDepth);
+  const byHand = { style: "bands", change: "hand" } as const;
+  assert.equal(bedFor(design(byHand)).bedDepth, DEFAULTS.bedDepth);
+  // Nobody can change it by hand in what stands, so the printer does.
+  assert.equal(bedFor(design({ ...byHand, upright: true })).bedDepth, DEFAULTS.bedDepth - 45);
 });
 
 test("the test card has a field for every filament and thickness", async () => {

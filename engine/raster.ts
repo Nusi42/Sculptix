@@ -62,6 +62,9 @@ export function boxBlur(g: Grid, r: number): Grid {
   return grid(width, height, out);
 }
 
+/** The highest value, or 0 if all are below. */
+export const highestOf = ({ at }: Grid): number => at.reduce((a, b) => Math.max(a, b), 0);
+
 /** About a Gaussian blur, as three running means. `sigma` in points. */
 export function blur(g: Grid, sigma: number): Grid {
   if (sigma < 0.3) return grid(g.width, g.height, g.at.slice());

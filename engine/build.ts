@@ -1,16 +1,16 @@
 // From heights and colours to solids that can be printed.
-import { isChanging } from "../kit/print/spool.ts";
 import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
 import { cutsOf, jointOf, KEY, KNOB, knobOf, LOOP, stepOf, TAB, topAt, type Cuts } from "./cuts.ts";
 import { blocksOf, spread, type Block } from "./houses.ts";
 import { fits, inOnePiece } from "./plates.ts";
 import { usualColour } from "../kit/print/colour.ts";
 import { changedByHand, standing, type Design } from "./design.ts";
+import { steadyIn } from "./filaments.ts";
 import { loadKernel, solidOf, trianglesOf } from "../kit/print/kernel.ts";
 import { note, type Note } from "./note.ts";
 import { box, circle, figures, outlineOf } from "./outline.ts";
 import { changesAlong, layersIn, stackOf, topOf, type Labels, type Paint } from "./paint.ts";
-import { grid, lowest, sampleAt, type Grid } from "./raster.ts";
+import { clamp, grid, highestOf, lowest, sampleAt, type Grid } from "./raster.ts";
 import { outlinesOf } from "./trace.ts";
 import { inside, signedArea } from "../kit/print/outline.ts";
 import { flatsOf } from "../kit/print/flats.ts";
@@ -231,7 +231,9 @@ export function settled(from: Design): { design: Design; notes: Note[] } {
 const pocketFloor = (s: Design) => Math.max(s.first * 2, s.base - 1.2);
 const hasPockets = (s: Design) =>
   s.bend === 0 &&
+  !s.ball &&
   s.style !== "lithophane" &&
+  // One that lies on the bed by itself would get the changes at the heights of the whole.
   !changedByHand(s) &&
   s.layers.some((layer, i) => i > 0 && layer.piece && layer.shown);
 /** What a settled design of this height leaves for what is engraved. */
@@ -306,7 +308,7 @@ class Maker {
   readonly scale: number;
   readonly outline: CrossSection;
   readonly loops: Vec2[][];
-  highest = 0;
+  highest: number;
   /** The heights without the houses that are built as blocks, and what has which colour there. */
   readonly ground: Grid;
   readonly map: Labels;
@@ -323,7 +325,7 @@ class Maker {
     this.scale = this.s.width / w.heights.width;
     this.wide = this.s.width;
     this.high = w.heights.height * this.scale;
-    for (const v of w.heights.at) this.highest = Math.max(this.highest, v);
+    this.highest = highestOf(w.heights);
     const { blocks, ground, hole } = this.housed();
     this.blocks = blocks;
     this.ground = ground;
@@ -779,7 +781,7 @@ class Maker {
       return this.k.Manifold.union(parts);
     }
     const bends = s.frame === "stepped" ? [0, 0.45, 0.75, 1] : undefined;
-    const steps = bends ? 3 : Math.min(32, Math.max(4, Math.round(h / Math.max(0.08, s.layer))));
+    const steps = bends ? 3 : clamp(Math.round(h / Math.max(0.08, s.layer)), 4, 32);
     const blocks = Array.from({ length: steps }, (_, i) => {
       const [t0, t1] = bends ? [bends[i], bends[i + 1]] : [i / steps, (i + 1) / steps];
       const [a, b] = profile((t0 + t1) / 2);
@@ -788,19 +790,25 @@ class Maker {
     return this.k.Manifold.union(blocks);
   }
 
+  /** The middle of the loop that it hangs from, over the top. */
+  private get loopAt(): [x: number, y: number] {
+    const { s } = this;
+    const across = this.wide / 2;
+    const frame = s.frame === "none" ? 0 : s.frameWidth;
+    return [across, topAt(this.loops, across, this.high) + frame + LOOP.up];
+  }
+
   /** What is cut out of the back, and what is put on, so that the object can hang. */
   hanging(): { cut?: Manifold; add?: Manifold } {
     const { s } = this;
     const across = this.wide / 2;
     const top = topAt(this.loops, across, this.high);
     if (s.hang === "loop") {
-      const y = top + (s.frame === "none" ? 0 : s.frameWidth) + LOOP.up;
-      const ring = this.flat([circle(across, y, LOOP.wide)]).subtract(
-        this.flat([circle(across, y, 2.4)]),
-      );
+      const hole = this.flat([circle(...this.loopAt, 2.4)]);
+      const ring = this.flat([circle(...this.loopAt, LOOP.wide)]).subtract(hole);
       return {
         add: this.block(ring, 0, Math.max(2, s.base)),
-        cut: this.block(this.flat([circle(across, y, 2.4)]), -1, this.highest + 50),
+        cut: this.block(hole, -1, this.highest + 50),
       };
     }
     if (s.hang === "keyhole") {
@@ -851,8 +859,7 @@ class Maker {
     const [across, up] = sideOf("stand", this.wide, this.high);
     const back = hole ? whole.subtract(hole.project().offset(0.8, "Round")) : whole;
     const ground = groundOf(s, this.high);
-    // One that changes along the spool has no colour a picture could count on.
-    const steady = s.filaments.map((f, i) => ({ ...f, i })).filter((f) => !isChanging(f));
+    const steady = steadyIn(s.filaments);
     const byHand = changedByHand(s);
     const room = { front, back, stand: this.flat([box(0, 0, across, up)]) };
     const found = s.marks.map((m, n): Cut[] => {
@@ -1101,10 +1108,12 @@ class Maker {
 
   /** What the pieces of a puzzle lie in: a floor with a rim around the outline. */
   tray(size: Window): Manifold {
-    const round = this.framed;
+    const { framed } = this;
+    // The loop needs its place in it, too.
+    const round =
+      this.s.hang === "loop" ? framed.add(this.flat([circle(...this.loopAt, LOOP.wide)])) : framed;
     const free = round.offset(TRAY.room, "Round");
     const out = free.offset(TRAY.rim, "Round");
-    // A loop has no place in it.
     const high = TRAY.floor + Math.max(this.s.base, TRAY.up) + TRAY.up;
     return this.block(out, 0, high)
       .subtract(this.block(free, TRAY.floor, high + 1))
@@ -1318,8 +1327,7 @@ const joined = (from: Bodies, slot: number, more: Manifold): Bodies => {
 /** The layers that are printed by themselves, and the pockets they leave. */
 function inlaysOf({ m, top }: Plan) {
   const { s, w } = m;
-  // One that lies on the bed by itself would get the changes at the heights of the whole.
-  if (s.bend !== 0 || s.ball || s.style === "lithophane" || changedByHand(s)) return [];
+  if (!hasPockets(s)) return [];
   // The frame stays whole, also where it lies over the edge of the picture.
   const within = s.frame === "none" ? m.outline : m.outline.offset(-LAP, "Round");
   return s.layers.flatMap((layer, i) => {
@@ -1394,7 +1402,7 @@ function pegsOf({ s, core }: Maker): { width: number; deep: number; pin?: number
   if (s.style === "lithophane" || s.halves === "none") return undefined;
   const most = core * 0.4;
   if (s.halves === "filament") return { width: PEG.width, deep: Math.min(PEG.deep, most) };
-  const pin = Math.min(12, Math.max(3, core * 0.1));
+  const pin = clamp(core * 0.1, 3, 12);
   return { width: pin + 2 * s.play, deep: Math.min(2 * pin, most), pin };
 }
 
@@ -1427,7 +1435,7 @@ function half({ m, draw, base, top }: Plan, up: 1 | -1): Half {
   const edge = (POLE / (core + s.base) / Math.PI) * high;
   // In patches: a triangle across all of it would be cut into very many. They reach a little
   // into each other, so that they grow together.
-  const SECTORS = Math.max(4, Math.min(24, 2 * Math.ceil(wide / 60)));
+  const SECTORS = clamp(2 * Math.ceil(wide / 60), 4, 24);
   const BANDS = Math.max(1, Math.round(SECTORS / 6));
   const OVER = 0.01;
   const fine = Math.sqrt(8 * radius * EXACT);
@@ -1551,6 +1559,9 @@ export const PARTS = {
   ...{ relief: "Relief", upper: "Upper half", lower: "Lower half", card: "Test card" },
   ...{ stand: "Stand", pin: "Pin", tray: "Tray" },
 } as const;
+/** Whether it is a half of a ball; somebody's own layer may be called alike. */
+export const isHalf = ({ name, layer }: Pick<Piece, "name" | "layer">): boolean =>
+  !layer && (name === PARTS.upper || name === PARTS.lower);
 /** Those that are only for the others: to hold them, or to lie in. */
 export const EXTRAS: readonly string[] = [PARTS.stand, PARTS.pin, PARTS.tray];
 

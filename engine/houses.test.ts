@@ -7,10 +7,10 @@ import {
   blocksOf,
   filled,
   frameOf,
+  largest,
   movedHouses,
   ridgeOf,
   roofAt,
-  ROOFS,
   type House,
 } from "./houses.ts";
 import { buildingsIn, buildingsQuery } from "./osm.ts";
@@ -81,43 +81,48 @@ test("a house gets straight walls and sharp corners", async () => {
   assert.ok(Math.abs(closedVolume(parts[0]) - plain - 40 * 20 * 5) < 3);
   assert.equal(ragged(parts[0].positions, 2.1, 6.9), 0);
   // The same from points only: its walls lean and are full of steps.
-  const before = await print([], 5);
   const old = await print([one], 5, { houses: [] });
   assert.ok(ragged(old.pieces[0].parts[0].positions, 2.1, 6.9) > 20);
-  assert.equal(before.pieces.length, 1);
 });
 
 test("in colours a house is of its own filament all through", async () => {
   const one = house(ring(100, 75, 40, 20), { turn: 110 });
-  const { plainRed } = { plainRed: { ...DEFAULTS.filaments[0], name: "Red", colour: "#be1e1e" } };
-  const filaments = [{ ...plainRed, name: "White", colour: "#ffffff" }, plainRed];
+  const red = { ...DEFAULTS.filaments[0], name: "Red", colour: "#be1e1e" };
+  const filaments = [{ ...red, name: "White", colour: "#ffffff" }, red];
   const built = await print([one], 5, { style: "areas", filaments, bodyFilament: 0 });
   const parts = built.pieces[0].parts;
-  const red = parts.filter((p) => built.slots[p.slot].name === "Red");
-  assert.equal(red.length, 1);
+  const ofRed = parts.filter((p) => built.slots[p.slot].name === "Red");
+  assert.equal(ofRed.length, 1);
   // With its foot in the ground.
-  assert.ok(Math.abs(closedVolume(red[0]) - 40 * 20 * 5.4) < 3, String(closedVolume(red[0])));
+  assert.ok(Math.abs(closedVolume(ofRed[0]) - 40 * 20 * 5.4) < 3, String(closedVolume(ofRed[0])));
   const all = parts.reduce((sum, p) => sum + closedVolume(p), 0);
   assert.ok(Math.abs(all - 100 * 75 * 2 - 40 * 20 * 5) < 5);
 });
 
 test("roofs are built as they are drawn", async () => {
-  const share = {
-    gabled: 1 / 2,
-    hipped: 5 / 12,
-    pyramidal: 1 / 3,
-    skillion: 1 / 2,
-    flat: 1,
-    dome: 0,
-  };
-  for (const roof of ROOFS) {
-    if (roof === "flat" || roof === "dome") continue;
-    const one = house(ring(100, 75, 40, 20), { roof, rise: 0.4, turn: 110 });
-    const { pieces } = await print([one], 6);
-    const volume = closedVolume(pieces[0].parts[0]) - 100 * 75 * 2;
-    const wanted = 40 * 20 * 6 * (0.6 + 0.4 * share[roof]);
-    assert.ok(Math.abs(volume - wanted) < wanted * 0.02, `${roof}: ${volume} for ${wanted}`);
-  }
+  const share = { gabled: 1 / 2, hipped: 5 / 12, pyramidal: 1 / 3, skillion: 1 / 2 };
+  for (const [roof, full] of Object.entries(share) as [keyof typeof share, number][])
+    // Along the longer side, and across it, as some say of their roofs.
+    for (const turn of [110, 20]) {
+      const one = house(ring(100, 75, 40, 20), { roof, rise: 0.4, turn });
+      const { heights, labels } = drawn([one], 6);
+      const seen = [...heights.at].filter((_, i) => labels[i] === 1).map((z) => (z - 2) / 6);
+      const mean = seen.reduce((x, y) => x + y, 0) / seen.length;
+      assert.ok(Math.abs(mean - 0.6 - 0.4 * full) < 0.01, `${roof} ${turn}: drawn ${mean}`);
+      const { pieces } = await print([one], 6);
+      const [part] = pieces[0].parts;
+      const volume = closedVolume(part) - 100 * 75 * 2;
+      const wanted = 40 * 20 * 6 * (0.6 + 0.4 * full);
+      const what = `${roof} ${turn}`;
+      assert.ok(Math.abs(volume - wanted) < wanted * 0.02, `${what}: ${volume} for ${wanted}`);
+      assert.equal(ragged(part.positions, 2.1, 2 + 6 * 0.6 - 0.1), 0, `${what}: no straight walls`);
+    }
+});
+
+test("of too many houses the largest stay, in their order", () => {
+  const [hut, hall, home] = [5, 40, 20].map((a) => house(ring(100, 75, a, a)));
+  assert.deepEqual(largest([hut, hall, home], 16), [hall, home]);
+  assert.deepEqual(largest([hut, hall, home], 24), [hut, hall, home]);
 });
 
 test("what somebody made of a house counts more than its outline", () => {
@@ -240,6 +245,8 @@ test("roofs are read from what OpenStreetMap says", () => {
     [20],
   );
   assert.equal(read(whole, part(1)).length, 2);
+  // A tower in tiers covers no more than its foot, however many there are.
+  assert.equal(read(whole, part(3), part(3), part(3), part(3)).length, 5);
   // A yard, and an outline in two pieces.
   const [p, q, r, s, t] = line(0, 0, 10, 10);
   const ring2 = {

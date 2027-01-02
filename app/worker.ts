@@ -1,5 +1,4 @@
 // The slow work, off the page's thread: heights and colours for the view, solids and files.
-import { isChanging } from "../kit/print/spool.ts";
 import { cutsOf, finestOf, rowsOf, type Cuts } from "../engine/cuts.ts";
 import wasmUrl from "manifold-3d/manifold.wasm?url";
 import { build, settled, type Built, type Share } from "../engine/build.ts";
@@ -7,6 +6,7 @@ import { changesIn } from "../engine/amounts.ts";
 import { testCard } from "../engine/card.ts";
 import type { Rgb } from "../kit/print/colour.ts";
 import { standing, type Band, type Design } from "../engine/design.ts";
+import { steadyIn } from "../engine/filaments.ts";
 import { changesOf, platesAs, writeDepthPng, type Format } from "../engine/files.ts";
 import type { Note } from "../engine/note.ts";
 import {
@@ -25,11 +25,10 @@ import { brightness, grid, type Grid, type Pixels } from "../engine/raster.ts";
 import { gainOf, shapeOf } from "../engine/relief.ts";
 import { sample } from "../engine/sample.ts";
 import { heightsOf } from "../engine/sculpt.ts";
-import type { ZipEntry } from "../kit/print/zip.ts";
+import { oneOrZip, type ZipEntry } from "../kit/print/zip.ts";
 import { wasmOf } from "../kit/print/kernel.ts";
 import { serve } from "../kit/work/serve.ts";
 import { artOf, type Written } from "../engine/marks.ts";
-import { oneOrZip } from "../kit/print/zip.ts";
 import { pixelStore } from "../kit/ui/pictures.ts";
 
 export interface Source {
@@ -103,6 +102,8 @@ interface Ready {
   relief: Grid;
   paint: Paint;
   heights: Grid;
+  /** What a point of the heights covers, in mm². */
+  area: number;
   cuts: Cuts;
   /** Of a print that stands on a spool that changes its colour. */
   rows: number[] | undefined;
@@ -131,7 +132,8 @@ function prepared(from: Source): Ready {
   const cuts = cutsOf(source);
   const rows = standing(design) && changesAlong(design) ? rowsOf(source, cuts) : undefined;
   const { paint, heights } = paintOf(picture, light, relief, design, from.labels, rows);
-  return { design, notes, picture, light, shape, relief, paint, heights, cuts, rows };
+  const area = (design.width / heights.width) ** 2;
+  return { design, notes, picture, light, shape, relief, paint, heights, area, cuts, rows };
 }
 
 /** The pictures that are put on, by their addresses. */
@@ -141,28 +143,25 @@ const picturesOf = ({ marks }: Design) =>
 
 async function preview(from: Source): Promise<Preview> {
   const pictures = await picturesOf(from.design);
-  const { shape, heights, paint, design, picture, light, cuts, rows } = prepared(from);
+  const { shape, heights, area, paint, design, picture, light, cuts, rows } = prepared(from);
   const step = finestOf({ design, labels: from.labels, light }, cuts);
   const counts = paint.tones.map(() => 0);
   if (paint.tones.length > 0) for (const t of paint.map) counts[t]++;
-  const along = changesAlong(design)
-    ? changingColours(design, heights, (design.width / picture.width) ** 2, rows)
-    : [];
+  const along = changesAlong(design) ? changingColours(design, heights, area, rows) : [];
   const { seen, bands, tones, error } = paint;
-  const steady = design.filaments.filter((f) => !isChanging(f)).map((f) => f.colour);
+  const steady = steadyIn(design.filaments).map((f) => f.colour);
   const arts = design.marks.map((m) => artOf(m, pictures.get(m.picture), steady));
   return { shape, heights, picture, seen, bands, tones, counts, error, along, cuts, step, arts };
 }
 
 async function print(from: Source, share: Share): Promise<Print> {
-  const { design, notes, paint, heights, light, rows } = prepared(from);
+  const { design, notes, paint, heights, area, light, rows } = prepared(from);
   const pictures = await picturesOf(design);
   const work = { design, heights, paint, light, labels: from.labels, pictures };
   const built = await build(await wasm, work, share);
   built.notes.unshift(...notes);
   const layout = platesOf(built.pieces, design);
   const { bands } = paint;
-  const area = (design.width / heights.width) ** 2;
   const along = coloursByLayer(design, heights, area, bands, rows);
   return { built, layout, bands, along, changes: changesIn(built, layout, design) };
 }
@@ -176,8 +175,8 @@ async function run(r: Request): Promise<Answers[keyof Answers]> {
     case "print":
       return print(r.from, r.share);
     case "cut": {
-      const { design, heights, picture, rows } = prepared(r.from);
-      return cutFor(design, heights, (design.width / picture.width) ** 2, r.colour, rows);
+      const { design, heights, area, rows } = prepared(r.from);
+      return cutFor(design, heights, area, r.colour, rows);
     }
     case "card": {
       const built = await testCard(await wasm, r.design);

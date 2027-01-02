@@ -2,22 +2,24 @@
 import { fitsBed, layOut, sortOf, type Layout } from "../kit/print/plates.ts";
 import type { Bed } from "../kit/print/printers.ts";
 import type { Piece } from "./build.ts";
-import type { Design } from "./design.ts";
+import { changedByHand, type Design } from "./design.ts";
 
 /** The depth of the strip at the back that a prime tower gets, in mm. */
 const TOWER = 45;
 /** What a tile leaves free on each side of the bed, in mm. */
 export const MARGIN = 4;
 
-/** The part of the bed that pieces may use: colours that change by themselves need a prime tower. */
+/** Whether the printer changes colours by itself, for which a slicer adds a prime tower. */
+export const needsTower = (s: Design): boolean =>
+  s.filaments.length > 1 &&
+  (s.style === "areas" ||
+    s.style === "layers" ||
+    s.style === "nozzle" ||
+    (s.style === "bands" && !changedByHand(s)));
+
+/** The part of the bed that pieces may use. */
 export function bedFor(s: Design): Bed {
-  const changes =
-    s.filaments.length > 1 &&
-    (s.style === "areas" ||
-      s.style === "layers" ||
-      s.style === "nozzle" ||
-      (s.style === "bands" && s.change === "printer"));
-  return { bedWidth: s.bedWidth, bedDepth: s.bedDepth - (s.tower && changes ? TOWER : 0) };
+  return { bedWidth: s.bedWidth, bedDepth: s.bedDepth - (s.tower && needsTower(s) ? TOWER : 0) };
 }
 
 /** Whether something of this size has room on the bed with a margin around it. */

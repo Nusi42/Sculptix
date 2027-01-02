@@ -8,12 +8,13 @@ import {
   type RouteAbout,
 } from "../engine/design.ts";
 import {
+  AROUND,
   BUILDING,
+  coverIn,
   coverOf,
+  COVERS,
   drawMap,
-  GREEN,
-  ICE,
-  isGreen,
+  isIce,
   isSea,
   isWhole,
   MAP_COLOURS,
@@ -24,7 +25,6 @@ import {
   ROAD,
   ROUTE,
   routeIn,
-  latitudeOf,
   spotOf,
   tilesFor,
   viewOf,
@@ -32,15 +32,24 @@ import {
   widthOf,
   type Feature,
   type MapPiece,
+  type MapSource,
   type MapView,
   type Route,
   type TileName,
   type VectorTile,
 } from "../engine/map.ts";
 import { buildingsIn, buildingsQuery, type Building } from "../engine/osm.ts";
-import { extentOf, finder, held, placer, type Projection } from "../engine/projection.ts";
+import {
+  extentOf,
+  finder,
+  held,
+  latitudeOf,
+  placer,
+  type Projection,
+} from "../engine/projection.ts";
 import { USUAL_SIDE } from "../engine/project.ts";
-import { grid, type Grid } from "../engine/raster.ts";
+import { clamp, grid, type Grid } from "../engine/raster.ts";
+import { rgbOf } from "../kit/print/colour.ts";
 import { unzip } from "../kit/print/zip.ts";
 import { button, h } from "../kit/ui/dom.ts";
 import { openFile } from "../kit/ui/files.ts";
@@ -148,7 +157,7 @@ const drawn = (v: MapView, most: number) => {
 };
 /** From so far on, in m, the finer heights tell nothing more, and roofs are too many to ask for. */
 const [FINE_TO, ROOFS_TO] = [100_000, 4000];
-type Heights = { name: TileName; at: Grid }[];
+type Heights = MapSource["heights"];
 /** The heights for the print: all from one source, as two would meet in a step. */
 async function groundOf(v: MapView, sea: boolean): Promise<Heights> {
   const all = (finest: number, get: (one: TileName) => Promise<Grid>): Promise<Heights> =>
@@ -243,10 +252,7 @@ function shadeOf(high: Grid, { z, y }: TileName, sea: boolean): HTMLCanvasElemen
   const steep = (1.2 * Math.max(1, metre / 25) ** 0.45) / (2 * metre);
   const out = to.createImageData(width, height);
   const h0 = (x: number, y: number) =>
-    Math.max(
-      sea ? -Infinity : 0,
-      at[Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x))],
-    );
+    Math.max(sea ? -Infinity : 0, at[clamp(y, 0, height - 1) * width + clamp(x, 0, width - 1)]);
   for (let j = 0; j < height; j++)
     for (let i = 0; i < width; i++) {
       // At the edge of a tile only one side is known.
@@ -278,7 +284,8 @@ interface PlaceFound {
   lat: number;
   wide: number;
 }
-const KM = 1 / 40_075;
+/** A km at the equator as a share of the world. */
+const KM = 1000 / AROUND;
 /** How many km are shown of a place, at least and at most. */
 const SHOWN = {
   peak: [8, 8],
@@ -314,20 +321,18 @@ export function placesOf(all: readonly Found[], asked: string): PlaceFound[] {
     const where = [...new Set([p.name && street, p.city ?? p.county, p.state, p.country])]
       .filter((s) => s && s !== name)
       .join(", ");
+    const across = Math.cos((lat * Math.PI) / 180);
     const near = (o: PlaceFound) =>
       o.name === name &&
-      (o.where === where ||
-        Math.hypot((o.lon - lon) * Math.cos((lat * Math.PI) / 180), o.lat - lat) < 0.03);
+      (o.where === where || Math.hypot((o.lon - lon) * across, o.lat - lat) < 0.03);
     if (out.some(near)) continue;
     const e = p.extent;
     const [least, most] = SHOWN[glyph];
-    const across = Math.cos((lat * Math.PI) / 180);
     // [west, north, east, south]
     const long = e && Math.max(Math.abs(e[2] - e[0]) * across, Math.abs(e[3] - e[1])) * 111 * 1.1;
     const usual = USUAL[kind] ?? (glyph === "town" ? 3 : 1);
-    const km =
-      kind === "mountain_range" ? (long ?? usual) : Math.min(most, Math.max(least, long ?? usual));
-    out.push({ name, where, glyph, lon, lat, wide: (km * KM) / Math.cos((lat * Math.PI) / 180) });
+    const km = kind === "mountain_range" ? (long ?? usual) : clamp(long ?? usual, least, most);
+    out.push({ name, where, glyph, lon, lat, wide: (km * KM) / across });
   }
   return out.slice(0, 5);
 }
@@ -346,10 +351,7 @@ const length = (m: number): string => {
   return `${new Intl.NumberFormat(language, { maximumSignificantDigits: v < 100 ? 2 : 3 }).format(v)} ${unit}`;
 };
 
-interface Tiles {
-  tiles: { name: TileName; tile: VectorTile }[];
-  heights: { name: TileName; at: Grid }[];
-}
+type Tiles = Omit<MapSource, "buildings">;
 
 /** Where a place is on a canvas, if it can be seen. */
 type Place = (x: number, y: number) => [number, number] | undefined;
@@ -363,6 +365,8 @@ const placeOn = (v: MapView, { width, height }: { width: number; height: number 
 };
 /** Beyond the world there is nothing. */
 const NOTHING = "#3a3e45";
+/** The same as a point of a picture in memory, its red first. */
+const [NOTHING_DRAWN] = new Uint32Array(Uint8Array.of(...rgbOf(NOTHING), 255).buffer);
 
 /** Draws the land as on the web; `each` is the world's share of a point. */
 function paintGround(
@@ -405,11 +409,7 @@ function paintGround(
       to.fill("evenodd");
     });
   };
-  for (const layer of ["landcover", "landuse"])
-    areas(layer, (f) => {
-      if (isGreen(layer, f)) return show.green ? GREEN : undefined;
-      return show.water && f.is.class === "ice" ? ICE : undefined;
-    });
+  for (const layer of COVERS) areas(layer, (f) => coverIn(f, show));
   const water = () => {
     if (show.water) areas("water", (f) => (f.is.brunnel === "tunnel" ? undefined : WATER));
   };
@@ -467,16 +467,15 @@ class Reshaper {
     const each = v.wide / w;
     const by = copy.width / copy.v.wide;
     const [left, top] = [copy.v.x - copy.v.wide / 2, copy.v.y - (copy.v.wide * copy.v.tall) / 2];
-    const nothing = 0xff453e3a;
     for (let j = 0; j < high; j++)
       for (let i = 0; i < w; i++) {
         const at = find((i + 0.5 - w / 2) * each, (j + 0.5 - high / 2) * each);
-        let colour = nothing;
+        let colour = NOTHING_DRAWN;
         if (at) {
           let x = Math.floor((at[0] - left) * by);
           if (copy.v.wide === 1) x = ((x % copy.width) + copy.width) % copy.width;
-          x = Math.max(0, Math.min(copy.width - 1, x));
-          const y = Math.max(0, Math.min(copy.height - 1, Math.floor((at[1] - top) * by)));
+          x = clamp(x, 0, copy.width - 1);
+          const y = clamp(Math.floor((at[1] - top) * by), 0, copy.height - 1);
           colour = copy.data[y * copy.width + x];
         }
         out[j * w + i] = colour;
@@ -700,7 +699,7 @@ export function askMap(
       v.wide = long / metresAcross({ ...v, wide: 1 });
     }
     const all = extentOf(want);
-    v.wide = laid === "ball" ? all.wide : Math.min(all.wide, Math.max(NEAREST, v.wide));
+    v.wide = laid === "ball" ? all.wide : clamp(v.wide, NEAREST, all.wide);
     // From farthest away all of the world is in the frame, whatever format was chosen.
     v.tall = v.wide >= all.wide * 0.999 ? all.high / all.wide : Math.min(format, all.high / v.wide);
     v.x -= Math.floor(v.x);
@@ -881,7 +880,7 @@ export function askMap(
       ? [e.clientX - box.x - box.width / 2, e.clientY - box.y - box.height / 2]
       : [0, 0];
     const most = extentOf(v.projection ?? "web").wide;
-    const wide = Math.min(most, Math.max(NEAREST, v.wide * by));
+    const wide = clamp(v.wide * by, NEAREST, most);
     const less = (v.wide - wide) / framed().w;
     look({ wide, by: [cx * less, cy * less] }, 120);
   };
@@ -936,7 +935,7 @@ export function askMap(
     "wheel",
     (e) => {
       e.preventDefault();
-      zoom(2 ** (Math.max(-100, Math.min(100, e.deltaY)) / 250), e);
+      zoom(2 ** (clamp(e.deltaY, -100, 100) / 250), e);
     },
     { passive: false },
   );
@@ -1130,10 +1129,7 @@ export function askMap(
     const finest = drawn(v, 4)[0].z;
     const there: Record<keyof MapShow, boolean> = {
       green: finest >= 7,
-      water:
-        some("water", () => true) ||
-        some("waterway", () => true) ||
-        some("landcover", (f) => f.is.class === "ice"),
+      water: some("water", () => true) || some("waterway", () => true) || some("landcover", isIce),
       roads: finest >= 5,
       buildings: finest >= 13,
       roofs: finest >= 13 && show.buildings && metresAcross(v) <= ROOFS_TO,

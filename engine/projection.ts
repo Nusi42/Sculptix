@@ -1,17 +1,20 @@
 // Ways to lay the round world flat. All lengths are shares of the equator, y goes down, and
 // the middle of a view is 0, 0. Places are given as on web maps, 0 to 1 from the west and north.
 import type { Spot } from "./map.ts";
+import { clamp } from "./raster.ts";
 
 /** "web" is what the tiles are drawn in; it is no true picture of large areas. */
 export const PROJECTIONS = ["web", "equal", "plate", "globe"] as const;
 export type Projection = (typeof PROJECTIONS)[number];
 
 const TURN = 2 * Math.PI;
-const latitude = (y: number) => Math.atan(Math.sinh((0.5 - y) * TURN));
+/** In radians, of a place on web maps. */
+export const latitudeOf = (y: number): number => Math.atan(Math.sinh((0.5 - y) * TURN));
 // Beyond the 85° where web maps end, y goes on below 0 and above 1; a pole itself has none.
 const NEAR_POLE = Math.PI / 2 - 1e-4;
-const north = (lat: number) =>
-  0.5 - Math.asinh(Math.tan(Math.max(-NEAR_POLE, Math.min(NEAR_POLE, lat)))) / TURN;
+/** The other way: from a latitude in radians to the place on web maps. */
+export const northOf = (lat: number): number =>
+  0.5 - Math.asinh(Math.tan(clamp(lat, -NEAR_POLE, NEAR_POLE))) / TURN;
 /** From the west, -0.5 to 0.5 around a middle. */
 const beside = (x: number) => x - Math.round(x);
 
@@ -42,7 +45,7 @@ export const extentOf = (p: Projection): { wide: number; high: number } =>
 
 /** How long a full turn is at the middle of a view, for one that is true there. */
 export function stretchAt(p: Projection, y: number): number {
-  const lat = latitude(y);
+  const lat = latitudeOf(y);
   if (p === "equal") return across(parameter(lat)) / Math.cos(lat);
   return p === "globe" ? 1 : 1 / Math.cos(lat);
 }
@@ -53,21 +56,21 @@ export function placer(
   middle: Spot,
 ): (x: number, y: number) => [number, number] | undefined {
   if (p === "web") return (x, y) => [x - middle.x, y - middle.y];
-  const at = latitude(middle.y);
+  const at = latitudeOf(middle.y);
   if (p === "globe") {
     const [c, s] = [Math.cos(at), Math.sin(at)];
     return (x, y) => {
-      const lat = latitude(y);
+      const lat = latitudeOf(y);
       const lon = beside(x - middle.x) * TURN;
       const [cl, sl] = [Math.cos(lat), Math.sin(lat)];
       if (s * sl + c * cl * Math.cos(lon) < 0) return undefined;
       return [(cl * Math.sin(lon)) / TURN, -(c * sl - s * cl * Math.cos(lon)) / TURN];
     };
   }
-  if (p === "plate") return (x, y) => [beside(x - middle.x), (at - latitude(y)) / TURN];
+  if (p === "plate") return (x, y) => [beside(x - middle.x), (at - latitudeOf(y)) / TURN];
   const down = rise(parameter(at));
   return (x, y) => {
-    const t = parameter(latitude(y));
+    const t = parameter(latitudeOf(y));
     return [beside(x - middle.x) * across(t), (down - rise(t)) / TURN];
   };
 }
@@ -81,7 +84,7 @@ export function finder(
   middle: Spot,
 ): (x: number, y: number) => [number, number] | undefined {
   if (p === "web") return (x, y) => [middle.x + x, middle.y + y];
-  const at = latitude(middle.y);
+  const at = latitudeOf(middle.y);
   if (p === "globe") {
     const [c, s] = [Math.cos(at), Math.sin(at)];
     return (x, y) => {
@@ -89,8 +92,8 @@ export function finder(
       const far = a * a + b * b;
       if (far > 1) return undefined;
       const up = Math.sqrt(1 - far);
-      const lat = Math.asin(Math.max(-1, Math.min(1, up * s + b * c)));
-      return [middle.x + Math.atan2(a, up * c - b * s) / TURN, north(lat)];
+      const lat = Math.asin(clamp(up * s + b * c, -1, 1));
+      return [middle.x + Math.atan2(a, up * c - b * s) / TURN, northOf(lat)];
     };
   }
   // Along a row only x changes.
@@ -102,12 +105,12 @@ export function finder(
       const up = down - y * TURN;
       if (p === "plate") {
         wide = Math.abs(up) > Math.PI / 2 + 1e-9 ? -1 : 1;
-        to = north(up);
+        to = northOf(up);
       } else {
         const inside = Math.abs(up) <= rise(TOP) + 1e-9;
         const t = inside ? parameterAt(up) : 0;
         wide = inside ? across(t) : -1;
-        to = north(Math.asin(Math.max(-1, Math.min(1, Math.sin(t) / M))));
+        to = northOf(Math.asin(clamp(Math.sin(t) / M, -1, 1)));
       }
     }
     return Math.abs(x) > wide / 2 + 1e-9 ? undefined : [middle.x + x / wide, to];
@@ -116,13 +119,13 @@ export function finder(
 
 /** Brings the middle of a view back so that no more than the world is in it. */
 export function held(p: Projection, y: number, high: number): number {
-  if (p === "globe") return Math.max(0.02, Math.min(0.98, y));
+  if (p === "globe") return clamp(y, 0.02, 0.98);
   const all = extentOf(p).high;
   const room = Math.max(0, (all - high) / 2);
-  if (p === "web") return Math.max(0.5 - room, Math.min(0.5 + room, y));
-  const lat = latitude(y);
+  if (p === "web") return clamp(y, 0.5 - room, 0.5 + room);
+  const lat = latitudeOf(y);
   const now = (p === "equal" ? rise(parameter(lat)) : lat) / TURN;
-  const to = Math.max(-room, Math.min(room, now)) * TURN;
-  if (p === "plate") return north(to);
-  return north(Math.asin(Math.max(-1, Math.min(1, Math.sin(parameterAt(to)) / M))));
+  const to = clamp(now, -room, room) * TURN;
+  if (p === "plate") return northOf(to);
+  return northOf(Math.asin(clamp(Math.sin(parameterAt(to)) / M, -1, 1)));
 }

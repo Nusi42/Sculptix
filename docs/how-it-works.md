@@ -47,7 +47,8 @@ the Terrain Tiles, as two sources would meet in a step.
   holes counts by itself. None is lower than 0.8 mm on a print of the first size.
 - With "Roof shapes" the buildings come from the Overpass API instead, with their parts and roofs: gabled, hipped,
   pyramidal, skillion and dome; others are flat. Everybody shares that service, so it is asked only up to 4 km
-  across. Without an answer the roofs are flat, and the page says so.
+  across. Without an answer the roofs are flat, and the page says so. A building of which its parts cover more than 70 %
+  is drawn by them alone; parts above each other count once.
 - The title of a route is a text on the front like any other: its name, and below it the length, the climb (ups
   and downs of less than 4 m are noise) and the day, as far as the file says them.
 - Heights are to scale if that makes 8 to 40 mm. Flatter land is made up to 5 times higher, and
@@ -82,6 +83,7 @@ keeps the outline of every house (`houses`), and `engine/houses.ts` makes solids
   in the grid.
 - The ground below is filled in from around it, never higher than what was there, and each house reaches 0.4 mm into it.
 - Gaps of less than 0.4 mm between houses of one height are closed.
+- The outlines of all houses have 240 000 numbers at most; where that is too few, the smallest houses stay in the grid.
 - In colours a house is of its own filament all through, walls included.
 - Crop, turn and mirror take the houses along. The place on the map stays as it was drawn, with what was turned and
   mirrored since, so that a later crop is found on the world. In a ball, a bent print, a lithophane, mixed colours, dots and
@@ -194,7 +196,7 @@ places are thinned out by at most 0.015 mm.
 | Loop           | Hole of 4.8 mm                                                                                               |
 | Keys           | Dovetails 7 to 11 mm wide, 6 mm long, about every 45 mm, 0.8 mm under the surface                            |
 | Puzzle         | Knobs through the full height, a fifth of the smallest side of a piece wide, 24 mm at most, one on each edge |
-| Tray           | Floor 1.2 mm, rim 3 mm wide and 1 mm higher than the base, 0.5 mm of room around the pieces                  |
+| Tray           | Floor 1.2 mm, rim 3 mm wide and 1 mm higher than the base, 0.5 mm of room around the pieces and a loop       |
 | Tabs           | Two springy prongs, 14 mm long, with barbs of 0.6 mm, about every 60 mm                                      |
 | Pins           | Holes of 2.1 mm, 8 mm deep in each tile, about every 50 mm; base of 3.4 mm                                   |
 | Clearance      | 0.12 mm around keys, tabs (at most 0.25 mm) and around layers that are pieces of their own                   |

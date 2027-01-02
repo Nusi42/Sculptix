@@ -41,6 +41,11 @@ test("the tray holds all of the pieces", async () => {
   const [part] = tray.parts;
   const floor = 87 * 67 * 1.2;
   assert.ok(closedVolume(part) > floor * 0.98 && closedVolume(part) < floor * 1.6);
+  const looped = await made({ ...PUZZLE, tray: true, hang: "loop" });
+  const all = await solidsIn(looped.built);
+  const rim = all.pop();
+  // On the floor of the tray, in the middle of its room, nothing of them is in the way.
+  for (const one of all) assert.ok(one.translate(3.5, 3.5, 1.2).intersect(rim!).volume() < 0.01);
   const keys = await made({ ...PUZZLE, joint: "keys", tray: true });
   assert.ok(keys.built.pieces.every((p) => p.name !== "Tray"));
 });

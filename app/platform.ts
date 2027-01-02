@@ -27,6 +27,10 @@ export async function readPicture(file: Blob): Promise<Pixels> {
     Math.max(8, Math.round(wide * scale)),
     Math.max(8, Math.round(high * scale)),
   ];
+  return drawn(image, width, height);
+}
+/** The pixels of a picture drawn this large. */
+function drawn(image: CanvasImageSource, width: number, height: number): Pixels {
   const { to } = canvasOf(width, height);
   to.drawImage(image, 0, 0, width, height);
   const { data } = to.getImageData(0, 0, width, height);
@@ -40,10 +44,7 @@ export async function unpack(
   height: number,
 ): Promise<Pixels> {
   if (width > MOST_SIDE || height > MOST_SIDE) throw new Error("too large");
-  const image = await imageOf(new Blob([bytes]));
-  const { to } = canvasOf(width, height);
-  to.drawImage(image, 0, 0, width, height);
-  return { width, height, data: to.getImageData(0, 0, width, height).data };
+  return drawn(await imageOf(new Blob([bytes])), width, height);
 }
 
 export async function pack(p: Pixels): Promise<Uint8Array<ArrayBuffer>> {
