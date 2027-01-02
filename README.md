@@ -86,7 +86,7 @@ does not change filaments by itself, say so in the “…” menu, and new ones 
 - **Mixing nozzle**: for printers that melt several filaments into one, with the G-code that sets up the mixtures.
 - **Lithophane**: shows its picture when light comes from behind, flat or bent around a lamp. The preview switches the light on.
 
-<img src="docs/media/colours.gif" alt="The same snail as coloured areas, mixed colours, a filament painting and a lithophane." width="100%">
+<img src="docs/media/colours.gif" alt="The same snail as coloured areas, mixed colours, a filament painting and a lithophane, which then shines in its light." width="100%">
 
 ### Rainbow spools, on purpose
 

@@ -111,6 +111,8 @@ test("colours", async ({ page }) => {
   await r.start(1700);
   for (const way of ["Mixed colours", "Filament painting", "Lithophane"])
     await r.click(style(page, way), 1700);
+  // With the light on that it is made for.
+  await r.click(page.getByRole("radio", { name: "Object", exact: true }), 2200);
   r.save("colours");
 });
 
@@ -171,7 +173,7 @@ test("plates", async ({ page }) => {
   await r.start(600);
   await r.type(field(page, "Width").and(page.locator("[type=text]")), "480", 700);
   await r.click(step(page, "print"), 1500);
-  await r.click(named(page, "Print bed"), 1200);
+  await r.click(page.getByRole("radio", { name: "Print bed", exact: true }), 1200);
   await r.turn(120, 40, 10, 1800);
   r.save("plates");
 });
