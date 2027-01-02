@@ -160,5 +160,19 @@
   "Zoom out": "জুম আউট",
   "The text “{0}” has letters that this font lacks: {1}": "“{0}” লেখাটিতে এমন অক্ষর আছে যা এই ফন্টে নেই: {1}",
   "Show all": "সব দেখান",
-  "All settings are the standard ones already.": "সব সেটিং আগে থেকেই মানক।"
+  "All settings are the standard ones already.": "সব সেটিং আগে থেকেই মানক।",
+  "Back": "পেছনে",
+  "Clearance of the joints": "জোড়ের ক্লিয়ারেন্স",
+  "Diameter": "ব্যাস",
+  "Oval": "ডিম্বাকার",
+  "Rectangle": "আয়তক্ষেত্র",
+  "Texts and pictures": "লেখা ও ছবি",
+  "To the right": "ডান দিকে",
+  "Up": "ওপর দিকে",
+  "View": "দৃশ্য",
+  "Width": "প্রস্থ",
+  "Height": "উচ্চতা",
+  "Text": "লেখা",
+  "Contrast": "কনট্রাস্ট",
+  "Shape": "আকৃতি"
 }

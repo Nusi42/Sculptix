@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { square, tile } from "../engine/testing.ts";
 import { unzip } from "../kit/print/zip.ts";
-import { asUsual } from "../kit/testing/page.ts";
+import { asUsual, chosenBy } from "../kit/testing/page.ts";
 
 const LIGHT = pathToFileURL("dist/site/index.html").href;
 
@@ -339,9 +339,11 @@ test("a route, the sea floor and what is left out are kept with the map", async 
   const { errors } = await open(page);
   const { map, take } = await openMap(page);
   const pick = async (name: string, text: string) => {
-    const chooser = page.waitForEvent("filechooser");
-    await map.getByRole("button", { name: "Route from a GPX or KML file…" }).click();
-    await (await chooser).setFiles({ name, mimeType: "", buffer: Buffer.from(text) });
+    await chosenBy(
+      page,
+      () => map.getByRole("button", { name: "Route from a GPX or KML file…" }).click(),
+      { name, mimeType: "", buffer: Buffer.from(text) },
+    );
   };
   await pick("empty.gpx", "<gpx/>");
   await expect(map.locator(".notice")).toHaveText("There is no route in this file.");
@@ -503,11 +505,11 @@ test("the world becomes a ball of two halves", async ({ page }) => {
     canvas.getContext("2d")?.fillRect(20, 10, 30, 20);
     return canvas.toDataURL().split(",")[1];
   });
-  const chooser = page.waitForEvent("filechooser");
-  await page.locator("#open").click();
-  await (
-    await chooser
-  ).setFiles({ name: "box.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await chosenBy(page, () => page.locator("#open").click(), {
+    name: "box.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
   await expect(page.locator("#name")).toHaveValue("box");
   await page.locator("[data-step=object]").click();
   const form = page.getByRole("radiogroup", { name: "Form" });
@@ -526,9 +528,7 @@ test("after a map that is a lithophane, the next picture is as thick as its kind
   await expect(map).toHaveCount(0);
   await idle(page);
   const openFile = async (name: string, buffer: Buffer) => {
-    const chooser = page.waitForEvent("filechooser");
-    await page.locator("#open").click();
-    await (await chooser).setFiles({ name, mimeType: "", buffer });
+    await chosenBy(page, () => page.locator("#open").click(), { name, mimeType: "", buffer });
     await expect(page.locator("#name")).toHaveValue(name.replace(/\..*/, ""));
     await idle(page);
   };
@@ -644,9 +644,11 @@ test("a route can have its facts written on the map", async ({ page }) => {
   await expect(title).toBeHidden();
   const kml = `<kml><Placemark><name>Old road</name><LineString><coordinates>
     10,50,100 10.03,50.02,300 10.05,50.01,200</coordinates></LineString></Placemark></kml>`;
-  const chooser = page.waitForEvent("filechooser");
-  await map.getByRole("button", { name: "Route from a GPX or KML file…" }).click();
-  await (await chooser).setFiles({ name: "way.kml", mimeType: "", buffer: Buffer.from(kml) });
+  await chosenBy(
+    page,
+    () => map.getByRole("button", { name: "Route from a GPX or KML file…" }).click(),
+    { name: "way.kml", mimeType: "", buffer: Buffer.from(kml) },
+  );
   await expect(title).toHaveAttribute("aria-disabled", "false");
   await title.click();
   await expect(title).toHaveAttribute("aria-pressed", "true");

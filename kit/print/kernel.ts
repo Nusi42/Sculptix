@@ -1,7 +1,8 @@
 // Starts the geometry kernel. Every build gets a fresh one: its memory is not
 // garbage-collected, so throwing the whole instance away is how it is freed.
 import Module from "manifold-3d";
-import type { ManifoldToplevel as Kernel } from "manifold-3d";
+import type { Manifold, ManifoldToplevel as Kernel } from "manifold-3d";
+import type { Triangles } from "./stl.ts";
 
 /** What the kernel's loader takes; its own types name only `locateFile`. */
 type Load = (config: { wasmBinary: Uint8Array }) => Promise<Kernel>;
@@ -20,3 +21,27 @@ export const wasmOf = (url: string): Promise<Uint8Array> =>
       return r.arrayBuffer();
     })
     .then((b) => new Uint8Array(b));
+
+/**
+ * The mesh of a solid, its arrays shared with the kernel's answer. The kernel may keep corners
+ * apart that are one point; `joined` makes them one again, for what looks at who shares an edge.
+ * Throws when the solid could not be made.
+ */
+export function trianglesOf(solid: Manifold, { joined = false } = {}): Triangles {
+  const status = solid.status();
+  if (status !== "NoError") throw new Error(`the solid could not be made (${status})`);
+  const { numProp, vertProperties, triVerts, mergeFromVert, mergeToVert } = solid.getMesh();
+  const same = new Map(Array.from(mergeFromVert, (v, i) => [v, mergeToVert[i] ?? v]));
+  return {
+    // Behind the place of a corner may be more, such as its normal.
+    positions: numProp === 3 ? vertProperties : vertProperties.filter((_, i) => i % numProp < 3),
+    triangles: joined && same.size > 0 ? triVerts.map((v) => same.get(v) ?? v) : triVerts,
+  };
+}
+
+/** The solid that a mesh encloses; throws when it is open. */
+export const solidOf = (
+  { Manifold, Mesh }: Pick<Kernel, "Manifold" | "Mesh">,
+  { positions, triangles }: Triangles,
+): Manifold =>
+  new Manifold(new Mesh({ numProp: 3, vertProperties: positions, triVerts: triangles }));

@@ -160,5 +160,19 @@
   "Zoom out": "縮小",
   "The text “{0}” has letters that this font lacks: {1}": "文字「{0}」には、このフォントにない文字があります：{1}",
   "Show all": "全体を表示",
-  "All settings are the standard ones already.": "すべての設定はすでに標準です。"
+  "All settings are the standard ones already.": "すべての設定はすでに標準です。",
+  "Back": "奥",
+  "Clearance of the joints": "つなぎ目のすき間",
+  "Diameter": "直径",
+  "Oval": "楕円",
+  "Rectangle": "長方形",
+  "Texts and pictures": "文字と画像",
+  "To the right": "右へ",
+  "Up": "上へ",
+  "View": "表示",
+  "Width": "幅",
+  "Height": "高さ",
+  "Text": "文字",
+  "Contrast": "コントラスト",
+  "Shape": "形"
 }

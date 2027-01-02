@@ -381,10 +381,10 @@ export function lookButtons(
     wasOpen = open;
   };
   sync();
-  const nearer: [icon: "less" | "more" | "whole", name: string, run: () => void][] = zoom
+  const nearer: [icon: "farther" | "closer" | "whole", name: string, run: () => void][] = zoom
     ? [
-        ["less", t("Zoom out"), () => zoom.closer(1 / CLOSER)],
-        ["more", t("Zoom in"), () => zoom.closer(CLOSER)],
+        ["farther", t("Zoom out"), () => zoom.closer(1 / CLOSER)],
+        ["closer", t("Zoom in"), () => zoom.closer(CLOSER)],
         ["whole", t("Show all"), () => zoom.whole()],
       ]
     : [];

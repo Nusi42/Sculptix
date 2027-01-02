@@ -43,8 +43,8 @@ export const COMMON = {
   },
   /** A cube whose front half is taken away. */
   cut: { d: "M4 8l8-4.5 8 4.5v8l-8 4.5L4 16ZM4 8l8 4.5L20 8", fill: "M4 8l16 0v8L4 16Z" },
-  less: { d: "M5 12h14" },
-  more: { d: "M5 12h14M12 5v14" },
+  farther: { d: "M5 12h14" },
+  closer: { d: "M5 12h14M12 5v14" },
   /** All of it in the frame. */
   whole: { d: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M9 9h6v6H9Z" },
   /** A ball in layers. */

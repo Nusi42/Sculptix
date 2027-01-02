@@ -39,6 +39,17 @@ export interface Layout {
   tooLarge: number[];
 }
 
+/** Each thing that stands by itself, with those after it that lie in it. */
+export function withInlays<T>(all: readonly T[], isIn: (one: T) => boolean): T[][] {
+  const out: T[][] = [];
+  for (const one of all) {
+    const host = out.at(-1);
+    if (host && isIn(one)) host.push(one);
+    else out.push([one]);
+  }
+  return out;
+}
+
 /** Room between two things, and to the edge of the bed where there is some, in mm. */
 const GAP = 5;
 const EDGE = 4;

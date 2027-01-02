@@ -160,5 +160,19 @@
   "Zoom out": "ज़ूम आउट",
   "The text “{0}” has letters that this font lacks: {1}": "पाठ “{0}” में ऐसे अक्षर हैं जो इस फ़ॉन्ट में नहीं हैं: {1}",
   "Show all": "सब दिखाएँ",
-  "All settings are the standard ones already.": "सभी सेटिंग पहले से मानक हैं।"
+  "All settings are the standard ones already.": "सभी सेटिंग पहले से मानक हैं।",
+  "Back": "पीछे",
+  "Clearance of the joints": "जोड़ों का क्लीयरेंस",
+  "Diameter": "व्यास",
+  "Oval": "अंडाकार",
+  "Rectangle": "आयत",
+  "Texts and pictures": "टेक्स्ट और तस्वीरें",
+  "To the right": "दाईं ओर",
+  "Up": "ऊपर की ओर",
+  "View": "दृश्य",
+  "Width": "चौड़ाई",
+  "Height": "ऊँचाई",
+  "Text": "टेक्स्ट",
+  "Contrast": "कंट्रास्ट",
+  "Shape": "आकार"
 }

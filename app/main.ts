@@ -885,7 +885,7 @@ const files = openable(
   },
   new Error(
     "Only pictures, 3D models (STL, OBJ), routes (GPX, KML, KMZ) and designs can be opened here.",
-  ).message,
+  ),
 );
 
 async function openAny(file: File): Promise<void> {

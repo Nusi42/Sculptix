@@ -160,5 +160,19 @@
   "Zoom out": "تصغير",
   "The text “{0}” has letters that this font lacks: {1}": "النص «{0}» فيه حروف لا توجد في هذا الخط: {1}",
   "Show all": "عرض الكل",
-  "All settings are the standard ones already.": "كل الإعدادات قياسية بالفعل."
+  "All settings are the standard ones already.": "كل الإعدادات قياسية بالفعل.",
+  "Back": "الخلف",
+  "Clearance of the joints": "خلوص الوصلات",
+  "Diameter": "القطر",
+  "Oval": "بيضوي",
+  "Rectangle": "مستطيل",
+  "Texts and pictures": "النصوص والصور",
+  "To the right": "إلى اليمين",
+  "Up": "إلى الأعلى",
+  "View": "العرض",
+  "Width": "العرض",
+  "Height": "الارتفاع",
+  "Text": "نص",
+  "Contrast": "التباين",
+  "Shape": "الشكل"
 }

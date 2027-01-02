@@ -160,5 +160,19 @@
   "Zoom out": "축소",
   "The text “{0}” has letters that this font lacks: {1}": "“{0}” 글에 이 글꼴에 없는 글자가 있습니다: {1}",
   "Show all": "전체 보기",
-  "All settings are the standard ones already.": "모든 설정이 이미 표준입니다."
+  "All settings are the standard ones already.": "모든 설정이 이미 표준입니다.",
+  "Back": "뒤",
+  "Clearance of the joints": "연결부 여유 간격",
+  "Diameter": "지름",
+  "Oval": "타원",
+  "Rectangle": "직사각형",
+  "Texts and pictures": "글자와 그림",
+  "To the right": "오른쪽으로",
+  "Up": "위로",
+  "View": "보기",
+  "Width": "너비",
+  "Height": "높이",
+  "Text": "글자",
+  "Contrast": "대비",
+  "Shape": "모양"
 }

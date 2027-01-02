@@ -160,5 +160,19 @@
   "Zoom out": "Віддалити",
   "The text “{0}” has letters that this font lacks: {1}": "У тексті «{0}» є літери, яких немає в цьому шрифті: {1}",
   "Show all": "Показати все",
-  "All settings are the standard ones already.": "Усі налаштування вже стандартні."
+  "All settings are the standard ones already.": "Усі налаштування вже стандартні.",
+  "Back": "Ззаду",
+  "Clearance of the joints": "Зазор з’єднань",
+  "Diameter": "Діаметр",
+  "Oval": "Овал",
+  "Rectangle": "Прямокутник",
+  "Texts and pictures": "Тексти й зображення",
+  "To the right": "Зсув праворуч",
+  "Up": "Зсув угору",
+  "View": "Вигляд",
+  "Width": "Ширина",
+  "Height": "Висота",
+  "Text": "Текст",
+  "Contrast": "Контраст",
+  "Shape": "Форма"
 }

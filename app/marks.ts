@@ -1,5 +1,6 @@
 // Texts and pictures of one's own on the object: their settings, and their outlines over the
 // view, which can be pulled to another place.
+import { isChanging } from "../kit/print/spool.ts";
 import { groundOf, settled, standTakesMarks, takesMarks } from "../engine/build.ts";
 import { changedByHand, holder, type Design } from "../engine/design.ts";
 import {
@@ -15,7 +16,7 @@ import {
   type Mark,
   type Written,
 } from "../engine/marks.ts";
-import type { Vec2 } from "../kit/print/outline.ts";
+import { pathOf, type Vec2 } from "../kit/print/outline.ts";
 import { FONTS } from "../kit/print/text.ts";
 import { otherObject } from "../kit/ui/controls.ts";
 import { button, follow, h } from "../kit/ui/dom.ts";
@@ -190,7 +191,7 @@ export function marksGroup(a: MarkActions): HTMLElement {
       else put(part, "");
     },
     colours: { min: MARK_LIMITS.colours[0], max: MARK_LIMITS.colours[1] },
-    filaments: () => design().filaments.filter((f) => f.cycle.length < 2).length,
+    filaments: () => design().filaments.filter((f) => !isChanging(f)).length,
   });
   const number = (
     key: keyof typeof MARK_LIMITS,
@@ -434,16 +435,7 @@ export class MarkFrames {
       );
       const move = onObject(m, art, place, wide);
       const path = (lines: readonly (readonly Vec2[])[]) =>
-        lines
-          .map((line) => {
-            const points = line.map((p) =>
-              at(...move([p[0], p[1]]))
-                .map((v) => v.toFixed(1))
-                .join(" "),
-            );
-            return `M${points.join("L")}Z`;
-          })
-          .join("");
+        pathOf(lines, 1, (x, y) => at(...move([x, y])));
       const { x0, x1, y0, y1 } = art;
       const frame: Vec2[] = [
         [x0, y0],

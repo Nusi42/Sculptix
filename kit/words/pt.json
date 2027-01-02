@@ -160,5 +160,19 @@
   "Zoom out": "Reduzir",
   "The text “{0}” has letters that this font lacks: {1}": "O texto “{0}” tem letras que faltam nesta fonte: {1}",
   "Show all": "Mostrar tudo",
-  "All settings are the standard ones already.": "Todas as definições já são as padrão."
+  "All settings are the standard ones already.": "Todas as definições já são as padrão.",
+  "Back": "Atrás",
+  "Clearance of the joints": "Folga dos encaixes",
+  "Diameter": "Diâmetro",
+  "Oval": "Oval",
+  "Rectangle": "Retângulo",
+  "Texts and pictures": "Textos e imagens",
+  "To the right": "Para a direita",
+  "Up": "Para cima",
+  "View": "Vista",
+  "Width": "Largura",
+  "Height": "Altura",
+  "Text": "Texto",
+  "Contrast": "Contraste",
+  "Shape": "Forma"
 }

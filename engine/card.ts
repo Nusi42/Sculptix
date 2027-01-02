@@ -2,7 +2,7 @@
 import type { Built } from "./build.ts";
 import { rgbOf, oklab, usualColour } from "../kit/print/colour.ts";
 import type { Design } from "./design.ts";
-import { loadKernel } from "../kit/print/kernel.ts";
+import { loadKernel, trianglesOf } from "../kit/print/kernel.ts";
 import { note } from "./note.ts";
 import { box } from "./outline.ts";
 import type { PartMesh } from "./build.ts";
@@ -47,13 +47,13 @@ export async function testCard(wasm: Uint8Array, s: Design): Promise<Built> {
   const parts = bodies.flatMap((own, slot): PartMesh[] => {
     if (own.length === 0) return [];
     const body = k.Manifold.union(own);
-    const mesh = body.getMesh();
+    const mesh = trianglesOf(body);
     return [
       {
         name: s.filaments[slot].name,
         slot,
-        positions: mesh.vertProperties.slice(),
-        triangles: mesh.triVerts.slice(),
+        positions: mesh.positions.slice(),
+        triangles: mesh.triangles.slice(),
         volume: body.volume(),
         surface: body.surfaceArea(),
       },

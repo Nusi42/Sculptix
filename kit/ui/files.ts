@@ -50,7 +50,7 @@ interface Kind {
  * The files a page can open, said once: for the choice of a file, for what is dropped, and for
  * the message about another one. `kinds` are looked through in their order; `wrong` names them all.
  */
-export function openable<K extends string>(kinds: Readonly<Record<K, Kind>>, wrong: string) {
+export function openable<K extends string>(kinds: Readonly<Record<K, Kind>>, wrong: Error) {
   const all = Object.entries<Kind>(kinds) as [K, Kind][];
   const accept = (...only: K[]) =>
     all
@@ -66,7 +66,7 @@ export function openable<K extends string>(kinds: Readonly<Record<K, Kind>>, wro
       const found = all.find(([, { endings }]) =>
         endings === "pictures" ? isPicture(file) : endings.some((e) => name.endsWith(e)),
       );
-      if (!found) throw new Error(wrong);
+      if (!found) throw wrong;
       return found[0];
     },
   };

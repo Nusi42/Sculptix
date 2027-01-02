@@ -1,11 +1,12 @@
 // From heights and colours to solids that can be printed.
+import { isChanging } from "../kit/print/spool.ts";
 import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
 import { cutsOf, jointOf, KEY, KNOB, knobOf, LOOP, stepOf, TAB, topAt, type Cuts } from "./cuts.ts";
 import { blocksOf, spread, type Block } from "./houses.ts";
 import { fits, inOnePiece } from "./plates.ts";
 import { usualColour } from "../kit/print/colour.ts";
 import { changedByHand, standing, type Design } from "./design.ts";
-import { loadKernel } from "../kit/print/kernel.ts";
+import { loadKernel, solidOf, trianglesOf } from "../kit/print/kernel.ts";
 import { note, type Note } from "./note.ts";
 import { box, circle, figures, outlineOf } from "./outline.ts";
 import { changesAlong, layersIn, stackOf, topOf, type Labels, type Paint } from "./paint.ts";
@@ -506,12 +507,8 @@ class Maker {
         if (!has(i - 1, j)) wall(d, a);
       }
     if (count === 0) return undefined;
-    const mesh = new this.k.Mesh({
-      numProp: 3,
-      vertProperties: Float32Array.from(verts),
-      triVerts: Uint32Array.from(tris),
-    });
-    return new this.k.Manifold(mesh).simplify(EXACT);
+    const mesh = { positions: Float32Array.from(verts), triangles: Uint32Array.from(tris) };
+    return solidOf(this.k, mesh).simplify(EXACT);
   }
 
   /** The cells of a net around the places that have a tone. */
@@ -855,7 +852,7 @@ class Maker {
     const back = hole ? whole.subtract(hole.project().offset(0.8, "Round")) : whole;
     const ground = groundOf(s, this.high);
     // One that changes along the spool has no colour a picture could count on.
-    const steady = s.filaments.map((f, i) => ({ ...f, i })).filter((f) => f.cycle.length < 2);
+    const steady = s.filaments.map((f, i) => ({ ...f, i })).filter((f) => !isChanging(f));
     const byHand = changedByHand(s);
     const room = { front, back, stand: this.flat([box(0, 0, across, up)]) };
     const found = s.marks.map((m, n): Cut[] => {
@@ -1719,20 +1716,13 @@ function piece(
     .sort((a, b) => a[0] - b[0])
     .map(([n, body]): PartMesh => {
       const slot = slotIn(slots, own[n]);
-      const mesh = body.translate(-low[0], -low[1], -low[2]).getMesh();
-      const corners = mesh.vertProperties.length / mesh.numProp;
-      const positions = new Float32Array(corners * 3);
-      for (let i = 0; i < corners; i++)
-        for (let a = 0; a < 3; a++) {
-          // A thousandth of a mm is finer than any printer and keeps files small.
-          const v = mesh.vertProperties[i * mesh.numProp + a];
-          positions[i * 3 + a] = Math.round(v * 1000) / 1000;
-        }
+      const mesh = trianglesOf(body.translate(-low[0], -low[1], -low[2]));
       return {
         name: bodies.length > 1 ? `${name}, ${slots[slot]?.name ?? ""}` : name,
         slot,
-        positions,
-        triangles: mesh.triVerts.slice(),
+        // A thousandth of a mm is finer than any printer and keeps files small.
+        positions: mesh.positions.map((v) => Math.round(v * 1000) / 1000),
+        triangles: mesh.triangles.slice(),
         volume: body.volume(),
         surface: body.surfaceArea(),
       };

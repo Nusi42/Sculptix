@@ -160,5 +160,19 @@
   "Zoom out": "Oddálit",
   "The text “{0}” has letters that this font lacks: {1}": "Text „{0}“ má písmena, která v tomto písmu chybí: {1}",
   "Show all": "Zobrazit vše",
-  "All settings are the standard ones already.": "Všechna nastavení už jsou standardní."
+  "All settings are the standard ones already.": "Všechna nastavení už jsou standardní.",
+  "Back": "Vzadu",
+  "Clearance of the joints": "Vůle spojů",
+  "Diameter": "Průměr",
+  "Oval": "Ovál",
+  "Rectangle": "Obdélník",
+  "Texts and pictures": "Texty a obrázky",
+  "To the right": "Posun doprava",
+  "Up": "Posun nahoru",
+  "View": "Pohled",
+  "Width": "Šířka",
+  "Height": "Výška",
+  "Text": "Text",
+  "Contrast": "Kontrast",
+  "Shape": "Tvar"
 }

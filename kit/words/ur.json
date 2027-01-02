@@ -160,5 +160,19 @@
   "Zoom out": "زوم آؤٹ",
   "The text “{0}” has letters that this font lacks: {1}": "متن “{0}” میں ایسے حروف ہیں جو اس فونٹ میں نہیں: {1}",
   "Show all": "سب دکھائیں",
-  "All settings are the standard ones already.": "تمام ترتیبات پہلے ہی معیاری ہیں۔"
+  "All settings are the standard ones already.": "تمام ترتیبات پہلے ہی معیاری ہیں۔",
+  "Back": "پیچھے",
+  "Clearance of the joints": "جوڑوں کی گنجائش",
+  "Diameter": "قطر",
+  "Oval": "بیضوی",
+  "Rectangle": "مستطیل",
+  "Texts and pictures": "متن اور تصویریں",
+  "To the right": "دائیں طرف",
+  "Up": "اوپر کی طرف",
+  "View": "منظر",
+  "Width": "چوڑائی",
+  "Height": "اونچائی",
+  "Text": "متن",
+  "Contrast": "کنٹراسٹ",
+  "Shape": "شکل"
 }

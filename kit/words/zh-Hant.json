@@ -160,5 +160,19 @@
   "Zoom out": "縮小",
   "The text “{0}” has letters that this font lacks: {1}": "文字「{0}」中有此字型缺少的字元：{1}",
   "Show all": "顯示全部",
-  "All settings are the standard ones already.": "所有設定已經是標準設定。"
+  "All settings are the standard ones already.": "所有設定已經是標準設定。",
+  "Back": "後",
+  "Clearance of the joints": "接合間隙",
+  "Diameter": "直徑",
+  "Oval": "橢圓",
+  "Rectangle": "矩形",
+  "Texts and pictures": "文字與圖片",
+  "To the right": "向右",
+  "Up": "向上",
+  "View": "檢視",
+  "Width": "寬度",
+  "Height": "高度",
+  "Text": "文字",
+  "Contrast": "對比",
+  "Shape": "形狀"
 }

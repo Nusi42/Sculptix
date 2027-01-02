@@ -9,6 +9,7 @@ import { unzip } from "../kit/print/zip.ts";
 import { loseGraphics, plainly, seenIn } from "../kit/testing/graphics.ts";
 import {
   asUsual,
+  chosenBy,
   covered,
   dragBy,
   drop,
@@ -16,6 +17,7 @@ import {
   inLanguage,
   keepsNothing,
   roomFaults,
+  savedBy,
   SCREENS,
   tooWide,
   untranslated,
@@ -55,16 +57,10 @@ const go = async (page: Page, step: string) => {
   await idle(page);
 };
 
-async function saved(page: Page, click: () => Promise<void>) {
-  const [download] = await Promise.all([
-    page.waitForEvent("download", { timeout: 30_000 }),
-    click(),
-  ]);
-  return {
-    name: download.suggestedFilename(),
-    bytes: new Uint8Array(readFileSync(await download.path())),
-  };
-}
+const saved = async (page: Page, act: () => Promise<void>) => {
+  const { name, bytes } = await savedBy(page, act);
+  return { name, bytes: new Uint8Array(bytes) };
+};
 const exportAs = async (page: Page, format: string) => {
   await page.locator("#format").selectOption(format);
   await page.locator("#export").click();
@@ -122,11 +118,11 @@ const drawing = (page: Page) =>
   });
 async function openDrawing(page: Page): Promise<void> {
   const buffer = Buffer.from(await drawing(page), "base64");
-  const [chooser] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    page.locator("#open").click(),
-  ]);
-  await chooser.setFiles({ name: "disc.png", mimeType: "image/png", buffer });
+  await chosenBy(page, () => page.locator("#open").click(), {
+    name: "disc.png",
+    mimeType: "image/png",
+    buffer,
+  });
   await expect(page.locator("#name")).toHaveValue("disc");
   await idle(page);
 }
@@ -169,8 +165,7 @@ test("what the AI finds late gives way to what was done meanwhile", async ({ pag
   const buffer = Buffer.from(await drawing(page), "base64");
   const file = { name: "disc.png", mimeType: "image/png", buffer };
   const choose = async (button: Locator) => {
-    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button.click()]);
-    await chooser.setFiles(file);
+    await chosenBy(page, () => button.click(), file);
   };
   await choose(page.locator("#open"));
   await expect(page.locator("#name")).toHaveValue("disc");
@@ -419,12 +414,12 @@ test("large prints are split, one file for each plate", async ({ page }) => {
 
 test("a file that holds no design is told apart from a picture", async ({ page }) => {
   await open(page);
-  const [chooser] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    page.locator("#open").click(),
-  ]);
   const buffer = Buffer.from('{"program":"Other"}');
-  await chooser.setFiles({ name: "box.json", mimeType: "application/json", buffer });
+  await chosenBy(page, () => page.locator("#open").click(), {
+    name: "box.json",
+    mimeType: "application/json",
+    buffer,
+  });
   await expect(page.locator("#toast")).toHaveText(
     "Only pictures, 3D models (STL, OBJ), routes (GPX, KML, KMZ) and designs can be opened here.",
   );
@@ -581,11 +576,7 @@ test("the printer is chosen in the menu and holds for everything", async ({ page
   await page.keyboard.press("Escape");
 
   // A file made for another bed, undo, a reset and the next visit change nothing.
-  const [chooser] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    page.locator("#open").click(),
-  ]);
-  await chooser.setFiles({
+  await chosenBy(page, () => page.locator("#open").click(), {
     name: before.name,
     mimeType: "application/octet-stream",
     buffer: Buffer.from(before.bytes),
@@ -660,11 +651,7 @@ test("the work is there again after a reload, and a saved file opens", async ({ 
   await page.getByRole("button", { name: "Try the snail" }).click();
   await expect(page.locator("#name")).toHaveValue("Snail", { timeout: 20_000 });
   await idle(page);
-  const [chooser] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    page.locator("#open").click(),
-  ]);
-  await chooser.setFiles({
+  await chosenBy(page, () => page.locator("#open").click(), {
     name: file.name,
     mimeType: "application/zip",
     buffer: Buffer.from(file.bytes),
@@ -1377,12 +1364,12 @@ test("a wide and low print that is bent is seen as a whole", async ({ page }) =>
     to.fillRect(0, 0, 300, 120);
     return c.toDataURL("image/png").split(",")[1];
   });
-  const [chooser] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    page.locator("#open").click(),
-  ]);
   const buffer = Buffer.from(wide, "base64");
-  await chooser.setFiles({ name: "wide.png", mimeType: "image/png", buffer });
+  await chosenBy(page, () => page.locator("#open").click(), {
+    name: "wide.png",
+    mimeType: "image/png",
+    buffer,
+  });
   await expect(page.locator("#name")).toHaveValue("wide");
   await idle(page);
   await go(page, "object");
@@ -1547,12 +1534,12 @@ test("a picture on the front stands out in a filament that is seen", async ({ pa
   const add = page.locator("[data-key=add-mark]");
   const marks = async () => (await project(page)).design.marks;
   await add.getByRole("button", { name: "Text", exact: true }).click();
-  const [chooser] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    add.getByRole("button", { name: "Picture", exact: true }).click(),
-  ]);
   const buffer = Buffer.from(await drawing(page), "base64");
-  await chooser.setFiles({ name: "disc.png", mimeType: "image/png", buffer });
+  await chosenBy(page, () => add.getByRole("button", { name: "Picture", exact: true }).click(), {
+    name: "disc.png",
+    mimeType: "image/png",
+    buffer,
+  });
   await expect(page.locator(".marks button")).toHaveCount(2);
   await page
     .getByRole("radiogroup", { name: "Side" })
@@ -1603,21 +1590,21 @@ test("a damaged picture is told, and texts stay with the picture they were made 
   const file = await project(page);
   const damaged = { ...NEW_MARK, kind: "picture" as const, picture: "data:image/png;base64,AAAA" };
   file.design.marks.push(damaged);
-  const [chooser] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    page.locator("#open").click(),
-  ]);
   const buffer = Buffer.from(await projectFile("test").write(file));
-  await chooser.setFiles({ name: "damaged.sculptix", mimeType: "application/zip", buffer });
+  await chosenBy(page, () => page.locator("#open").click(), {
+    name: "damaged.sculptix",
+    mimeType: "application/zip",
+    buffer,
+  });
   await expect(page.locator("#notes")).toContainText("nothing to print in one of your pictures");
   await idle(page);
   expect((await project(page)).design.marks).toHaveLength(2);
-  const [next] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    page.locator("#open").click(),
-  ]);
   const other = Buffer.from(await drawing(page), "base64");
-  await next.setFiles({ name: "disc.png", mimeType: "image/png", buffer: other });
+  await chosenBy(page, () => page.locator("#open").click(), {
+    name: "disc.png",
+    mimeType: "image/png",
+    buffer: other,
+  });
   await expect(page.locator("#name")).toHaveValue("disc");
   await idle(page);
   expect((await project(page)).design.marks).toEqual([]);
@@ -2049,9 +2036,7 @@ test("the way chosen in version 1.4 stays, and a file that is opened chooses not
   expect(await way()).toBe("bands, printer");
   await page.locator("#reset").click();
   await idle(page);
-  const chooser = page.waitForEvent("filechooser");
-  await page.locator("#open").click();
-  await (await chooser).setFiles("tests/saved/1.3.0_10.sculptix");
+  await chosenBy(page, () => page.locator("#open").click(), "tests/saved/1.3.0_10.sculptix");
   await expect.poll(way).toBe("bands, printer");
   await openDrawing(page);
   expect(await way()).toBe("areas, printer");
@@ -2059,9 +2044,7 @@ test("the way chosen in version 1.4 stays, and a file that is opened chooses not
   await go(page, "colours");
   await page.locator(".styles button", { hasText: "Lithophane" }).click();
   await idle(page);
-  const again = page.waitForEvent("filechooser");
-  await page.locator("#open").click();
-  await (await again).setFiles("tests/saved/1.3.0_10.sculptix");
+  await chosenBy(page, () => page.locator("#open").click(), "tests/saved/1.3.0_10.sculptix");
   await expect.poll(way).toBe("bands, printer");
   await openDrawing(page);
   const { style, base, depth } = (await project(page)).design;
@@ -2697,9 +2680,11 @@ test("a 3D model becomes a relief from the side that is chosen", async ({ page }
   await page.goto(LIGHT);
   await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
   const obj = "v 0 0 0\nv 40 0 0\nv 0 20 0\nv 0 0 30\nf 1 3 2\nf 1 2 4\nf 2 3 4\nf 1 4 3\n";
-  const chooser = page.waitForEvent("filechooser");
-  await page.locator("#open").click();
-  await (await chooser).setFiles({ name: "wedge.obj", mimeType: "", buffer: Buffer.from(obj) });
+  await chosenBy(page, () => page.locator("#open").click(), {
+    name: "wedge.obj",
+    mimeType: "",
+    buffer: Buffer.from(obj),
+  });
   const sides = page.locator("#sides");
   await expect(sides.locator(".sides button")).toHaveCount(6);
   await sides.getByRole("button", { name: "Front" }).click();
@@ -2729,8 +2714,10 @@ test("a 3D model becomes a relief from the side that is chosen", async ({ page }
 test("a file that cannot be opened is told what can", async ({ page }) => {
   await page.goto(LIGHT);
   await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
-  const chooser = page.waitForEvent("filechooser");
-  await page.locator("#open").click();
-  await (await chooser).setFiles({ name: "a.3mf", mimeType: "", buffer: Buffer.from("PK") });
+  await chosenBy(page, () => page.locator("#open").click(), {
+    name: "a.3mf",
+    mimeType: "",
+    buffer: Buffer.from("PK"),
+  });
   await expect(page.locator("#toast")).toContainText("Only pictures, 3D models (STL, OBJ)");
 });

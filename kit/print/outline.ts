@@ -55,3 +55,25 @@ export function boundsOf(layers: readonly Layer[]): Omit<Art, "layers" | "perPix
     }
   return b;
 }
+
+/**
+ * Closed loops as the `d` of an SVG path, with this many digits after the point. `move` puts a
+ * point where it is drawn, where y goes down.
+ */
+export const pathOf = (
+  loops: readonly (readonly (readonly [x: number, y: number])[])[],
+  digits: number,
+  move: (x: number, y: number) => readonly [x: number, y: number],
+): string =>
+  loops
+    .map((loop) => {
+      const points = loop.map(([x, y]) =>
+        move(x, y)
+          .map((v) => String(Number(v.toFixed(digits))))
+          .join(" "),
+      );
+      return `M${points.join("L")}Z`;
+    })
+    .join("");
+/** The same turn between -180 and 180 degrees. */
+export const halfTurn = (degrees: number): number => ((((degrees + 180) % 360) + 360) % 360) - 180;

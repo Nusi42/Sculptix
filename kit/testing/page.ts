@@ -1,6 +1,7 @@
 // What the page tests of every program do in the same way. What returns faults gives a line for
 // each, to be compared with an empty list.
-import type { Locator, Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import type { FileChooser, Locator, Page } from "@playwright/test";
 import { drawsAll, plainly } from "./graphics.ts";
 
 /**
@@ -282,4 +283,57 @@ export async function firstVisitFaults(page: Page, open: () => Promise<void>): P
   await open();
   if (await hint.isVisible()) faults.push("a second visit has the hint, too");
   return faults;
+}
+
+/**
+ * Turns the view until a size in it lies outside, and tells when that makes the page larger; also
+ * when none ever came outside, as then nothing was tried.
+ */
+export async function sizesFaults(page: Page, view: Locator): Promise<string[]> {
+  const box = await view.boundingBox();
+  if (!box) return ["the view is not seen"];
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  let outside = false;
+  for (let i = 0; i < 12; i++) {
+    await page.mouse.move(x, y);
+    if (i < 4) await page.mouse.wheel(0, -300);
+    await page.mouse.down();
+    await page.mouse.move(x + 90, y + (i % 2 ? 60 : -60), { steps: 3 });
+    await page.mouse.up();
+    const seen = await page.evaluate(async () => {
+      await new Promise((done) => {
+        requestAnimationFrame(() => requestAnimationFrame(done));
+      });
+      const all = document.documentElement;
+      return {
+        outside: [...document.querySelectorAll(".size:not([hidden])")].some((s) => {
+          const { right, bottom } = s.getBoundingClientRect();
+          return right > innerWidth || bottom > innerHeight;
+        }),
+        larger: all.scrollWidth > innerWidth || all.scrollHeight > innerHeight,
+      };
+    });
+    outside ||= seen.outside;
+    if (seen.larger) return ["a size makes the page larger"];
+  }
+  return outside ? [] : ["no size came outside the view"];
+}
+
+/** What is saved by `act`, such as a click on a button: what the file is called, and what it holds. */
+export async function savedBy(
+  page: Page,
+  act: () => Promise<unknown>,
+): Promise<{ name: string; bytes: Buffer }> {
+  const [download] = await Promise.all([page.waitForEvent("download"), act()]);
+  return { name: download.suggestedFilename(), bytes: readFileSync(await download.path()) };
+}
+
+/** Gives these files to what `act` opens to choose some. */
+export async function chosenBy(
+  page: Page,
+  act: () => Promise<unknown>,
+  files: Parameters<FileChooser["setFiles"]>[0],
+): Promise<void> {
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), act()]);
+  await chooser.setFiles(files);
 }

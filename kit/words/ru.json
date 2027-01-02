@@ -160,5 +160,19 @@
   "Zoom out": "Отдалить",
   "The text “{0}” has letters that this font lacks: {1}": "В тексте «{0}» есть буквы, которых нет в этом шрифте: {1}",
   "Show all": "Показать всё",
-  "All settings are the standard ones already.": "Все настройки уже стандартные."
+  "All settings are the standard ones already.": "Все настройки уже стандартные.",
+  "Back": "Сзади",
+  "Clearance of the joints": "Зазор соединений",
+  "Diameter": "Диаметр",
+  "Oval": "Овал",
+  "Rectangle": "Прямоугольник",
+  "Texts and pictures": "Тексты и картинки",
+  "To the right": "Сдвиг вправо",
+  "Up": "Сдвиг вверх",
+  "View": "Вид",
+  "Width": "Ширина",
+  "Height": "Высота",
+  "Text": "Текст",
+  "Contrast": "Контраст",
+  "Shape": "Форма"
 }

@@ -160,5 +160,19 @@
   "Zoom out": "Thu nhỏ",
   "The text “{0}” has letters that this font lacks: {1}": "Văn bản “{0}” có chữ cái mà phông này không có: {1}",
   "Show all": "Hiện tất cả",
-  "All settings are the standard ones already.": "Mọi cài đặt đều đã là mặc định."
+  "All settings are the standard ones already.": "Mọi cài đặt đều đã là mặc định.",
+  "Back": "Phía sau",
+  "Clearance of the joints": "Khe hở mối ghép",
+  "Diameter": "Đường kính",
+  "Oval": "Bầu dục",
+  "Rectangle": "Chữ nhật",
+  "Texts and pictures": "Chữ và hình",
+  "To the right": "Dịch sang phải",
+  "Up": "Dịch lên trên",
+  "View": "Kiểu xem",
+  "Width": "Chiều rộng",
+  "Height": "Chiều cao",
+  "Text": "Chữ",
+  "Contrast": "Độ tương phản",
+  "Shape": "Hình dạng"
 }

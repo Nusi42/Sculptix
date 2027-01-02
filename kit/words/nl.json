@@ -160,5 +160,19 @@
   "Zoom out": "Uitzoomen",
   "The text “{0}” has letters that this font lacks: {1}": "De tekst “{0}” heeft letters die in dit lettertype ontbreken: {1}",
   "Show all": "Alles tonen",
-  "All settings are the standard ones already.": "Alle instellingen zijn al standaard."
+  "All settings are the standard ones already.": "Alle instellingen zijn al standaard.",
+  "Back": "Achter",
+  "Clearance of the joints": "Speling van de verbinding",
+  "Diameter": "Diameter",
+  "Oval": "Ovaal",
+  "Rectangle": "Rechthoek",
+  "Texts and pictures": "Teksten en afbeeldingen",
+  "To the right": "Naar rechts",
+  "Up": "Omhoog",
+  "View": "Weergave",
+  "Width": "Breedte",
+  "Height": "Hoogte",
+  "Text": "Tekst",
+  "Contrast": "Contrast",
+  "Shape": "Vorm"
 }

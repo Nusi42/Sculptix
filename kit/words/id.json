@@ -160,5 +160,19 @@
   "Zoom out": "Perkecil",
   "The text “{0}” has letters that this font lacks: {1}": "Teks “{0}” punya huruf yang tidak ada di fon ini: {1}",
   "Show all": "Tampilkan semua",
-  "All settings are the standard ones already.": "Semua pengaturan sudah standar."
+  "All settings are the standard ones already.": "Semua pengaturan sudah standar.",
+  "Back": "Belakang",
+  "Clearance of the joints": "Kelonggaran sambungan",
+  "Diameter": "Diameter",
+  "Oval": "Oval",
+  "Rectangle": "Persegi panjang",
+  "Texts and pictures": "Teks dan gambar",
+  "To the right": "Geser ke kanan",
+  "Up": "Geser ke atas",
+  "View": "Tampilan",
+  "Width": "Lebar",
+  "Height": "Tinggi",
+  "Text": "Teks",
+  "Contrast": "Kontras",
+  "Shape": "Bentuk"
 }

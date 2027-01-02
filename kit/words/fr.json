@@ -160,5 +160,19 @@
   "Zoom out": "Réduire",
   "The text “{0}” has letters that this font lacks: {1}": "Le texte « {0} » a des lettres qui manquent à cette police : {1}",
   "Show all": "Tout afficher",
-  "All settings are the standard ones already.": "Tous les réglages sont déjà ceux d’origine."
+  "All settings are the standard ones already.": "Tous les réglages sont déjà ceux d’origine.",
+  "Back": "Arrière",
+  "Clearance of the joints": "Jeu de l'assemblage",
+  "Diameter": "Diamètre",
+  "Oval": "Ovale",
+  "Rectangle": "Rectangle",
+  "Texts and pictures": "Textes et images",
+  "To the right": "Vers la droite",
+  "Up": "Vers le haut",
+  "View": "Vue",
+  "Width": "Largeur",
+  "Height": "Hauteur",
+  "Text": "Texte",
+  "Contrast": "Contraste",
+  "Shape": "Forme"
 }
