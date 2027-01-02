@@ -258,6 +258,8 @@ test("roofs are read from what OpenStreetMap says", () => {
   assert.equal(buildingsIn({ elements: [], remark: "runtime error" }, spot), undefined);
   assert.equal(buildingsIn("<html>", spot), undefined);
   assert.match(buildingsQuery(49, 8, 49.01, 8.01), /way\["building"\]\(49\.00000,8\.00000,/);
+  // "out tags" would leave out what a relation is made of.
+  assert.match(buildingsQuery(49, 8, 49.01, 8.01), /;out geom qt;$/);
 });
 
 test("a low house in the yard of something taller is built, too", () => {

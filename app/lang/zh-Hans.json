@@ -285,7 +285,7 @@
   "Steps": "步骤",
   "Stone": "石材",
   "Strength": "强度",
-  "Switch on “Print a stand” first.": "请先打开“打印支架”。",
+  "Switch on “{0}” first.": "请先打开“{0}”。",
   "Take away": "减去",
   "Take out": "卸下",
   "Take this change out": "删除此换料",

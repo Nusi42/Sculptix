@@ -6,9 +6,8 @@ import { DEFAULTS, type Design } from "./design.ts";
 import { SETS } from "./filaments.ts";
 import { bedFor, platesOf } from "./plates.ts";
 import { plainLayer } from "./relief.ts";
-import { ball, design, made, wasm } from "./testing.ts";
+import { ball, design, made, wasm, solidsIn } from "./testing.ts";
 import { closedVolume } from "../kit/testing/solids.ts";
-import { loadKernel } from "../kit/print/kernel.ts";
 import { gathered, outerSize, reachOf, settled, type Built } from "./build.ts";
 
 /** Every part is closed and stands on the plate, and its volume is what is told. */
@@ -164,13 +163,7 @@ test("a print is split into as many tiles as asked for, each on its own plate if
 
 test("tabs lie free in the next tile, and catch when it is pulled away", async () => {
   const { built } = await made({ width: 160, split: "own", across: 2, down: 1, joint: "click" });
-  const k = await loadKernel(wasm);
-  const [left, right] = built.pieces.map((p) => {
-    const { positions, triangles } = p.parts[0];
-    const mesh = new k.Mesh({ numProp: 3, vertProperties: positions, triVerts: triangles });
-    mesh.merge();
-    return new k.Manifold(mesh).translate(p.at ?? [0, 0, 0]);
-  });
+  const [left, right] = await solidsIn(built);
   const shared = (x: number, z = 0) => left.intersect(right.translate(x, 0, z)).volume();
   assert.ok(shared(0) < 0.01, String(shared(0)));
   assert.ok(shared(1) > 0.3, String(shared(1)));

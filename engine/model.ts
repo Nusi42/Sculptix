@@ -1,6 +1,6 @@
 // A 3D model as a picture with its real depth: seen from one side, from infinitely far away.
 import type { Triangles } from "../kit/print/stl.ts";
-import { grid, type Grid, type Pixels } from "./raster.ts";
+import { clamp, grid, type Grid, type Pixels } from "./raster.ts";
 
 export const SIDES = ["front", "back", "left", "right", "top", "below"] as const;
 export type Side = (typeof SIDES)[number];
@@ -46,6 +46,12 @@ export interface Seen {
   /** 1 where the model is. */
   on: Uint8Array;
 }
+
+/** What is farthest still stands out so much from what is behind it. */
+const LEAST = 0.06;
+/** 1 where the depth of a model shows it, also after it was cropped or turned. */
+export const modelIn = ({ at }: Grid): Uint8Array =>
+  Uint8Array.from(at, (v) => (v > LEAST / 2 ? 1 : 0));
 
 /** The model from a side, `long` points on the longer side, with a little room around it. */
 export function seenFrom({ positions, triangles }: Triangles, side: Side, long: number): Seen {
@@ -125,11 +131,10 @@ export function seenFrom({ positions, triangles }: Triangles, side: Side, long: 
   const data = new Uint8ClampedArray(width * height * 4);
   const depth = grid(width, height);
   for (let i = 0; i < on.length; i++) {
-    const grey = on[i] ? 70 + 165 * Math.max(0, Math.min(1, light[i])) : 255;
+    const grey = on[i] ? 70 + 165 * clamp(light[i]) : 255;
     data.set([grey, grey, grey, 255], i * 4);
-    // What is farthest still stands out from what is behind it.
     const up = span > 1e-3 ? (deep[i] - far) / span : 1;
-    depth.at[i] = on[i] ? 0.06 + 0.94 * up : 0;
+    depth.at[i] = on[i] ? LEAST + (1 - LEAST) * up : 0;
   }
   return { picture: { width, height, data }, depth, on };
 }

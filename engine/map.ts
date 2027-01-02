@@ -1,11 +1,20 @@
 // A piece of the world: from map tiles and measured heights to a picture, its depth and layers.
-import { MAP_SHOW, ROUTE_POINTS, type MapOrigin, type MapShow } from "./design.ts";
+import { MAP_SHOW, NAME_GIVEN, ROUTE_POINTS, type MapOrigin, type MapShow } from "./design.ts";
 import { simplified } from "../kit/print/contours.ts";
 import type { Vec2 } from "../kit/print/outline.ts";
-import { frameOf, HOUSE_NUMBERS, ridgeOf, roofAt, type House } from "./houses.ts";
-import type { Building } from "./osm.ts";
+import { frameOf, HOUSE_NUMBERS, ridgeOf, shareAt, type House } from "./houses.ts";
+import { FOOT, type Building } from "./osm.ts";
 import { extentOf, finder, placer, stretchAt, type Projection } from "./projection.ts";
-import { blur, fill, grid, sampleAt, type Grid, type Pixels } from "./raster.ts";
+import {
+  blur,
+  clamp,
+  fill,
+  grid,
+  sampleAt,
+  type Grid,
+  type Pixels,
+  type Rearrange,
+} from "./raster.ts";
 
 /** A place on the square world of web maps, 0 to 1 from the west and from the north. */
 export interface Spot {
@@ -52,8 +61,8 @@ export function coverOf(v: MapView): MapView {
     }
   // Between the points looked at there may be a little more.
   const more = 1.05;
-  const y0 = Math.max(0, Math.min(1, (top + bottom) / 2 - ((bottom - top) / 2) * more - 0.004));
-  const y1 = Math.max(0, Math.min(1, (top + bottom) / 2 + ((bottom - top) / 2) * more + 0.004));
+  const y0 = clamp((top + bottom) / 2 - ((bottom - top) / 2) * more - 0.004);
+  const y1 = clamp((top + bottom) / 2 + ((bottom - top) / 2) * more + 0.004);
   const wide = (right - left) * more + 0.004;
   const all = wide > 0.85;
   return {
@@ -324,7 +333,7 @@ function stroke(
     for (let y = Math.max(0, Math.floor(y0)); y < Math.min(height, y1); y++)
       for (let x = Math.max(0, Math.floor(x0)); x < Math.min(width, x1); x++) {
         const [px, py] = [x + 0.5 - ax, y + 0.5 - ay];
-        const t = Math.max(0, Math.min(1, (px * dx + py * dy) / long));
+        const t = clamp((px * dx + py * dy) / long);
         if ((px - t * dx) ** 2 + (py - t * dy) ** 2 <= r * r) on(y * width + x);
       }
   }
@@ -374,12 +383,36 @@ export const partOf = (
   const dy = ((part.y + part.height / 2) / height - 0.5) * v.wide * v.tall;
   const [x, y] = finder(v.projection ?? "web", v)(dx, dy) ?? [v.x, v.y];
   return {
-    ...{ x: x - (v.projection ? Math.floor(x) : 0), y: Math.max(0, Math.min(1, y)) },
+    ...{ x: x - (v.projection ? Math.floor(x) : 0), y: clamp(y) },
     wide: (v.wide * part.width) / width,
     tall: ((part.height / height) * v.tall) / (part.width / width),
     ...(v.projection && { projection: v.projection }),
   };
 };
+
+/**
+ * The piece of the world that is left after its picture, so large, was turned, mirrored or cropped.
+ * The place stays as the map draws it, with north above: only what was done to the picture is kept.
+ */
+export function mapAfter(map: MapOrigin, how: Rearrange, width: number, height: number): MapOrigin {
+  const { turned, mirrored } = map;
+  switch (how.do) {
+    case "turn":
+      return { ...map, turned: (turned + 1) % 4 };
+    case "mirror":
+      return { ...map, turned: (4 - turned) % 4, mirrored: !mirrored };
+    case "crop": {
+      let part = { x: how.x, y: how.y, width: how.width, height: how.height };
+      let [wide, high] = [width, height];
+      for (let i = 0; i < turned; i++) {
+        part = { x: part.y, y: wide - part.x - part.width, width: part.height, height: part.width };
+        [wide, high] = [high, wide];
+      }
+      if (mirrored) part = { ...part, x: wide - part.x - part.width };
+      return { ...map, ...partOf(map, part, wide, high) };
+    }
+  }
+}
 
 /** What each point of a drawn map is, from its colour. */
 export function labelsOf({ width, height, data }: Pixels): Uint8Array {
@@ -554,11 +587,7 @@ function housed(found: Standing[], ground: Grid, labels: Uint8Array, exact: numb
       const frame = frameOf(house.rings[0], house.turn);
       fill(house.rings, width, height, (a, b) => {
         for (let i = a; i < b; i++) {
-          const up =
-            house.rise > 0
-              ? roofAt(house.roof, frame, (i % width) + 0.5, Math.floor(i / width) + 0.5)
-              : 1;
-          const roof = on + (top - on) * (1 - house.rise + house.rise * up);
+          const roof = on + (top - on) * shareAt(house, frame, i, width);
           at.at[i] = Math.max(at.at[i], roof);
           own[i] = BUILDING;
         }
@@ -728,6 +757,7 @@ export function drawMap(
       show,
       route,
       about: null,
+      ...{ mirrored: false, turned: 0 },
     },
     times: real / exact,
   };
@@ -871,14 +901,22 @@ export function routeIn(text: string): Route | undefined {
   const title = isKml
     ? /<Placemark\b[^>]*>\s*<name>\s*(?:<!\[CDATA\[)?([^<\]]+)/
     : /<(?:trk|rte|metadata)>\s*<name>\s*(?:<!\[CDATA\[)?([^<\]]+)/;
-  const called = title.exec(text)?.[1] ?? "";
+  // In a KML file the pins at its ends have names, too.
+  const named = isKml
+    ? text
+        .match(/<Placemark\b[^>]*>[^]*?<\/Placemark>/g)
+        ?.find((one) => /<(?:LineString|gx:Track)\b/.test(one))
+    : text;
+  const called = title.exec(named ?? text)?.[1] ?? "";
   const signs: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
   const name = called.replace(/&(amp|lt|gt|quot|apos);/g, (_, k: string) => signs[k]).trim();
   // That of the first point: a file says when it was written, too.
-  const from = isKml ? 0 : Math.max(0, text.search(/<(?:[\w-]+:)?trkpt\b/));
-  const day = Date.parse(/<(?:time|when)>\s*([^<\s]+)/.exec(text.slice(from))?.[1] ?? "");
+  const from = isKml ? 0 : Math.max(0, text.search(/<(?:[\w-]+:)?(?:trkpt|rtept)\b/));
+  const said = /<(?:[\w-]+:)?(?:time|when)>\s*([^<\s]+)/.exec(text.slice(from))?.[1] ?? "";
+  // A day without a time would be one in Greenwich, which in the west is still the day before.
+  const day = Date.parse(/^\d{4}-\d\d-\d\d$/.test(said) ? `${said}T00:00` : said);
   return {
-    ...{ name: name.slice(0, 60), lines: thinned(lines), ...measured(good) },
+    ...{ name: name.slice(0, NAME_GIVEN), lines: thinned(lines), ...measured(good) },
     when: Number.isNaN(day) ? null : day,
   };
 }
@@ -895,7 +933,7 @@ export function titleOf(
   const number = (v: number, digits = 0) =>
     v.toLocaleString(language, { maximumFractionDigits: digits, numberingSystem: "latn" });
   const [far, up] = inches
-    ? [`${number(route.metres / 1609.344, 1)} mi`, `+${number(route.climb / 0.3048)} ft`]
+    ? [`${number(route.metres / (5280 * FOOT), 1)} mi`, `+${number(route.climb / FOOT)} ft`]
     : [`${number(route.metres / 1000, 1)} km`, `+${number(route.climb)} m`];
   const day =
     route.when === null
@@ -937,7 +975,7 @@ function straightened(l: number[], near: number): number[] {
     let [far, at] = [near * near, -1];
     for (let i = a + 1; i < b; i++) {
       const [px, py] = [l[i * 2] - ax, l[i * 2 + 1] - ay];
-      const t = long > 0 ? Math.max(0, Math.min(1, (px * dx + py * dy) / long)) : 0;
+      const t = long > 0 ? clamp((px * dx + py * dy) / long) : 0;
       const d = (px - t * dx) ** 2 + (py - t * dy) ** 2;
       if (d > far) [far, at] = [d, i];
     }

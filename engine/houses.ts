@@ -68,7 +68,8 @@ export function ridgeOf(ring: readonly number[]): number {
   }
   return tidyTurn(best);
 }
-const tidyTurn = (turn: number): number => ((turn % 360) + 360) % 360;
+/** The same turn between 0 and 360 degrees. */
+export const tidyTurn = (turn: number): number => ((turn % 360) + 360) % 360;
 
 /** How much of the roof there is at a place: 0 at the eaves, 1 at the ridge. */
 export function roofAt(roof: Roof, f: Frame, x: number, y: number): number {
@@ -90,6 +91,15 @@ export function roofAt(roof: Roof, f: Frame, x: number, y: number): number {
       return Math.sqrt(Math.max(0, 1 - s * s - t * t));
   }
 }
+
+/** How high a house is at a point of a picture `width` points wide: 0 at its ground, 1 at its ridge. */
+export const shareAt = (
+  { roof, rise }: Pick<House, "roof" | "rise">,
+  f: Frame,
+  i: number,
+  width: number,
+): number =>
+  rise > 0 ? 1 - rise + rise * roofAt(roof, f, (i % width) + 0.5, Math.floor(i / width) + 0.5) : 1;
 
 /**
  * The corners of a roof, its eaves among them: what is within all of them is the roof. Each is a
@@ -312,10 +322,7 @@ export function blocksOf(
   const found = houses.map((one, k) => {
     if (!wanted[k]) return undefined;
     const frame = frameOf(one.rings[0], one.turn);
-    const share = (i: number) =>
-      1 -
-      one.rise +
-      one.rise * roofAt(one.roof, frame, (i % width) + 0.5, Math.floor(i / width) + 0.5);
+    const share = (i: number) => shareAt(one, frame, i, width);
     const ground = middle(points[k].map((i) => first.at[i]));
     const up = middle(seen[k].map((i) => (at[i] - ground) / Math.max(0.05, share(i))));
     if (up < 0.05) return undefined;

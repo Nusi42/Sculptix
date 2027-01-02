@@ -28,7 +28,9 @@
             0.34
           ]
         ],
-        "about": null
+        "about": null,
+        "mirrored": false,
+        "turned": 2
       },
       "houses": [],
       "light": -1,

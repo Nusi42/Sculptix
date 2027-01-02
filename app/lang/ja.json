@@ -285,7 +285,7 @@
   "Steps": "手順",
   "Stone": "石",
   "Strength": "強さ",
-  "Switch on “Print a stand” first.": "先に「スタンドを印刷」をオンにしてください。",
+  "Switch on “{0}” first.": "先に「{0}」をオンにしてください。",
   "Take away": "除外",
   "Take out": "外す",
   "Take this change out": "この交換を削除",

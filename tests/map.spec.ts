@@ -606,6 +606,11 @@ test("roofs come from a service of their own, and only if they are wanted", asyn
   // The finer heights were asked for first, and the others stood in.
   expect(asked.some((u) => u.endsWith(".webp"))).toBe(true);
   await openMap(page);
+  // Without houses there are no roofs, and the button says why.
+  const buildings = map.getByRole("button", { name: "Buildings" });
+  await buildings.click();
+  await expect(button).toHaveAttribute("title", "Roof shapes: Switch on “Buildings” first.");
+  await buildings.click();
   await button.click();
   await take.click();
   await expect(map).toHaveCount(0);
@@ -624,17 +629,24 @@ test("roofs come from a service of their own, and only if they are wanted", asyn
 test("without the roofs the houses are as before, and the page says so", async ({ page }) => {
   await open(page);
   const { map, take } = await openMap(page);
+  const toast = page.locator("#toast");
   await map.getByRole("button", { name: "Roof shapes" }).click();
   fail = true;
   try {
     await take.click();
     await expect(map).toHaveCount(0);
-    await expect(page.getByText("The roof shapes could not be loaded")).toBeVisible();
+    await expect(toast).toContainText("The roof shapes could not be loaded");
+    await idle(page);
+    expect((await savedDesign(page)).houses.length).toBeGreaterThan(0);
+    // From so near it is not to scale, which is said as well and not instead.
+    await openMap(page);
+    for (let i = 0; i < 3; i++) await map.getByRole("button", { name: "Zoom in" }).click();
+    await take.click();
+    await expect(map).toHaveCount(0);
+    await expect(toast).toHaveText(/The roof shapes could not .* The heights are .* to scale/);
   } finally {
     fail = false;
   }
-  await idle(page);
-  expect((await savedDesign(page)).houses.length).toBeGreaterThan(0);
 });
 
 test("a route can have its facts written on the map", async ({ page }) => {

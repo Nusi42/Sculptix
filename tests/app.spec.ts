@@ -186,6 +186,36 @@ test("what the AI finds late gives way to what was done meanwhile", async ({ pag
   expect(errors).toEqual([]);
 });
 
+test("a reset brings back what the AI said, also after the picture was turned", async ({
+  page,
+}) => {
+  const errors = await open(page);
+  const turn = async () => {
+    await go(page, "picture");
+    await page.getByRole("button", { name: "Turn", exact: true }).click();
+    await idle(page);
+  };
+  await turn();
+  const known = (await project(page)).depth;
+  await page.locator("#undo").click();
+  await go(page, "relief");
+  await chosenBy(page, () => page.getByRole("button", { name: "Use a depth map…" }).click(), {
+    ...{ name: "disc.png", mimeType: "image/png" },
+    buffer: Buffer.from(await drawing(page), "base64"),
+  });
+  await idle(page);
+  await turn();
+  const own = await project(page);
+  expect(own.design.given).toBe("file");
+  expect(own.depth).not.toEqual(known);
+  await page.locator("#reset").click();
+  await idle(page);
+  const after = await project(page);
+  expect(after.design.given).toBe("no");
+  expect(after.depth).toEqual(known);
+  expect(errors).toEqual([]);
+});
+
 test("Invert takes the selection as the tolerance left it", async ({ page }) => {
   const errors = await open(page);
   await page.locator("[data-tool=wand]").click();

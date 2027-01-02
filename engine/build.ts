@@ -1038,12 +1038,12 @@ class Maker {
           : []),
       ];
       // With more play than this, the barbs would no longer catch.
-      const play = joint === "click" ? Math.min(s.play, TAB.play) : s.play;
+      const play = { click: Math.min(s.play, TAB.play), keys: s.play, puzzle: 0 }[joint];
       const pockets =
         into.length > 0 ? k.CrossSection.nonZero(into).offset(play, "Miter") : undefined;
       const upper = pockets ? own.subtract(pockets) : own;
       const lower = out.length > 0 ? upper.add(k.CrossSection.nonZero(out)) : upper;
-      // Those of a puzzle are seen: they go all the way up, and the pieces lie loosely.
+      // Those of a puzzle are seen: they go all the way up. It has its clearance all around each piece.
       if (joint === "puzzle") space = this.block(lower.offset(-s.play / 2, "Round"), -1, top + 1);
       else
         space = k.Manifold.union([
@@ -1375,7 +1375,7 @@ function drawn(
       inlaid.push({ name: `${layer} ${name}`.trim(), layer: true, bodies: unmarked(bodies) });
   }
   return [
-    ...(rest.size > 0 ? [{ name: `Relief ${name}`.trim(), bodies: unmarked(rest) }] : []),
+    ...(rest.size > 0 ? [{ name: `${PARTS.relief} ${name}`.trim(), bodies: unmarked(rest) }] : []),
     ...inlaid,
   ];
 }
@@ -1457,8 +1457,8 @@ function half({ m, draw, base, top }: Plan, up: 1 | -1): Half {
   };
   const [name, y0, y1] =
     up > 0
-      ? (["Upper half", high / 2, high - edge] as const)
-      : (["Lower half", edge, high / 2] as const);
+      ? ([PARTS.upper, high / 2, high - edge] as const)
+      : ([PARTS.lower, edge, high / 2] as const);
   const patches = new Map<number, Manifold[]>();
   for (let i = 0; i < SECTORS * BANDS; i++) {
     const [a, b] = [i % SECTORS, Math.floor(i / SECTORS)];
@@ -1546,10 +1546,13 @@ function bowl({ k, radius }: Maker): { foot: Manifold; pose: number[] } {
   return { foot, pose };
 }
 
-const base = (plan: Plan): number => plan.base;
-/** Whether a tray is printed: only a puzzle has one. */
-const traysOf = (s: Design, joint: Design["joint"] | undefined): boolean =>
-  s.tray && joint === "puzzle";
+/** The names of the parts, which a number may follow; a layer that is a piece has its own name. */
+export const PARTS = {
+  ...{ relief: "Relief", upper: "Upper half", lower: "Lower half", card: "Test card" },
+  ...{ stand: "Stand", pin: "Pin", tray: "Tray" },
+} as const;
+/** Those that are only for the others: to hold them, or to lie in. */
+export const EXTRAS: readonly string[] = [PARTS.stand, PARTS.pin, PARTS.tray];
 
 /** Which tiles to build: every `of`-th, beginning with number `nth`. */
 export interface Share {
@@ -1600,16 +1603,17 @@ export async function build(
       );
       pieces.push({ tile: n, ...own, ...(layer && { layer }) });
     }
-    if (n === count - 1 && s.tray && s.joint === "puzzle" && tiles?.joint === "none")
-      m.notes.push(note("Without the puzzle pieces there is no tray."));
-    if (n === count - 1 && traysOf(s, tiles?.joint)) {
-      const lies = [[base(plan), m.tray(size)]] as const;
-      pieces.push({ tile: n, ...piece("Tray", lies, m.slots, slots, undefined, stops) });
+    // Only a puzzle has one.
+    if (n === count - 1 && s.tray && s.joint === "puzzle" && tiles) {
+      if (tiles.joint === "puzzle") {
+        const lies = [[plan.base, m.tray(size)]] as const;
+        pieces.push({ tile: n, ...piece(PARTS.tray, lies, m.slots, slots, undefined, stops) });
+      } else m.notes.push(note("Without the puzzle pieces there is no tray."));
     }
     if (n === count - 1 && s.stand && s.bend === 0) {
       const { bodies, pose, slope } = m.stand(size.y0, plan.marks, standSlot(plan));
       const upright = [...bodies].map(([at, b]) => [at, b.rotate(90, 0, 0)] as const);
-      const stand = piece("Stand", upright, m.slots, slots, undefined, stops);
+      const stand = piece(PARTS.stand, upright, m.slots, slots, undefined, stops);
       pieces.push({ tile: n, ...stand, pose, ...(slope && { slope }) });
     }
   }
@@ -1624,12 +1628,12 @@ export async function build(
     if (n === 0) continue;
     const pin = pinOf(m);
     if (pin) {
-      const one = piece("Pin", [[base, pin]], m.slots, slots, undefined);
+      const one = piece(PARTS.pin, [[base, pin]], m.slots, slots, undefined);
       pieces.push({ tile: n, ...one, count: PEG.at.length });
     }
     if (!s.stand) continue;
     const foot = bowl(m);
-    const stand = piece("Stand", [[standSlot(plan), foot.foot]], m.slots, slots, undefined);
+    const stand = piece(PARTS.stand, [[standSlot(plan), foot.foot]], m.slots, slots, undefined);
     pieces.push({ tile: n, ...stand, pose: foot.pose });
   }
   for (const p of pieces) {

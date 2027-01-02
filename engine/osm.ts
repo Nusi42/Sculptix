@@ -1,6 +1,7 @@
 // Buildings with their roofs, as OpenStreetMap has them: what Overpass answers becomes outlines.
+import { MM_PER_INCH } from "../kit/print/lengths.ts";
 import { inside, signedArea } from "../kit/print/outline.ts";
-import { ridgeOf, type Roof } from "./houses.ts";
+import { ridgeOf, tidyTurn, type Roof } from "./houses.ts";
 import { clamp } from "./raster.ts";
 
 /** A building, or a part of one that is as high as itself. */
@@ -28,7 +29,8 @@ export const buildingsQuery = (
   const many = ["building", "building:part"].map(
     (k) => `relation["${k}"]["type"="multipolygon"]${box};`,
   );
-  return `[out:json][timeout:20][maxsize:67108864];(${[...kinds, ...many].join("")});out tags geom qt;`;
+  // With "out tags" the relations, which are the houses with a yard, would come without their outlines.
+  return `[out:json][timeout:20][maxsize:67108864];(${[...kinds, ...many].join("")});out geom qt;`;
 };
 
 /** What a roof is made as; the others are flat. */
@@ -42,12 +44,16 @@ const SHAPES: Readonly<Record<string, Roof>> = {
 const [STOREY, UNKNOWN] = [3, 6];
 const COMPASS = "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split(" ");
 
+/** In m. */
+const INCH = MM_PER_INCH / 1000;
+export const FOOT = 12 * INCH;
+
 type Tags = Readonly<Record<string, string>>;
 /** A length in m; feet are written as 12'6". */
 function metresIn(text: string | undefined): number | undefined {
   const feet = /^\s*(\d+(?:\.\d+)?)\s*(?:'|ft)\s*(?:(\d+(?:\.\d+)?)\s*(?:"|in))?/.exec(text ?? "");
   const v = feet
-    ? Number(feet[1]) * 0.3048 + Number(feet[2] ?? 0) * 0.0254
+    ? Number(feet[1]) * FOOT + Number(feet[2] ?? 0) * INCH
     : Number.parseFloat((text ?? "").replace(",", "."));
   return Number.isFinite(v) && v >= 0 ? v : undefined;
 }
@@ -55,7 +61,7 @@ function directionIn(text: string | undefined): number | undefined {
   const at = COMPASS.indexOf((text ?? "").trim().toUpperCase());
   if (at >= 0) return at * 22.5;
   const v = Number.parseFloat(text ?? "");
-  return Number.isFinite(v) ? ((v % 360) + 360) % 360 : undefined;
+  return Number.isFinite(v) ? tidyTurn(v) : undefined;
 }
 
 interface Point {
@@ -164,10 +170,11 @@ function roofOf(
   const rise = Math.round(clamp(high / tall, 0.05, 1) * 1000) / 1000;
   const falls = directionIn(tags["roof:direction"]);
   // A ridge lies across the way its slopes fall.
-  if (falls !== undefined) return { rise, turn: roof === "skillion" ? falls : (falls + 90) % 360 };
+  if (falls !== undefined)
+    return { rise, turn: roof === "skillion" ? falls : tidyTurn(falls + 90) };
   if (tags["roof:orientation"] === "across" || roof === "skillion") {
     const along = ridgeOf(ring.flat());
-    return { rise, turn: (along + 90) % 360 };
+    return { rise, turn: tidyTurn(along + 90) };
   }
   return { rise, turn: undefined };
 }

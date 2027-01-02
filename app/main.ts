@@ -33,6 +33,7 @@ import {
   sampleAt,
 } from "../engine/raster.ts";
 import { plainLayer } from "../engine/relief.ts";
+import { USUAL_SIDE } from "../engine/project.ts";
 import { byDepth, depthSteps } from "../engine/select.ts";
 import { estimateDepth } from "./ai.ts";
 import { Crop } from "./crop.ts";
@@ -44,10 +45,11 @@ import { Inset } from "../kit/ui/inset.ts";
 import * as page from "../kit/ui/page.ts";
 import { Effect } from "./effect.ts";
 import { askMap, credits, routeFrom } from "./map.ts";
-import { labelsOf, partOf, OUTSIDE, ROUTE, titleOf, WATER, type Route } from "../engine/map.ts";
+import { labelsOf, mapAfter, OUTSIDE, ROUTE, titleOf, WATER, type Route } from "../engine/map.ts";
 import { movedHouses } from "../engine/houses.ts";
 import { MODEL_ENDINGS, readModel } from "../kit/print/model.ts";
-import { seenFrom } from "../engine/model.ts";
+import { modelIn, seenFrom, type Side } from "../engine/model.ts";
+import type { Triangles } from "../kit/print/stl.ts";
 import { askSide } from "./model.ts";
 import { named, nameOf } from "./named.ts";
 import { Rulers } from "./rulers.ts";
@@ -85,7 +87,7 @@ import {
   type Actions,
 } from "./panels.ts";
 import { fileName, openable, openFile, saveFile, tellLost } from "../kit/ui/files.ts";
-import { pack, readPicture, unpack } from "./platform.ts";
+import { calledBy, canvasWith, pack, readPicture, unpack } from "./platform.ts";
 import {
   mine,
   change,
@@ -817,9 +819,7 @@ function atStart(): Pick<Work, "labels" | "design"> {
   const w = work();
   const { map, ball, houses, given } = w.design;
   if (given === "model" && w.depth) {
-    const layers = [plainLayer(t("Background")), plainLayer(t("Model"))];
-    const labels = Uint8Array.from(w.depth.at, (v) => (v > 0.03 ? 1 : 0));
-    return { labels, design: { ...usualDesign(), ...modelLook(), layers } };
+    return { labels: modelIn(w.depth), design: { ...usualDesign(), ...modelLook() } };
   }
   // A map begins with its layers and true to scale.
   const on = map && labelsOf(w.picture);
@@ -905,13 +905,13 @@ async function openAny(file: File): Promise<void> {
       if (is) tellLost(lost, t, toast);
       return;
     }
-    const name = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || t("Relief");
     if (kind === "route") {
       const route = await routeFrom(file);
-      if (route) act(() => openMap({ ...route, name: route.name || name }));
+      if (route) act(() => openMap(route));
       else toast(t("There is no route in this file."));
       return;
     }
+    const name = calledBy(file) || t("Relief");
     if (kind === "model") {
       const model = readModel(file.name, new Uint8Array(await file.arrayBuffer()));
       done();
@@ -926,17 +926,13 @@ async function openAny(file: File): Promise<void> {
 }
 
 /** A 3D model from one side: its depth is known, and its shadows are no detail. */
-async function modelled(
-  model: Parameters<typeof seenFrom>[0],
-  side: Parameters<typeof seenFrom>[1],
-  name: string,
-): Promise<Work> {
-  const { picture, depth, on } = seenFrom(model, side, 1100);
-  const layers = [plainLayer(t("Background")), plainLayer(t("Model"))];
-  return { ...(await workOn(picture, name, depth, { ...modelLook(), layers })), labels: on };
+async function modelled(model: Triangles, side: Side, name: string): Promise<Work> {
+  const { picture, depth, on } = seenFrom(model, side, USUAL_SIDE);
+  return { ...(await workOn(picture, name, depth, modelLook())), labels: on };
 }
 const modelLook = (): Partial<Design> => ({
   ...{ source: "ai", given: "model", style: "one", lean: 0, squash: 0, detail: 0, smooth: 0 },
+  layers: [plainLayer(t("Background")), plainLayer(t("Model"))],
 });
 
 const mapLook = (): Partial<Design> => ({
@@ -995,17 +991,22 @@ async function openMap(gpx?: Route): Promise<void> {
   const title = about?.titled && !ball ? titleOf(about, language, units.get() === "in") : "";
   const marks = title ? [routeTitle(title, wide, (wide * picture.height) / picture.width)] : [];
   complete({ labels, design: { ...design(), depth, marks } });
-  if (flat) toast(t("The roof shapes could not be loaded, so all roofs are flat."));
   // In its colours it looks like the map that was chosen, unless somebody was quicker.
   if (step === from) go("colours");
-  // Nobody could feel a globe to scale.
-  if (!ball && Math.abs(times - 1) > 0.05)
-    toast(
-      t(
-        "The heights are {0} times what they would be to scale.",
-        times.toFixed(times < 10 ? 1 : 0),
-      ),
-    );
+  // Said at once: of two messages only the last would be seen.
+  const says = [
+    ...(flat ? [t("The roof shapes could not be loaded, so all roofs are flat.")] : []),
+    // Nobody could feel a globe to scale.
+    ...(!ball && Math.abs(times - 1) > 0.05
+      ? [
+          t(
+            "The heights are {0} times what they would be to scale.",
+            times.toFixed(times < 10 ? 1 : 0),
+          ),
+        ]
+      : []),
+  ];
+  if (says.length > 0) toast(says.join(" "));
 }
 
 async function sample(): Promise<Work> {
@@ -1053,7 +1054,8 @@ async function rearrangeNow(all: readonly Rearrange[]): Promise<boolean> {
   if (now !== w) next = after(now, all) ?? next;
   // The AI would see the cut picture otherwise: with less around it, it knows less.
   const asked = depths.get(w.picture);
-  if (next.depth) depths.set(picture, Promise.resolve(next.depth));
+  // One that was opened is not what the AI said, which a reset asks for.
+  if (next.depth && next.design.given !== "file") depths.set(picture, Promise.resolve(next.depth));
   else if (asked)
     void depthIs(
       picture,
@@ -1080,7 +1082,11 @@ function moved(w: Work, how: Rearrange): Work | undefined {
     ...size,
     at: rearranged(resize(w.depth, width, height).at, width, height, how),
   };
-  const s = w.design;
+  const s = {
+    ...w.design,
+    houses: movedHouses(w.design.houses, width, height, how),
+    map: w.design.map && mapAfter(w.design.map, how, width, height),
+  };
   return {
     ...w,
     picture,
@@ -1089,19 +1095,13 @@ function moved(w: Work, how: Rearrange): Work | undefined {
     edit: rearranged(w.edit, width, height, how),
     design:
       how.do === "turn"
-        ? {
-            ...s,
-            houses: movedHouses(s.houses, width, height, how),
-            width: clamp((s.width * height) / width, ...LIMITS.width),
-          }
+        ? { ...s, width: clamp((s.width * height) / width, ...LIMITS.width) }
         : how.do === "crop" && s.map
           ? {
               ...s,
               depth: clamp((s.depth * width) / size.width, ...LIMITS.depth),
-              houses: movedHouses(s.houses, width, height, how),
-              map: { ...s.map, ...partOf(s.map, how, width, height) },
             }
-          : { ...s, houses: movedHouses(s.houses, width, height, how) },
+          : s,
   };
 }
 
@@ -1147,11 +1147,9 @@ async function previewFor(w: Work): Promise<Preview> {
 
 /** A small picture of how the print will look. */
 function smallPicture(p: Pixels): string {
-  const from = h("canvas", { width: p.width, height: p.height });
-  from.getContext("2d")?.putImageData(new ImageData(p.data, p.width, p.height), 0, 0);
   const by = Math.min(1, 640 / Math.max(p.width, p.height));
   const to = h("canvas", { width: Math.round(p.width * by), height: Math.round(p.height * by) });
-  to.getContext("2d")?.drawImage(from, 0, 0, to.width, to.height);
+  to.getContext("2d")?.drawImage(canvasWith(p), 0, 0, to.width, to.height);
   return to.toDataURL("image/jpeg", 0.85);
 }
 

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { knobOf } from "./cuts.ts";
-import { made } from "./testing.ts";
+import { made, solidsIn } from "./testing.ts";
 import { closedVolume } from "../kit/testing/solids.ts";
 
 const PUZZLE = { split: "own", across: 2, down: 2, joint: "puzzle", play: 0.2 } as const;
@@ -20,6 +20,17 @@ test("the pieces of a puzzle have knobs and fill the picture but for the clearan
   // A knob makes a piece wider than its share of the 80 × 60 mm.
   const { long } = knobOf(30);
   assert.ok(pieces.some((p) => p.size[0] > 40 + long - 1));
+});
+
+test("the gap between two pieces is the clearance, around the knobs, too", async () => {
+  const { built } = await made({ ...PUZZLE, down: 1 });
+  const [left, right] = await solidsIn(built);
+  const gap = left.minGap(right, 1);
+  assert.ok(Math.abs(gap - 0.2) < 0.01, String(gap));
+  // Moved along the seam only the knobs are in the way.
+  const shared = (y: number) => left.intersect(right.translate(0, y, 0)).volume();
+  assert.ok(shared(0.15) < 0.01, String(shared(0.15)));
+  assert.ok(shared(0.3) > 0.05, String(shared(0.3)));
 });
 
 test("the tray holds all of the pieces", async () => {

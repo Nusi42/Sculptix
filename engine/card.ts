@@ -1,11 +1,10 @@
 // A card to print once: it shows how much the filaments hide.
-import type { Built } from "./build.ts";
+import { PARTS, type Built, type PartMesh } from "./build.ts";
 import { rgbOf, oklab, usualColour } from "../kit/print/colour.ts";
 import type { Design } from "./design.ts";
 import { loadKernel, trianglesOf } from "../kit/print/kernel.ts";
 import { note } from "./note.ts";
 import { box } from "./outline.ts";
-import type { PartMesh } from "./build.ts";
 import type { Manifold } from "manifold-3d";
 
 /** Fields of growing thickness for each filament. */
@@ -61,7 +60,7 @@ export async function testCard(wasm: Uint8Array, s: Design): Promise<Built> {
   });
   const size: [number, number, number] = [wide, high, floor + 15 * s.layer];
   return {
-    pieces: [{ name: "Test card", parts, size, count: 1, tile: 0 }],
+    pieces: [{ name: PARTS.card, parts, size, count: 1, tile: 0 }],
     slots: s.filaments.map((f, filament) => ({
       name: f.name,
       colour: usualColour(f),

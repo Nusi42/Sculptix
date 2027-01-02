@@ -87,6 +87,9 @@ export interface MapOrigin {
   route: number[][];
   /** What the route's file says of it; null if there is none or nobody knows. */
   about: RouteAbout | null;
+  /** What was done to its picture since: mirrored, and then turned by so many quarters. */
+  mirrored: boolean;
+  turned: number;
 }
 /** What can be written on the map about its route. */
 export interface RouteAbout {
@@ -341,6 +344,7 @@ export const PART_LIMITS = {
   "map.wide": [1e-6, 1],
   "map.tall": [0.01, 100],
   "map.rise": [0, 1000],
+  "map.turned": [0, 3],
   "map.sunk": [0, 1],
   "house.rise": [0, 1],
   "house.turn": [0, 360],
@@ -352,6 +356,8 @@ export const PART_LIMITS = {
   "layer.round": [0, 1.5],
 } as const satisfies Record<string, readonly [number, number]>;
 
+/** The name that a file or a place gives to the work is cut to this, to fit where it is shown. */
+export const NAME_GIVEN = 60;
 /** How many letters a name has at most. */
 export const NAME_LIMITS = { work: 100, layer: 60, printer: 80 } as const;
 export const MOST_LAYERS = 24;
@@ -420,13 +426,11 @@ const number = (v: unknown, low: number, high: number, or: number) =>
 
 function aboutIn(raw: unknown): RouteAbout | null {
   if (!isObject(raw) || typeof raw.name !== "string") return null;
-  const number = (v: unknown, most: number) =>
-    typeof v === "number" && Number.isFinite(v) ? Math.min(most, Math.max(0, v)) : 0;
   const { when } = raw;
   return {
     name: raw.name.slice(0, NAME_LIMITS.work),
-    metres: number(raw.metres, 1e9),
-    climb: number(raw.climb, 1e7),
+    metres: number(raw.metres, 0, 1e9, 0),
+    climb: number(raw.climb, 0, 1e7, 0),
     when: typeof when === "number" && Math.abs(when) < 8e15 ? when : null,
     titled: raw.titled === true,
   };
@@ -474,6 +478,8 @@ export function readDesign(from: unknown): Design {
       return good && left >= 0 ? [line as number[]] : [];
     }),
     about: aboutIn(m.about),
+    mirrored: m.mirrored === true,
+    turned: Math.round(number(m.turned, ...PART_LIMITS["map.turned"], 0)),
   };
   out.map ??= null;
   let room = HOUSE_NUMBERS;

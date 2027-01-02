@@ -2,7 +2,7 @@
 import { sizes } from "./units.ts";
 import { credits } from "./map.ts";
 import { changedByHand, standing, type Design } from "../engine/design.ts";
-import { outerSize } from "../engine/build.ts";
+import { EXTRAS, outerSize, PARTS } from "../engine/build.ts";
 import { changesOf } from "../engine/files.ts";
 import { changesAlong, layersIn, topOf } from "../engine/paint.ts";
 import { h } from "../kit/ui/dom.ts";
@@ -23,10 +23,26 @@ const mm = (v: number) => String(Math.round(v * 100) / 100);
 /** Rounded as the sum is, but nothing is said to take none. */
 export const gramsSaid = ({ weight }: Estimate): string => `≈ ${Math.max(1, Math.round(weight))} g`;
 
+/** How tiles with these joints are put together. */
+const JOINING: Readonly<Record<Design["joint"], () => string>> = {
+  keys: () =>
+    t(
+      "Lay the tiles face down on something flat and press the keys of each into the gaps of the next, from above.",
+    ),
+  click: () =>
+    t(
+      "Lay the tiles face down on something flat. Push the tiles of each row together until the tabs click, then the rows.",
+    ),
+  pins: () =>
+    t("Cut 1.75 mm filament into bits of 15 mm and put them into the holes in the edges."),
+  puzzle: () => t("Put the pieces together on something flat, or in their tray."),
+  none: () => t("Lay the tiles face down on something flat."),
+};
+
 /** The words on a part's name are the engine's; the page's language comes in here. */
 export function pieceName(name: string): string {
-  const found = /^(Relief|Stand|Test card|Upper half|Lower half|Pin|Tray)(?: (.+))?$/.exec(name);
-  return found ? `${t(found[1])}${found[2] ? ` ${found[2]}` : ""}` : name;
+  const part = Object.values(PARTS).find((p) => name === p || name.startsWith(`${p} `));
+  return part ? t(part) + name.slice(part.length) : name;
 }
 
 export function instructions(
@@ -101,9 +117,7 @@ export function instructions(
 
   // As its pieces stand on the bed, without what is only for them.
   const tallest = Math.max(
-    ...built.pieces
-      .filter((p) => p.layer || !/^(Stand|Pin|Tray)$/.test(p.name))
-      .map((p) => p.size[2]),
+    ...built.pieces.filter((p) => p.layer || !EXTRAS.includes(p.name)).map((p) => p.size[2]),
   );
 
   const main = h(
@@ -227,21 +241,7 @@ export function instructions(
             ]),
           ),
           list(
-            joint === "puzzle"
-              ? t("Put the pieces together on something flat, or in their tray.")
-              : joint === "keys"
-                ? t(
-                    "Lay the tiles face down on something flat and press the keys of each into the gaps of the next, from above.",
-                  )
-                : joint === "click"
-                  ? t(
-                      "Lay the tiles face down on something flat. Push the tiles of each row together until the tabs click, then the rows.",
-                    )
-                  : joint === "pins"
-                    ? t(
-                        "Cut 1.75 mm filament into bits of 15 mm and put them into the holes in the edges.",
-                      )
-                    : t("Lay the tiles face down on something flat."),
+            JOINING[joint ?? "none"](),
             ...(joint === "puzzle" ? [] : [t("A little glue in the seams holds it for good.")]),
           ),
         )

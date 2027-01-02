@@ -1,5 +1,7 @@
 // What several tests need.
 import type { Pixels } from "../kit/print/picture.ts";
+import type { Manifold } from "manifold-3d";
+import { loadKernel } from "../kit/print/kernel.ts";
 import { kernelFile } from "../kit/testing/solids.ts";
 import { build, settled, type Built, type Share } from "./build.ts";
 import { DEFAULTS, type Design } from "./design.ts";
@@ -8,6 +10,16 @@ import { brightness, grid, type Grid } from "./raster.ts";
 import { gainOf, plainLayer, shapeOf } from "./relief.ts";
 
 export const wasm = kernelFile();
+/** The first part of each piece as a solid, where it belongs in the whole. */
+export async function solidsIn(built: Built): Promise<Manifold[]> {
+  const k = await loadKernel(wasm);
+  return built.pieces.map((p) => {
+    const { positions, triangles } = p.parts[0];
+    const mesh = new k.Mesh({ numProp: 3, vertProperties: positions, triVerts: triangles });
+    mesh.merge();
+    return new k.Manifold(mesh).translate(p.at ?? [0, 0, 0]);
+  });
+}
 
 /** A red ball before a blue wall that gets lighter upwards; the ball is layer 1. */
 export function ball(width = 80, height = 60) {

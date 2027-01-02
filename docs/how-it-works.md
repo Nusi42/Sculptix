@@ -83,7 +83,8 @@ keeps the outline of every house (`houses`), and `engine/houses.ts` makes solids
 - The ground below is filled in from around it, never higher than what was there, and each house reaches 0.4 mm into it.
 - Gaps of less than 0.4 mm between houses of one height are closed.
 - In colours a house is of its own filament all through, walls included.
-- Crop, turn and mirror take the houses along. In a ball, a bent print, a lithophane, mixed colours, dots and
+- Crop, turn and mirror take the houses along. The place on the map stays as it was drawn, with what was turned and
+  mirrored since, so that a later crop is found on the world. In a ball, a bent print, a lithophane, mixed colours, dots and
   filament painting by the picture the grid is printed as before.
 
 ## A 3D model

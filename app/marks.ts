@@ -83,7 +83,7 @@ function closed(side = now().side): string | undefined {
   if (standTakesMarks(s)) return undefined;
   return s.bend > 0
     ? t("A bent object stands by itself and has no stand.")
-    : t("Switch on “Print a stand” first.");
+    : t("Switch on “{0}” first.", t("Print a stand"));
 }
 const SIDES = ["front", "back", "stand"] as const;
 /** The side for something new: that of the one in use, or the next that takes it. */

@@ -34,7 +34,9 @@
           "climb": 800,
           "when": 1700000000000,
           "titled": true
-        }
+        },
+        "mirrored": true,
+        "turned": 3
       },
       "houses": [],
       "light": 1,

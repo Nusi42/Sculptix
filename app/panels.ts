@@ -21,6 +21,7 @@ import { plainLayer } from "../engine/relief.ts";
 import { otherObject, readNumber, typed } from "../kit/ui/controls.ts";
 import { filamentChoice, filamentList } from "../kit/ui/filaments.ts";
 import { button, h } from "../kit/ui/dom.ts";
+import type { RowOptions } from "../kit/ui/rows.ts";
 import { group, iconRow, keyed, rows, sets, setting } from "./controls.ts";
 import { does, icon, type IconName } from "./icons.ts";
 import { marksGroup, type MarkActions } from "./marks.ts";
@@ -128,6 +129,31 @@ const single = (): string | undefined =>
 /** Whether the heights come from the relief, so that sculpting changes something. */
 export const hasRelief = (s: Design = d()): boolean =>
   s.style !== "lithophane" && !(s.style === "bands" && s.follow === "picture");
+
+/** What the heights come from: `known` is what stands first, for which `asked` runs when it is chosen. */
+const depthFrom = (
+  [glyph, known]: readonly [IconName, string],
+  o: RowOptions,
+  asked?: () => void,
+): HTMLElement =>
+  sets(
+    "source",
+    iconRow(
+      t("Depth from"),
+      [
+        ["ai", glyph, known],
+        // How light a map is says nothing about its heights.
+        ...(glyph === "map" ? [] : ([["brightness", "light", t("Brightness")]] as const)),
+        ["flat", "flat", t("Nothing")],
+      ],
+      () => d().source,
+      (source) => {
+        set({ source });
+        if (source === "ai") asked?.();
+      },
+      o,
+    ),
+  );
 
 export function reliefPanel(a: Actions): HTMLElement {
   const list = h("div", { class: "layers" });
@@ -313,64 +339,26 @@ export function reliefPanel(a: Actions): HTMLElement {
       t("Shape"),
       true,
       h("div", { class: "buttons" }, worded("depthmap", t("Use a depth map…"), a.openDepth)),
-      sets(
-        "source",
-        iconRow(
-          t("Depth from"),
-          [
-            ["ai", "ai", t("AI")],
-            ["brightness", "light", t("Brightness")],
-            ["flat", "flat", t("Nothing")],
-          ],
-          () => d().source,
-          (source) => {
-            set({ source });
-            if (source === "ai") a.askDepth();
-          },
-          {
-            when: () => !d().map && d().given === "no",
-            blocked: fromColours,
-            help: t(
-              "The AI guesses how near everything is. Brightness makes light places high. With nothing you start from a flat plate.",
-            ),
-          },
-        ),
-      ),
-      sets(
-        "source",
-        iconRow(
-          t("Depth from"),
-          [
-            ["ai", "map", t("Map")],
-            ["flat", "flat", t("Nothing")],
-          ],
-          () => d().source,
-          (source) => {
-            set({ source });
-          },
-          { when: () => d().map !== null },
-        ),
-      ),
-      ...(["file", "model"] as const).map((given) =>
-        sets(
-          "source",
-          iconRow(
-            t("Depth from"),
-            [
-              given === "file"
-                ? ["ai", "depthmap", t("Depth map")]
-                : ["ai", "house", t("3D model")],
-              ["brightness", "light", t("Brightness")],
-              ["flat", "flat", t("Nothing")],
-            ],
-            () => d().source,
-            (source) => {
-              set({ source });
-            },
-            { when: () => !d().map && d().given === given, blocked: fromColours },
+      depthFrom(
+        ["ai", t("AI")],
+        {
+          when: () => !d().map && d().given === "no",
+          blocked: fromColours,
+          help: t(
+            "The AI guesses how near everything is. Brightness makes light places high. With nothing you start from a flat plate.",
           ),
-        ),
+        },
+        a.askDepth,
       ),
+      depthFrom(["map", t("Map")], { when: () => d().map !== null }),
+      depthFrom(["depthmap", t("Depth map")], {
+        when: () => !d().map && d().given === "file",
+        blocked: fromColours,
+      }),
+      depthFrom(["house", t("3D model")], {
+        when: () => !d().map && d().given === "model",
+        blocked: fromColours,
+      }),
       ...depthRows(),
       setting("lean", t("Lean back"), 1, {
         ...PER_CENT,

@@ -1,10 +1,19 @@
 // Reading and packing pictures.
-import { MOST_SIDE } from "../engine/project.ts";
+import { NAME_GIVEN } from "../engine/design.ts";
+import { MOST_SIDE, USUAL_SIDE } from "../engine/project.ts";
 import type { Pixels } from "../engine/raster.ts";
 import { canvasOf, imageOf, isDrawing } from "../kit/ui/pictures.ts";
 
-/** Pictures are worked on no larger than this: finer than a nozzle draws on most prints. */
-const USUAL_SIDE = 1100;
+/** What a file calls its work: its own name without the ending. */
+export const calledBy = (file: File): string =>
+  file.name.replace(/\.[^.]+$/, "").slice(0, NAME_GIVEN);
+
+/** A canvas with this picture on it. */
+export function canvasWith(p: Pixels): HTMLCanvasElement {
+  const { canvas, to } = canvasOf(p.width, p.height);
+  to.putImageData(new ImageData(p.data, p.width, p.height), 0, 0);
+  return canvas;
+}
 
 /** A picture file in the size it is worked on. */
 export async function readPicture(file: Blob): Promise<Pixels> {
@@ -38,8 +47,7 @@ export async function unpack(
 }
 
 export async function pack(p: Pixels): Promise<Uint8Array<ArrayBuffer>> {
-  const { canvas, to } = canvasOf(p.width, p.height);
-  to.putImageData(new ImageData(p.data, p.width, p.height), 0, 0);
+  const canvas = canvasWith(p);
   const blob = await new Promise<Blob | null>((done) => {
     canvas.toBlob(done, "image/webp", 0.95);
   });

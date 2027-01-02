@@ -215,12 +215,8 @@ function areas(p: Pixels, labs: Float32Array, s: Design, labels: Uint8Array): Pa
   );
   if (s.style === "areas" && s.dots > 0) {
     const colours = tones.map((t) => rgbOf(t.colour));
-    map = dotted(
-      p,
-      colours,
-      dotsOf(s, p.width) / (s.width / p.width),
-      LEAST_DOT / (s.width / p.width),
-    );
+    const perMm = p.width / s.width;
+    map = dotted(p, colours, dotsOf(s, p.width) * perMm, LEAST_DOT * perMm);
   } else {
     map = evened(map, p.width, s.smallest > 0 ? 1 : 0);
     map = withoutSpecks(map, p.width, leastPoints(p.width, s));

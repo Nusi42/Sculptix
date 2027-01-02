@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULTS, MAP_SHOW, readDesign, ROUTE_POINTS } from "./design.ts";
+import { DEFAULTS, MAP_SHOW, readDesign, ROUTE_POINTS, type MapOrigin } from "./design.ts";
 import {
   BUILDING,
   drawMap,
   GREEN,
   labelsOf,
+  mapAfter,
   LAND,
   latitudeOf,
   metresAcross,
@@ -17,6 +18,7 @@ import {
   routeIn,
   spotOf,
   tilesFor,
+  titleOf,
   viewOf,
   WATER,
   type MapSource,
@@ -323,6 +325,38 @@ test("a route is read from its file, however long, and nothing else is one", () 
     assert.equal(routeIn(no), undefined, no);
 });
 
+test("a route knows its length, its climb and its day, but not when its file was written", () => {
+  const point = (kind: string, lat: number, high: number, time = "") =>
+    `<${kind} lat="${lat}" lon="11"><ele>${high}</ele>${time}</${kind}>`;
+  const written = "<metadata><time>2020-01-01T12:00:00Z</time></metadata>";
+  const made = "<time>2024-05-01T12:00:00Z</time>";
+  const recorded = routeIn(
+    `<gpx>${written}<trk><name>Pass</name><trkseg>${point("trkpt", 47, 100, made)}${point("trkpt", 47.1, 102)}${point("trkpt", 47.2, 300)}</trkseg></trk></gpx>`,
+  );
+  assert.ok(recorded);
+  assert.equal(recorded.when, Date.parse("2024-05-01T12:00:00Z"));
+  assert.ok(Math.abs(recorded.metres - 22_264) < 50, String(recorded.metres));
+  assert.equal(recorded.climb, 200);
+  const planned = `<rte>${point("rtept", 47, 100)}${point("rtept", 47.1, 200)}</rte>`;
+  assert.equal(routeIn(`<gpx>${written}${planned}</gpx>`)?.when, null);
+  // A day alone is the same day everywhere.
+  const kml = `<kml><Placemark><name>Road</name><TimeStamp><when>2024-05-01</when></TimeStamp>
+    <LineString><coordinates>11,47,100 11,47.1,200</coordinates></LineString></Placemark></kml>`;
+  const pin =
+    "<Placemark><name>Start</name><Point><coordinates>11,47</coordinates></Point></Placemark>";
+  assert.equal(routeIn(kml.replace("<kml>", `<kml>${pin}`))?.name, "Road");
+  const day = routeIn(kml);
+  assert.equal(day?.when, new Date(2024, 4, 1).getTime());
+  assert.equal(
+    titleOf({ ...day, metres: 16_093.44, climb: 304.8 }, "en-US", true),
+    "Road\n10 mi  +1,000 ft  5/1/2024",
+  );
+  assert.equal(
+    titleOf({ ...day, metres: 11_132, climb: 5 }, "en-GB", false),
+    "Road\n11.1 km  01/05/2024",
+  );
+});
+
 test("a route is a layer of its own that is found again in the picture and in a file", () => {
   const { x, y, wide } = VIEW;
   const route = [[x - wide / 4, y, x + wide / 4, y]];
@@ -339,4 +373,33 @@ test("a route is a layer of its own that is found again in the picture and in a 
   };
   assert.deepEqual(readDesign({ map: broken }).map?.route, []);
   assert.deepEqual(readDesign({ map: broken }).map?.show, MAP_SHOW);
+});
+
+test("a part of a map that was turned and mirrored is found where it is on the world", () => {
+  const map = {
+    ...VIEW,
+    ...{ projection: "web" as const, rise: 0.1, sunk: 0.1, show: MAP_SHOW, route: [], about: null },
+    ...{ mirrored: false, turned: 0 },
+  };
+  const [width, height] = [200, 100];
+  // In the upper left corner, as the map was drawn.
+  const first = mapAfter(map, { do: "crop", x: 0, y: 0, width: 40, height: 20 }, width, height);
+  const near = (a: number, b: number) => {
+    assert.ok(Math.abs(a - b) < 1e-9, `${a} ${b}`);
+  };
+  const turn = { do: "turn" } as const;
+  const mirror = { do: "mirror" } as const;
+  const ways = [
+    { ways: [turn], crop: { x: 80, y: 0, width: 20, height: 40 }, size: [100, 200] },
+    { ways: [turn, turn], crop: { x: 160, y: 80, width: 40, height: 20 }, size: [200, 100] },
+    { ways: [mirror], crop: { x: 160, y: 0, width: 40, height: 20 }, size: [200, 100] },
+    { ways: [turn, mirror], crop: { x: 0, y: 0, width: 20, height: 40 }, size: [100, 200] },
+    { ways: [mirror, turn], crop: { x: 80, y: 160, width: 20, height: 40 }, size: [100, 200] },
+  ];
+  for (const { ways: all, crop, size } of ways) {
+    let now: MapOrigin = map;
+    for (const how of all) now = mapAfter(now, how, width, height);
+    const part = mapAfter(now, { do: "crop", ...crop }, size[0], size[1]);
+    for (const key of ["x", "y", "wide", "tall"] as const) near(part[key], first[key]);
+  }
 });

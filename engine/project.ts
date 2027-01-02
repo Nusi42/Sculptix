@@ -32,6 +32,8 @@ export type Opened = Project & {
 };
 /** The largest side of a picture in points; larger ones are made smaller when they are opened. */
 export const MOST_SIDE = 1600;
+/** The longer side of a picture as it is worked on: finer than a nozzle draws on most prints. */
+export const USUAL_SIDE = 1100;
 /** Heights by hand are kept in steps of this. */
 const STEP = 1 / 16000;
 

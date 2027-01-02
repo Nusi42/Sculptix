@@ -18,6 +18,15 @@ export const knobOf = (smallest: number) => {
   const by = head / KNOB.head;
   return { head, neck: KNOB.neck * by, long: KNOB.long * by };
 };
+/** How far a joint reaches into the next tile, in mm; with -1 the tiles take all of the bed. */
+const REACH: Readonly<Record<Design["joint"], number>> = {
+  keys: KEY.long,
+  click: TAB.long,
+  // At most as far as it can be: how large the pieces get follows from this.
+  puzzle: KNOB.most,
+  pins: -1,
+  none: -1,
+};
 /** A loop to hang it reaches this far over the top. */
 export const LOOP = { up: 1.6, wide: 5.2 };
 /** The most points a surface is built from. */
@@ -69,17 +78,7 @@ export function cutsOf(from: Pictured): Cuts {
   if (s.bend !== 0 || s.ball || s.split === "none") return { x: [], y: [] };
   const size = extent(from);
   const bed = bedFor(s);
-  const joint = jointOf(s);
-  const long =
-    joint === "keys"
-      ? KEY.long
-      : joint === "click"
-        ? TAB.long
-        : // At most as far as it can be: how large the pieces get follows from this.
-          joint === "puzzle"
-          ? KNOB.most
-          : -1;
-  const most = (bed: number) => bed - 2 * MARGIN - (long + 1);
+  const most = (bed: number) => bed - 2 * MARGIN - (REACH[jointOf(s)] + 1);
   const [w, h] = [size.x1 - size.x0, size.y1 - size.y0];
   if (s.split === "fit" && fits(s, w, h)) return { x: [], y: [] };
   const scale = s.width / light.width;

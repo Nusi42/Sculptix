@@ -1,6 +1,12 @@
 // Choosing a piece of the map. Only this loads anything from elsewhere, and only once
 // somebody asks for it.
-import { MAP_SHOW, type MapOrigin, type MapShow, type RouteAbout } from "../engine/design.ts";
+import {
+  MAP_SHOW,
+  NAME_GIVEN,
+  type MapOrigin,
+  type MapShow,
+  type RouteAbout,
+} from "../engine/design.ts";
 import {
   BUILDING,
   coverOf,
@@ -33,12 +39,15 @@ import {
 } from "../engine/map.ts";
 import { buildingsIn, buildingsQuery, type Building } from "../engine/osm.ts";
 import { extentOf, finder, held, placer, type Projection } from "../engine/projection.ts";
+import { USUAL_SIDE } from "../engine/project.ts";
 import { grid, type Grid } from "../engine/raster.ts";
 import { unzip } from "../kit/print/zip.ts";
 import { button, h } from "../kit/ui/dom.ts";
 import { openFile } from "../kit/ui/files.ts";
+import { canvasOf } from "../kit/ui/pictures.ts";
 import { does, icon } from "./icons.ts";
 import { language, t } from "./lang.ts";
+import { calledBy } from "./platform.ts";
 import { length as printed, sizes } from "./units.ts";
 
 const TILES = "https://tiles.openfreemap.org/planet";
@@ -120,8 +129,7 @@ const measured = (
         premultiplyAlpha: "none",
       });
       const { width, height } = image;
-      const to = h("canvas", { width, height }).getContext("2d", { willReadFrequently: true });
-      if (!to) throw new Error("no canvas");
+      const { to } = canvasOf(width, height);
       to.drawImage(image, 0, 0);
       const { data } = to.getImageData(0, 0, width, height);
       const out = grid(width, height);
@@ -193,18 +201,25 @@ async function pieceOf(
     wanted ? roofsOf(v) : undefined,
   ]);
   const from = { tiles, heights: high, buildings };
-  const piece = drawMap(v, from, 1100, mm, { show, route, ...(lowest && { lowest }) });
+  const piece = drawMap(v, from, USUAL_SIDE, mm, { show, route, ...(lowest && { lowest }) });
   return { piece, flat: wanted && !buildings };
 }
 
-/** The route in a GPX, KML or KMZ file, which is a ZIP with a KML in it. */
+/** The route in a file, which is called as the file is if it has no name. */
 export async function routeFrom(file: File): Promise<Route | undefined> {
-  if (file.size > 60e6) return undefined;
-  if (!/\.kmz$/i.test(file.name)) return routeIn(await file.text());
+  const text = file.size > MOST_BYTES ? undefined : await routeText(file);
+  const found = text === undefined ? undefined : routeIn(text);
+  return found && { ...found, name: found.name || calledBy(file) };
+}
+/** A longer recording than anybody makes. */
+const MOST_BYTES = 60e6;
+/** What is in a GPX or KML file, or in a KMZ, which is a ZIP with a KML in it. */
+async function routeText(file: File): Promise<string | undefined> {
+  if (!/\.kmz$/i.test(file.name)) return file.text();
   try {
     const inside = await unzip(new Uint8Array(await file.arrayBuffer()));
     const kml = [...inside].find(([name]) => /\.kml$/i.test(name))?.[1];
-    return kml && routeIn(new TextDecoder().decode(kml));
+    return kml && new TextDecoder().decode(kml);
   } catch {
     return undefined;
   }
@@ -942,7 +957,7 @@ export function askMap(
 
   // ---- Looking for a place
   const goTo = (to: { x: number; y: number }, wide: number, called: string) => {
-    name = called.slice(0, 60);
+    name = called.slice(0, NAME_GIVEN);
     home = to;
     list.hidden = true;
     say("");
@@ -1128,14 +1143,17 @@ export function askMap(
       const here = have.tiles.length === 0 || there[kind];
       b.ariaPressed = String(show[kind] && here);
       b.ariaDisabled = String(!here);
-      const far = kind === "roofs" && show.buildings;
-      const why = far
-        ? t("Only for a piece of up to {0}.", length(ROOFS_TO))
-        : t("There is none here.");
+      const why =
+        kind !== "roofs"
+          ? t("There is none here.")
+          : metresAcross(v) > ROOFS_TO
+            ? t("Only for a piece of up to {0}.", length(ROOFS_TO))
+            : t("Switch on “{0}” first.", t("Buildings"));
       b.title = here ? called : `${called}: ${why}`;
     }
   }
-  const way = does("route", t("Route from a GPX or KML file…"), () => {
+  const toRoute = t("Route from a GPX or KML file…");
+  const way = does("route", toRoute, () => {
     if (making) return;
     if (route.length > 0) {
       route = [];
@@ -1148,11 +1166,12 @@ export function askMap(
     void openFile("").then(async (file) => {
       if (!file || closed) return;
       const found = await routeFrom(file);
-      if (found) follow(found, file.name.replace(/\.[^.]+$/, ""));
+      if (found) follow(found);
       else say(t("There is no route in this file."), undefined, "warning");
     });
   });
-  const title = does("text", t("Title with the facts of the route"), () => {
+  const titling = t("Title with the facts of the route");
+  const title = does("text", titling, () => {
     if (making) return;
     if (title.ariaDisabled === "true") {
       say(title.title);
@@ -1162,16 +1181,15 @@ export function askMap(
     say(title.title);
     press();
   });
-  const follow = (found: Route, called: string) => {
-    route = found.lines;
-    const { metres, climb, when } = found;
-    about = { name: found.name || called, metres, climb, when };
+  const follow = ({ name: called, lines, metres, climb, when }: Route) => {
+    route = lines;
+    about = { name: called, metres, climb, when };
     press();
     const { x, y, wide } = viewOf(route, format);
-    goTo({ x, y }, wide, found.name || called || t("Route"));
+    goTo({ x, y }, wide, called || t("Route"));
   };
   const press = () => {
-    const name = route.length > 0 ? t("Remove the route") : t("Route from a GPX or KML file…");
+    const name = route.length > 0 ? t("Remove the route") : toRoute;
     way.setAttribute("aria-label", name);
     way.title = name;
     way.ariaPressed = String(route.length > 0);
@@ -1184,8 +1202,7 @@ export function askMap(
     title.hidden = route.length === 0;
     title.ariaPressed = String(titled && !why);
     title.ariaDisabled = String(why !== undefined);
-    const named = t("Title with the facts of the route");
-    title.title = why ? `${named}: ${why}` : named;
+    title.title = why ? `${titling}: ${why}` : titling;
     const whole = isWhole(v);
     for (const { tall, b } of formats) {
       b.ariaPressed = String(tall === format && !whole);
@@ -1319,6 +1336,6 @@ export function askMap(
     // On a phone the keyboard would cover the map at once.
     if (matchMedia("(pointer: coarse)").matches) canvas.focus();
     resized.observe(canvas);
-    if (gpx) follow(gpx, "");
+    if (gpx) follow(gpx);
   });
 }

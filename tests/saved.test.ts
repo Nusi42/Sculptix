@@ -102,7 +102,7 @@ const samples: Samples<Project> = {
       ...DEFAULTS,
       map: {
         ...{ projection: "web", x: 0.5, y: 0.5, wide: 1e-4, tall: 0.75, rise: 0.05, sunk: 0.05 },
-        ...{ show: MAP_SHOW, route: [], about: null },
+        ...{ show: MAP_SHOW, route: [], about: null, mirrored: false, turned: 0 },
       },
       layers: [plainLayer("Background")],
       filaments: [plain("", "#000000")],
@@ -222,6 +222,7 @@ if (process.argv.includes("--write")) {
         i % 2 === 1
           ? { name: "Pass", metres: 12000, climb: 800, when: 1.7e12, titled: true }
           : null,
+      ...{ mirrored: i % 2 === 1, turned: i % 4 },
     },
   });
   const usual = { width: 80, fineness: 1, layers, filaments };

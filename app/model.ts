@@ -4,6 +4,7 @@ import type { Triangles } from "../kit/print/stl.ts";
 import { button, h } from "../kit/ui/dom.ts";
 import { does } from "./icons.ts";
 import { t } from "./lang.ts";
+import { canvasWith } from "./platform.ts";
 
 const names: Readonly<Record<Side, string>> = {
   front: t("Front"),
@@ -21,11 +22,8 @@ export function askSide(model: Triangles): Promise<Side | undefined> {
   return new Promise((done) => {
     let out: Side | undefined;
     const all = SIDES.map((side) => {
-      const { picture } = seenFrom(model, side, 180);
-      const { width, height } = picture;
-      const canvas = h("canvas", { width, height, "aria-hidden": "true" });
-      const data = new ImageData(picture.data, width, height);
-      canvas.getContext("2d")?.putImageData(data, 0, 0);
+      const canvas = canvasWith(seenFrom(model, side, 180).picture);
+      canvas.ariaHidden = "true";
       const b = button(canvas, () => {
         out = side;
         dialog.close();

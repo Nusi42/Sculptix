@@ -285,7 +285,7 @@
   "Steps": "Шаги",
   "Stone": "Камень",
   "Strength": "Сила",
-  "Switch on “Print a stand” first.": "Сначала включите «Напечатать подставку».",
+  "Switch on “{0}” first.": "Сначала включите «{0}».",
   "Take away": "Вычесть",
   "Take out": "Вынуть",
   "Take this change out": "Убрать эту смену",
