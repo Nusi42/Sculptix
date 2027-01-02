@@ -1,6 +1,6 @@
 {
   "name": "sculptix",
-  "version": "1.7.1-dev",
+  "version": "1.7.1",
   "private": true,
   "type": "module",
   "license": "MIT",
