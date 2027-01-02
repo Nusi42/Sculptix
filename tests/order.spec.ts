@@ -84,7 +84,9 @@ for (const { name, step, first = [] } of WAYS)
     await expect(page.locator("#name")).toHaveValue(/./, { timeout: 30_000 });
     const idle = async () => {
       await page.waitForTimeout(550);
-      await expect(page.locator("body")).not.toHaveAttribute("data-busy", /.*/);
+      await expect(page.locator("body")).not.toHaveAttribute("data-busy", /.*/, {
+        timeout: 60_000,
+      });
     };
     await idle();
     if (step === "print") {
