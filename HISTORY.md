@@ -1,6 +1,12 @@
 # Sculptix Release History
 DISCLAIMER: These release notes are AI generated and might contain incorrect statements.
 
+## v1.7.1 — 2027-01-02
+
+- **New: A hint on how to open your 3MF in the slicer.** A slicer that opens a file with several filaments as a project can lose them. After you save such a file with **Export** or **Test card**, a short message says what to do if filaments are missing: open it with Import, not as a project.
+
+🎬 "Open the pod bay doors, HAL." — 2001: A Space Odyssey (1968)
+
 ## v1.7.0 — 2027-01-01
 
 - **New: Texts and pictures on the stand.** Switch on **Print a stand** in Object, then choose **Stand** as the **Side** of a text or picture, for a title, say. The stand gets a sloped front for it, where you can pull it to its place. Balls and bent prints cannot have this.
